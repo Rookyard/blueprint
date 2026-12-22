@@ -9,6 +9,7 @@ import '@xterm/xterm/css/xterm.css';
 import { api } from '../../api';
 import { toast, toastError } from '../../ui';
 import { goTo } from '../../workspace/store';
+import { cleanPaste } from './paste';
 import { placesIn } from './places';
 
 /** Set in Terminal.module.css: Recursive with its code letterforms switched on, usable on a canvas. */
@@ -259,8 +260,7 @@ export class Screen {
     this.focus();
   }
   private async paste(raw: string) {
-    // One line with an Enter at the end would run by itself. The person presses Enter.
-    const text = raw.replace(/[\r\n]+$/, '');
+    const text = cleanPaste(raw);
     if (!text) return;
     const lines = text.split(/\r\n|\r|\n/).length;
     if (lines > 1 && !this.term.modes.bracketedPasteMode && !(await this.options.askToPaste(lines))) return;

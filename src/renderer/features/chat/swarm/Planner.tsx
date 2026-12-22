@@ -139,9 +139,10 @@ export function Planner() {
                     onChange={(e) => usePlan.setState({ alsoCopy: e.target.checked ? copy.leftOut : [] })}
                   />
                   <span>
-                    Copy {copy.leftOut.join(', ')} too. {copy.leftOut.length === 1 ? 'It looks' : 'They look'}{' '}
-                    private and git ignores {copy.leftOut.length === 1 ? 'it' : 'them'}, so normally{' '}
-                    {copy.leftOut.length === 1 ? 'it stays' : 'they stay'} here.
+                    Copy {copy.leftOut.join(', ')} too.{' '}
+                    {copy.leftOut.length === 1
+                      ? 'It looks private, so normally it stays here.'
+                      : 'They look private, so normally they stay here.'}
                   </span>
                 </label>
               )}

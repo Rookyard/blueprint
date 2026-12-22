@@ -2,6 +2,8 @@
  * What every driver needs to turn a program's own way of talking into Blueprint's: streamed text that
  * grows in place, one entry per tool step, paths inside the project, and what the agent is on now.
  */
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { textOf } from '../../core/files/text';
 import { toText } from '../../core/platform';
@@ -58,6 +60,8 @@ export async function openBridge(extras: Extras, context: DriverContext): Promis
 const now = () => new Date().toISOString();
 /** Longest output of one step that is kept. The end matters most, and the start says what it was. */
 const OUTPUT_MOST = 200_000;
+/** Nobody reads a longer file in a conversation, and it all has to fit in memory. */
+const TEXT_MOST = 32 * 1024 * 1024;
 export function trimOutput(text: string): string {
   if (text.length <= OUTPUT_MOST) return text;
   const part = OUTPUT_MOST / 2;
@@ -96,6 +100,23 @@ export function insideProject(root: string, given: string): ProjectPath | null {
   } catch {
     return null;
   }
+}
+
+/** Where a project path really is, when a link in it leads out of the project. Null when it stays. */
+export function leadsTo(root: string, inside: ProjectPath): string | null {
+  // A copy of the project shares its packages with the real one, through a link of ours.
+  if (inside.split('/')[0] === 'node_modules') return null;
+  const full = path.join(root, inside);
+  for (let at = full; at.length >= root.length; at = path.dirname(at)) {
+    try {
+      const real = realpathSync.native(at);
+      const stays = insideProject(realpathSync.native(root), real) !== null;
+      return stays ? null : path.join(real, full.slice(at.length));
+    } catch {
+      // Not there yet. The folder it would go into decides.
+    }
+  }
+  return null;
 }
 
 /** Replaces text the way the common edit tools do. Null when the old text isn't there. */
@@ -262,7 +283,7 @@ export class Conversation {
   reach(given: string[]): string[] {
     return given.flatMap((file) => {
       const inside = this.path(file);
-      if (inside !== null) return inside ? [inside] : [];
+      if (inside !== null) return inside ? [leadsTo(this.root, inside) ?? inside] : [];
       if (!/^file:/i.test(file)) return [file];
       try {
         return [fileURLToPath(file, { windows: /^[a-z]:|^\\\\/i.test(this.root) })];
@@ -286,7 +307,7 @@ export class Conversation {
     return clean;
   }
   async read(path: ProjectPath): Promise<string | null> {
-    const bytes = await this.context.folder.read(path).catch(() => null);
+    const bytes = await this.context.folder.read(path, TEXT_MOST).catch(() => null);
     return bytes ? (textOf(bytes) ?? toText(bytes)) : null;
   }
 

@@ -377,6 +377,7 @@ describe('staying inside the project', () => {
       'src/cart.ts:hidden',
       'nul',
       '.git/hooks/pre-commit',
+      'GIT~1/hooks/pre-commit',
       '.GIT/config',
       'src/cart.ts.',
     ];
@@ -540,6 +541,9 @@ describe('commands', () => {
     const sent = JSON.stringify(provider.asked[2]?.body);
     expect(sent).toContain('It ended with code 1.\\nfail [key]');
     expect(sent).not.toContain(KEY);
+    // The conversation is kept on disk, so it mustn't be in there either.
+    expect(JSON.stringify(t.tools())).toContain('fail [key]');
+    expect(JSON.stringify(t.tools())).not.toContain(KEY);
   });
 });
 

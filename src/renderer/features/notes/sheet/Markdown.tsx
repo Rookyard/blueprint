@@ -7,6 +7,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ProjectGraph, ProjectPath, SymbolId, SymbolNode } from '../../../../shared';
 import { api } from '../../../api';
+import { realPlace, wordsOf } from '../../../app/links';
 import { useGraph } from '../../../state/graph';
 import { toastError } from '../../../ui';
 import { goTo } from '../../../workspace/store';
@@ -55,6 +56,11 @@ function CodeWord({ text, near }: { text: string; near?: ProjectPath }) {
   );
 }
 
+const beside = (href: string, children: unknown) => {
+  const place = realPlace(href, wordsOf(children));
+  return place && ` (${place})`;
+};
+
 export const Markdown = memo(function Markdown({ text, near }: { text: string; near?: ProjectPath }) {
   const components: Components = {
     a: ({ href, children }) =>
@@ -69,6 +75,7 @@ export const Markdown = memo(function Markdown({ text, near }: { text: string; n
           onAuxClick={(e) => e.preventDefault()}
         >
           {children}
+          {beside(href, children)}
         </a>
       ) : (
         <span>{children}</span>

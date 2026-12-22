@@ -2,6 +2,7 @@
 import ignore, { type Ignore } from 'ignore';
 import type { Actor, Conflict, CopyPlan, NoteDraft, ProjectPath } from '../../../shared';
 import { AppError, baseName, joinPath, newId } from '../../../shared';
+import { looksPrivate } from '../../files/guarded';
 import { rewrite, textOf } from '../../files/text';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../../platform';
 import type { OpenProject } from '../../project';
@@ -49,10 +50,14 @@ const NEVER = new Set(['.git', LINKED]);
 const PRIVATE =
   /(^\.env(\..+)?$)|(\.(pem|key|p12|pfx|keystore)$)|(^(secrets?|credentials)(\..+)?$)|(^\.npmrc$)/i;
 
-/** Every file git would track, by the project's own .gitignore files, plus private ones left out. */
+/**
+ * Every file git would track, by the project's own .gitignore files. Private ones are listed apart:
+ * `ignored` by git, or `open` when nobody told git about them yet.
+ */
 export async function trackedFiles(folder: Folder, hide: string[] = []) {
   const files: ProjectPath[] = [];
-  const leftOut: ProjectPath[] = [];
+  const ignoredOnes: ProjectPath[] = [];
+  const open: ProjectPath[] = [];
   const hidden = new Set([...hide, ...NEVER]);
   const walk = async (at: ProjectPath, rules: Array<{ at: ProjectPath; rule: Ignore }>) => {
     const bytes = await folder.read(joinPath(at, '.gitignore'));
@@ -72,13 +77,14 @@ export async function trackedFiles(folder: Folder, hide: string[] = []) {
       const path = joinPath(at, item.name);
       const isFolder = item.kind === 'folder';
       if (ignored(path, isFolder)) {
-        if (!isFolder && PRIVATE.test(item.name)) leftOut.push(path);
+        if (!isFolder && (PRIVATE.test(item.name) || looksPrivate(path))) ignoredOnes.push(path);
       } else if (isFolder) await walk(path, here);
+      else if (looksPrivate(path)) open.push(path);
       else files.push(path);
     }
   };
   await walk('', []);
-  return { files: files.sort(), leftOut: leftOut.sort() };
+  return { files: files.sort(), open: open.sort(), leftOut: [...ignoredOnes, ...open].sort() };
 }
 
 export async function planCopy(project: OpenProject, hide: string[]): Promise<CopyPlan> {
@@ -133,10 +139,11 @@ export class OwnCopy {
 
   async make(momentId: string | null, alsoCopy: ProjectPath[] = []) {
     const { project, folder, host } = this;
-    const { files, leftOut } = await trackedFiles(project.folder, this.hide);
-    const extra = leftOut.filter((path) => alsoCopy.includes(path));
+    const { files, open, leftOut } = await trackedFiles(project.folder, this.hide);
+    const chosen = leftOut.filter((path) => alsoCopy.includes(path));
+    const extra = chosen.filter((path) => !open.includes(path));
     this.manifest = { momentId, files: {}, extra };
-    const all = [...files, ...extra];
+    const all = [...files, ...chosen];
     const copyOne = async (path: ProjectPath) => {
       const bytes = await project.folder.read(path);
       if (!bytes) return;
@@ -198,7 +205,8 @@ export class OwnCopy {
 
   /** Files this agent changed, added or removed compared to what it started from. */
   async changed(): Promise<ProjectPath[]> {
-    const { files } = await trackedFiles(this.folder, this.hide);
+    const { files: tracked, open } = await trackedFiles(this.folder, this.hide);
+    const files = [...tracked, ...open];
     const there = new Set(files);
     const { files: base, extra } = this.manifest;
     const changed = Object.keys(base).filter((path) => !there.has(path));

@@ -31,6 +31,13 @@ const short = (value: string, most = 60) => {
 export const fileOf = (input: Input): string =>
   text(input.file_path) || text(input.notebook_path) || text(input.path);
 
+/** The start of a search pattern that names a place of its own: `C:/Users/**` or `../other/*`. */
+export function searchedIn(tool: string, input: Input): string {
+  const pattern = tool === 'Glob' ? text(input.pattern) : '';
+  const place = pattern.replace(/[^\\/]*[*?{[].*$/s, '');
+  return /^([a-z]:|[\\/~])/i.test(place) || place.split(/[\\/]/).includes('..') ? `${place}*` : '';
+}
+
 /** Steps nobody needs to see: they show as the plan, or not at all. */
 export const QUIET = new Set([
   'TodoWrite',

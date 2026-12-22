@@ -8,7 +8,7 @@ import { useAgents } from '../../state/agents';
 import { changeSettings, useSettings } from '../../state/settings';
 import { Button, cx, IconButton, Menu, type MenuItem, toastError, When, Working } from '../../ui';
 import { openView } from '../../workspace/store';
-import { showSession } from '../chat/public';
+import { beforeAnswering, showSession } from '../chat/public';
 import { followAgain, followWho, lookBack, type Scene, useWatch } from './engine';
 import { Idle } from './Idle';
 import type { Place } from './locate';
@@ -346,10 +346,14 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
     });
   };
   const first = ask.options.find((o) => o.meaning === 'allow') ?? ask.options[0];
+  const { warnings, always } = beforeAnswering(ask, name);
   return (
     <section className={css.ask} aria-label={`${name} is asking`} style={{ borderColor: color }}>
       <p className="voice">{ask.title}</p>
       {ask.detail && <pre className="selectable">{ask.detail}</pre>}
+      {warnings.map((words) => (
+        <small key={words}>{words}</small>
+      ))}
       <div className={css.actions}>
         {ask.options.map((o) => (
           <Button
@@ -362,6 +366,7 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
           </Button>
         ))}
       </div>
+      {always && <small>{always}</small>}
     </section>
   );
 }

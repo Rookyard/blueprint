@@ -1,6 +1,7 @@
 /** Commands an ACP agent asks us to run for it, so their output shows here and they can be stopped. */
+import path from 'node:path';
 import { AppError } from '../../shared';
-import { findProgram } from './find';
+import { findProgram, thisComputer } from './find';
 import { type Ended, launch, programEnv, type Running } from './launch';
 
 export interface CommandInput {
@@ -31,8 +32,7 @@ export class Commands {
       listeners: new Set(),
     };
     // Some agents send the whole line as the command. That one is for the shell.
-    const file =
-      input.args.length > 0 || !/\s/.test(input.command) ? await findProgram([input.command]) : null;
+    const file = input.args.length > 0 || !/\s/.test(input.command) ? await programOf(input) : null;
     if (!file && input.args.length > 0) {
       throw new AppError('no-program', `"${input.command}" wasn't found on this computer.`);
     }
@@ -94,6 +94,13 @@ export class Commands {
   async killAll(): Promise<void> {
     await Promise.all([...this.entries.values()].map((e) => e.running.end(0)));
   }
+}
+
+/** By name it's looked up like in a terminal. With a folder in front it's that one file. */
+async function programOf({ command, cwd }: CommandInput): Promise<string | null> {
+  if (!/[\\/]/.test(command)) return findProgram([command]);
+  const file = path.resolve(cwd, command);
+  return (await thisComputer.exists(file)) ? file : null;
 }
 
 /** The last `limit` bytes, never cutting a character in half. */

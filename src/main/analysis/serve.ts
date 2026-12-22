@@ -3,7 +3,7 @@ import { type GraphReader, GraphService } from '../../core/analysis/service';
 import { Emitter } from '../../core/emitter';
 import { AppError } from '../../shared';
 import { DiskFolder } from '../platform/disk';
-import { outsideFiles, slashes } from './outside';
+import { outsideFilesFor, slashes } from './outside';
 import type { FromReader, Line, ToReader } from './protocol';
 
 export function serveReader(line: Line<FromReader, ToReader>) {
@@ -21,7 +21,7 @@ export function serveReader(line: Line<FromReader, ToReader>) {
       });
     service = new GraphService(new DiskFolder(root), list, emitter, {
       root: slashes(root),
-      outside: outsideFiles,
+      outside: outsideFilesFor(root),
     });
   };
 

@@ -65,7 +65,8 @@ it's signed in, connecting it sends one short "hello", which uses a little of th
 A project someone downloaded can hold settings that make an agent run commands.
 
 - **Claude Code** skips its "do you trust this folder" question in the mode used here. So Blueprint
-  looks first: with hooks, tool servers, sign-in helpers or skills that allow themselves commands, it
+  looks first (`claude-setup.ts`): with hooks, tool servers, sign-in helpers, permissions or skills that
+  allow themselves commands, or anything it cannot read, it
   asks before anything starts. On a no, Claude Code runs with `--setting-sources user`. "Always use it
   here" holds for exactly that setup in that folder. A change to it brings the question back.
 - **Codex** marks a Git project as trusted, for good, when a thread starts with permission to write.

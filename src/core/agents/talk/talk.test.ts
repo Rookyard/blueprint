@@ -618,6 +618,29 @@ describe('programs that write by themselves', () => {
   });
 });
 
+describe('changing an agent', () => {
+  it('keeps to what can change, whatever the window sends', async () => {
+    const world = await agentWorld({ scripts: { a: async () => {} } });
+    const before = (await world.service.connected()).find((a) => a.id === 'a');
+    const sent = { name: 'Ada', model: undefined, kind: 'custom', profileFolder: 'C:\\', hasKey: true };
+    const after = await world.service.update('a', sent);
+    expect(after).toMatchObject({ name: 'Ada', kind: before?.kind, hasKey: before?.hasKey });
+    expect(after.profileFolder).toBe(before?.profileFolder);
+    await expect(world.service.update('a', { color: 99 })).rejects.toMatchObject({ code: 'bad-call' });
+  });
+  it('never sends a saved key to another address', async () => {
+    const world = await agentWorld({ scripts: { a: async () => {} } });
+    const first = { address: 'https://good.example/v1', key: 'secret-key' };
+    await world.service.update('a', first);
+    const moved = world.service.update('a', { address: 'https://bad.example/v1' });
+    await expect(moved).rejects.toMatchObject({ code: 'key-is-for-another' });
+    expect((await world.service.connected())[0]?.address).toBe(first.address);
+    await world.service.update('a', { name: 'Same place', address: 'https://good.example/api/v2' });
+    await world.service.update('a', { address: 'https://bad.example/v1', key: 'its-own' });
+    expect((await world.service.connected())[0]?.address).toBe('https://bad.example/v1');
+  });
+});
+
 describe('writing', () => {
   it('keeps a change the person made after the agent read the file', async () => {
     const lines = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
