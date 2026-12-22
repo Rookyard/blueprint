@@ -18,6 +18,10 @@
   overflow-y: auto;
   border-right: 1px solid var(--line);
 }
+/* It keeps its room even with nothing to clear, and cuts the hint short. */
+.side input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
 .nav {
   display: flex;
   flex-direction: column;
