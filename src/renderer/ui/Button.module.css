@@ -25,9 +25,9 @@
   border-color: var(--line);
 }
 .l {
-  height: 42px;
-  padding: 0 var(--space-4);
-  font-size: var(--text-l);
+  height: var(--big-control);
+  padding: 0 1.1em;
+  font-size: var(--text-big-button);
 }
 .primary {
   background: var(--accent);

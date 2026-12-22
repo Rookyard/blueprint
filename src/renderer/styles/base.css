@@ -17,7 +17,9 @@
   --text-l: 15px;
   --text-xl: 20px;
   --text-2xl: 28px;
-  --text-hero: clamp(40px, 5.4vw, 76px);
+  /* Greetings and big buttons grow with the window, so a large screen isn't mostly empty sky. */
+  --text-hero: clamp(40px, min(5.4vw, 9.6vh), 136px);
+  --text-big-button: clamp(15px, 1.6vmin, 21px);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -35,6 +37,7 @@
   --title-bar: 40px;
   --row: 26px;
   --control: 30px;
+  --big-control: clamp(42px, 4.4vmin, 60px);
 
   /* Leaving is faster than arriving. Nothing bounces. */
   --fast: 110ms;

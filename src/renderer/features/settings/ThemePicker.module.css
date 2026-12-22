@@ -159,7 +159,10 @@
   padding: 8px 11px 11px;
 }
 .large .day .words {
-  padding-top: 4px;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 1px 12px;
+  padding-top: 5px;
 }
 .large .times {
   padding-top: 9px;

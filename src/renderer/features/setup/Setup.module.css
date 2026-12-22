@@ -8,8 +8,8 @@
   /* Big words stay left of the sun, where light letters would get lost. */
   --words: 61cqw;
   --ground: max(52px, 14%);
-  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 66px);
-  --big: clamp(44px, min(6.6cqw, 13cqh), 120px);
+  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 96px);
+  --big: clamp(44px, min(6.6cqw, 13cqh), 170px);
 
   position: fixed;
   inset: 0;
@@ -72,6 +72,11 @@
 .setup[data-place='done'] .question[data-long='true'] {
   max-width: var(--words);
   font-size: calc(var(--text-hero) * 0.72);
+}
+
+.asked {
+  display: inline-block;
+  max-width: 100%;
 }
 
 /* What's under the question arrives just behind it, from top to bottom. */
@@ -185,12 +190,13 @@
   width: 100%;
 }
 
-/* Small words get a flat strip behind them, like captions in a printed comic. */
+/* Small words are cut out of the sky the way a map maker does it: with its own flat ink around them. */
 .caption {
-  max-width: 78ch;
+  max-width: 66ch;
   margin-top: var(--space-3);
-  font-size: var(--text-m);
-  line-height: 1.75;
+  font-size: clamp(14px, 1.6vmin, 20px);
+  font-weight: 520;
+  line-height: 1.5;
   text-wrap: balance;
 }
 /* Stays in the page while empty, so what appears in it is read aloud. */
@@ -198,10 +204,13 @@
   margin: 0;
 }
 .caption > span {
-  padding: 3px 8px;
-  background: var(--frame);
-  color: var(--frame-ink);
-  box-decoration-break: clone;
+  display: inline-block;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px var(--print-high);
+  stroke-linejoin: round;
+}
+.setup[data-place='name'] .caption > span {
+  -webkit-text-stroke-color: var(--print-middle);
 }
 /*
  * Always in reach: when the answers are longer than the window, the buttons stay at the horizon on a
@@ -232,6 +241,7 @@
   }
 }
 .quiet {
+  border-color: color-mix(in srgb, var(--frame-ink) 30%, var(--frame));
   background: var(--frame);
   color: var(--frame-ink);
 }
