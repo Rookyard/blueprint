@@ -40,12 +40,6 @@ async function atHome(
 }
 const words = () =>
   document.querySelector('[data-turn]:last-child')?.textContent?.replace(/\s+/g, ' ').trim();
-/** By tag and not by label: the test window's search now and then loses which label belongs to which. */
-function fieldIn(dialog: HTMLElement): HTMLInputElement {
-  const field = dialog.querySelector('input');
-  if (!field) throw new Error('No field in this dialog.');
-  return field;
-}
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 // The test window's own animations report every cancel as an error. These just never finish.
@@ -180,7 +174,7 @@ test('the list finds, pins and removes, also with the keyboard', async () => {
   const rows = () => [...list.querySelectorAll('[data-row] strong')].map((e) => e.textContent);
   expect(rows()).toHaveLength(12);
 
-  const search = fieldIn(list);
+  const search = within(list).getByLabelText('Find a project');
   fireEvent.change(search, { target: { value: 'code syn' } });
   expect(rows()).toEqual(['synth']);
   fireEvent.change(search, { target: { value: '' } });
@@ -205,7 +199,7 @@ test('a new project says what is wrong with its name right where it is typed', a
   const create = vi
     .spyOn(api.projects, 'create')
     .mockRejectedValueOnce(new AppError('bad-name', "Windows doesn't allow ? in a folder name."));
-  const name = fieldIn(dialog);
+  const name = within(dialog).getByLabelText('Name');
   fireEvent.change(name, { target: { value: 'what?' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
   await within(dialog).findByText(/doesn't allow \?/);
