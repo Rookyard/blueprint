@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Actor, Moment, Settings } from '../../shared';
 import { GraphService } from '../analysis/service';
 import { ChangeAttribution } from '../attribution';
@@ -546,6 +546,21 @@ test('leaves no empty folders behind, and none that hold anything else', async (
   expect((await t.folder.list('')).map((item) => item.name).sort()).toEqual(['a.txt', 'kept']);
   await goBack(t.history, moment.id, 'before');
   expect(t.folder.paths()).toEqual(['a.txt', 'kept/b.txt', 'kept/z.txt', 'new/deep/x.txt', 'new/y.txt']);
+});
+
+test('a folder in the way that holds something stays exactly as it is, empty folders in it too', async () => {
+  const { project, folder } = await openMemoryProject({ '.gitignore': '*.key\n', spot: 'a file\n' });
+  const start = await newest(project.history);
+  await folder.remove('spot');
+  await project.history.record(['spot'], you);
+  await folder.makeFolder('spot/aa');
+  await folder.write('spot/bb/my.key', toBytes('secret\n'));
+  // In order of name, like a disk does it.
+  const list = folder.list.bind(folder);
+  folder.list = async (path) => (await list(path)).sort((a, b) => a.name.localeCompare(b.name));
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+  await expect(goBack(project.history, start.id)).rejects.toMatchObject({ code: 'write-failed' });
+  expect((await folder.list('spot')).map((item) => item.name)).toEqual(['aa', 'bb']);
 });
 
 describe('taking out one change', () => {

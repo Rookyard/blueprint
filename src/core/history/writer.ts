@@ -150,11 +150,17 @@ export class Writer {
   }
   /** Takes a folder away when there's nothing in it but other empty folders. False when it stays. */
   private async clear(folder: ProjectPath): Promise<boolean> {
-    for (const item of await this.folder.list(folder)) {
-      if (item.kind === 'file' || item.isLink || !(await this.clear(joinPath(folder, item.name))))
-        return false;
+    // Looked through completely before the first one goes.
+    const all = [folder];
+    for (const at of all) {
+      for (const item of await this.folder.list(at)) {
+        if (item.kind === 'file' || item.isLink) return false;
+        all.push(joinPath(at, item.name));
+      }
     }
-    return this.folder.removeEmpty(folder);
+    // The deepest come last, so they go first.
+    for (const at of all.reverse()) if (!(await this.folder.removeEmpty(at))) return false;
+    return true;
   }
   /** Folders that only held files that went away go with them, like git does it. */
   private async leaveNoShells(ops: Op[]) {
