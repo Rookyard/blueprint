@@ -326,11 +326,9 @@ describe('making, moving and removing', () => {
     const { project } = await openMemoryProject({ 'lib/a.ts': 'export const a = 1', 'lib/b.ts': 'b' });
     await project.files.move('lib', 'src');
     const { moments } = await project.history.list({});
-    expect(moments[0]?.files.map((f) => f.path).sort()).toEqual([
-      'lib/a.ts',
-      'lib/b.ts',
-      'src/a.ts',
-      'src/b.ts',
+    expect(moments[0]?.files.map((f) => `${f.from} to ${f.path}`).sort()).toEqual([
+      'lib/a.ts to src/a.ts',
+      'lib/b.ts to src/b.ts',
     ]);
     expect(moments).toHaveLength(2);
   });

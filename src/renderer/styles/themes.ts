@@ -134,7 +134,7 @@ export const themes: Record<ThemeId, Theme> = {
       boxFile: '#DAC6C3',
       boxInk: '#2C1A24',
     },
-    agents: ['#E2543F', '#27549B', '#2B9A68', '#72358F', '#C47A00', '#125C66', '#DE4F92', '#5C5F14'],
+    agents: ['#E2543F', '#27549B', '#2B9A68', '#72358F', '#C47A00', '#125C66', '#DE4F92', '#4A5310'],
     code: {
       keyword: '#92296A',
       string: '#23694A',
@@ -199,7 +199,7 @@ export const themes: Record<ThemeId, Theme> = {
       boxFile: '#B5C6D3',
       boxInk: '#10222F',
     },
-    agents: ['#E5533C', '#2B3F8C', '#23996A', '#7A2E8C', '#C27C00', '#0B5A66', '#DD4F95', '#5A5F14'],
+    agents: ['#E5533C', '#2B3F8C', '#23996A', '#7A2E8C', '#C27C00', '#0B5A66', '#DD4F95', '#4A5310'],
     code: {
       keyword: '#1150A9',
       string: '#1B6B45',
@@ -264,7 +264,7 @@ export const themes: Record<ThemeId, Theme> = {
       boxFile: '#C2AABC',
       boxInk: '#25121F',
     },
-    agents: ['#FF7F6A', '#7FB2F0', '#4FAE82', '#CBA6F5', '#E08A1E', '#8ADCD8', '#D9609B', '#DDE38C'],
+    agents: ['#FF7F6A', '#7FB2F0', '#3F9F6C', '#CBA6F5', '#E08A1E', '#8ADCD8', '#D9609B', '#DDE38C'],
     code: {
       keyword: '#FF9B8C',
       string: '#A6DAAE',

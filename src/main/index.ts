@@ -1,14 +1,16 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { app, type BrowserWindow, Menu } from 'electron';
+import { agentParts } from '../bridge/desktop';
 import { AgentsService } from '../core/agents/service';
 import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
 import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
+import { commandRunner } from './agents/runner';
+import { diskCopies } from './copies';
 import { CrashLog } from './crash-log';
 import { closeLocks, prepareLocks } from './locks';
-import { diskCopies } from './copies';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -87,7 +89,7 @@ async function start() {
     version: app.getVersion(),
   });
   const agents = new AgentsService(
-    createAgentHost(data),
+    createAgentHost(data, { terminal, version: app.getVersion(), ...agentParts(commandRunner) }),
     emitter,
     () => settings.now(),
     () => projects.active(),

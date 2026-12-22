@@ -17,5 +17,6 @@ registerCommands({
   title: 'Go through setup again',
   group: 'Help',
   icon: ArrowCounterClockwise,
+  home: true,
   run: restartSetup,
 });
