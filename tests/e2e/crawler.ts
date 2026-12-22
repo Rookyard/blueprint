@@ -268,8 +268,9 @@ export class Crawler {
         if (seen.has(key)) return [];
         seen.add(key);
         const chosen =
-          e.matches(':checked, [aria-checked=true], [aria-selected=true], [aria-current]') &&
-          /radio|option|tab|button/.test(role);
+          e.matches(
+            ':checked, [aria-checked=true], [aria-selected=true], [aria-current], nav [aria-pressed=true]',
+          ) && /radio|option|tab|button/.test(role);
         return [{ key, kind, chosen, x, y }];
       });
     }, only);
