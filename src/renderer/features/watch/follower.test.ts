@@ -104,3 +104,20 @@ test('follows one chosen agent and ignores the others', () => {
   vi.advanceTimersByTime(5000);
   expect(moves).toEqual(['one', 'two']);
 });
+
+test('still goes to the last place of an agent that finished right away, unless someone else works', () => {
+  const alone = make();
+  alone.see('one', 'a');
+  alone.follower.idle('a');
+  alone.see('two', 'b');
+  alone.follower.idle('b');
+  vi.advanceTimersByTime(400);
+  expect(alone.moves).toEqual(['one', 'two']);
+
+  const together = make();
+  together.see('one', 'a');
+  together.see('two', 'b');
+  together.follower.idle('b');
+  vi.advanceTimersByTime(3000);
+  expect(together.moves).toEqual(['one']);
+});
