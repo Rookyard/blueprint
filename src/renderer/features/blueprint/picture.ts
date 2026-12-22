@@ -195,15 +195,12 @@ function themeColors(): { read: (value: string) => string; done: () => void } {
     done: () => probe.remove(),
   };
 }
+/** The typeface travels inside the picture. Bundled as text, because the desktop app can't fetch its own files. */
 async function embeddedFont(): Promise<string> {
-  const { default: url } = await import(
-    '@fontsource-variable/recursive/files/recursive-latin-full-normal.woff2?url'
+  const { default: data } = await import(
+    '@fontsource-variable/recursive/files/recursive-latin-full-normal.woff2?inline'
   );
-  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return `@font-face{font-family:'Recursive Variable';font-weight:300 1000;src:url(data:font/woff2;base64,${btoa(binary)}) format('woff2-variations')}`;
+  return `@font-face{font-family:'Recursive Variable';font-weight:300 1000;src:url(${data}) format('woff2-variations')}`;
 }
 
 export async function savePicture(
