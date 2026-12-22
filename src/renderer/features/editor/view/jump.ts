@@ -214,8 +214,10 @@ export function reveal(view: EditorView, range: Range, select: boolean) {
   const { from, to } = spanOf(view.state.doc, range);
   const block = view.lineBlockAt(from);
   const { scrollTop, clientHeight } = view.scrollDOM;
+  // The first lines can be under the function names that stay on top.
+  const above = view.defaultLineHeight * 2;
   const inSight =
-    clientHeight > 0 && block.top > scrollTop + 8 && block.bottom < scrollTop + clientHeight - 40;
+    clientHeight > 0 && block.top > scrollTop + above && block.bottom < scrollTop + clientHeight - 40;
   view.dispatch({
     selection: select ? { anchor: from } : undefined,
     effects: [

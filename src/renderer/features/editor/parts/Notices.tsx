@@ -67,7 +67,7 @@ export function Notices({ session, info }: { session: Session; info: BufferInfo 
     return (
       <Notice
         text="Your text from last time is back."
-        more={`It wasn't saved ${/^\d.*(AM|PM)$|^\d+:\d+$/i.test(sayWhen(info.restored.at)) ? 'at ' : ''}${lower(sayWhen(info.restored.at))}.`}
+        more={`You last typed in it ${said(info.restored.at)}, and it wasn't saved.`}
       >
         <Button onClick={() => void saveFile(path)}>Save it</Button>
         <Button look="quiet" onClick={() => buffer.discard()}>
@@ -87,7 +87,15 @@ export function Notices({ session, info }: { session: Session; info: BufferInfo 
   }
   return null;
 }
-const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** "just now", "12 min ago", "at 2:14 PM", "yesterday, 2:14 PM", "on Dec 3, 2:14 PM". */
+function said(at: string): string {
+  const when = sayWhen(at);
+  if (/ago$|^just/.test(when)) return when;
+  if (/^\d/.test(when)) return `at ${when}`;
+  return when.startsWith('Yesterday')
+    ? when.toLowerCase().replace(/ (am|pm)$/, (m) => m.toUpperCase())
+    : `on ${when}`;
+}
 
 function Notice({
   text,

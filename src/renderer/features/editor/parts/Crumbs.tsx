@@ -1,6 +1,6 @@
 import { ArrowLeft, Folder } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, memo, type ReactNode, useEffect, useState } from 'react';
 import {
   baseName,
   type FileEntry,
@@ -20,7 +20,7 @@ import css from './Editor.module.css';
 import { kindColor, kindName } from './kinds';
 
 /** Folder, file and function: where the person is, and a way to everything beside it. */
-export function Crumbs({ session, inside }: { session: Session; inside: SymbolId[] }) {
+export const Crumbs = memo(function Crumbs({ session, inside }: { session: Session; inside: SymbolId[] }) {
   const { path } = session;
   const folders = folderOf(path).split('/').filter(Boolean);
   const Icon = fileIcon(path);
@@ -50,7 +50,7 @@ export function Crumbs({ session, inside }: { session: Session; inside: SymbolId
       ))}
     </nav>
   );
-}
+});
 const Slash = ({ part }: { part: string }) => (
   <span className={css.slash} data-part={part} aria-hidden="true">
     /

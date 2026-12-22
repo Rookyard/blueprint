@@ -12,7 +12,9 @@ import css from './Editor.module.css';
 import { signOf } from './HoverCard';
 
 export function Header({ session }: { session: Session }) {
-  const { inside, cursor, elsewhere, reading } = useStore(session.ui);
+  const inside = useStore(session.ui, (s) => s.inside);
+  const elsewhere = useStore(session.ui, (s) => s.elsewhere);
+  const reading = useStore(session.ui, (s) => s.reading);
   const info = useBufferInfo(session.path);
   const extension = extensionOf(session.path);
   const isPicture = extension === 'svg';
@@ -52,21 +54,7 @@ export function Header({ session }: { session: Session }) {
         </button>
       )}
       <Problems session={session} />
-      {ready && !reading && (
-        <Tooltip text="Go to a line" keys="Ctrl+G">
-          <button
-            type="button"
-            className={`${css.chip} ${css.where}`}
-            onClick={() => session.openBar('line')}
-          >
-            {cursor.carets > 1
-              ? `${cursor.carets} cursors`
-              : cursor.selected > 0
-                ? `${cursor.selected.toLocaleString()} selected`
-                : `${cursor.line}:${cursor.column + 1}`}
-          </button>
-        </Tooltip>
-      )}
+      {ready && !reading && <Where session={session} />}
       {isPage && ready && (
         <IconButton
           icon={reading ? PencilSimple : isPicture ? ImageSquare : BookOpenText}
@@ -75,6 +63,20 @@ export function Header({ session }: { session: Session }) {
         />
       )}
     </header>
+  );
+}
+function Where({ session }: { session: Session }) {
+  const cursor = useStore(session.ui, (s) => s.cursor);
+  return (
+    <Tooltip text="Go to a line" keys="Ctrl+G">
+      <button type="button" className={`${css.chip} ${css.where}`} onClick={() => session.openBar('line')}>
+        {cursor.carets > 1
+          ? `${cursor.carets} cursors`
+          : cursor.selected > 0
+            ? `${cursor.selected.toLocaleString()} selected`
+            : `${cursor.line}:${cursor.column + 1}`}
+      </button>
+    </Tooltip>
   );
 }
 function isAbove(session: Session, line: number): boolean {

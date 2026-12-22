@@ -79,11 +79,7 @@ const Plain = ({ title, text, children }: { title: string; text: string; childre
 
 export function NotText({ path, info, tabId }: { path: ProjectPath; info: BufferInfo; tabId: string }) {
   const name = baseName(path);
-  const close = (
-    <Button look="quiet" onClick={() => closeTab(tabId)}>
-      Close it
-    </Button>
-  );
+  const close = <Button onClick={() => closeTab(tabId)}>Close it</Button>;
   if (info.status === 'missing') {
     return (
       <Plain

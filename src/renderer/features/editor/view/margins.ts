@@ -323,3 +323,14 @@ const watcher = ViewPlugin.fromClass(
 export const functionFacts = [hoveredField, marksField, watcher];
 /** The marks and the line above functions, for `settings.editor.margins`. */
 export const margins = [aboutGutter, lens];
+
+/** Where functions with notes begin. */
+export function notedPlaces(state: EditorState): number[] {
+  const noted = new Set(
+    Object.values(useNotes.getState().notes).flatMap((n) => (n.symbolId && !n.done ? [n.symbolId] : [])),
+  );
+  if (noted.size === 0) return [];
+  return symbolsIn(state)
+    .filter((p) => noted.has(p.node.id))
+    .map((p) => p.nameFrom);
+}

@@ -18,7 +18,6 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': {
     fontFamily: 'var(--font)',
-    fontFeatureSettings: 'var(--code-features)',
     lineHeight: 'var(--code-line, 1.6)',
     overscrollBehavior: 'contain',
   },
