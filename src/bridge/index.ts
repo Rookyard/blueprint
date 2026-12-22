@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   type BlueprintContext,
   blueprintTools,
-  useBlueprintTool,
+  runBlueprintTool,
 } from '../core/agents/drivers/blueprint-tools';
 import { PRODUCT } from '../shared/product';
 import {
@@ -112,7 +112,7 @@ function serve(socket: Socket, secret: string, context: BlueprintContext) {
     }
     if (message.type !== 'use' || typeof message.id !== 'number') return socket.destroy();
     const input = typeof message.input === 'object' && message.input !== null ? message.input : {};
-    void useBlueprintTool(context, String(message.tool), input).then((answer) =>
+    void runBlueprintTool(context, String(message.tool), input).then((answer) =>
       sendLine(socket, { type: 'answer', id: message.id, ...answer }),
     );
   });

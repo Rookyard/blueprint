@@ -99,7 +99,7 @@ export function blueprintTools(context: BlueprintContext): ToolSpec[] {
 }
 
 /** Runs one of them. Never throws: a mistake comes back as words the agent can act on. */
-export async function useBlueprintTool(
+export async function runBlueprintTool(
   context: BlueprintContext,
   name: string,
   input: Record<string, unknown>,
