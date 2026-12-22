@@ -322,10 +322,20 @@ function AskRow({
   const [picked, setPicked] = useState<string | null>(null);
   if (item.answer !== undefined) {
     const answer = item.options.find((o) => o.id === item.answer);
+    // A question reads as it was asked, with the answer after it. It may take two lines.
+    if (!item.dropped && item.always === undefined && answer) {
+      return (
+        <OnWire mark="step" tail={tail}>
+          <p className={css.answered}>
+            {item.title} <span>{answer.label}</span>
+          </p>
+        </OnWire>
+      );
+    }
     const words = item.dropped
       ? 'Not answered'
       : item.always === undefined
-        ? (answer?.label ?? 'Answered')
+        ? 'Answered'
         : { allow: 'You said yes', always: 'You always allow this', deny: 'You said no' }[
             answer?.meaning ?? 'deny'
           ];

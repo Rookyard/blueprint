@@ -282,10 +282,13 @@ export function keepArranged(scene: Scene, before: Layout): Layout {
   if (places.size === 0) return arrange(scene);
   const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
 
-  // A box that got taller pushes down only what it now covers.
+  // A box that got taller pushes down only what would end up closer than it was.
   for (const box of scene.boxes) {
+    const at = places.get(box.id);
     const old = before.sizes.get(box.id);
-    if (places.has(box.id) && old && old.height < size(sizes, box.id).height) makeRoom(box.id, places, sizes);
+    if (at && old && old.height < size(sizes, box.id).height) {
+      makeRoom(box.id, at.y + old.height, places, sizes);
+    }
   }
   const waiting = scene.boxes.filter((b) => !places.has(b.id));
   for (let tries = waiting.length; waiting.length > 0 && tries >= 0; ) {
@@ -315,9 +318,29 @@ export function keepArranged(scene: Scene, before: Layout): Layout {
   const via = new Map<string, Point[]>();
   for (const wire of scene.wires) {
     const points = before.via.get(wire.id);
-    if (points) via.set(wire.id, points);
+    if (points) via.set(wire.id, moveAlong(points, before, { places, sizes }));
   }
   return { places, sizes, via };
+}
+/** A wire that runs level under a box goes down with it, together with the ones beside it. */
+function moveAlong(
+  via: readonly Point[],
+  before: Pick<Layout, 'places' | 'sizes'>,
+  after: Pick<Layout, 'places' | 'sizes'>,
+): Point[] {
+  const bottom = ({ places, sizes }: typeof before, id: string) =>
+    (places.get(id)?.y ?? 0) + size(sizes, id).height;
+  return via.map((point, i) => {
+    const other = via[i % 2 === 0 ? i + 1 : i - 1] ?? point;
+    const [left, right] = [Math.min(point.x, other.x), Math.max(point.x, other.x)];
+    let down = 0;
+    for (const [id, p] of before.places) {
+      if (!after.places.has(id) || p.x > right || p.x + size(before.sizes, id).width < left) continue;
+      const above = point.y - bottom(before, id);
+      if (above >= 0 && above < 64) down = Math.max(down, bottom(after, id) - bottom(before, id));
+    }
+    return { x: point.x, y: point.y + down };
+  });
 }
 const placedNeighbor = (w: SceneWire, id: string, places: Map<string, Point>) =>
   w.from !== w.to && ((w.to === id && places.has(w.from)) || (w.from === id && places.has(w.to)));
@@ -352,14 +375,19 @@ function freeSpot(want: Point, mine: Size, places: Map<string, Point>, sizes: Ma
   spots.sort((a, b) => Math.abs(a - want.y) - Math.abs(b - want.y));
   return { x: want.x, y: Math.round(spots[0] ?? want.y) };
 }
-function makeRoom(id: string, places: Map<string, Point>, sizes: Map<string, Size>) {
+/** Boxes under this one keep the space they had above them, up to the usual gap. `was` is its old bottom. */
+function makeRoom(id: string, was: number, places: Map<string, Point>, sizes: Map<string, Size>) {
   const at = places.get(id);
   if (!at) return;
   const mine = size(sizes, id);
-  for (const [other, p] of [...places].sort((a, b) => a[1].y - b[1].y)) {
-    if (other === id || p.y <= at.y || !overlaps(at, mine, p, size(sizes, other), 12)) continue;
-    places.set(other, { x: p.x, y: at.y + mine.height + GAP_Y });
-    makeRoom(other, places, sizes);
+  const downwards = [...places].sort((a, b) => a[1].y - b[1].y).map(([other]) => other);
+  for (const other of downwards) {
+    const p = places.get(other) ?? at;
+    const theirs = size(sizes, other);
+    const gap = Math.max(GAP_CHIP, Math.min(p.y - was, GAP_Y));
+    if (other === id || p.y <= at.y || !overlaps(at, mine, p, theirs, gap)) continue;
+    places.set(other, { x: p.x, y: at.y + mine.height + gap });
+    makeRoom(other, p.y + theirs.height, places, sizes);
   }
 }
 
@@ -493,7 +521,7 @@ export function stillClear(via: readonly Point[], boxes: Bounds[]): boolean {
     const [a, b] = [via[i], via[i + 1]];
     if (!a || !b) continue;
     const hit = boxes.some(
-      (box) => box.x < b.x && box.x + box.width > a.x && a.y > box.y - 4 && a.y < box.y + box.height + 4,
+      (box) => box.x < b.x && box.x + box.width > a.x && a.y > box.y - 10 && a.y < box.y + box.height + 10,
     );
     if (hit) return false;
   }

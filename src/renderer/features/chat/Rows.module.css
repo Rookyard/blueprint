@@ -121,6 +121,16 @@ button.line:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.answered {
+  padding: 2px 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.answered span {
+  display: block;
+  color: var(--ink);
+  font-weight: 520;
+}
 .label code {
   font-size: var(--text-s);
 }

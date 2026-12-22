@@ -561,6 +561,7 @@ export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<str
     return place && size ? [{ ...place, ...size }] : [];
   });
   const taken: Lane[] = [...layout.via.values()].flatMap((points) => {
+    if (!stillClear(points, all)) return [];
     const [a, b] = [points[0], points.at(-1)];
     return a && b ? [{ y: a.y, left: a.x, right: b.x }] : [];
   });
