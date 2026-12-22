@@ -366,12 +366,12 @@ function Beginning({ agent, project }: { agent?: ConnectedAgent; project: Projec
             : 'Type @ to point at a file or a function. Everything it changes lands on the timeline, so you can always go back.'}
       </p>
       {outside && (
-        <Button look="primary" onClick={connectAgent}>
+        <Button look="primary" onClick={connectAgent} data-tour="elsewhere">
           Connect an agent
         </Button>
       )}
       {ideas.length > 0 && empty && (
-        <ul>
+        <ul data-tour={agent.kind === PRACTICE ? 'ideas' : undefined}>
           {ideas.map((idea) => (
             <li key={idea}>
               <button type="button" className="voice" onClick={() => addToDraft(NEW, { text: idea })}>
@@ -423,7 +423,7 @@ function NobodyYet({ project }: { project: Project | null }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div className={css.nobody}>
+    <div className={css.nobody} data-tour="nobody">
       <pre aria-hidden="true">{art}</pre>
       <h2>Nobody to talk to yet</h2>
       <p>

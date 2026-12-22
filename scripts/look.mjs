@@ -5,6 +5,7 @@
  *   node scripts/look.mjs --script my-steps.mjs        (exports default async ({ page, shot, open }) => {})
  *
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
+ * --tour          with the walkthrough that starts when a first project opens. Left out otherwise
  * --wait 800      milliseconds before the picture
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
  * --agents <dir>  with --desktop: the only folder where coding agents are looked for. Without it none are
@@ -15,7 +16,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +38,7 @@ const { values } = parseArgs({
     desktop: { type: 'boolean', default: false },
     agents: { type: 'string' },
     gpu: { type: 'boolean', default: false },
+    tour: { type: 'boolean', default: false },
   },
 });
 
@@ -74,6 +76,10 @@ async function main() {
     });
   }
   let electron = null;
+  if (values.desktop && !values.tour) {
+    await mkdir(path.join(temporary, 'data'), { recursive: true });
+    await writeFile(path.join(temporary, 'data/settings.json'), '{"walkthrough":{"state":"done"}}');
+  }
   try {
     electron = await _electron.launch({
       executablePath: path.join(
@@ -122,6 +128,7 @@ async function main() {
         name: values.name,
         motion: values.motion,
         agent: values.agent,
+        ...(values.tour && { tour: 'on' }),
         ...query,
       };
       await page.goto(`${base}?${new URLSearchParams(all)}`);
