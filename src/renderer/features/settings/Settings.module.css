@@ -329,6 +329,9 @@
   color: var(--changed);
   font-size: var(--text-s);
 }
+.clash[data-meant='true'] {
+  color: var(--ink-3);
+}
 .keyTools {
   display: flex;
   gap: 2px;

@@ -15,6 +15,8 @@ async function backToUsual(id: string, own: OwnKeys) {
   await api.settings.update({ keys: rest });
 }
 
+const say = (commands: Command[]) => commands.map((c) => c.title).join(' and ');
+
 /** Every command in the app with its keys. */
 export function Keyboard() {
   const own = useSettings((s) => s.keys);
@@ -40,14 +42,16 @@ export function Keyboard() {
             <ul>
               {list.map((command) => {
                 const keys = keysOf(command, own);
-                const others = clashes.get(command.id);
+                const clash = clashes.get(command.id);
                 return (
                   <li key={command.id} className={css.keyRow} data-row="">
                     <span className={css.keyTitle}>
                       {command.title}
-                      {others && (
-                        <small className={css.clash}>
-                          Same keys as {others.map((o) => o.title).join(' and ')}
+                      {clash && (
+                        <small className={css.clash} data-meant={clash.meant}>
+                          {clash.meant
+                            ? `Also ${say(clash.others)}, depending on where you are`
+                            : `Same keys as ${say(clash.others)}`}
                         </small>
                       )}
                     </span>
@@ -80,7 +84,7 @@ export function Keyboard() {
                       className={css.keyValue}
                       tabIndex={-1}
                       aria-hidden="true"
-                      data-clash={Boolean(others)}
+                      data-clash={clash?.meant === false}
                       onClick={() => setChanging(command)}
                     >
                       {keys ? <Keys keys={keys} /> : <span className={css.noKeys}>None</span>}
@@ -146,7 +150,7 @@ function Recorder({
     if (!keys) return;
     const free = freeOthers ? Object.fromEntries(taken.map((c) => [c.id, null])) : {};
     save({ keys: { ...free, [command.id]: keys } });
-    if (freeOthers) toast(`${taken.map((c) => c.title).join(' and ')} has no keys now.`);
+    if (freeOthers) toast(`${say(taken)} has no keys now.`);
     onClose();
   };
   const shown = held || keys;
@@ -186,7 +190,7 @@ function Recorder({
       <p className={problem || taken.length > 0 ? css.padProblem : css.help} role="status">
         {problem ??
           (taken.length > 0
-            ? `${taken.map((c) => c.title).join(' and ')} already ${taken.length === 1 ? 'uses' : 'use'} these.`
+            ? `${say(taken)} already ${taken.length === 1 ? 'uses' : 'use'} these.`
             : keys
               ? 'Free to use.'
               : 'Hold Ctrl, Alt or Shift, then press a key.')}
