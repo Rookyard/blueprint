@@ -59,6 +59,8 @@ export interface Extra {
 
 interface Turn {
   stopped: boolean;
+  /** The program itself broke, instead of telling about a problem. */
+  broke: boolean;
   done: boolean;
   /** Ends the turn from outside when the agent won't. */
   force: (result: TurnResult) => void;
@@ -257,6 +259,7 @@ export class Talk {
     const ended = deferred<void>();
     const turn: Turn = {
       stopped: false,
+      broke: false,
       done: false,
       force: forced.resolve,
       forced: forced.promise,
@@ -305,6 +308,7 @@ export class Talk {
       const result = await Promise.race([driver.send({ ...you.input, text }), turn.forced]);
       return turn.stopped && result.reason === 'done' ? { ...result, reason: 'stopped' } : result;
     } catch (error) {
+      turn.broke = true;
       return turn.stopped ? { reason: 'stopped' } : { reason: 'failed', ...troubleOf(error) };
     }
   }
@@ -313,8 +317,8 @@ export class Talk {
     if (turn.done) return;
     turn.done = true;
     this.dropAsks();
-    // A program that failed may be gone or confused. The next message starts it again.
-    if (result.reason === 'failed') this.letGo();
+    // A program that broke may be gone or confused. The next message starts it again.
+    if (turn.broke && result.reason === 'failed') this.letGo();
     this.tidy();
     this.focus.now({ sessionId: this.id, agentId: this.session.agentId, idle: true });
     let momentId: string | undefined;
