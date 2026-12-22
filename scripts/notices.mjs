@@ -22,6 +22,7 @@ const ALLOWED = new Set([
   'Unlicense',
   'Zlib',
   'OFL-1.1',
+  'Python-2.0',
 ]);
 /** Shipped, but not among the packages the app depends on at run time. */
 const ALSO_SHIPPED = ['tree-sitter-python', 'tree-sitter-go', 'tree-sitter-java'];
