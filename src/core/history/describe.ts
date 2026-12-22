@@ -4,7 +4,7 @@ import type { FileEdit, Moment, ProjectPath, TouchedSymbol } from '../../shared'
 import { baseName } from '../../shared';
 import { touchedSymbols } from '../analysis/touched';
 import { looksBinary, toText } from '../platform';
-import { type Entry, isBig, type Key, type Run, shown } from './journal';
+import { type Entry, isBig, type Key, type Run, realRuns, shown } from './journal';
 
 export type ReadKey = (key: string) => Promise<Uint8Array | null>;
 
@@ -20,7 +20,7 @@ export function countLines(before: string, after: string): { plus: number; minus
       text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
     return { plus: lines(after), minus: lines(before) };
   }
-  const parts = diffLines(before, after, { timeout: 250 });
+  const parts = diffLines(before, after, { timeout: 100 });
   let plus = 0;
   let minus = 0;
   if (parts) {
@@ -104,10 +104,10 @@ export async function describeFiles(
   const gone: ProjectPath[] = [];
   let looked = entry.runs.size - touched.size;
   for (const path of touched) {
-    const runs = (entry.runs.get(path) ?? []).filter((run) => run.before !== run.after);
+    const runs = realRuns(entry, path);
     const first = runs[0];
     const last = runs.at(-1);
-    if (!first || !last || movedAway.has(path) || (first.before === null && last.after === null)) {
+    if (!first || !last || movedAway.has(path)) {
       gone.push(path);
       continue;
     }
