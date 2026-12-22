@@ -413,6 +413,12 @@
   .header {
     padding: var(--space-3);
   }
+  .touched {
+    padding: 0 var(--space-3);
+  }
+  .nothing {
+    padding: var(--space-3);
+  }
   .heading h2 {
     font-size: 17px;
   }

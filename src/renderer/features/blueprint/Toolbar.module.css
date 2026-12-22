@@ -21,6 +21,9 @@
 .crumbs > button {
   margin-left: -6px;
 }
+.crumbs > ol:first-child {
+  margin-left: -5px;
+}
 .crumbs ol {
   display: flex;
   align-items: center;

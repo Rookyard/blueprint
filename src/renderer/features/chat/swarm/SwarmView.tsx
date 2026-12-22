@@ -122,13 +122,14 @@ export function SwarmView(_props: ViewProps<unknown>) {
   );
 }
 
-const statusOf = (swarm: Swarm): string => {
+const statusOf = (swarm: Swarm, asking: number): string => {
   const n = (state: string) => swarm.members.filter((m) => m.state === state).length;
   if (swarm.status === 'stopped') return 'Stopped';
   if (swarm.status === 'done') return 'Finished';
   if (swarm.status === 'merging') return 'Finished. Bring in what you want to keep.';
   return [
-    n('working') > 0 && `${n('working')} working`,
+    asking > 0 && (asking === 1 ? '1 needs an answer' : `${asking} need an answer`),
+    n('working') > asking && `${n('working') - asking} working`,
     n('waiting') > 0 && `${n('waiting')} waiting`,
     n('done') > 0 && `${n('done')} done`,
   ]
@@ -141,6 +142,9 @@ function Board({ swarm }: { swarm: Swarm }) {
   const sessions = useAgents((s) => s.sessions);
   const connected = useAgents((s) => s.connected);
   const [busy, setBusy] = useState(false);
+  const asking = swarm.members.filter(
+    (m) => m.sessionId && sessions[m.sessionId]?.status === 'asking',
+  ).length;
   const laneId = (index: number) => `${swarm.id}-${index}`;
   const ready = swarm.members.filter(
     (m) =>
@@ -189,7 +193,7 @@ function Board({ swarm }: { swarm: Swarm }) {
           <div className={css.body}>
             <p className="voice selectable">{swarm.goal}</p>
             <p className={css.about} role="status">
-              {statusOf(swarm)}
+              {statusOf(swarm, asking)}
             </p>
             <p className={css.about}>
               {swarm.workspace === 'own-copy' ? 'A copy each' : 'Same folder'}, started{' '}
