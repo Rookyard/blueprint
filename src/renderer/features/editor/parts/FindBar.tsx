@@ -175,6 +175,7 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
             onClick={() => {
               replaceNext(view);
               refresh();
+              if (countMatches(view.state, find).total === 0) input.current?.focus();
             }}
           >
             Replace this one
@@ -185,6 +186,8 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
             onClick={() => {
               replaceAll(view);
               refresh();
+              // The button turns itself off when nothing is left, and would take the keyboard with it.
+              input.current?.focus();
             }}
           >
             Replace all

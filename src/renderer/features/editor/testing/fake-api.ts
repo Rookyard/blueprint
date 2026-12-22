@@ -17,9 +17,11 @@ import { connectApi } from '../../../api';
 export const agent: Actor = { kind: 'agent', agentId: 'a1', sessionId: 's1', name: 'Kit' };
 const hashOf = (text: string) => `${text.length}:${text}`;
 
+/** One for all tests in a file: the editor starts listening once, like in the app. */
+const emitter = new Emitter();
+
 export function fakeApi(files: Record<string, string>) {
   const disk = new Map(Object.entries(files));
-  const emitter = new Emitter();
   const help = {
     hover: null as HoverInfo | null,
     definition: [] as Location[],
