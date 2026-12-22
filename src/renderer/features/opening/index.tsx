@@ -49,7 +49,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
 
   if (!plays) return null;
   return (
-    <div className={css.opening} data-opening="">
+    <div className={css.opening} data-opening="" style={present ? undefined : { pointerEvents: 'none' }}>
       {present && <h1 className="visually-hidden">{PRODUCT.name}</h1>}
       {present && <div className={css.handle} />}
       <Show field={field} first={town.first} from={WINDOW_INK} onDone={done} onGone={() => setGone(true)} />

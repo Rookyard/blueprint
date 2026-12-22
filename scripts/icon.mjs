@@ -3,6 +3,8 @@
  *
  *   node scripts/icon.mjs            writes resources/icons/icon.svg, icon.png (1024) and icon.ico
  *
+ * Needs Node 22.18 or newer, which reads the TypeScript file as it is.
+ *
  * The big sizes carry the dot-art sky. The small ones are drawn for their own pixels, because a
  * shrunken big icon turns to mud at 16. No image library: every size is made of whole pixels.
  */
