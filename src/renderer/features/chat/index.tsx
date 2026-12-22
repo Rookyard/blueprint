@@ -9,7 +9,7 @@ import { registerCommands, registerPanel, registerView } from '../../workspace/r
 import { openView, togglePanel } from '../../workspace/store';
 import { askAgent } from './public';
 import { agentName } from './Rows';
-import { isInSight, newConversation, openSession, useChat } from './store';
+import { isInFront, newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
 import { count, isBusy } from './words';
 
@@ -98,7 +98,7 @@ useAgents.subscribe((now, before) => {
   if (now.sessions === before.sessions) return;
   for (const session of Object.values(now.sessions)) {
     if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
-    if (isInSight(session.id)) continue;
+    if (isInFront(session.id)) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
       until: (gone) => {

@@ -27,7 +27,10 @@ export function Comparison({
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      api.history.compare(earlier.id, later.id).then((list) => current && setFiles(list), toastError);
+      Promise.resolve(api.history.compare?.(earlier.id, later.id) ?? []).then(
+        (list) => current && setFiles(list),
+        toastError,
+      );
     }, 60);
     return () => {
       current = false;
