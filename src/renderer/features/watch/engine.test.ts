@@ -306,3 +306,22 @@ export function next() {
   expect(near('Cup')).toEqual(['MOST']);
   expect(near('next')).toEqual(['MOST', 'steep']);
 });
+
+test('held still for an agent that then finishes, the view goes on to one still at work', async () => {
+  setStatus('a', 'working');
+  setStatus('b', 'working');
+  focus('a', { path: steep, doing: 'read' });
+  await pass(500);
+  togglePanel('right', 'watch', true);
+  const main = document.body.appendChild(document.createElement('main'));
+  main.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(useWatch.getState().held).toBe(true);
+  focus('b', { path: app, doing: 'read' });
+  await pass(3000);
+  expect(place()?.path).toBe(steep);
+  setStatus('a', 'ready');
+  await pass(700);
+  expect(useWatch.getState().held).toBe(false);
+  expect(place()?.path).toBe(app);
+  main.remove();
+});

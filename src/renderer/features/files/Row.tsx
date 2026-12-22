@@ -176,11 +176,12 @@ function LiveMark({ focus }: { focus: Focus }) {
   const agent = useAgents((s) => s.connected.find((a) => a.id === focus.agentId));
   const { words, reel } = DOING[focus.doing] ?? { words: 'is writing', reel: 'write' };
   const what = `${agent?.name ?? 'An agent'} ${words} ${baseName(focus.path ?? '')}`;
+  const color = agent && `var(--agent-${agent.color})`;
   return (
     <Tooltip text={what} side="right">
-      <span className={css.live} style={{ color: agent ? `var(--agent-${agent.color})` : undefined }}>
+      <span className={css.live}>
         <span aria-hidden="true">
-          <Working kind={reel} label="" />
+          <Working kind={reel} label="" color={color} />
         </span>
         <span className="visually-hidden">{what}</span>
       </span>
