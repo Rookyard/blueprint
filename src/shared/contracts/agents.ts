@@ -78,6 +78,8 @@ export type SessionStatus =
 export interface AgentSession {
   id: string;
   agentId: string;
+  /** The project it works in. */
+  projectId?: string;
   title: string;
   status: SessionStatus;
   startedAt: IsoTime;
