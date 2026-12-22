@@ -162,7 +162,27 @@ const clock = ViewPlugin.fromClass(
   class {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private notice: ReturnType<typeof setTimeout> | undefined;
-    constructor(private view: EditorView) {}
+    private onScroll = () => this.seen();
+    constructor(private view: EditorView) {
+      view.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true });
+    }
+    /** The first and last position that are really on screen. */
+    private sight() {
+      const { scrollTop, clientHeight } = this.view.scrollDOM;
+      return {
+        from: this.view.lineBlockAtHeight(scrollTop).from,
+        to: this.view.lineBlockAtHeight(scrollTop + clientHeight).to,
+      };
+    }
+    /** Once the person has scrolled to the change, there's nothing left to point at. */
+    private seen() {
+      const session = sessionOf(this.view.state);
+      const elsewhere = session?.ui.getState().elsewhere;
+      if (!session || !elsewhere || elsewhere.line > this.view.state.doc.lines) return;
+      const at = this.view.state.doc.line(elsewhere.line).from;
+      const { from, to } = this.sight();
+      if (from <= at && at <= to) session.set({ elsewhere: null });
+    }
 
     update(update: ViewUpdate) {
       const before = update.startState.field(changesField).marks;
@@ -170,7 +190,8 @@ const clock = ViewPlugin.fromClass(
       if (marks === before) return;
       this.plan();
       const added = update.transactions.flatMap(marksFrom);
-      if (added.length > 0) this.tell(added);
+      // What's on screen can only be read once the update is over.
+      if (added.length > 0) queueMicrotask(() => this.tell(added));
     }
     private plan() {
       clearTimeout(this.timer);
@@ -188,7 +209,8 @@ const clock = ViewPlugin.fromClass(
     }
     private tell(added: ChangeMark[]) {
       const { view } = this;
-      const { from, to } = view.viewport;
+      if (view.scrollDOM.clientHeight === 0) return;
+      const { from, to } = this.sight();
       const hidden = added.filter((m) => m.to < from || m.from > to);
       const first = hidden[0];
       const session = sessionOf(view.state);
@@ -198,15 +220,14 @@ const clock = ViewPlugin.fromClass(
       const line = view.state.doc.lineAt(Math.min(first.from, view.state.doc.length)).number;
       clearTimeout(this.notice);
       this.notice = setTimeout(() => session.set({ elsewhere: null }), 12_000);
-      queueMicrotask(() =>
-        session.set({
-          elsewhere: { line, places: hidden.length, color: colorOf(first.actor), name: known?.name ?? name },
-        }),
-      );
+      session.set({
+        elsewhere: { line, places: hidden.length, color: colorOf(first.actor), name: known?.name ?? name },
+      });
     }
     destroy() {
       clearTimeout(this.timer);
       clearTimeout(this.notice);
+      this.view.scrollDOM.removeEventListener('scroll', this.onScroll);
     }
   },
 );

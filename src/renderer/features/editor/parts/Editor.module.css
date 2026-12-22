@@ -64,8 +64,9 @@
   background: var(--panel-3);
   color: var(--ink);
 }
+/* When there's no room, folders give way first, then functions, and the file's own name last. */
 .crumb[data-part='folder'] {
-  flex-shrink: 6;
+  flex-shrink: 2000;
 }
 .crumb[data-part='file'] {
   flex-shrink: 1;
@@ -73,7 +74,7 @@
   font-weight: 560;
 }
 .crumb[data-part='function'] {
-  flex-shrink: 3;
+  flex-shrink: 40;
 }
 .slash {
   flex: none;
@@ -140,11 +141,15 @@
   border-radius: 2px;
   background: var(--who);
 }
+@container editor (max-width: 780px) {
+  .long {
+    display: none;
+  }
+}
 @container editor (max-width: 560px) {
   .crumb[data-part='folder'],
   .slash[data-part='folder'],
-  .where,
-  .long {
+  .where {
     display: none;
   }
 }
@@ -333,14 +338,15 @@
 /* The card under the pointer */
 .card {
   max-width: min(520px, 80vw);
-  max-height: 380px;
+  max-height: min(520px, 62vh);
   overflow: auto;
   font-size: var(--text-m);
   line-height: 1.45;
   white-space: normal;
   --mono: 0;
 }
-.card > * + * {
+.card > .cardProblem + *,
+.card > .cardCode + * {
   border-top: 1px solid var(--line);
 }
 .cardProblem {
@@ -376,7 +382,19 @@
   color: var(--ink-2);
   white-space: pre-line;
 }
+/* Nothing to say after all: no empty frame either. */
+.card:not(:has(> :not(:empty))) {
+  display: none;
+}
+.cardAbout {
+  width: min(430px, 78vw);
+}
 .cardAbout:empty {
+  display: none;
+}
+/* The card about a function already says what it is and what its comment says. */
+.card:has(.cardAbout:not(:empty)) > .cardCode,
+.card:has(.cardAbout:not(:empty)) > .cardDoc {
   display: none;
 }
 

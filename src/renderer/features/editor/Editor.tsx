@@ -1,4 +1,5 @@
 /** One file in a tab: the path on top, the code, and whatever the person needs to know about it. */
+import { closeCompletion } from '@codemirror/autocomplete';
 import type { StateEffect } from '@codemirror/state';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -121,6 +122,10 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
   useEffect(() => {
     if (view && visible) view.requestMeasure();
   }, [view, visible]);
+
+  useEffect(() => {
+    if (view && comparing) closeCompletion(view);
+  }, [view, comparing]);
 
   return (
     <div className={css.editor}>

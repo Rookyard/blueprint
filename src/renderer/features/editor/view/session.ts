@@ -26,7 +26,13 @@ export interface SessionUi {
   inside: SymbolId[];
   /** A change by someone else that isn't in view. */
   elsewhere: { line: number; places: number; color: string; name: string } | null;
-  peek: { title: string; places: Location[]; at: number } | null;
+  peek: {
+    title: string;
+    places: Location[];
+    at: number;
+    /** The places come from the saved files and not from unsaved text. */
+    saved?: boolean;
+  } | null;
   /** Small React pieces that live inside the editor's own DOM. */
   mounted: Mounted[];
 }
