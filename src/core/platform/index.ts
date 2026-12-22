@@ -15,6 +15,8 @@ export interface FileStat {
 export interface Folder {
   /** For messages only. */
   readonly label: string;
+  /** Absolute path, when it's a real folder. */
+  readonly root?: string;
   stat(path: string): Promise<FileStat | null>;
   list(path: string): Promise<Array<{ name: string; kind: 'file' | 'folder'; isLink: boolean }>>;
   /** Null when there is no such file, or when it has more than `most` bytes and that was given. */

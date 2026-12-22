@@ -1,0 +1,359 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiClient, ChatItem, ConnectedAgent } from '../../../shared';
+import { createMemoryApi } from '../../../web/memory-api';
+import { api, connectApi } from '../../api';
+import { settleEverything } from '../../app/closing';
+import { startAgents, useAgents } from '../../state/agents';
+import { startProject } from '../../state/project';
+import { startSettings } from '../../state/settings';
+import { Toasts } from '../../ui/Toasts';
+import { UiProvider } from '../../ui/UiProvider';
+import { allPanels, commandById, viewType } from '../../workspace/registry';
+import { useWorkspace } from '../../workspace/store';
+import './index';
+import { ChatPanel } from './ChatPanel';
+import { draftMessage, showSession } from './public';
+import { RowView } from './Rows';
+import { toRows } from './rows';
+import { enterProject, NEW, useChat } from './store';
+import { clearPlan } from './swarm/plan';
+import { SwarmView } from './swarm/SwarmView';
+
+const agent = (id: string, name: string, color: number): ConnectedAgent => ({
+  id,
+  kind: id === 'practice' ? 'practice' : 'codex',
+  name,
+  color,
+  auth: 'none',
+  hasKey: false,
+  addedAt: '2026-01-01T00:00:00.000Z',
+});
+const at = '2026-12-22T10:00:00.000Z';
+
+async function begin(agents: ConnectedAgent[]): Promise<ApiClient> {
+  const client = createMemoryApi({ agents, settings: { name: 'Sam', setupDone: true } });
+  connectApi(client);
+  await Promise.all([startSettings(), startProject(), startAgents()]);
+  await client.projects.openSample();
+  return client;
+}
+const show = () =>
+  render(
+    <UiProvider>
+      <ChatPanel visible />
+    </UiProvider>,
+  );
+const writingBox = () => screen.getByRole('textbox', { name: /^Message to/ }) as HTMLTextAreaElement;
+
+beforeEach(() => {
+  localStorage.clear();
+  useAgents.setState({ connected: [], sessions: {}, items: {}, focus: {}, swarms: {} });
+  useChat.setState({
+    projectId: null,
+    open: NEW,
+    listing: false,
+    agentId: null,
+    drafts: {},
+    choices: {},
+    focus: 0,
+  });
+  clearPlan();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('the panel', () => {
+  it('is registered with its view and commands', () => {
+    expect(allPanels('right').some((p) => p.id === 'chat')).toBe(true);
+    expect(viewType('swarm')?.tile?.order).toBe(5);
+    expect(commandById('chat.new')).toBeDefined();
+  });
+
+  it('offers one clear way to connect when nobody is there, and the practice agent', async () => {
+    await begin([]);
+    show();
+    expect(screen.getByRole('button', { name: 'Connect an agent' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /practice agent/ }));
+    await waitFor(() => expect(writingBox()).toBeTruthy());
+    expect(useAgents.getState().connected.map((a) => a.kind)).toEqual(['practice']);
+  });
+
+  it('starts a conversation with Enter, and keeps new lines with Shift+Enter', async () => {
+    await begin([agent('practice', 'Practice agent', 0)]);
+    show();
+    const start = vi.spyOn(api.agents, 'send');
+    await userEvent.type(writingBox(), 'One{Shift>}{Enter}{/Shift}Two{Enter}');
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    expect(start.mock.calls[0]?.[1]).toEqual({ text: 'One\nTwo' });
+    await waitFor(() => expect(useChat.getState().open).not.toBe(NEW));
+    expect(writingBox().value).toBe('');
+    await userEvent.click(writingBox());
+    await userEvent.keyboard('{ArrowUp}');
+    expect(writingBox().value).toBe('One\nTwo');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(writingBox().value).toBe('');
+  });
+
+  it('attaches a file with "@"', async () => {
+    await begin([agent('a', 'Ada', 0)]);
+    show();
+    await userEvent.type(writingBox(), 'Look at @steep.t');
+    const list = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(list).getAllByRole('option')[0]?.textContent).toContain('steep.ts'));
+    await userEvent.keyboard('{Enter}');
+    expect(writingBox().value).toBe('Look at steep.ts ');
+    expect(useChat.getState().drafts[NEW]?.attach).toEqual([{ kind: 'file', path: 'src/lib/steep.ts' }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Take off steep.ts' }));
+    expect(useChat.getState().drafts[NEW]?.attach).toEqual([]);
+  });
+
+  it('takes a pasted picture only when the agent can look at it', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice', title: 'T' });
+    showSession(session.id);
+    show();
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'shot.png', { type: 'image/png' });
+    const paste = () => fireEvent.paste(writingBox(), { clipboardData: { files: [file], types: ['Files'] } });
+    await waitFor(() => expect(writingBox()).toBeTruthy());
+    paste();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(useChat.getState().drafts[session.id]?.pictures ?? []).toEqual([]);
+    const now = useAgents.getState().sessions[session.id]!;
+    act(() =>
+      useAgents.setState({ sessions: { [session.id]: { ...now, status: 'ready', pictures: true } } }),
+    );
+    paste();
+    expect(await screen.findByAltText('shot.png')).toBeTruthy();
+    const send = vi.spyOn(api.agents, 'send').mockResolvedValue();
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(send).toHaveBeenCalledWith(session.id, {
+      text: '',
+      pictures: [{ name: 'shot.png', type: 'image/png', data: 'iVBORw==' }],
+    });
+  });
+
+  it('keeps what was typed when sending fails', async () => {
+    await begin([agent('a', 'Ada', 0)]);
+    show();
+    vi.spyOn(api.agents, 'start').mockRejectedValue(new Error('No program.'));
+    await userEvent.type(writingBox(), 'Precious words{Enter}');
+    await waitFor(() => expect(api.agents.start).toHaveBeenCalled());
+    expect(writingBox().value).toBe('Precious words');
+  });
+
+  it('takes a draft from elsewhere without sending or losing anything', async () => {
+    await begin([agent('a', 'Ada', 0)]);
+    useWorkspace.setState((s) => ({ right: { ...s.right, open: false, panel: 'watch' } }));
+    show();
+    await userEvent.type(writingBox(), 'My words');
+    draftMessage({
+      text: 'Explain this',
+      attach: [{ kind: 'symbol', symbolId: 'src/lib/steep.ts#steepSeconds' }],
+    });
+    await waitFor(() => expect(writingBox().value).toBe('My words\n\nExplain this'));
+    expect(screen.getByText('steepSeconds')).toBeTruthy();
+    expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
+    expect(Object.keys(useAgents.getState().sessions)).toEqual([]);
+  });
+
+  it('keeps a draft within its project', () => {
+    draftMessage({ text: 'Before any project' });
+    enterProject('one');
+    expect(useChat.getState().drafts[NEW]?.text).toBe('Before any project');
+    enterProject('two');
+    expect(useChat.getState().drafts).toEqual({});
+  });
+
+  it('lists conversations and opens one', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const one = await client.agents.start({ agentId: 'practice', title: 'About tea' });
+    await client.agents.start({ agentId: 'practice', title: 'About cups' });
+    show();
+    showSession(one.id);
+    const title = await screen.findByRole('button', { name: /About tea/, expanded: false });
+    await userEvent.click(title);
+    await userEvent.click(screen.getByRole('button', { name: /About cups/ }));
+    await screen.findByRole('button', { name: /About cups/, expanded: false });
+  });
+});
+
+describe('entries', () => {
+  const one = async (items: ChatItem[]) => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice', title: 'T' });
+    const connected = useAgents.getState().connected[0];
+    render(
+      <UiProvider>
+        {toRows(items).map((row) => (
+          <RowView key={row.key} row={row} session={session} agent={connected} tail={false} />
+        ))}
+      </UiProvider>,
+    );
+    return session;
+  };
+
+  it('asks with clear buttons and says what "always" means', async () => {
+    const ask: ChatItem = {
+      id: 'q',
+      at,
+      type: 'ask',
+      title: 'Run a command?',
+      detail: 'npm test',
+      risk: 'high',
+      always: 'Run npm test',
+      outside: true,
+      options: [
+        { id: 'n', label: "Don't", meaning: 'deny' },
+        { id: 'a', label: 'Always', meaning: 'always' },
+        { id: 'y', label: 'Run it', meaning: 'allow' },
+      ],
+    };
+    const session = await one([ask]);
+    const answer = vi.spyOn(api.agents, 'answer').mockResolvedValue();
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Run it', 'Always', "Don't"]);
+    expect(screen.getByText(/outside the project's folder/)).toBeTruthy();
+    expect(
+      screen.getByText(/Always means: run npm test, for Practice agent, in this project only/),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Always' }));
+    expect(answer).toHaveBeenCalledWith(session.id, 'q', 'a');
+  });
+
+  it('never runs what a message contains, or loads pictures from it', async () => {
+    const text =
+      'Hi <img src=x onerror=alert(1)> <script>x</script> ![a](https://evil.example/p.png) [go](javascript:alert(1))';
+    await one([{ id: 'a', at, type: 'agent', text, streaming: false }]);
+    expect(document.querySelector('img, script')).toBeNull();
+    expect([...document.querySelectorAll('a')].every((a) => a.href.startsWith('https://'))).toBe(true);
+  });
+
+  it('shows what changed and takes it out again', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const read = await client.files.read('src/lib/steep.ts');
+    await client.files.save({ path: 'src/lib/steep.ts', text: `${read.text}\n// x\n`, baseHash: read.hash });
+    const [moment] = (await client.history.list({ limit: 1 })).moments;
+    const session = await client.agents.start({ agentId: 'practice', title: 'T' });
+    const undo = vi.fn(async () => ({ ok: true as const, moment: moment! }));
+    const history = { get: (id: string) => client.history.get(id), undoOnly: undo };
+    connectApi({ ...client, history: history as unknown as ApiClient['history'] });
+    const [, row] = toRows([{ id: 'e', at, type: 'turn-end', reason: 'done', momentId: moment?.id }]);
+    render(
+      <UiProvider>
+        <RowView row={row!} session={session} tail />
+      </UiProvider>,
+    );
+    await screen.findByText('Changed 1 file');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo this' }));
+    expect(undo).toHaveBeenCalledWith(moment?.id);
+    await screen.findByRole('button', { name: 'Undone' });
+  });
+});
+
+describe('the agents view', () => {
+  const view = () =>
+    render(
+      <UiProvider>
+        <SwarmView params={{}} tabId="t" visible />
+      </UiProvider>,
+    );
+
+  it('starts a swarm only when everyone has a part', async () => {
+    await begin([agent('a', 'Ada', 0), agent('b', 'Bo', 1)]);
+    view();
+    const start = vi.spyOn(api.agents, 'startSwarm').mockResolvedValue({} as never);
+    await userEvent.click(screen.getByRole('button', { name: 'Start a swarm' }));
+    const go = () => screen.getByRole('button', { name: 'Start 2 agents' }) as HTMLButtonElement;
+    expect(go().disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText('What they should build together'), 'Better tea');
+    await userEvent.type(screen.getByLabelText("Ada's part"), 'The timer');
+    expect(screen.getByText('One agent has no part yet.')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Bo's part"), 'The shelf');
+    fireEvent.change(screen.getAllByLabelText('Stays in')[1]!, {
+      target: { value: './src\\components/, ../x' },
+    });
+    await userEvent.click(go());
+    expect(start).toHaveBeenCalledWith({
+      goal: 'Better tea',
+      workspace: 'shared',
+      members: [
+        { agentId: 'a', brief: 'The timer', area: [] },
+        { agentId: 'b', brief: 'The shelf', area: ['src/components'] },
+      ],
+    });
+  });
+
+  it('puts suggested parts into the lanes for the person to change', async () => {
+    await begin([agent('a', 'Ada', 0)]);
+    view();
+    vi.spyOn(api.agents, 'suggestSplit').mockResolvedValue([
+      { brief: 'First', area: ['src/lib'] },
+      { brief: 'Second', area: [] },
+      { brief: 'Third', area: [] },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Start a swarm' }));
+    await userEvent.type(screen.getByLabelText('What they should build together'), 'Tea');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Ada to split it up' }));
+    await waitFor(() => expect(screen.getAllByLabelText("Ada's part")).toHaveLength(3));
+    const parts = screen.getAllByLabelText("Ada's part") as HTMLTextAreaElement[];
+    expect(parts.map((p) => p.value)).toEqual(['First', 'Second', 'Third']);
+    expect(useAgents.getState().swarms).toEqual({});
+  });
+});
+
+it('says so when an agent waits for an answer out of sight', async () => {
+  await begin([agent('a', 'Ada', 0)]);
+  render(
+    <UiProvider>
+      <Toasts />
+    </UiProvider>,
+  );
+  const session = (status: 'working' | 'asking') => ({
+    s: {
+      id: 's',
+      agentId: 'a',
+      title: 'T',
+      status,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'shared' as const,
+    },
+  });
+  act(() => useAgents.setState({ sessions: session('working') }));
+  act(() => useAgents.setState({ sessions: session('asking') }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
+  expect(useChat.getState().open).toBe('s');
+});
+
+it('asks before closing while an agent works', async () => {
+  await begin([agent('a', 'Ada', 0)]);
+  expect(await settleEverything()).toBe(true);
+  useAgents.setState({
+    sessions: {
+      s: {
+        id: 's',
+        agentId: 'a',
+        title: 'T',
+        status: 'working',
+        startedAt: at,
+        lastActiveAt: at,
+        workspace: 'shared',
+      },
+    },
+  });
+  render(<UiProvider>{null}</UiProvider>);
+  const stop = vi.spyOn(api.agents, 'stop').mockResolvedValue();
+  const first = settleEverything();
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep working' }));
+  expect(await first).toBe(false);
+  expect(stop).not.toHaveBeenCalled();
+  const second = settleEverything();
+  await userEvent.click(await screen.findByRole('button', { name: 'Stop it and close' }));
+  expect(await second).toBe(true);
+  expect(stop).toHaveBeenCalledWith('s');
+});
