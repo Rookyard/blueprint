@@ -258,6 +258,16 @@ describe('hints the way Windows gives them', () => {
     await begin({ source: early });
     expect(await settled(1)).toEqual(['changed a.txt']);
   });
+  it.skipIf(process.platform === 'linux')('knows a file by another spelling of its name', async () => {
+    const stored = 'Cafe\u0301.txt';
+    await put(stored);
+    await begin({ source });
+    await calm(50);
+    await fs.writeFile(at(stored), 'changed on disk');
+    // Windows keeps the two ways to write an é apart. Capitals are the same to both.
+    hint(process.platform === 'darwin' ? 'caf\u00e9.txt' : 'cafe\u0301.txt');
+    expect(await settled(1)).toEqual([`changed ${stored}`]);
+  });
   it('starts over when the system gives up, and catches up', async () => {
     const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await put('a.txt');

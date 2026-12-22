@@ -5,6 +5,8 @@
  *   node scripts/look.mjs --script my-steps.mjs        (exports default async ({ page, shot, open }) => {})
  *
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
+ * --programs some|apps   coding agents to pretend are here, or only their desktop apps
+ * --tour          with the walkthrough that starts when a first project opens. Left out otherwise
  * --wait 800      milliseconds before the picture
  * --system mac    as if it's on a Mac: its words, keys and layout, with traffic lights drawn in the picture.
  *                 A script gets `lights(false)` to take them away, as in full screen
@@ -17,7 +19,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,6 +34,7 @@ const { values } = parseArgs({
     name: { type: 'string', default: 'Sam' },
     motion: { type: 'string', default: 'full' },
     agent: { type: 'string', default: '' },
+    programs: { type: 'string', default: '' },
     size: { type: 'string', default: '1440x900' },
     wait: { type: 'string', default: '900' },
     out: { type: 'string', default: 'shots/look.png' },
@@ -39,6 +42,7 @@ const { values } = parseArgs({
     desktop: { type: 'boolean', default: false },
     agents: { type: 'string' },
     gpu: { type: 'boolean', default: false },
+    tour: { type: 'boolean', default: false },
     system: { type: 'string', default: 'windows' },
   },
 });
@@ -85,6 +89,10 @@ async function main() {
     });
   }
   let electron = null;
+  if (values.desktop && !values.tour) {
+    await mkdir(path.join(temporary, 'data/data'), { recursive: true });
+    await writeFile(path.join(temporary, 'data/data/settings.json'), '{"walkthrough":{"state":"done"}}');
+  }
   try {
     electron = await _electron.launch({
       executablePath: path.join(
@@ -144,6 +152,8 @@ async function main() {
         name: values.name,
         motion: values.motion,
         agent: values.agent,
+        programs: values.programs,
+        ...(values.tour && { tour: 'on' }),
         ...query,
       };
       await page.goto(`${base}?${new URLSearchParams(all)}`);

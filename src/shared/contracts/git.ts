@@ -17,6 +17,8 @@ export interface GitFile {
   plus?: number;
   minus?: number;
   binary?: boolean;
+  /** Another git repository inside this one. It's shown, and otherwise left alone. */
+  repository?: boolean;
 }
 
 export interface GitBranch {
@@ -67,7 +69,9 @@ export interface GitCommitDetail extends GitCommit {
 
 export type GitState =
   /** `no-program`: git isn't installed. `no-repository`: this project doesn't use git yet. */
-  | { kind: 'no-project' | 'no-program' | 'no-repository' | 'reading' }
+  | { kind: 'no-project' | 'no-repository' | 'reading' }
+  /** `old`: git is there, but this version of it can't do what's needed. */
+  | { kind: 'no-program'; old?: string }
   /**
    * The project came with git settings that would run programs of its own. Nothing runs until the person
    * has seen `why` and said yes.
@@ -89,6 +93,11 @@ export interface GitReady {
   files: GitFile[];
   /** Too many to list. The rest is left out. */
   more?: number;
+  /**
+   * The project is a folder inside a bigger repository. So many files outside of it are chosen, or
+   * clash, and belong to the next commit too.
+   */
+  elsewhere?: number;
   /** In the middle of something that has to be finished or given up. */
   middle?: {
     of: 'merge' | 'rebase' | 'cherry-pick' | 'revert';

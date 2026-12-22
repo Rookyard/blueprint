@@ -5,8 +5,8 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
+import type { Folder } from '../../core/platform';
 import { JsonFile } from '../json-file';
-import type { DiskFolder } from '../platform/disk';
 
 export interface Trust {
   has(root: string, contents: string): Promise<boolean>;
@@ -19,10 +19,8 @@ const mark = (root: string, contents: string) =>
     .update(JSON.stringify([path.resolve(root), contents]))
     .digest('hex');
 
-export function trustBook(data: DiskFolder): Trust {
-  const file = new JsonFile<string[]>(data, 'trusted-projects.json', (raw) =>
-    z.array(z.string()).parse(raw ?? []),
-  );
+export function trustBook(data: Folder, name = 'trusted-projects.json'): Trust {
+  const file = new JsonFile<string[]>(data, name, (raw) => z.array(z.string()).parse(raw ?? []));
   return {
     has: async (root, contents) => (await file.read()).includes(mark(root, contents)),
     add: async (root, contents) => {

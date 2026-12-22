@@ -2,7 +2,6 @@
 
 ## What someone will notice
 
-
 ## Why
 
 <!-- The issue it belongs to, like "Closes #12", or a sentence. -->

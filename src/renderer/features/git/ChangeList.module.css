@@ -1,0 +1,217 @@
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.scroller:focus-visible {
+  outline-offset: -2px;
+}
+.page {
+  position: relative;
+  min-height: 100%;
+}
+.place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 100%;
+  padding: 11px var(--space-3) 0 var(--space-4);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.head i {
+  flex: 1;
+  color: var(--ink-3);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.head[data-group='clash'] > span:first-child {
+  color: var(--removed);
+}
+.all {
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  color: var(--accent-text);
+  font-weight: 520;
+}
+.all:hover {
+  background: var(--panel-3);
+}
+.none {
+  padding: 5px var(--space-4) 0;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  margin: 0 6px;
+  padding: 0 8px 0 0;
+  border-radius: var(--radius-s);
+}
+.row:hover {
+  background: var(--panel-2);
+}
+.row[data-type='file'][aria-selected='true'] {
+  background: var(--accent-soft);
+}
+/* The one in front, when several are picked. And where the keyboard is on a function. */
+.scroller:focus-visible .row[data-active='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 100%;
+  margin-right: -5px;
+}
+.tick svg {
+  box-sizing: content-box;
+  border: 1.5px solid var(--line-2);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.tick path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tick:hover svg {
+  border-color: var(--ink-2);
+}
+.tick:hover path {
+  stroke: var(--ink-3);
+}
+.tick[data-on='true'] svg {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tick[data-on='true'] path {
+  stroke: var(--accent-ink);
+}
+.clash {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0 3px 0 6px;
+  border-radius: 4px;
+  background: var(--removed);
+  color: var(--panel);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+}
+.file {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.file svg {
+  flex: none;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file[data-mark='removed'] .name {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-3);
+}
+.name small {
+  margin-left: 6px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.row[aria-selected='true'] :is(small, .counts) {
+  color: var(--ink-2);
+}
+.word {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.word[data-mark='added'] {
+  color: var(--added);
+}
+.word[data-mark='removed'] {
+  color: var(--removed);
+}
+.counts {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.counts ins {
+  color: var(--added);
+  text-decoration: none;
+}
+.counts del {
+  color: var(--removed);
+  text-decoration: none;
+}
+/* Functions hang on a wire below their file. */
+.row[data-type='touch'] {
+  padding-left: 28px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.row[data-type='touch'][data-active='true'] {
+  color: var(--ink);
+}
+.branch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 13px;
+  width: 1.5px;
+  background: var(--line-2);
+}
+.branch::after {
+  position: absolute;
+  top: 11px;
+  left: 0;
+  width: 17px;
+  height: 1.5px;
+  background: var(--line-2);
+  content: '';
+}
+.tile {
+  flex: none;
+  width: 7px;
+  height: 11px;
+  border-radius: 1.5px;
+}
+.touch {
+  flex: 1;
+  overflow: hidden;
+  font-size: 11.6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.touch[data-gone='true'] {
+  text-decoration: line-through;
+}
