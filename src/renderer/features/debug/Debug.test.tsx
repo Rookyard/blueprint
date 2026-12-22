@@ -52,6 +52,8 @@ afterEach(async () => {
   await client.projects.close();
   cleanup();
   resetWorkspace();
+  // Asking an agent with none connected opens a dialog that belongs to the app, not to this screen.
+  document.body.style.pointerEvents = '';
 });
 const press = (id: string) =>
   act(async () => {

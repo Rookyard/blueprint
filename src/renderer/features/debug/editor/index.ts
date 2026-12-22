@@ -47,8 +47,10 @@ const RUNS = new Set([
 ]);
 export const canStopIn = (path: ProjectPath): boolean =>
   RUNS.has(extensionOf(path)) && !/\.d\.[cm]?ts$/.test(path);
-/** Files that can be started by themselves. */
 const isTest = (path: ProjectPath) => /(^|[/_.])(tests?|spec)([/_.]|$)/i.test(path);
+/** Files that can be started by themselves. A piece of a page runs with its page, unless it's a test. */
+export const canStart = (path: ProjectPath): boolean =>
+  canStopIn(path) && (isTest(path) || !/\.(tsx|jsx|vue|svelte)$/i.test(path));
 
 /** The same lines for the margin, the code and the panel. */
 export function pointMenu(path: ProjectPath, line: number): MenuItem[] {
@@ -111,7 +113,7 @@ const runHere = (path: ProjectPath, line: number): MenuItem[] =>
 
 /** For the editor's menu and the one in the file list. */
 export const fileMenu = (path: ProjectPath): MenuItem[] =>
-  canStopIn(path)
+  canStart(path)
     ? [
         {
           label: isTest(path) ? 'Debug this test' : 'Debug this file',

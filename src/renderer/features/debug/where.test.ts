@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { canStart } from './editor';
 import { expressionAt } from './editor/expression';
 import { firstLineIn, joinWords, splitWords } from './where';
 import { plainly, sayBreakpoint, withoutColors } from './words';
@@ -46,4 +47,8 @@ test('breakpoints say what they do, and output loses its terminal colors', () =>
     'off, when x > 2, from the 3rd time on',
   );
   expect(withoutColors('\u001b[32mready\u001b[0m in \u001b[1m2ms')).toBe('ready in 2ms');
+});
+test('files that only run inside a page are not offered to run by themselves', () => {
+  expect(['tools/a.py', 'src/b.ts', 'cmd/c.go', 'src/App.test.tsx'].filter(canStart)).toHaveLength(4);
+  expect(['src/App.tsx', 'src/a.d.ts', 'README.md', 'src/a.vue'].filter(canStart)).toEqual([]);
 });

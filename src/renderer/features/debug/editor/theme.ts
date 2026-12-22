@@ -78,8 +78,9 @@ export const debugLook = EditorView.theme({
 
   '.cm-trouble': {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '14px',
+    gap: '8px 14px',
     maxWidth: '760px',
     margin: '4px 16px 8px 4ch',
     padding: '9px 10px 9px 12px',
@@ -92,7 +93,7 @@ export const debugLook = EditorView.theme({
     whiteSpace: 'normal',
     '--mono': '0',
   },
-  '.cm-trouble > div': { flex: '1', minWidth: '0' },
+  '.cm-trouble > div': { flex: '1 1 260px', minWidth: '0' },
   '.cm-trouble p': { margin: '0', fontWeight: '580' },
   '.cm-trouble code': {
     display: 'block',
