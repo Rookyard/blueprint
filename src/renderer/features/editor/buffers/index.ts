@@ -7,7 +7,7 @@ import { toast, toastError } from '../../../ui';
 import { useWorkspace } from '../../../workspace/store';
 import { Buffer, currentProjectId, type SaveOutcome } from './buffer';
 
-export { Buffer, type BufferInfo, changedByOther, fromBuffer, useBufferInfo, useBuffers } from './buffer';
+export { Buffer, type BufferInfo, changedByOther, useBufferInfo } from './buffer';
 
 const open = new Map<ProjectPath, { buffer: Buffer; users: number }>();
 let listening = false;

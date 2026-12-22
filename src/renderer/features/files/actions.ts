@@ -91,9 +91,9 @@ export async function putInto(
   const done: Array<{ from: ProjectPath; to: ProjectPath }> = [];
   try {
     for (const from of paths) {
-      const to = joinPath(folder, baseName(from));
-      if (copy) done.push({ from, to: (await api.files.copy?.(from, folder))?.path ?? to });
+      if (copy) done.push({ from, to: (await api.files.copy(from, folder)).path });
       else {
+        const to = joinPath(folder, baseName(from));
         await api.files.move(from, to);
         done.push({ from, to });
       }

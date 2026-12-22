@@ -23,7 +23,7 @@ import { base64, decode, encode, eolOf, withEndings, withPlainEndings } from './
 import { Walker } from './walk';
 
 /** The same size the timeline keeps by default: whatever can be edited can be brought back. */
-export const TOO_BIG = 5 * 1024 * 1024;
+const TOO_BIG = 5 * 1024 * 1024;
 const AT_ONCE = 32;
 /** A list this old is read again before searching, in case a change went unnoticed. */
 const LIST_AGE = 10_000;

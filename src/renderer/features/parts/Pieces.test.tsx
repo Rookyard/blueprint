@@ -61,7 +61,12 @@ beforeEach(() => {
   const text = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join('\n');
   connectApi({
     on: () => () => {},
-    graph: { parts: vi.fn(async (id: string) => byId[id] ?? []), setDraft: async () => {} },
+    graph: {
+      parts: vi.fn(async (id: string) => byId[id] ?? []),
+      parseText: async () => [],
+      diagnostics: async () => [],
+      setDraft: async () => {},
+    },
     files: { read: async (path: string) => ({ path, text, hash: '', size: 1, eol: 'lf', readonly: false }) },
   } as unknown as ApiClient);
   const symbols = { [plan]: box(plan, 1, 10), [save]: box(save, 1, 3) };

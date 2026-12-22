@@ -6,7 +6,7 @@ import { useSettings } from '../../state/settings';
 import { freshMemory, type Greeting, type HomeMemory, nextGreeting, stillTrue } from './greetings';
 
 const PLACE = 'home:greetings';
-export function readMemory(): HomeMemory {
+function readMemory(): HomeMemory {
   const fresh = freshMemory();
   try {
     const raw = JSON.parse(localStorage.getItem(PLACE) ?? 'null') as Partial<HomeMemory> | null;

@@ -123,7 +123,10 @@ export class OpenProject {
     const problems: unknown[] = [];
     for (const stop of [
       ...this.stoppers,
-      ...[...this.contested].map((look) => () => look()),
+      // Agents that were just stopped may have left some, so this looks at its turn.
+      async () => {
+        for (const look of [...this.contested]) await look();
+      },
       () => this.notes.stop(),
       () => this.graph.stop(),
       () => this.history.stop(),

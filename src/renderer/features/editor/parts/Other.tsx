@@ -10,7 +10,7 @@ import type { BufferInfo } from '../buffers';
 import css from './Editor.module.css';
 
 const sizes = ['bytes', 'KB', 'MB', 'GB'];
-export function saySize(bytes: number): string {
+function saySize(bytes: number): string {
   let step = 0;
   let size = bytes;
   while (size >= 1024 && step < sizes.length - 1) {

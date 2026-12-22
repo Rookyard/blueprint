@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Every area's shortcuts together, because two areas can't see each other's. */
+/** Every feature's shortcuts together, because two of them can't see each other's. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import './features';
 import { registerFrameCommands } from '../workspace/commands';

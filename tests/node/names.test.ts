@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 /** `Rows.tsx` next to `rows.ts` works on Linux. On Windows both are "./Rows", and the build breaks. */
 test('no two files differ only in letter case, or in their ending after that', () => {
-  const files = execFileSync('git', ['ls-files', 'src', 'tests', 'scripts'], { encoding: 'utf8' }).split(
-    '\n',
+  const files = ['src', 'tests', 'scripts', 'packaging'].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((name) => `${folder}/${name}`),
   );
   const seen = new Map<string, string>();
   const clashes: string[] = [];

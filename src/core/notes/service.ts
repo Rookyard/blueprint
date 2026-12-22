@@ -806,7 +806,7 @@ const couldNotSave = (error: unknown) =>
       );
 
 /** Agents are sloppy with names. Finds the function they mean, or keeps what they said for later. */
-export function findTarget(
+function findTarget(
   graph: ProjectGraph,
   draft: Pick<NoteDraft, 'path' | 'symbolId'>,
 ): { path: ProjectPath; symbolId: SymbolId | null } {

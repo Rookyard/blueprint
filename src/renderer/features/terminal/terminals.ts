@@ -124,7 +124,7 @@ export function startTerminals(): Promise<void> {
     api.on('terminal:data', (event) => {
       const screen = screens.get(event.id);
       if (screen) screen.add(event);
-      else void api.terminal.received?.(event.id, event.data.length).catch(() => {});
+      else void api.terminal.received(event.id, event.data.length).catch(() => {});
     });
     api.on('terminal:changed', changed);
     for (const info of await api.terminal.list()) changed(info);
@@ -177,8 +177,7 @@ export async function closeOthers(id: string) {
 export const showOne = (id: string) => set({ active: id, finding: false });
 export async function renameTerminal(id: string, title: string) {
   try {
-    const info = await api.terminal.rename?.(id, title);
-    if (info) changed(info);
+    changed(await api.terminal.rename(id, title));
   } catch (error) {
     toastError(error);
   }

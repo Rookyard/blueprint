@@ -1,6 +1,6 @@
 /**
  * How core services talk to each other. A service gets these through its constructor and
- * never imports another service directly, so areas can be rewritten one at a time.
+ * never imports another service directly, so each can change without the others.
  */
 import type {
   Actor,

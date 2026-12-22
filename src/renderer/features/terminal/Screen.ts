@@ -98,9 +98,7 @@ export class Screen {
 
   /** Asks for the text so far, then adds what came in meanwhile. */
   async load(): Promise<void> {
-    const { text, end } = api.terminal.replay
-      ? await api.terminal.replay(this.id)
-      : { text: await api.terminal.history(this.id), end: 0 };
+    const { text, end } = await api.terminal.replay(this.id);
     if (this.gone) return;
     this.term.write(text);
     this.end = end;
@@ -120,7 +118,7 @@ export class Screen {
     this.term.write(event.data, () => this.drew(event.data.length));
   }
   private drew(characters: number) {
-    void api.terminal.received?.(this.id, characters).catch(() => {});
+    void api.terminal.received(this.id, characters).catch(() => {});
   }
 
   async open(host: HTMLElement): Promise<void> {
@@ -218,7 +216,7 @@ export class Screen {
   private typed(data: string) {
     if (data === '\r' || data === '\x04') this.typedAt = Date.now();
     if (!this.ended) return this.send(data);
-    if (data === '\r') void api.terminal.restart?.(this.id).catch(toastError);
+    if (data === '\r') void api.terminal.restart(this.id).catch(toastError);
     else if (data === '\x04') this.options.onClose();
   }
 

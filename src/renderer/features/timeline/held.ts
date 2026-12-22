@@ -22,7 +22,7 @@ useHistory.subscribe(({ held }, before) => {
 
 /** False to stay open. */
 export async function settleHeld(): Promise<boolean> {
-  while (useHistory.getState().held && !(await api.history.writeHeld?.())) {
+  while (useHistory.getState().held && !(await api.history.writeHeld())) {
     const answer = await askPerson({
       title: "The newest points on the timeline aren't on the disk yet",
       text: "The disk may be full. Your files are saved. But if you leave now, there's no way back to their latest earlier versions.",

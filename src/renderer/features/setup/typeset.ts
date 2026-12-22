@@ -48,8 +48,8 @@ const any = (reel: string) => reel[Math.floor(Math.random() * reel.length)] ?? '
 
 /** How long a letter shows each character. */
 const BEAT = 34;
-export const ARRIVE = { tries: 2, step: 15, most: 380 };
-export const LEAVE = { tries: 1, step: 5, most: 90 };
+const ARRIVE = { tries: 2, step: 15, most: 380 };
+const LEAVE = { tries: 1, step: 5, most: 90 };
 
 export type Way = 'arrive' | 'leave';
 

@@ -1,21 +1,58 @@
 # Architecture
 
+## What is where
+
 ```
 src/shared     the promises: types for every domain, ids, paths, the product name
 src/core       what Blueprint knows: files, graph, timeline, notes, agents. Pure TypeScript
 src/main       the desktop: windows, real files, secure storage, programs, terminal (Electron, Node)
 src/preload    two functions that let the window talk to the desktop
+src/bridge     the small program an agent starts to leave notes and look at the blueprint
 src/renderer   the screens (React)
-src/web        the whole app in a browser with files in memory: previews, tests, screenshots
-resources      the practice project and icons
+src/web        the whole app in a browser with files in memory: previews, tests, pictures
+resources      the practice project, icons and license notices
+packaging      the installer. `scripts` builds and checks it, and takes pictures
+tests          the real app used like a person would (`e2e`), tests that need Node, the Windows installer
 ```
+
+A part of the app usually has a folder in `core` for what it knows, one in `main` for what only the
+desktop can do, and one in `renderer/features` for its screens:
+
+| Part                  | Knows                 | Desktop                     | Shows                                                  |
+| --------------------- | --------------------- | --------------------------- | ------------------------------------------------------ |
+| Files                 | `core/files`          | `main/platform`             | `features/files`, `features/editor`                    |
+| Blueprint, take apart | `core/analysis`       | `main/analysis`             | `features/blueprint`, `features/parts`                 |
+| Timeline              | `core/history`        |                             | `features/timeline`                                    |
+| Notes                 | `core/notes`          |                             | `features/notes`                                       |
+| Conversations, swarms | `core/agents`         | `main/copies.ts`            | `features/chat`, `features/watch`                      |
+| Kinds of agents       | `core/agents/catalog` | `main/agents`, `src/bridge` | `features/agents`                                      |
+| Our own agents        | `core/agents/drivers` |                             |                                                        |
+| Terminal              |                       | `main/terminal`             | `features/terminal`                                    |
+| Projects, settings    | `core/project.ts`     | `main/services`             | `features/home`, `features/settings`                   |
+| Opening, setup, sky   |                       |                             | `features/opening`, `features/setup`, `renderer/field` |
+
+`renderer/app` moves between the four rooms: opening, setup, home, workspace. `renderer/workspace` is the
+frame of the IDE: tabs, sides, panels, keys, the command box. `renderer/state` mirrors the services for
+reading, `renderer/ui` has the shared pieces, `renderer/styles` the themes. How code is read is in
+`core/analysis/README.md`.
+
+Three rules keep the parts apart:
+
+- `src/core` imports no Electron, Node or React. The system comes in through `core/platform`. So the same
+  code runs in the app, in the browser preview and in tests.
+- `src/shared/contracts` and `core/ports.ts` are the promises between parts. A screen calls
+  `api.files.read(...)` and never a service.
+- One feature uses another only through its `public.tsx`. In the workspace, features register views,
+  panels, commands and settings in `workspace/registry.ts`, and jump around with `goTo()`.
+
+## How it works
 
 **Why Electron.** The opening, the dot art and the blueprint must look the same on every Windows PC,
 and the app has to run coding agents, a terminal and the TypeScript compiler. One language and one
 known browser engine do all of that. The cost is a bigger download.
 
-**How a call travels.** A screen calls `api.files.read('src/app.ts')`. In the desktop app that goes
-through the preload bridge to `src/main/rpc.ts`, which checks the sender and calls the service. In the
+**How a call travels.** In the desktop app, `api.files.read('src/app.ts')` goes through the preload bridge
+to `main/rpc.ts`, which checks who's asking and what (`main/calls.ts`) and calls the service. In the
 browser preview it calls the same core service directly. Events come back with `api.on(name, fn)`.
 Errors are `AppError` with a code, a message for people and sometimes a hint.
 
@@ -44,33 +81,19 @@ together about thirty times a second. A computer that can't keep up with the ope
 of it, never a longer one (`stepFor` in `field/Field.ts`).
 `tests/node/weight.test.ts` notices when something heavy sneaks into the start.
 
-**Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A
-driver (`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has
-(Claude Code, Codex, Gemini CLI...) run as their own unmodified programs with their own sign-in.
-Blueprint never offers a provider's login, never reads their stored credentials, and never switches
-accounts to get around a limit: more accounts are for keeping work and personal apart.
+**Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A driver
+(`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has run
+unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the facts.
 
-**Timeline.** Blueprint keeps its own copies of files by content, in the app's data folder. It
-doesn't need git and never touches the project's git. Going back first saves a safety moment, so
-going back can itself be undone. What it's about to do is on disk until it's done, so a crash in the
-middle is noticed at the next start. When the disk refuses the timeline, `history:held` says so and
-closing asks first. `tests/node/crash.test.ts` kills all of this at any moment and looks for losses.
-
-**Screens.** `renderer/app` moves between four rooms: opening, setup, home, workspace. Inside the
-workspace, areas register views, panels, commands and settings in `workspace/registry.ts`, and jump
-around with `goTo()` in `workspace/store.ts`. `renderer/state` mirrors the services for reading.
-Areas use each other only through `public.tsx`.
-
-**Security.** The window is sandboxed, isolated, has no Node, loads only its own files and can't
-navigate away. Paths are checked to stay inside the project, links included. Nothing in a project can make
-the app look at another computer (`main/analysis/outside.ts`, `main/platform/disk.ts`): on Windows, that
-alone would offer the person's sign-in. What the app protects and what it can't is in `docs/SECURITY.md`.
+**Timeline.** Blueprint keeps its own copies of files by content, in the app's data folder. It doesn't
+need git and never touches the project's git. Going back first saves a safety moment, so it can itself be
+undone. What it's about to do is on disk until it's done, so a crash in the middle is noticed at the next
+start. When the disk refuses the timeline, `history:held` says so and closing asks first.
+`tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
 
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
-Output is sent in batches and the program is held back while the window hasn't drawn it yet, so a
-runaway command can't fill the memory. Closing a tab closes its console, which ends everything running
-in it but leaves programs with their own window open. Other parts of the main process can open one with
-an environment of its own (`terminal.start`), for example to sign in to a second account.
+The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the
+memory. Closing a tab ends everything running in it, but leaves programs with their own window open.
 
 **Shipping.** `npm run dist:win` works on Windows and on Linux. Vite bundles all packages into `out/`,
 except the few in `packaging/shipped.ts` that hold programs or WebAssembly: those are copied as they
@@ -79,6 +102,11 @@ are, and only the files on that list. A new package of that kind has to be added
 doesn't belong, or isn't locked.
 
 ## Locks
+
+[SECURITY.md](SECURITY.md) says what the app protects and what it can't. This is how. Paths are checked to
+stay inside the project, links included. Nothing in a project can make the app look at another computer
+(`main/analysis/outside.ts`, `main/platform/disk.ts`): on Windows, that alone would offer the person's
+sign-in.
 
 The window (`src/main/locks.ts`):
 

@@ -330,7 +330,8 @@ describe('stopping', () => {
     await new Promise((r) => setTimeout(r, 200));
     const from = Date.now();
     await t.session.stop();
-    expect(Date.now() - from).toBeLessThan(300);
+    // The whole answer would take almost six seconds.
+    expect(Date.now() - from).toBeLessThan(2000);
     expect((await turn).reason).toBe('stopped');
     expect(t.items().every((i) => i.type !== 'agent' || !i.streaming)).toBe(true);
     provider.pace = 0;

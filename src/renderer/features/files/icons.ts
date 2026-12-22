@@ -142,9 +142,6 @@ export function fileKind(path: ProjectPath): FileKind {
   return byExtension.get(extension) ?? 'other';
 }
 
-/** The quiet color that goes with a file's icon, as a CSS value. */
-export const fileTint = (path: ProjectPath): string => looks[fileKind(path)].tint;
-
 const tinted = Object.fromEntries(
   Object.entries(looks).map(([kind, { icon, tint }]) => [
     kind,

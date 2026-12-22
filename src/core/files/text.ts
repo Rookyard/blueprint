@@ -3,7 +3,7 @@
  * byte order mark and line endings) is how it goes back to disk, so saving one word changes one word.
  */
 
-export type Encoding = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252';
+type Encoding = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252';
 export interface Decoded {
   /** With the line endings the file has. */
   raw: string;
