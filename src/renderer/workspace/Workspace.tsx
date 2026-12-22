@@ -1,6 +1,6 @@
 /** The IDE around the work: the window's frame, the sidebar on it, and cards for everything else. */
 import { motion, type Variants } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { Splitter } from '../ui';
 import { Panels } from './Panels';
@@ -55,6 +55,8 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const { sidebarFloats, rightFloats } = useRoom(body);
   const sidebarOpen = sidebar.open && !focusMode;
   const rightOpen = right.open && !focusMode;
+  const aside = useRef<HTMLElement>(null);
+  const [peeking, peek] = usePeek(aside, !sidebarOpen);
   const bottomOpen = bottom.open && !focusMode;
 
   return (
@@ -68,13 +70,16 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
     >
       <TitleBar sidebarFloats={sidebarFloats} />
       <div ref={body} className={css.body}>
+        {!sidebarOpen && <div className={css.edge} onPointerEnter={peek} aria-hidden="true" />}
         <motion.aside
+          ref={aside}
           className={`${css.sidebar} on-frame`}
           style={{ width: sidebar.width }}
           variants={calm ? undefined : card}
           custom={0}
-          hidden={!sidebarOpen}
-          data-floats={sidebarFloats}
+          hidden={!sidebarOpen && !peeking}
+          data-floats={sidebarFloats || !sidebarOpen}
+          data-peeking={peeking}
           aria-label="Sidebar"
         >
           <Sidebar />
@@ -145,6 +150,48 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
       <Switcher />
     </motion.div>
   );
+}
+
+/**
+ * With the sidebar put away, resting the pointer at the window's left edge brings it out for a look.
+ * It goes back when the pointer moves off, unless a menu or a text field in it is still in use.
+ */
+function usePeek(aside: RefObject<HTMLElement | null>, allowed: boolean): [boolean, () => void] {
+  const [peeking, setPeeking] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => {
+    if (!allowed) setPeeking(false);
+    return () => clearTimeout(timer.current);
+  }, [allowed]);
+  useEffect(() => {
+    if (!peeking) return;
+    const move = (e: PointerEvent) => {
+      const box = aside.current?.getBoundingClientRect();
+      const inUse = aside.current?.querySelector('[data-state="open"], input:focus, textarea:focus');
+      if (!box || e.clientX < box.right + 20 || inUse || e.buttons > 0) return;
+      setPeeking(false);
+    };
+    const leave = () => setPeeking(false);
+    addEventListener('pointermove', move);
+    document.addEventListener('pointerleave', leave);
+    return () => {
+      removeEventListener('pointermove', move);
+      document.removeEventListener('pointerleave', leave);
+    };
+  }, [peeking, aside]);
+  const peek = () => {
+    clearTimeout(timer.current);
+    // Long enough that throwing the pointer at the edge by accident does nothing.
+    timer.current = window.setTimeout(() => setPeeking(true), 140);
+    addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.clientX > 12) clearTimeout(timer.current);
+      },
+      { once: true },
+    );
+  };
+  return [peeking && allowed, peek];
 }
 
 /** Everything is on the page and painted once. Moving before that would skip the start. */
