@@ -65,15 +65,15 @@
   color: var(--ink);
 }
 /* When there's no room, folders give way first, then functions, and the file's own name last. */
-.crumb[data-part='folder'] {
+.crumb[data-crumb='folder'] {
   flex-shrink: 2000;
 }
-.crumb[data-part='file'] {
+.crumb[data-crumb='file'] {
   flex-shrink: 1;
   color: var(--ink);
   font-weight: 560;
 }
-.crumb[data-part='function'] {
+.crumb[data-crumb='function'] {
   flex-shrink: 40;
 }
 .slash {
@@ -147,8 +147,8 @@
   }
 }
 @container editor (max-width: 560px) {
-  .crumb[data-part='folder'],
-  .slash[data-part='folder'],
+  .crumb[data-crumb='folder'],
+  .slash[data-crumb='folder'],
   .where {
     display: none;
   }

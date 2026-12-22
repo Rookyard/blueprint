@@ -17,6 +17,10 @@
   color: var(--ink);
   overscroll-behavior: contain;
 }
+/* Whatever holds this cuts off what sticks out. */
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
 .box[data-fit='true'] .scroll {
   height: auto;
   overflow: auto hidden;

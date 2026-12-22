@@ -24,8 +24,7 @@ const withParents = (from: Element | null): HTMLElement[] => {
 };
 
 /** Remembers the place now. What it gives back returns the keyboard, unless something else took it. */
-export function rememberFocus(): () => void {
-  const now = document.activeElement;
+export function rememberFocus(now = document.activeElement): () => void {
   const menu = now?.closest('[role="menu"]');
   const opener = menu && document.getElementById(menu.getAttribute('aria-labelledby') ?? '');
   const from = menu ? (opener ?? outsideMenus) : now;

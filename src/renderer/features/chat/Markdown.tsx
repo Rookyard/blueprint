@@ -137,7 +137,8 @@ export function CodeBlock({ code, info = '', label }: { code: string; info?: str
         <CopyButton text={code} />
       </figcaption>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: long lines scroll, so the keyboard needs a way in */}
-      <pre className="selectable" tabIndex={0}>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
+      <pre className="selectable" tabIndex={0} role="group" aria-label="Code">
         <code>
           {pieces.map((piece, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text, in order
