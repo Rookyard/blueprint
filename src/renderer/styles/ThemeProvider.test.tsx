@@ -74,6 +74,13 @@ describe('theme', () => {
     await wait(2000);
     expect(root.dataset.theme).toBe('night');
   });
+  it('moves on too when the clock was set back since the last key', async () => {
+    vi.setSystemTime(new Date('2026-12-22T21:00:00'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    await start('08:59:58');
+    await wait(3000);
+    expect(root.dataset.theme).toBe('day');
+  });
   it('changes at once when the person chooses, and stays when the clock moves', async () => {
     await start('08:59:50');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
