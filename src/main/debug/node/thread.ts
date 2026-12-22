@@ -1,0 +1,592 @@
+/**
+ * One line of work in a program: a process or a worker. Each has its own debugger, with its own scripts,
+ * breakpoints and values. This one knows about lines and files. What V8 calls them stays in here.
+ */
+import type { StepKind, StopOnErrors } from '../../../shared';
+import type { DriverBreakpoint, DriverPause } from '../driver';
+import { codeIn, conditionOf, readTold, TELL } from './conditions';
+import { addressPattern, fileKey, fileOf, readMap, type ScriptMap, type Spot } from './maps';
+import type { Protocol } from './protocol';
+import { Talk } from './talk';
+import { asArgument, messageOf, problemOf } from './values';
+
+type Remote = Protocol.RemoteObject;
+
+interface Script {
+  id: string;
+  url: string;
+  file: string | null;
+  /** The address of its map, when it has one. */
+  address?: string;
+  map?: Promise<ScriptMap | null>;
+}
+/** A breakpoint as V8 has it: by address for files that run as they are, by place for the rest. */
+interface Placed {
+  id: string;
+  point: DriverBreakpoint;
+  file: string;
+}
+export interface Frame {
+  /** V8's own, for asking. Missing for what came before an `await`. */
+  callFrame?: Protocol.CallFrame;
+  name: string;
+  spot: Spot | null;
+  /** Where V8 says it is, for code that has no file. */
+  url: string;
+  line: number;
+  column: number;
+  isAsync: boolean;
+}
+export interface PointState {
+  state: 'set' | 'never' | 'waiting';
+  why?: string;
+  line?: number;
+}
+export interface ThreadEvents {
+  paused(pause: Omit<DriverPause, 'threadId'>): void;
+  resumed(): void;
+  point(id: string, state: PointState): void;
+  hit(id: string, times?: number): void;
+  log(id: string, text: string): void;
+  problem(id: string, text: string): void;
+  console(call: Protocol.Events['Runtime.consoleAPICalled']): void;
+  /** Its worker threads, when it's a process. */
+  worker(info: { title: string; url: string; talk: Talk; waiting: boolean }): () => void;
+  /** The program is over and only waits for the debugger to leave. */
+  finished(): void;
+}
+export interface ThreadOptions {
+  root: string;
+  /** Every breakpoint that's on, by file. Shared by all threads and kept up to date by the session. */
+  points: Map<string, { file: string; list: DriverBreakpoint[] }>;
+  stopOnErrors: () => StopOnErrors;
+  skip(file: string): boolean;
+  /** Steps don't go into these. */
+  around: string[];
+  /** Stop at the first line of the first file of the project. */
+  stopAtStart(): boolean;
+  started(): void;
+}
+
+const STATES = { uncaught: 'uncaught', all: 'all', never: 'none' } as const;
+/** How far below its line a breakpoint may move. */
+const REACH = 60;
+
+export class Thread {
+  paused: { frames: Protocol.CallFrame[]; came?: Protocol.StackTrace; group: string } | null = null;
+  over = false;
+  private scripts = new Map<string, Script>();
+  private placed = new Map<string, Placed>();
+  /** Files whose breakpoints were asked for by address. */
+  private byAddress = new Map<string, string[]>();
+  /** Files that turned out to run through a map, so an address with the same line would be wrong. */
+  private mapped = new Set<string>();
+  private once: string[] = [];
+  private asked: 'pause' | 'step' | 'start' | 'run' | null = null;
+  private stepKind: StepKind = 'over';
+  private tries = 0;
+  private turn = 0;
+  private starting: string | null = null;
+  private workers = new Map<string, { talk: Talk; gone: () => void }>();
+  private states = new Map<string, PointState>();
+
+  constructor(
+    readonly id: string,
+    public name: string,
+    readonly talk: Talk,
+    private options: ThreadOptions,
+    private events: ThreadEvents,
+  ) {}
+
+  /** Puts everything in place, then lets the program begin. */
+  async begin(): Promise<void> {
+    const { talk } = this;
+    talk.on('Debugger.scriptParsed', (script) => this.parsed(script));
+    talk.on('Debugger.breakpointResolved', (event) => this.resolved(event));
+    talk.on('Debugger.paused', (event) => {
+      this.stopped(event).catch(() => void talk.tell('Debugger.resume', {}));
+    });
+    talk.on('Debugger.resumed', () => {
+      if (!this.paused) return;
+      const { group } = this.paused;
+      this.paused = null;
+      void talk.tell('Runtime.releaseObjectGroup', { objectGroup: group });
+      this.events.resumed();
+    });
+    talk.on('Runtime.bindingCalled', ({ name, payload }) => {
+      const told = name === TELL ? readTold(payload) : null;
+      if (!told) return;
+      if (told.kind === 'count') this.events.hit(told.id, Number(told.text));
+      else if (told.kind === 'log') this.events.log(told.id, told.text);
+      else this.events.problem(told.id, told.text);
+    });
+    talk.on('Runtime.consoleAPICalled', (call) => this.events.console(call));
+    talk.on('NodeRuntime.waitingForDisconnect', () => this.events.finished());
+    talk.on('NodeWorker.attachedToWorker', (event) => {
+      const { sessionId, workerInfo, waitingForDebugger } = event;
+      const worker = new Talk((message) => void talk.tell('NodeWorker.sendMessageToWorker', { sessionId, message }));
+      const { title, url } = workerInfo;
+      const gone = this.events.worker({ title, url, talk: worker, waiting: waitingForDebugger });
+      this.workers.set(sessionId, { talk: worker, gone });
+    });
+    talk.on('NodeWorker.receivedMessageFromWorker', ({ sessionId, message }) =>
+      this.workers.get(sessionId)?.talk.heard(message),
+    );
+    talk.on('NodeWorker.detachedFromWorker', ({ sessionId }) => {
+      const worker = this.workers.get(sessionId);
+      this.workers.delete(sessionId);
+      worker?.talk.closed();
+      worker?.gone();
+    });
+
+    // All of it in one go: they're worked through in order, and waiting for each would take longer.
+    await Promise.all([
+      talk.tell('Runtime.enable'),
+      talk.tell('Runtime.addBinding', { name: TELL }),
+      talk.tell('Debugger.enable'),
+      talk.tell('Debugger.setAsyncCallStackDepth', { maxDepth: 24 }),
+      talk.tell('Debugger.setBlackboxPatterns', { patterns: this.options.around }),
+      this.setStopOnErrors(this.options.stopOnErrors()),
+      talk.tell('Debugger.setInstrumentationBreakpoint', {
+        instrumentation: 'beforeScriptWithSourceMapExecution',
+      }),
+      this.options.stopAtStart() ? this.watchStart() : null,
+      talk.tell('NodeRuntime.notifyWhenWaitingForDisconnect', { enabled: true }),
+      talk.tell('NodeWorker.enable', { waitForDebuggerOnStart: true }),
+      ...[...this.options.points.values()].map(({ file, list }) => this.setPoints(file, list)),
+    ]);
+    await talk.tell('Runtime.runIfWaitingForDebugger');
+  }
+  closed() {
+    if (this.over) return;
+    this.over = true;
+    this.paused = null;
+    this.talk.closed();
+    for (const worker of this.workers.values()) {
+      worker.talk.closed();
+      worker.gone();
+    }
+    this.workers.clear();
+  }
+
+  // Scripts and their maps
+
+  private parsed(event: Protocol.ScriptParsed) {
+    if (event.url === '' && !event.sourceMapURL) return;
+    if (event.url.startsWith('node:')) return;
+    const file = fileOf(event.url);
+    const script: Script = { id: event.scriptId, url: event.url, file };
+    if (event.sourceMapURL) script.address = event.sourceMapURL;
+    this.scripts.set(script.id, script);
+    if (file && !script.address) this.checkPlain(file);
+    // One that was already there when we came has no moment before it runs.
+    else if (this.isRead(script)) void this.mapOf(script).then((map) => map && this.place(script, map));
+  }
+  /** Maps of packages aren't worth reading: there are hundreds. Tools keep the project's own in `.vite` and the like. */
+  private isRead(script: Script) {
+    if (!script.address) return false;
+    return !script.file || !/[\\/]node_modules[\\/](?!\.(?!pnpm|bun|store))/.test(script.file);
+  }
+  private mapOf(script: Script): Promise<ScriptMap | null> {
+    if (!script.address || !this.isRead(script)) return Promise.resolve(null);
+    script.map ??= readMap(script.address, script.file, this.options.root);
+    return script.map;
+  }
+  /** A file that runs as it was written. V8 answers right away where its breakpoints went. */
+  private checkPlain(file: string) {
+    const entry = this.options.points.get(fileKey(file));
+    if (!entry) return;
+    setTimeout(() => {
+      if (this.over) return;
+      for (const { id } of entry.list) {
+        if (this.states.get(id)?.state === 'waiting') this.say(id, NOWHERE);
+      }
+    }, 300);
+  }
+  private say(id: string, state: PointState) {
+    this.states.set(id, state);
+    this.events.point(id, state);
+  }
+
+  /** The place in the project, for a place in the running code. */
+  async spot(at: Protocol.Location): Promise<{ spot: Spot | null; script?: Script; unmapped: boolean }> {
+    const script = this.scripts.get(at.scriptId);
+    if (!script) return { spot: null, unmapped: false };
+    const column = at.columnNumber ?? 0;
+    const map = await this.mapOf(script);
+    if (map) {
+      const spot = map.original({ line: at.lineNumber, column });
+      if (spot) return { spot, script, unmapped: false };
+    }
+    if (!script.file) return { spot: null, script, unmapped: map !== null };
+    return { spot: { file: script.file, line: at.lineNumber + 1, column }, script, unmapped: map !== null };
+  }
+
+  // Breakpoints
+
+  /** Replaces the breakpoints of one file. */
+  async setPoints(file: string, list: DriverBreakpoint[]): Promise<void> {
+    const key = fileKey(file);
+    const old = [...this.placed].filter(([, placed]) => fileKey(placed.file) === key).map(([id]) => id);
+    old.push(...(this.byAddress.get(key) ?? []));
+    this.byAddress.delete(key);
+    for (const id of old) this.placed.delete(id);
+    const removed = [...new Set(old)].map((breakpointId) => this.talk.tell('Debugger.removeBreakpoint', { breakpointId }));
+    for (const point of list) this.states.set(point.id, { state: 'waiting' });
+    const good = await this.readable(list);
+    await Promise.all(removed);
+    const loaded = [...this.scripts.values()].filter((script) => this.isRead(script));
+    let throughMap = false;
+    for (const script of loaded) {
+      const map = await this.mapOf(script);
+      if (!map?.has(file)) continue;
+      throughMap = true;
+      const going = this.placeIn(script, map, file, good);
+      this.placing.set(`${script.id} ${key}`, going);
+      await going;
+    }
+    if (throughMap || this.mapped.has(key)) {
+      this.mapped.add(key);
+      return;
+    }
+    const pattern = addressPattern(file);
+    await Promise.all(
+      good.map(async (point) => {
+        const condition = conditionOf(point);
+        const answer = await this.talk.tell('Debugger.setBreakpointByUrl', {
+          urlRegex: pattern,
+          lineNumber: point.line - 1,
+          ...(condition ? { condition } : {}),
+        });
+        if (!answer) return;
+        this.byAddress.set(key, [...(this.byAddress.get(key) ?? []), answer.breakpointId]);
+        this.placed.set(answer.breakpointId, { id: answer.breakpointId, point, file });
+        const at = answer.locations.find((l) => !this.scripts.get(l.scriptId)?.address);
+        const isLoaded = [...this.scripts.values()].some(
+          (s) => s.file && !s.address && fileKey(s.file) === key,
+        );
+        if (at) this.say(point.id, { state: 'set', line: at.lineNumber + 1 });
+        else if (isLoaded) this.say(point.id, NOWHERE);
+        else this.say(point.id, { state: 'waiting' });
+      }),
+    );
+  }
+  /** Leaves out the ones whose condition can't be read, and says why. */
+  private async readable(list: DriverBreakpoint[]): Promise<DriverBreakpoint[]> {
+    const checked = await Promise.all(
+      list.map(async (point) => {
+        for (const code of codeIn(point)) {
+          const problem = await this.unreadable(code);
+          if (!problem) continue;
+          this.say(point.id, { state: 'never', why: `"${code}" can't be worked out. ${problem}` });
+          return null;
+        }
+        return point;
+      }),
+    );
+    return checked.filter((point) => point !== null);
+  }
+  private async unreadable(code: string): Promise<string | null> {
+    const answer = await this.talk.tell('Runtime.compileScript', {
+      expression: `()=>(${code}\n)`,
+      sourceURL: '',
+      persistScript: false,
+    });
+    return answer?.exceptionDetails ? problemOf(answer.exceptionDetails) : null;
+  }
+
+  /** A script that comes from other files is about to run: its breakpoints go in now. */
+  private async place(script: Script, map: ScriptMap) {
+    for (const { file, list } of [...this.options.points.values()]) {
+      if (!map.has(file)) continue;
+      const key = fileKey(file);
+      this.mapped.add(key);
+      const wrong = this.byAddress.get(key) ?? [];
+      this.byAddress.delete(key);
+      for (const id of wrong) this.placed.delete(id);
+      await Promise.all(
+        wrong.map((breakpointId) => this.talk.tell('Debugger.removeBreakpoint', { breakpointId })),
+      );
+      // Hearing about the script and stopping before it both lead here. Whoever is second waits.
+      const here = `${script.id} ${key}`;
+      const going = this.placing.get(here) ?? this.readable(list).then((l) => this.placeIn(script, map, file, l));
+      this.placing.set(here, going);
+      await going;
+    }
+  }
+  private placing = new Map<string, Promise<void>>();
+  private async placeIn(script: Script, map: ScriptMap, file: string, list: DriverBreakpoint[]) {
+    await Promise.all(
+      list.map(async (point) => {
+        const found = await this.find(script, map, file, point.line);
+        if (!found) {
+          if (this.states.get(point.id)?.state !== 'set') this.say(point.id, NOWHERE);
+          return;
+        }
+        const condition = conditionOf(point);
+        for (const location of found.locations) {
+          const answer = await this.talk.tell('Debugger.setBreakpoint', {
+            location,
+            ...(condition ? { condition } : {}),
+          });
+          if (!answer) continue;
+          this.placed.set(answer.breakpointId, { id: answer.breakpointId, point, file });
+          this.say(point.id, { state: 'set', line: found.line });
+        }
+      }),
+    );
+  }
+  /** The nearest line from here on where the running code can stop, and where that is. */
+  private async find(script: Script, map: ScriptMap, file: string, line: number) {
+    for (const next of map.after(file, line, REACH)) {
+      const locations: Protocol.Location[] = [];
+      let first: number | null = null;
+      for (const place of map.running(file, next).slice(0, 8)) {
+        const answer = await this.talk.tell('Debugger.getPossibleBreakpoints', {
+          start: { scriptId: script.id, lineNumber: place.line, columnNumber: place.column },
+          end: { scriptId: script.id, lineNumber: place.line + 1, columnNumber: 0 },
+        });
+        const stop = answer?.locations
+          .map((at) => ({ at, spot: map.original({ line: at.lineNumber, column: at.columnNumber ?? 0 }) }))
+          .find(({ spot }) => spot && spot.line === next && fileKey(spot.file) === fileKey(file));
+        if (!stop?.spot) continue;
+        // The rest of a statement that was spread over several lines isn't another place to stop.
+        first ??= stop.spot.column;
+        if (stop.spot.column === first) locations.push(stop.at);
+      }
+      if (locations.length > 0) return { line: next, locations };
+    }
+    return null;
+  }
+  private resolved({ breakpointId, location }: Protocol.Events['Debugger.breakpointResolved']) {
+    const placed = this.placed.get(breakpointId);
+    if (!placed || this.scripts.get(location.scriptId)?.address) return;
+    this.say(placed.point.id, { state: 'set', line: location.lineNumber + 1 });
+  }
+
+  // Stopping
+
+  async setStopOnErrors(when: StopOnErrors) {
+    await this.talk.tell('Debugger.setPauseOnExceptions', { state: STATES[when] });
+  }
+  private async watchStart() {
+    const answer = await this.talk.tell('Debugger.setInstrumentationBreakpoint', {
+      instrumentation: 'beforeScriptExecution',
+    });
+    this.starting = answer?.breakpointId ?? null;
+  }
+  private async stopped(event: Protocol.Paused) {
+    const reasons =
+      event.reason === 'ambiguous'
+        ? ((event.data?.reasons as Array<{ reason: string; auxData?: Record<string, unknown> }>) ?? [])
+        : [{ reason: event.reason, auxData: event.data }];
+    const before = reasons.find((one) => one.reason === 'instrumentation');
+    if (before) {
+      const id = String(before.auxData?.scriptId ?? event.callFrames[0]?.location.scriptId ?? '');
+      const script = this.scripts.get(id);
+      const map = script ? await this.mapOf(script) : null;
+      if (script && map) await this.place(script, map);
+      if (script && this.starting && this.options.stopAtStart() && this.isTheirs(script, map)) {
+        const breakpointId = this.starting;
+        this.starting = null;
+        this.options.started();
+        await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
+        this.asked = 'start';
+        this.stepKind = 'into';
+        this.tries = 0;
+        await this.talk.tell('Debugger.stepInto', {});
+        return;
+      }
+      await this.talk.tell('Debugger.resume', {});
+      return;
+    }
+
+    const top = event.callFrames[0];
+    const where = top ? await this.spot(top.location) : null;
+    const hits = (event.hitBreakpoints ?? []).filter((id) => !this.once.includes(id));
+    const points = hits.map((id) => this.placed.get(id)).filter((placed) => placed !== undefined);
+    const ran = (event.hitBreakpoints ?? []).some((id) => this.once.includes(id));
+    const error = reasons.find((one) => one.reason === 'exception' || one.reason === 'promiseRejection');
+    // One that was meant for the file a person wrote, and hit the code made from it.
+    if (hits.length > 0 && points.length === 0 && !error && !ran && !this.asked) {
+      await this.talk.tell('Debugger.resume', {});
+      return;
+    }
+    if (this.asked && this.asked !== 'pause' && this.asked !== 'run' && points.length === 0 && !error && !ran) {
+      const lost = where?.unmapped && fileKey(where.spot?.file ?? '') === fileKey(where.script?.file ?? '');
+      if ((lost || top?.url === '') && this.tries++ < 40) {
+        await this.move(this.stepKind);
+        return;
+      }
+    }
+    const why: DriverPause['why'] = error
+      ? 'exception'
+      : points.length > 0
+        ? 'breakpoint'
+        : this.asked === 'pause'
+          ? 'pause'
+          : this.asked === 'start'
+            ? 'start'
+            : this.asked || ran
+              ? 'step'
+              : 'statement';
+    this.asked = null;
+    this.forgetOnce();
+    this.paused = {
+      frames: event.callFrames,
+      ...(event.asyncStackTrace ? { came: event.asyncStackTrace } : {}),
+      group: `pause-${++this.turn}`,
+    };
+    const thrown = error?.auxData as (Remote & { uncaught?: boolean }) | undefined;
+    if (thrown) this.thrown = thrown;
+    else this.thrown = null;
+    for (const { point } of points) if ((point.after ?? 1) <= 1) this.events.hit(point.id);
+    this.events.paused({
+      why,
+      ...(points[0] ? { breakpointId: points[0].point.id } : {}),
+      ...(thrown ? { text: textOf(thrown) } : {}),
+    });
+  }
+  /** What was thrown, while it's stopped at that. */
+  thrown: Remote | null = null;
+  private isTheirs(script: Script, map: ScriptMap | null) {
+    const files = map ? map.files : [script.file];
+    return files.some((file) => file !== null && !this.options.skip(file));
+  }
+
+  // Moving
+
+  async pause() {
+    this.asked = 'pause';
+    await this.talk.ask('Debugger.pause');
+  }
+  async goOn() {
+    this.asked = null;
+    await this.talk.tell('Debugger.resume', {});
+  }
+  async step(kind: StepKind) {
+    this.asked = 'step';
+    this.stepKind = kind;
+    this.tries = 0;
+    await this.move(kind);
+  }
+  private async move(kind: StepKind) {
+    if (kind === 'over') await this.talk.tell('Debugger.stepOver');
+    else if (kind === 'out') await this.talk.tell('Debugger.stepOut');
+    else await this.talk.tell('Debugger.stepInto', {});
+  }
+  /** Puts a stop at this line that's gone at the next stop, wherever that is. */
+  async stopOnce(file: string, line: number): Promise<boolean> {
+    this.forgetOnce();
+    const key = fileKey(file);
+    for (const script of this.scripts.values()) {
+      const map = await this.mapOf(script);
+      if (map ? !map.has(file) : !script.file || fileKey(script.file) !== key) continue;
+      const locations = map
+        ? ((await this.find(script, map, file, line))?.locations ?? [])
+        : ((
+            await this.talk.tell('Debugger.getPossibleBreakpoints', {
+              start: { scriptId: script.id, lineNumber: line - 1, columnNumber: 0 },
+              end: { scriptId: script.id, lineNumber: line - 1 + REACH, columnNumber: 0 },
+            })
+          )?.locations.slice(0, 1) ?? []);
+      for (const location of locations) {
+        const answer = await this.talk.tell('Debugger.setBreakpoint', { location });
+        if (answer) this.once.push(answer.breakpointId);
+        // There's one of the person's own at that very place, which does just as well.
+        else if ([...this.placed.values()].some((p) => fileKey(p.file) === key)) return true;
+      }
+    }
+    return this.once.length > 0;
+  }
+  private forgetOnce() {
+    for (const breakpointId of this.once) void this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
+    this.once = [];
+  }
+
+  // Looking
+
+  async frames(): Promise<Frame[]> {
+    const paused = this.paused;
+    if (!paused) return [];
+    const frames: Frame[] = await Promise.all(
+      paused.frames.map(async (callFrame) => {
+        const { spot } = await this.spot(callFrame.location);
+        const at = callFrame.location;
+        return {
+          callFrame,
+          name: callFrame.functionName || (isTop(callFrame) ? '(top level)' : '(anonymous)'),
+          spot,
+          url: callFrame.url,
+          line: at.lineNumber + 1,
+          column: at.columnNumber ?? 0,
+          isAsync: false,
+        };
+      }),
+    );
+    for (let came = paused.came; came; came = came.parent) {
+      for (const one of came.callFrames) {
+        const { spot } = await this.spot(one);
+        frames.push({
+          name: one.functionName || '(anonymous)',
+          spot,
+          url: one.url,
+          line: one.lineNumber + 1,
+          column: one.columnNumber,
+          isAsync: true,
+        });
+      }
+    }
+    return frames;
+  }
+  async evaluate(text: string, options: { frame?: string; look?: boolean; group: string }): Promise<Remote> {
+    const code = /^\s*\{/.test(text) && !(await this.unreadable(text)) ? `(${text}\n)` : text;
+    const rest = {
+      objectGroup: options.group,
+      generatePreview: true,
+      silent: true,
+      ...(options.look ? { throwOnSideEffect: true } : {}),
+    };
+    const answer = options.frame
+      ? await this.talk.ask('Debugger.evaluateOnCallFrame', {
+          callFrameId: options.frame,
+          expression: code,
+          ...rest,
+        })
+      : await this.talk.ask('Runtime.evaluate', {
+          expression: code,
+          ...(options.look ? {} : { replMode: true }),
+          ...rest,
+        });
+    if (answer.exceptionDetails) throw new Thrown(problemOf(answer.exceptionDetails), answer.exceptionDetails);
+    return answer.result;
+  }
+  async setVariable(frame: string, scope: number, name: string, value: Remote) {
+    await this.talk.ask('Debugger.setVariableValue', {
+      callFrameId: frame,
+      scopeNumber: scope,
+      variableName: name,
+      newValue: asArgument(value),
+    });
+  }
+}
+
+/** Something the program threw while it was asked. */
+export class Thrown extends Error {
+  readonly refused: boolean;
+  constructor(message: string, details: Protocol.ExceptionDetails) {
+    super(message);
+    this.refused = /EvalError: Possible side-effect/.test(details.exception?.description ?? message);
+  }
+}
+
+const NOWHERE: PointState = { state: 'never', why: "Nothing runs on this line, or below it." };
+const isTop = (frame: Protocol.CallFrame) =>
+  frame.scopeChain[0]?.type === 'module' ||
+  (frame.functionLocation?.lineNumber === 0 && frame.functionLocation.columnNumber === 0);
+const textOf = (thrown: Remote): string =>
+  thrown.subtype === 'error' || thrown.description?.includes('\n    at ')
+    ? messageOf(thrown.description ?? '')
+    : thrown.type === 'string'
+      ? String(thrown.value)
+      : (thrown.description ?? String(thrown.value));

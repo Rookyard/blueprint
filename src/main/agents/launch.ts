@@ -129,6 +129,8 @@ export interface Running {
   /** Says "that's all": most programs finish by themselves then. */
   endInput(): void;
   interrupt(): void;
+  /** Stops reading what it prints, or goes on. A program that prints too fast waits then. */
+  hold(on: boolean): void;
   /** Ends it and everything it started. Resolves when it's gone. */
   end(patience?: number): Promise<void>;
   ended: Promise<Ended>;
@@ -147,7 +149,7 @@ export interface LaunchInput {
   shell?: boolean;
   onLine?: (line: string) => void;
   /** Everything it prints, both outputs, as it comes. For commands rather than protocols. */
-  onText?: (text: string) => void;
+  onText?: (text: string, from: 'output' | 'error') => void;
 }
 
 /** One line may be this long. A program that never sends a line break is cut off, not collected. */
@@ -195,14 +197,14 @@ export async function launch(input: LaunchInput): Promise<Running> {
   child.stderr.on('data', (chunk: Buffer) => {
     const text = errors.write(chunk);
     complaints = (complaints + text).slice(-8000);
-    input.onText?.(text);
+    input.onText?.(text, 'error');
   });
   const output = new StringDecoder('utf8');
   let rest: string[] = [];
   let length = 0;
   child.stdout.on('data', (chunk: Buffer) => {
     const text = output.write(chunk);
-    input.onText?.(text);
+    input.onText?.(text, 'output');
     if (!input.onLine) return;
     const parts = text.split('\n');
     const last = parts.pop() ?? '';
@@ -258,6 +260,9 @@ export async function launch(input: LaunchInput): Promise<Running> {
     interrupt: () => {
       // Windows has no way to send Ctrl+C to a program without a console.
       if (running && !windows) signalGroup(entry.pid, 'SIGINT');
+    },
+    hold: (on) => {
+      for (const from of [child.stdout, child.stderr]) on ? from.pause() : from.resume();
     },
     end: async (patience = 1500) => {
       if (!running) return;
