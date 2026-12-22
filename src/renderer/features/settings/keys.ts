@@ -47,7 +47,9 @@ const PLACES: Record<string, string> = {
   Period: '.',
   Slash: '/',
 };
-type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
+type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'> & {
+  getModifierState?: (key: string) => boolean;
+};
 const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac OS');
 
 /** The keys being held, and whether the last one (the one that isn't Ctrl, Alt or Shift) is there. */
@@ -60,7 +62,9 @@ export function heldKeys(event: KeyPress): { keys: string; complete: boolean } {
   const holding = ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead', 'Process'].includes(
     key,
   );
-  if (holding || !key) return { keys: parts.join('+'), complete: false };
+  // AltGr writes characters, and the app leaves those alone, so they can't be a shortcut either.
+  const writing = event.getModifierState?.('AltGraph') ?? false;
+  if (holding || writing || !key) return { keys: parts.join('+'), complete: false };
   const digit = /^Digit(\d)$/.exec(code)?.[1];
   const name = /^[a-z0-9]$/i.test(key) ? nameOf(key) : (digit ?? PLACES[code] ?? nameOf(key));
   return { keys: [...parts, name].join('+'), complete: true };

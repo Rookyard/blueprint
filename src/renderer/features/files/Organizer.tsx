@@ -17,6 +17,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useGraph } from '../../state/graph';
 import { changeSettings, useSettings } from '../../state/settings';
 import { IconButton, Menu, type MenuItem, RightClickMenu, toastError } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { useWorkspace } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
 import { finishNaming } from './actions';
@@ -268,6 +269,7 @@ function Head({ rows, onKeyDown }: { rows: Row[]; onKeyDown: (event: KeyboardEve
   const finding = useTree((s) => s.finding);
   const focus = useTree((s) => s.focus);
   const { showIgnored } = useSettings((s) => s.files);
+  const newFileKeys = useKeysOf('files.new-file');
   const field = useRef<HTMLInputElement>(null);
   const isOpen = finding !== null;
   useEffect(() => {
@@ -324,7 +326,7 @@ function Head({ rows, onKeyDown }: { rows: Row[]; onKeyDown: (event: KeyboardEve
         <IconButton
           icon={FilePlus}
           label="New file"
-          keys="Ctrl+N"
+          keys={newFileKeys}
           size="s"
           onFrame
           onClick={() => void startNew('new-file', placeForNew())}

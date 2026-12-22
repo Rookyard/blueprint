@@ -8,6 +8,7 @@ const press = (key: string, code: string, held = '') => ({
   altKey: held.includes('a'),
   shiftKey: held.includes('s'),
   metaKey: false,
+  getModifierState: (name: string) => name === 'AltGraph' && held.includes('g'),
 });
 
 describe('tidyKeys', () => {
@@ -35,6 +36,9 @@ describe('heldKeys', () => {
     expect(heldKeys(press('ArrowLeft', 'ArrowLeft', 'a')).keys).toBe('Alt+Left');
     expect(heldKeys(press('+', 'Equal', 'cs')).keys).toBe('Ctrl+Shift+=');
     expect(heldKeys(press('F6', 'F6')).keys).toBe('F6');
+  });
+  it("doesn't take AltGr, which writes characters", () => {
+    expect(heldKeys(press('ś', 'KeyS', 'cag')).complete).toBe(false);
   });
   it('follows the letter on the key, not its place', () => {
     expect(heldKeys(press('a', 'KeyQ', 'c')).keys).toBe('Ctrl+A');

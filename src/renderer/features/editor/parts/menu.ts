@@ -13,6 +13,7 @@ import {
   Scissors,
 } from '@phosphor-icons/react';
 import { type MenuItem, toast } from '../../../ui';
+import { keysNow } from '../../../workspace/keys';
 import { goTo } from '../../../workspace/store';
 import { draftMessage } from '../../chat/public';
 import { writeNote } from '../../notes/public';
@@ -66,13 +67,13 @@ export function menuFor(session: Session): MenuItem[] {
           {
             label: 'Go to where this is made',
             icon: ArrowSquareOut,
-            keys: 'F12',
+            keys: keysNow('editor.definition'),
             run: () => void goToDefinition(view),
           },
           {
             label: 'Show what uses this',
             icon: ListMagnifyingGlass,
-            keys: 'Shift+F12',
+            keys: keysNow('editor.uses'),
             run: () => void showUsesAt(view),
           },
           'divider' as const,
@@ -81,7 +82,7 @@ export function menuFor(session: Session): MenuItem[] {
     {
       label: name ? `Show ${name} in the blueprint` : 'Show this file in the blueprint',
       icon: Graph,
-      keys: 'Alt+B',
+      keys: keysNow('editor.inBlueprint'),
       run: () => goTo({ blueprint: here?.node.id ?? path }),
     },
     ...(here ? [{ label: `Take ${name} apart`, icon: ListBullets, run: () => takeApart(here.node.id) }] : []),
