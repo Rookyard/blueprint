@@ -1,0 +1,59 @@
+/** Three boxes joined by a wire, planted in the ground of the picture. They hold the answers so far. */
+import { Check } from '@phosphor-icons/react';
+import css from './Progress.module.css';
+import { type Answers, answer, type Place, STEP_LABELS, STEPS, type Step, WITHOUT } from './steps';
+import { DOT, SPAN, wirePath } from './wire';
+
+interface Props {
+  place: Place;
+  answers: Answers;
+  onGo: (step: Step) => void;
+}
+export function Progress({ place, answers, onGo }: Props) {
+  const at = place === 'done' ? STEPS.length : STEPS.indexOf(place);
+  return (
+    <nav className={css.progress} aria-label="Setup steps">
+      <ol>
+        {STEPS.map((step, index) => {
+          const state = index < at ? 'past' : index === at ? 'now' : 'ahead';
+          const given = answer(step, answers);
+          const value = given ?? (state === 'past' ? WITHOUT[step] : null);
+          return (
+            <li key={step}>
+              <button
+                type="button"
+                className={css.box}
+                data-state={state}
+                aria-current={state === 'now' ? 'step' : undefined}
+                onClick={() => onGo(step)}
+              >
+                <span className={css.plate}>
+                  <span className={css.head}>
+                    {STEP_LABELS[step]}
+                    {state === 'past' && <Check size={11} weight="bold" aria-hidden="true" />}
+                  </span>
+                  <span className={css.body}>
+                    {state === 'ahead' && step !== 'agent' ? null : value}
+                    {state === 'now' && !value && <span className={css.cursor} aria-hidden="true" />}
+                  </span>
+                </span>
+              </button>
+              <Wire on={state === 'past'} />
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+const path = wirePath();
+/** Dotted until the box before it has its answer, then drawn in. Decoration: the boxes say it in words. */
+function Wire({ on }: { on: boolean }) {
+  return (
+    <svg className={css.wire} data-on={on} width={SPAN * DOT} height={9 * DOT} aria-hidden="true">
+      <path d={path.dotted} />
+      <path d={path.full} className={css.drawn} />
+    </svg>
+  );
+}
