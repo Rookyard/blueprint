@@ -37,6 +37,33 @@ describe('a conversation', () => {
     expect(moment?.actor).toMatchObject({ kind: 'agent', sessionId: id });
   });
 
+  it('writes a file back in the encoding and with the line endings it had', async () => {
+    const latin = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+    let world: Awaited<ReturnType<typeof agentWorld>> | null = null;
+    world = await agentWorld({
+      files: { 'mark.cs': '\ufeffone\r\ntwo\r\n' },
+      scripts: {
+        a: async ({ context }) => {
+          // What an agent program gets to see has no mark in it, and it answers with plain line ends.
+          await context.folder.read('mark.cs');
+          await context.writeFile('mark.cs', 'one\ntwo\nthree\n');
+          await context.writeFile('mark.cs', 'one\ntwo\nthree\nfour\n');
+          await context.folder.read('old.txt');
+          await context.writeFile('old.txt', 'caf\u00e9 noir\n');
+        },
+      },
+    });
+    await world.folder.write('old.txt', latin('caf\u00e9\r\n'));
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    expect((await world.idle(id)).status).toBe('ready');
+    const { folder } = world;
+    expect(await folder.read('mark.cs')).toEqual(
+      new TextEncoder().encode('\ufeffone\r\ntwo\r\nthree\r\nfour\r\n'),
+    );
+    expect(await folder.read('old.txt')).toEqual(latin('caf\u00e9 noir\r\n'));
+  });
+
   it('is there again after the app was closed, and the agent hears what was said before', async () => {
     const first = await agentWorld({ files: { 'a.ts': 'x' }, scripts: { a: say } });
     const { id } = await first.service.start({ agentId: 'a' });

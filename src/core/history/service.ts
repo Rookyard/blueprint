@@ -23,7 +23,8 @@ import type {
 } from '../../shared';
 import { AppError, baseName, nameOfSymbol, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
-import { type Folder, looksBinary, toBytes, toText } from '../platform';
+import { decode, encode, textOf } from '../files/text';
+import { type Folder, looksBinary, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
 import { Queue } from './codec';
@@ -395,7 +396,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const bytes = isBig(key) ? null : await this.read(key);
     if (!bytes) return { text: null, exists: true, binary: false };
     const binary = looksBinary(bytes);
-    return { text: binary ? null : toText(bytes), exists: true, binary };
+    return { text: binary ? null : (textOf(bytes) ?? toText(bytes)), exists: true, binary };
   }
   async treeAt(momentId: string, side: Side) {
     const entry = this.need(momentId);
@@ -597,16 +598,11 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (why) throw refuse(why);
     if (!this.options.symbols) throw refuse("Functions can't be read right now.");
     const [today, old] = await Promise.all([this.read(now), this.read(goal)]);
-    if (!today || !old || looksBinary(today) || looksBinary(old)) throw refuse("This file isn't code.");
-    const answer = await replaceFunction(
-      path,
-      scope.symbolId,
-      toText(today),
-      toText(old),
-      this.options.symbols,
-    );
+    const [like, then] = [today && decode(today), old && decode(old)];
+    if (!like || !then) throw refuse("This file isn't code.");
+    const answer = await replaceFunction(path, scope.symbolId, like.raw, then.raw, this.options.symbols);
     if (!answer.ok) throw refuse(answer.reason);
-    const key = await this.contents.keep(toBytes(answer.text));
+    const key = await this.contents.keep(encode(answer.text, like));
     const plan: GoBackPlan = {
       id: newId('plan'),
       target: { momentId: input.momentId, side: input.side },
@@ -783,11 +779,11 @@ export class HistoryService implements HistoryApi, ChangeLog {
         this.read(run.before),
       ]);
       if (!mine || !after || !before) return { reason: 'The saved copy of that version is damaged.' };
-      if ([mine, after, before].some(looksBinary))
-        return { reason: "It isn't text, and it has changed since." };
-      const text = takeOut(toText(mine), toText(after), toText(before));
+      const [like, theirs, old] = [decode(mine), decode(after), decode(before)];
+      if (!like || !theirs || !old) return { reason: "It isn't text, and it has changed since." };
+      const text = takeOut(like.raw, theirs.raw, old.raw);
       if (text === null) return { reason: 'The same lines have been changed since.' };
-      current = await this.contents.keep(toBytes(text));
+      current = await this.contents.keep(encode(text, like));
     }
     if (from !== undefined) {
       const hidden = await this.whyNot(path, now, null);

@@ -161,3 +161,21 @@ export function withEndings(text: string, want: Eol | undefined, before: string 
   });
   return result;
 }
+
+/** Text for merging and showing, whatever the encoding. For writing it back, `encode` needs the rest of `decode`. */
+export const textOf = (bytes: Uint8Array): string | null => decode(bytes)?.raw ?? null;
+
+/**
+ * The bytes for a file that a program wrote as text. Programs mostly think in UTF-8 and plain line
+ * ends, so what the file had before (encoding, mark, line endings) stays, unless changing just the line
+ * endings was the whole point.
+ */
+export function rewrite(text: string, before: Uint8Array | null): Uint8Array {
+  const mark = text.startsWith('\ufeff');
+  const plain = mark ? text.slice(1) : text;
+  const old = before && decode(before);
+  if (!old) return encode(plain, { encoding: 'utf-8', mark });
+  const samePoint = old.raw !== '' && withPlainEndings(plain) === withPlainEndings(old.raw);
+  const raw = samePoint || !old.raw.includes('\r') ? plain : withEndings(plain, undefined, old.raw);
+  return encode(raw, { encoding: old.encoding, mark: mark || old.mark });
+}
