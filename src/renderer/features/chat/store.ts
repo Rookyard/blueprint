@@ -19,6 +19,8 @@ interface ChatState {
   /** Who a new conversation is with. Null means the default agent. */
   agentId: string | null;
   drafts: Record<string, Draft>;
+  /** The model and mode picked last, by agent. */
+  choices: Record<string, { model?: string; mode?: string }>;
   /** Goes up when the writing box should take the keyboard. */
   focus: number;
 }
@@ -27,6 +29,7 @@ export const useChat = create<ChatState>(() => ({
   listing: false,
   agentId: null,
   drafts: {},
+  choices: {},
   focus: 0,
 }));
 
