@@ -8,7 +8,7 @@ import { HoverCard } from '../parts/HoverCard';
 import { positionOf, spanOf } from './position';
 import { problemsAt } from './problems';
 import { type Session, sessionOf } from './session';
-import { isShown, namedAt, wiredAt } from './symbols';
+import { around, isShown, namedAt, wiredAt } from './symbols';
 
 /** Boxes that have something to say about themselves. */
 const hasCard = (id: SymbolId | null | undefined): SymbolId | null => {
@@ -82,7 +82,10 @@ const cardField = StateField.define<Tooltip | null>({
   provide: (field) => showTooltip.from(field),
 });
 export async function showCard(view: EditorView) {
-  const found = await whatIsAt(view, view.state.selection.main.head);
+  const { head } = view.state.selection.main;
+  const inside = around(view.state, head).filter(isShown).at(-1);
+  // Between words, the function the cursor is in is what's meant.
+  const found = (await whatIsAt(view, head)) ?? (inside ? await whatIsAt(view, inside.nameFrom) : null);
   const session = sessionOf(view.state);
   if (found && session) view.dispatch({ effects: setCard.of(cardFor(session, found)) });
 }
