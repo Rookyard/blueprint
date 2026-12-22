@@ -30,6 +30,7 @@ import { writeNote } from '../notes/public';
 import { takeApart } from '../parts/public';
 import { copyPath, duplicate, hold, paste, trash } from './actions';
 import type { Arrange, Row } from './rows';
+import { openSearch } from './searchState';
 import { collapseAll, revealInTree, startNew, startRename, toggle, useTree } from './tree';
 
 export function menuFor(
@@ -123,7 +124,7 @@ export function menuFor(
       {
         label: 'Search in this folder',
         icon: MagnifyingGlass,
-        run: () => openView('search', { include: path }),
+        run: () => openSearch({ include: path }),
       },
       'divider',
       ...handling,

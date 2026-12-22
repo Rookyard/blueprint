@@ -6,6 +6,7 @@ import { AppError, baseName, folderOf, isInside } from '../../../shared';
 import { api } from '../../api';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
+import { toastError } from '../../ui';
 import { type Tab, useWorkspace } from '../../workspace/store';
 import { type Arrange, isVisible, type Naming } from './rows';
 import { forgetSearch } from './searchState';
@@ -195,6 +196,8 @@ export async function openFolder(path: ProjectPath): Promise<void> {
   set((s) => ({ open: new Set([...s.open, path]) }));
   // Shown right away from what was read ahead, then read again in case something was missed.
   await refresh([path]);
+  // Something keeps it shut when it's a link: say what.
+  if (entryAt(path)?.isLink && !get().folders[path]?.length) await api.files.list(path).catch(toastError);
 }
 export function closeFolder(path: ProjectPath): void {
   set((s) => ({ open: new Set([...s.open].filter((open) => open !== path)) }));
@@ -359,6 +362,10 @@ function startTree(): () => void {
   const stops = [
     useProject.subscribe((s) => void begin(s.current?.id ?? null)),
     api.on('files:changed', noticed),
+    // Nobody watches ignored folders, so look at them when the person comes back.
+    api.on('app:window-state', ({ focused }) => {
+      if (focused && project !== null && useSettings.getState().files.showIgnored) void lookAgain();
+    }),
     useSettings.subscribe((now, before) => {
       if (JSON.stringify(now.files) === JSON.stringify(before.files) || project === null) return;
       set({ exception: null });

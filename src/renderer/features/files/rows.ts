@@ -144,7 +144,9 @@ const SHELVES: Array<{ name: string; kinds: FileKind[] }> = [
   { name: 'Reading', kinds: ['words', 'pdf'] },
   { name: 'Setup', kinds: ['setup', 'package', 'lock', 'git', 'secret', 'shell', 'markup'] },
   { name: 'Other code', kinds: ['screen', 'code', 'script'] },
+  { name: 'Everything else', kinds: ['archive', 'other'] },
 ];
+const shelfOf = new Map(SHELVES.flatMap(({ name, kinds }) => kinds.map((kind) => [kind, name] as const)));
 export function areaRows(
   areas: readonly Area[],
   files: readonly ProjectPath[],
@@ -159,10 +161,11 @@ export function areaRows(
     else groups.set(name, [path]);
   };
   for (const area of areas) for (const path of area.files) if (left.has(path)) put(friendlyName(area), path);
-  for (const { name, kinds } of SHELVES) {
-    for (const path of [...left]) if (kinds.includes(fileKind(path))) put(name, path);
+  const shelves = new Map<string, ProjectPath[]>(SHELVES.map(({ name }) => [name, []]));
+  for (const path of left) shelves.get(shelfOf.get(fileKind(path)) ?? 'Everything else')?.push(path);
+  for (const [name, paths] of shelves) {
+    if (paths.length > 0) groups.set(name, [...(groups.get(name) ?? []), ...paths]);
   }
-  for (const path of [...left]) put('Everything else', path);
   const rows: Row[] = [];
   for (const [name, paths] of groups) {
     const key = `group:${name}`;
@@ -251,6 +254,25 @@ export function recentRows(
     });
   }
   return rows;
+}
+
+/** Which one of its brothers and sisters each row is, for people who hear the tree read aloud. */
+export function placesOf(rows: readonly Row[]): Array<{ place: number; of: number }> {
+  const places = rows.map(() => ({ place: 1, of: 1 }));
+  const families: number[][] = [];
+  const settle = (depth: number) => {
+    for (const family of families.splice(depth)) {
+      for (const [i, row] of family.entries()) places[row] = { place: i + 1, of: family.length };
+    }
+  };
+  for (const [i, { depth }] of rows.entries()) {
+    settle(depth + 1);
+    const family = families[depth];
+    if (family) family.push(i);
+    else families[depth] = [i];
+  }
+  settle(0);
+  return places;
 }
 
 // Finding by name

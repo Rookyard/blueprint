@@ -11,7 +11,7 @@ import {
 import { api } from '../../api';
 import { useHistory } from '../../state/history';
 import { toast, toastError } from '../../ui';
-import { goTo } from '../../workspace/store';
+import { goTo, openView } from '../../workspace/store';
 import { refusesUnsaved, undoMoment } from './actions';
 
 export interface Asked {
@@ -67,6 +67,11 @@ const PAUSE = 140;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let turn = 0;
 
+/** Opens the search view with the keyboard in it. */
+export function openSearch(params: { text?: string; include?: string } = {}): void {
+  openView('search', params);
+  set((s) => ({ asked: s.asked + 1 }));
+}
 const queryNow = (): SearchQuery => {
   const { text, regex, caseSensitive, wholeWord, include, exclude, replacement } = get();
   return {

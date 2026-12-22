@@ -11,9 +11,9 @@ import { useProject } from '../../state/project';
 import { changeSettings, settingsNow } from '../../state/settings';
 import { toastError } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
-import { openView, useWorkspace } from '../../workspace/store';
+import { useWorkspace } from '../../workspace/store';
 import type { Arrange } from './rows';
-import { step, useSearch } from './searchState';
+import { openSearch, step, useSearch } from './searchState';
 import {
   arrangeBy,
   askForFocus,
@@ -59,8 +59,7 @@ registerCommands(
     when: inProject,
     run: () => {
       const text = markedWords();
-      openView('search', text === undefined ? {} : { text });
-      useSearch.setState((s) => ({ asked: s.asked + 1 }));
+      openSearch(text === undefined ? {} : { text });
     },
   },
   {

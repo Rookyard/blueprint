@@ -27,7 +27,7 @@ import { useMarks, useNow } from './marks';
 import { menuFor } from './menu';
 import { openRow } from './open';
 import { FileRow, rowId } from './Row';
-import { type Arrange, areaRows, findRows, type Row, recentRows, treeRows } from './rows';
+import { type Arrange, areaRows, findRows, placesOf, type Row, recentRows, treeRows } from './rows';
 import {
   arrangeBy,
   collapseAll,
@@ -92,6 +92,7 @@ export function Organizer() {
 
   const scroller = useRef<HTMLDivElement>(null);
   const index = useMemo(() => new Map(rows.map((row, i) => [row.key, i])), [rows]);
+  const places = useMemo(() => placesOf(rows), [rows]);
   const focused = focus === null ? -1 : (index.get(focus) ?? -1);
   const virtual = useVirtualizer({
     count: rows.length,
@@ -226,8 +227,7 @@ export function Organizer() {
                     key={item.key}
                     row={row}
                     top={item.start}
-                    place={item.index + 1}
-                    total={rows.length}
+                    place={places[item.index]}
                     tabStop={item.index === tabStop}
                     selected={selected.has(row.key)}
                     current={row.path === current && row.kind === 'file'}
