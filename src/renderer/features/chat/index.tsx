@@ -106,11 +106,20 @@ useAgents.subscribe((now, before) => {
         run: () => {
           openSession(session.id);
           togglePanel('right', 'chat', true);
+          focusQuestion(session.id);
         },
       },
     });
   }
 });
+/** The conversation takes a moment to be there, and scrolls to its end by itself. */
+function focusQuestion(sessionId: string, tries = 20) {
+  setTimeout(() => {
+    const question = document.querySelector<HTMLElement>(`[data-asks="${CSS.escape(sessionId)}"]`);
+    if (question?.getClientRects().length) question.focus({ preventScroll: true });
+    else if (tries > 0) focusQuestion(sessionId, tries - 1);
+  }, 50);
+}
 
 beforeClosing(async () => {
   const busy = working();

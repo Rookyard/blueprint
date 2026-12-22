@@ -230,6 +230,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
         />
         <textarea
           ref={area}
+          data-first-focus
           className="voice"
           rows={1}
           value={draft.text}

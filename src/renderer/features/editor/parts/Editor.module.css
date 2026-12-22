@@ -66,6 +66,8 @@
 }
 /* When there's no room, folders give way first, then functions, and the file's own name last. */
 .crumb[data-crumb='folder'] {
+  /* Never down to nothing, or only the slashes are left. */
+  min-width: calc(3ch + 10px);
   flex-shrink: 2000;
 }
 .crumb[data-crumb='file'] {

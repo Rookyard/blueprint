@@ -345,7 +345,13 @@ function AskRow({
   const isPermission = item.always !== undefined;
   return (
     <OnWire mark="busy" tail={tail}>
-      <section className={css.ask} data-risk={item.risk} aria-label={`${name} asks`}>
+      <section
+        className={css.ask}
+        data-risk={item.risk}
+        data-asks={session.id}
+        aria-label={`${name} asks`}
+        tabIndex={-1}
+      >
         <p className={css.askTitle}>{item.title}</p>
         {item.detail && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
         {item.outside && <p className={css.askNote}>This reaches outside the project's folder.</p>}
@@ -355,8 +361,10 @@ function AskRow({
               key={option.id}
               look={index === 0 ? 'primary' : option.meaning === 'deny' ? 'quiet' : 'plain'}
               disabled={picked !== null}
-              onClick={() => {
+              onClick={(e) => {
                 setPicked(option.id);
+                // This is about to go, and the keyboard shouldn't go with it.
+                e.currentTarget.closest<HTMLElement>('[role="log"]')?.focus({ preventScroll: true });
                 api.agents.answer(session.id, item.id, option.id).catch((error) => {
                   setPicked(null);
                   toastError(error);

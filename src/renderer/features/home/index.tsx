@@ -153,6 +153,8 @@ function Greeting() {
   const { theme } = useTheme();
   const opening = useOpeningWords();
   const [held, setHeld] = useState({ pointer: false, focus: false });
+  /** Someone asked for these words, so they're read out. The ones that come by themselves aren't. */
+  const [asked, setAsked] = useState(false);
   const [size, setSize] = useState<WordsSize>({ width: 1, height: 1 });
   const { greeting, first, another } = useGreeting(held.pointer || held.focus || opening !== null);
   return (
@@ -171,7 +173,10 @@ function Greeting() {
             className={css.another}
             style={{ width: `${size.width * 100}%`, height: `${size.height * 100}%` }}
             aria-label="Say something else"
-            onClick={another}
+            onClick={() => {
+              setAsked(true);
+              another();
+            }}
             onPointerEnter={() => setHeld((h) => ({ ...h, pointer: true }))}
             onPointerLeave={() => setHeld((h) => ({ ...h, pointer: false }))}
             onFocus={(e) => {
@@ -179,15 +184,16 @@ function Greeting() {
               const stays = e.currentTarget.matches(':focus-visible');
               setHeld((h) => ({ ...h, focus: stays }));
             }}
-            onBlur={() => setHeld((h) => ({ ...h, focus: false }))}
+            onBlur={() => {
+              setAsked(false);
+              setHeld((h) => ({ ...h, focus: false }));
+            }}
           />
         </Tooltip>
       </div>
-      {opening && (
-        <p role="status" className="visually-hidden">
-          {opening}
-        </p>
-      )}
+      <p role="status" className="visually-hidden">
+        {opening ?? (asked ? greeting.text : '')}
+      </p>
     </div>
   );
 }
@@ -219,7 +225,7 @@ function Corner() {
                   <i key={agent.id} style={{ background: agentColor(agents, agent.id) }} />
                 ))}
               </span>
-              {agents.length === 1 ? names : `${agents.length} agents`}
+              <span className={css.names}>{agents.length === 1 ? names : `${agents.length} agents`}</span>
             </>
           ) : (
             <>
