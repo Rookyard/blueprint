@@ -41,8 +41,8 @@ describe('rows', () => {
   });
   it('shows the end only when there is something to say', () => {
     expect(toRows([end()])).toEqual([]);
-    expect(toRows([end({ momentId: 'm' })])[0]?.type).toBe('end');
-    expect(toRows([end({ reason: 'stopped' })])[0]?.type).toBe('end');
+    expect(toRows([end({ momentId: 'm' })]).map((r) => r.type)).toEqual(['who', 'end']);
+    expect(toRows([said('Hi'), end({ reason: 'stopped' })]).at(-1)?.type).toBe('end');
   });
   it('knows which rows did not change', () => {
     const items = [you('Hi'), read('a'), read('b'), read('c'), said('x')];

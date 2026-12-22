@@ -18,6 +18,13 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
   const rows = useMemo(() => toRows(items), [items]);
   const scroller = useRef<HTMLDivElement>(null);
   const [away, setAway] = useState(false);
+  /** The person just opened or closed a line, which should stay where it is. */
+  const [reading, setReading] = useState(0);
+  useEffect(() => {
+    if (reading === 0) return;
+    const timer = setTimeout(() => setReading(0), 500);
+    return () => clearTimeout(timer);
+  }, [reading]);
 
   useEffect(() => {
     if (visible) loadTranscript(session.id).catch(toastError);
@@ -34,7 +41,7 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     overscan: 8,
     paddingStart: 4,
     // Stays at the newest entry while the person is there, and stays put when they scrolled up.
-    anchorTo: 'end',
+    anchorTo: reading > 0 ? 'start' : 'end',
     followOnAppend: true,
     scrollEndThreshold: 48,
     initialOffset: Number.MAX_SAFE_INTEGER,
@@ -56,6 +63,9 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     <div className={css.conversation} style={whoColor(agent)}>
       <div
         ref={scroller}
+        onClickCapture={(e) => {
+          if ((e.target as Element).closest('[aria-expanded]')) setReading((n) => n + 1);
+        }}
         className={css.scroller}
         role="log"
         aria-label={session.title}

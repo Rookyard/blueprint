@@ -42,6 +42,7 @@ export function toRows(items: ChatItem[]): Row[] {
     if (item.type === 'turn-end') {
       // A turn that ended well without changing anything needs no words.
       const quiet = item.reason === 'done' && !item.momentId;
+      if (!quiet && !named) rows.push({ key: `${item.id}:who`, type: 'who', at: item.at });
       if (!quiet) rows.push({ key: item.id, type: 'end', item, last: i === items.length - 1 });
       continue;
     }

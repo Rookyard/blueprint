@@ -45,7 +45,7 @@ const show = () =>
       <ChatPanel visible />
     </UiProvider>,
   );
-const writingBox = () => screen.getByRole('combobox') as HTMLTextAreaElement;
+const writingBox = () => screen.getByRole('textbox', { name: /^Message to/ }) as HTMLTextAreaElement;
 
 beforeEach(() => {
   localStorage.clear();
@@ -200,7 +200,7 @@ describe('entries', () => {
     const undo = vi.fn(async () => ({ ok: true as const, moment: moment! }));
     const history = { get: (id: string) => client.history.get(id), undoOnly: undo };
     connectApi({ ...client, history: history as unknown as ApiClient['history'] });
-    const [row] = toRows([{ id: 'e', at, type: 'turn-end', reason: 'done', momentId: moment?.id }]);
+    const [, row] = toRows([{ id: 'e', at, type: 'turn-end', reason: 'done', momentId: moment?.id }]);
     render(
       <UiProvider>
         <RowView row={row!} session={session} tail />
