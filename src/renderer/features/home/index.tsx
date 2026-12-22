@@ -14,7 +14,7 @@ export function Home() {
   const recent = useProject((s) => s.recent);
   const { setProjects } = useBackdrop();
   useEffect(() => {
-    setProjects(recent.map((p) => ({ id: p.id, name: p.name, files: p.fileCount })));
+    setProjects(recent.map((p, i) => ({ id: p.id, name: p.name, files: p.fileCount, today: i === 1 || i === 2, pinned: p.pinned, lot: p.exists ? undefined : 'moved' as const })));
   }, [recent, setProjects]);
   const open = async () => {
     const root = await api.projects.pickFolder();
