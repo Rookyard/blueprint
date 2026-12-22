@@ -314,7 +314,7 @@ export function FavouriteButton({ tea }: { tea: Tea }) {
 
 const ringsTwice: Script = {
   id: 'rings-twice',
-  suggestion: 'Fix the timer: Start rings right away once the tea is done',
+  suggestion: 'Fix the timer that rings twice',
   words: /\b(fix|bug|broken|wrong|rings?|ringing|twice|right away|zero|start|restart|reset|timer|done)\b/gi,
   opening:
     "When the tea is done and you press Start again, it rings at once and logs a cup nobody made. I'll follow the button to where that happens.",
