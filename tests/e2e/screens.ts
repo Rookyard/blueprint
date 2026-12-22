@@ -41,7 +41,10 @@ export const workspace = (page: Page) => ({
 });
 
 export const files = (page: Page) => {
-  const area = page.getByRole('region', { name: 'Files', exact: true });
+  // Settings lists the keys for files under the same name.
+  const area = page
+    .getByRole('region', { name: 'Files', exact: true })
+    .and(page.locator(':not([data-stage] *)'));
   return {
     area,
     item: (name: string): Locator => area.getByRole('treeitem', { name: new RegExp(name) }).first(),

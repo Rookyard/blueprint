@@ -5,7 +5,7 @@ import type { ProjectPath, SymbolId, SymbolNode } from '../../../../shared';
 import { baseName, folderOf, nameOfSymbol, pathOfSymbol } from '../../../../shared';
 import { useGraph } from '../../../state/graph';
 import { useNotesFor } from '../../../state/notes';
-import { Button, IconButton, When, Who } from '../../../ui';
+import { Button, IconButton, Plain, When, Who } from '../../../ui';
 import { goTo } from '../../../workspace/store';
 import { askAgent } from '../../chat/public';
 import type { AboutTarget } from '../hover/controller';
@@ -75,7 +75,11 @@ function AboutSymbol({ id, notes, onLeave }: { id: SymbolId; notes: boolean; onL
       </Band>
       <div className={css.intro}>
         {symbol.params.length + (symbol.returns ? 1 : 0) > 0 && <Signature symbol={symbol} />}
-        {symbol.doc && <p>{symbol.doc}</p>}
+        {symbol.doc && (
+          <p>
+            <Plain text={symbol.doc} />
+          </p>
+        )}
         <button
           type="button"
           className={css.place}
