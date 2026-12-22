@@ -10,7 +10,9 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 |                | `resolve` finds the file behind an import, `helpers` answers the editor                  |
 | `python/`      | `read` finds boxes and names, `links` follows them across files, `scan` needs no parser  |
 | `go/`          | the same for Go, by the types it writes down, `systems` knows files for one computer     |
-| `tree.ts`      | runs the parsers for Python and Go                                                       |
+| `java/`        | the same for Java, with overloads, inheritance and what its own lists and maps hold      |
+| `trees.ts`     | Python, Go and Java behind one shape for the service                                     |
+| `tree.ts`      | runs the parsers for Python, Go and Java                                                 |
 | `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`   |
 | `areas.ts`     | groups folders                                                                           |
 | `match.ts`     | recognises renamed and moved boxes                                                       |
@@ -21,6 +23,7 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 - Ids: `path#Outer.inner`, `~2` for a repeat, `path#default` for a default export without a name.
 - A file's own id is a box only when code at its top is connected to something.
 - Wires to types exist only for `extends` and `implements`. Annotations make no wires.
+- Go and Java files say `language: 'other'` in the graph, because the contract has no word for them.
 - `likely`: Python by name, or a member of an interface that at most three things implement.
 - `single.ts` reads Vue and Svelte files: one component per file, its functions inside, `renders` for the
   tags it shows. Everything but the script becomes spaces, and what the markup uses is put behind the end.

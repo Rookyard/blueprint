@@ -35,7 +35,7 @@ export class GoSteps extends TreeSteps {
         const [only] = node.children;
         const inner = only && this.calledAtOnce(only);
         const called = only?.type === 'call_expression' ? this.text(field(only, 'function')) : '';
-        if (only && /^(panic|log\.(Fatal|Panic)\w*|os\.Exit)$/.test(called)) {
+        if (only && /^(panic|(?!t\.|b\.)([\w]+\.)+(Fatal|Panic)(f|ln)?|os\.Exit)$/.test(called)) {
           const said = field(only, 'arguments')?.children[0];
           const isText = said && /string_literal$/.test(said.type) && !this.text(said).includes('%');
           const what: Say | undefined = isText
@@ -338,6 +338,14 @@ export class GoSteps extends TreeSteps {
     return from ? [this.say(from)] : [];
   }
 
+  /** `err == nil` and `err == io.EOF` ask how the step before went. */
+  private wentWell(left: string, right: string, isSame: boolean): string | undefined {
+    if (!/^(\w+\.)*\w*[eE]rr\w*$/.test(left)) return undefined;
+    if (right === 'nil') return isSame ? 'that worked' : 'that failed';
+    if (right === 'io.EOF') return isSame ? 'that was the end' : "that wasn't the end";
+    return undefined;
+  }
+
   /** Calls whose name says little, or something else than what they do. */
   private library(name: string, args: CodeNode[]): Say | undefined {
     const said = (words: string): Say => ({ t: 'phrase', words });
@@ -348,19 +356,44 @@ export class GoSteps extends TreeSteps {
       if (/\.(Unmarshal|Decode)\w*$/.test(name)) return said(`Read the ${kind}`);
       if (/\.(Marshal|Encode)\w*$/.test(name)) return said(`Write it as ${kind}`);
     }
+    if (/^[tb]\.(Fatal|Error|Fail)/.test(name)) return said('Fail the test');
+    // `tea.NewShelf()` and `shelf.New()` are how Go makes things.
+    const made = /(?:^|\.)[nN]ew(\p{Lu}\w*)$/u.exec(name)?.[1] ?? /^(?!errors\.)(\w+)\.New$/.exec(name)?.[1];
+    if (made)
+      return { t: 'call', fn: { t: 'name', name: made }, args: args.map((arg) => this.say(arg)), made: true };
+    if (name === 'recover') return said('Catch a crash');
+    if (/(^|\.)[lL]ogf?$/.test(name)) return said('Log a message');
     if (/^fmt\.Print/.test(name)) return said('Print a message');
     if (/^fmt\.Fprint/.test(name)) return said('Write a message');
     if (/^fmt\.Sprint/.test(name)) return { t: 'other', code: '' };
     if (/^(log|slog|logger)\.(Print|Info|Debug)/.test(name)) return said('Log a message');
     if (/^(slog|logger)\.(Warn|Error)/.test(name))
       return said(`Log ${name.includes('Warn') ? 'a warning' : 'an error'}`);
+    if (name === 'errors.Is' && args[0] && args[1]) {
+      const how = this.wentWell(this.text(args[0]), this.text(args[1]), true);
+      if (how) return said(how);
+    }
     if (name === 'errors.Is' && first && second) return { t: 'pair', op: '==', a: first, b: second };
     if (name === 'http.Error') {
       return said(second?.t === 'text' ? `Answer with an error: ${second.value}` : 'Answer with an error');
     }
+    const written = /^([\w.]+)\.Write(String|Byte|Rune)$/.exec(name)?.[1];
+    if (written) return said(`Add to ${words(written.replace(/^.*\./, ''))}`);
     if (/\.WriteHeader$/.test(name)) return said('Answer with a status');
     if (/\.Header\(\)\.(Set|Add)$/.test(name) && first?.t === 'text')
       return said(`Set the ${first.value} header`);
+    const inText = /^(?:strings|bytes)\.(\w+)$/.exec(name)?.[1];
+    const asked = { HasPrefix: 'startsWith', HasSuffix: 'endsWith', Contains: 'includes' }[inText ?? ''];
+    if (asked && first && second) {
+      return { t: 'call', fn: { t: 'member', of: first, name: asked }, args: [second] };
+    }
+    if (inText && /^(Last)?Index/.test(inText)) {
+      return said(`Look for ${second?.t === 'function' ? 'a place' : about(second)} in ${about(first)}`);
+    }
+    if (inText && /^(Split|Fields|Cut|Join|Replace)/.test(inText)) {
+      if (/^Replace/.test(inText)) return said(`Replace parts of ${about(first)}`);
+      return said(`${inText === 'Join' ? 'Join' : 'Split'} ${about(first)}`);
+    }
     if (/^strings\.ToLower$/.test(name)) return said(`Make ${about(first)} lowercase`);
     if (/^strings\.ToUpper$/.test(name)) return said(`Make ${about(first)} uppercase`);
     if (/^strings\.Trim/.test(name)) return said(`Trim ${about(first)}`);
@@ -450,7 +483,7 @@ export class GoSteps extends TreeSteps {
         const sign = this.tree.text[node.start];
         if (sign === '!') return { t: 'not', of: at('operand') };
         if (sign === '&' || sign === '*') return at('operand');
-        if (sign === '<') return { t: 'call', fn: { t: 'name', name: 'waitFor' }, args: [at('operand')] };
+        if (sign === '<') return { t: 'phrase', words: `Wait for ${thing(at('operand')) || 'it'}` };
         const text = this.text(node);
         return /^-[\d.]+$/.test(text) ? { t: 'number', value: text } : this.other(node);
       }
@@ -462,6 +495,9 @@ export class GoSteps extends TreeSteps {
           .slice(left.end, right.start)
           .replace(/\/\/.*|\/\*.*?\*\//g, '')
           .trim();
+        const how =
+          (op === '==' || op === '!=') && this.wentWell(this.text(left), this.text(right), op === '==');
+        if (how) return { t: 'phrase', words: how };
         return { t: 'pair', op, a: this.say(left), b: this.say(right) };
       }
       case 'func_literal':
