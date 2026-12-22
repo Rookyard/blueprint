@@ -143,6 +143,21 @@ function surviveTrouble(window: BrowserWindow) {
     );
     if (answer === 1 && !window.isDestroyed()) window.destroy();
   });
+  // The page is asked before closing. If it's stuck or never started, nobody would answer.
+  window.on('close', async () => {
+    const alive = window.webContents.executeJavaScript(
+      "document.getElementById('root')?.childElementCount ?? 0",
+    );
+    const late = new Promise((resolve) => setTimeout(resolve, 4000, 0));
+    const parts = await Promise.race([alive, late]).catch(() => 0);
+    if (parts || window.isDestroyed()) return;
+    const answer = await ask(
+      `${PRODUCT.name} isn't answering`,
+      'Closing now loses changes that are not saved yet.',
+      ['Keep waiting', 'Close it'],
+    );
+    if (answer === 1 && !window.isDestroyed()) window.destroy();
+  });
   window.webContents.on('render-process-gone', async (_event, details) => {
     if (details.reason === 'clean-exit' || window.isDestroyed()) return;
     console.error(`[window] the screen stopped: ${details.reason} (${details.exitCode})`);

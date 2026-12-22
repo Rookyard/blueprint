@@ -76,6 +76,22 @@
   /* A strip of frame on its left, like the gap between docked cards. */
   box-shadow: -8px 0 0 var(--frame);
 }
+.sidebar[data-peeking='true'] {
+  animation: slide var(--normal) var(--ease-out);
+}
+.edge {
+  position: absolute;
+  z-index: 19;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8px;
+}
+@keyframes slide {
+  from {
+    translate: -100% 0;
+  }
+}
 @keyframes settle {
   from {
     opacity: 0;
