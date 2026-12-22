@@ -1,0 +1,321 @@
+import { describe, expect, it } from 'vitest';
+import { atlasOf } from './atlas';
+import { arrange, keepArranged, wirePath } from './layout';
+import { pinIn, pinOut, sizeOf } from './measure';
+import { buildScene, groupFiles, MOST_BOXES, type Scene, splitParam } from './scene';
+import type { Scope } from './scope';
+import { bigGraph, makeGraph } from './testing';
+import { sayBox, sayLink } from './words';
+
+const sceneOf = (graph: ReturnType<typeof makeGraph>, scope: Scope, options = {}) =>
+  buildScene(atlasOf(graph), scope, options);
+const ids = (scene: Scene) => scene.boxes.map((b) => b.id).sort();
+const box = (scene: Scene, id: string) => {
+  const found = scene.boxes.find((b) => b.id === id);
+  if (!found) throw new Error(`${id} isn't on the sheet`);
+  return found;
+};
+
+const kettle = () =>
+  makeGraph(
+    {
+      'src/app/App.ts': 'App:component App.finish',
+      'src/lib/brews.ts': 'addBrew loadBrews KEY:value',
+      'src/lib/store.ts': 'readStore writeStore',
+      'src/hooks/timer.ts': 'useTimer:hook',
+    },
+    [
+      'App>useTimer calls 5',
+      'App>App.finish uses 5',
+      'App>loadBrews uses 3',
+      'App.finish>addBrew calls 8',
+      'addBrew>loadBrews calls 4',
+      'addBrew>writeStore calls 6',
+      'loadBrews>readStore calls 14',
+    ],
+  );
+
+describe('pins', () => {
+  it('come in the order the code uses things, one for each thing', () => {
+    const graph = makeGraph({ 'src/a.ts': 'top one two three' }, [
+      'top>three calls 2',
+      'top>one calls 9',
+      'top>two uses 4',
+      'top>two calls 12',
+      'top>three calls 20',
+    ]);
+    const scene = sceneOf(graph, { at: 'box', id: 'src/a.ts#top' });
+    const pins = box(scene, 'src/a.ts#top').outputs;
+    expect(pins.map((p) => p.label)).toEqual(['three', 'two', 'one']);
+    expect(pins[1]?.link?.kind).toBe('calls');
+    expect(pins[0]?.link?.sites.map((s) => s.range.start.line)).toEqual([2, 20]);
+  });
+  it('split the props of a component', () => {
+    const pins = splitParam({
+      name: '{ tea, chosen = false, onChoose, ...rest }',
+      type: '{ tea: Tea; chosen?: boolean; onChoose(tea: Tea): void }',
+    });
+    expect(pins.map((p) => [p.label, p.type, p.optional])).toEqual([
+      ['tea', 'Tea', false],
+      ['chosen', 'boolean', true],
+      ['onChoose', 'function', false],
+      ['...rest', undefined, false],
+    ]);
+    expect(splitParam({ name: 'done', type: '() => void' })).toHaveLength(1);
+    expect(splitParam({ name: '{ a: { b }, c }', type: 'Props' }).map((p) => p.label)).toEqual(['a', 'c']);
+  });
+  it('line up with the wires that leave them', () => {
+    const scene = sceneOf(kettle(), { at: 'box', id: 'src/app/App.ts#App' });
+    const app = box(scene, 'src/app/App.ts#App');
+    const heights = app.outputs.map((p) => pinOut(app, p.id, sizeOf(app)).y);
+    expect(new Set(heights).size).toBe(3);
+    expect(Math.max(...heights)).toBeLessThan(sizeOf(app).height);
+  });
+});
+
+describe('the whole project', () => {
+  it('counts connections between areas and leaves out the ones inside', () => {
+    const scene = sceneOf(kettle(), { at: 'project' });
+    expect(ids(scene)).toEqual(['area:src/app', 'area:src/hooks', 'area:src/lib']);
+    const wire = scene.wires.find((w) => w.to === 'area:src/lib');
+    expect(wire?.from).toBe('area:src/app');
+    expect(wire?.links).toHaveLength(2);
+    expect(scene.wires.some((w) => w.from === w.to)).toBe(false);
+  });
+  it('goes straight to files when there is only one area', () => {
+    const scene = sceneOf(makeGraph({ 'src/a/x.ts': 'one', 'src/a/y.ts': 'two' }, ['one>two']), {
+      at: 'project',
+    });
+    expect(ids(scene)).toEqual(['src/a/x.ts', 'src/a/y.ts']);
+  });
+});
+
+describe('an area', () => {
+  it('wires the exact functions, and other areas as one small box each', () => {
+    const scene = sceneOf(kettle(), { at: 'area', area: 'area:src/lib' });
+    expect(ids(scene)).toEqual(['area:src/app', 'src/lib/brews.ts', 'src/lib/store.ts']);
+    expect(box(scene, 'area:src/app').outside).toBe(true);
+    const wire = scene.wires.find((w) => w.toPin === 'src/lib/store.ts#writeStore');
+    expect(wire?.fromPin).toBe('src/lib/brews.ts#addBrew');
+    // Nested functions count as the thing they're in.
+    expect(scene.wires.some((w) => w.toPin === 'src/lib/brews.ts#addBrew' && w.from === 'area:src/app')).toBe(
+      true,
+    );
+  });
+  it('shows folders when it has too many files', () => {
+    const files = Array.from({ length: 40 }, (_, i) => `src/lib/part${i % 4}/file${i}.ts`);
+    const groups = groupFiles([...files, 'src/lib/index.ts'], 'src/lib');
+    expect(groups).toHaveLength(5);
+    expect(groupFiles(files.slice(0, 5), 'src/lib')).toHaveLength(5);
+  });
+});
+
+describe('a file', () => {
+  it('has its own boxes in full and its neighbors small', () => {
+    const scene = sceneOf(kettle(), { at: 'file', path: 'src/lib/brews.ts' });
+    expect(box(scene, 'src/lib/brews.ts#addBrew').look).toBe('full');
+    expect(box(scene, 'src/lib/brews.ts#KEY').look).toBe('chip');
+    expect(box(scene, 'src/lib/store.ts#readStore')).toMatchObject({ look: 'short', outside: true });
+    expect(scene.hidden).toBe(0);
+  });
+  it('shows a box that is still being typed, until the real one is there', () => {
+    const graph = kettle();
+    const real = graph.symbols['src/lib/brews.ts#addBrew'];
+    if (!real) throw new Error('missing');
+    const draft = { ...real, id: 'src/lib/brews.ts#fresh', name: 'fresh' };
+    const scope: Scope = { at: 'file', path: 'src/lib/brews.ts' };
+    expect(box(sceneOf(graph, scope, { drafts: [draft] }), draft.id).draft).toBe(true);
+    const saved = { ...graph, symbols: { ...graph.symbols, [draft.id]: draft } };
+    expect(box(sceneOf(saved, scope, { drafts: [draft] }), draft.id).draft).toBe(false);
+  });
+  it('ties a class to its methods', () => {
+    const graph = makeGraph({ 'src/a.py': 'Writer:class Writer.line:method Writer.write:method' }, [
+      'Writer.write>Writer.line',
+    ]);
+    const scene = sceneOf(graph, { at: 'file', path: 'src/a.py' });
+    const has = scene.wires.filter((w) => w.kind === 'has');
+    expect(has.map((w) => w.to)).toEqual(['src/a.py#Writer.line', 'src/a.py#Writer.write']);
+  });
+});
+
+describe('around one box', () => {
+  it('has only what touches it', () => {
+    const scene = sceneOf(kettle(), { at: 'box', id: 'src/lib/brews.ts#addBrew' });
+    expect(ids(scene)).toEqual([
+      'src/app/App.ts#App.finish',
+      'src/lib/brews.ts#addBrew',
+      'src/lib/brews.ts#loadBrews',
+      'src/lib/store.ts#writeStore',
+    ]);
+    expect(box(scene, 'src/lib/brews.ts#loadBrews').moreOut).toBe(1);
+  });
+  it('grows by steps, and opens more from a pin', () => {
+    const scope: Scope = { at: 'box', id: 'src/lib/brews.ts#addBrew' };
+    expect(ids(sceneOf(kettle(), scope, { reach: 2 }))).toContain('src/lib/store.ts#readStore');
+    const opened = new Set(['src/lib/brews.ts#loadBrews out']);
+    const scene = sceneOf(kettle(), scope, { opened });
+    expect(ids(scene)).toContain('src/lib/store.ts#readStore');
+    expect(ids(scene)).not.toContain('src/hooks/timer.ts#useTimer');
+    expect(box(scene, 'src/lib/brews.ts#loadBrews').look).toBe('full');
+  });
+  it('keeps recursive calls on the box itself', () => {
+    const graph = makeGraph({ 'src/a.ts': 'walk other' }, ['walk>walk calls 3', 'walk>other']);
+    const scene = sceneOf(graph, { at: 'box', id: 'src/a.ts#walk' });
+    expect(scene.boxes).toHaveLength(2);
+    expect(scene.wires.some((w) => w.from === w.to)).toBe(true);
+    const { places } = arrange(scene);
+    expect(places.size).toBe(2);
+  });
+  it('survives boxes that call each other', () => {
+    const graph = makeGraph({ 'src/a.ts': 'ping pong' }, ['ping>pong', 'pong>ping']);
+    const scene = sceneOf(graph, { at: 'box', id: 'src/a.ts#ping' }, { reach: 3 });
+    expect(scene.boxes).toHaveLength(2);
+    expect(scene.wires).toHaveLength(2);
+    expect(arrange(scene).places.size).toBe(2);
+  });
+});
+
+describe('big projects', () => {
+  const graph = bigGraph(3000);
+  const atlas = atlasOf(graph);
+  const hub = 'src/screens/group0/file0.ts#thing3';
+  const scopes: Scope[] = [
+    { at: 'project' },
+    { at: 'area', area: 'area:src/lib' },
+    { at: 'file', path: 'src/screens/group0/file0.ts' },
+    { at: 'box', id: hub },
+  ];
+  it.each(scopes)('never puts more than about 40 boxes on a sheet: $at', (scope) => {
+    for (const reach of [1, 3]) {
+      const scene = buildScene(atlas, scope, { reach });
+      expect(scene.boxes.length).toBeGreaterThan(1);
+      expect(scene.boxes.length).toBeLessThanOrEqual(MOST_BOXES);
+      expect(new Set(scene.boxes.map((b) => b.id)).size).toBe(scene.boxes.length);
+    }
+  });
+  it('says how many are left out, and keeps what was asked for', () => {
+    const scene = buildScene(atlas, { at: 'box', id: hub });
+    const users = atlas.usersOf(hub).length;
+    expect(users).toBeGreaterThan(40);
+    const shown = scene.wires.filter((w) => w.to === hub).length;
+    expect(scene.hidden).toBe(users - shown);
+    const far = atlas.usersOf(hub).at(-1)?.from ?? '';
+    const more = buildScene(atlas, { at: 'box', id: hub }, { extra: new Set([far]) });
+    expect(more.boxes.some((b) => b.id === far)).toBe(true);
+  });
+  it('draws only the strongest wires when everything is connected', () => {
+    const scene = buildScene(atlas, { at: 'project' });
+    const major = scene.wires.filter((w) => !w.minor);
+    expect(major.length).toBeLessThanOrEqual(20);
+    const touched = new Set(major.flatMap((w) => [w.from, w.to]));
+    expect(touched.size).toBe(scene.boxes.length);
+  });
+  it.each(scopes)('never lets boxes overlap: $at', (scope) => {
+    const scene = buildScene(atlas, scope, { reach: 2 });
+    expectNoOverlap(arrange(scene));
+  });
+});
+
+function expectNoOverlap({ places, sizes }: ReturnType<typeof arrange>) {
+  const all = [...places].map(([id, p]) => ({ id, ...p, ...(sizes.get(id) ?? { width: 0, height: 0 }) }));
+  for (const a of all) {
+    for (const b of all) {
+      if (a.id >= b.id) continue;
+      const apart =
+        a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, `${a.id} covers ${b.id}`).toBe(true);
+    }
+  }
+}
+
+describe('places', () => {
+  it('puts callers left and calls right', () => {
+    const { places } = arrange(sceneOf(kettle(), { at: 'box', id: 'src/lib/brews.ts#addBrew' }));
+    const x = (id: string) => places.get(id)?.x ?? Number.NaN;
+    expect(x('src/app/App.ts#App.finish')).toBeLessThan(x('src/lib/brews.ts#addBrew'));
+    expect(x('src/lib/brews.ts#addBrew')).toBeLessThan(x('src/lib/store.ts#writeStore'));
+  });
+  it('stay put when code changes, and only new boxes look for room', () => {
+    const files = { 'src/a.ts': 'top one two', 'src/b.ts': 'far' };
+    const scope: Scope = { at: 'file', path: 'src/a.ts' };
+    const before = arrange(sceneOf(makeGraph(files, ['top>one', 'top>two', 'one>far']), scope));
+    const grown = makeGraph({ ...files, 'src/a.ts': 'top one two extra' }, [
+      'top>one',
+      'top>two',
+      'top>extra',
+      'extra>far',
+      'one>far',
+    ]);
+    const after = keepArranged(sceneOf(grown, scope), before);
+    for (const id of ['src/a.ts#top', 'src/a.ts#one', 'src/b.ts#far']) {
+      expect(after.places.get(id)?.x).toBe(before.places.get(id)?.x);
+    }
+    expect(after.places.get('src/a.ts#top')).toEqual(before.places.get('src/a.ts#top'));
+    expect(after.places.has('src/a.ts#extra')).toBe(true);
+    expectNoOverlap(after);
+  });
+  it('keep the others where they are when a box goes away', () => {
+    const scope: Scope = { at: 'file', path: 'src/a.ts' };
+    const before = arrange(sceneOf(makeGraph({ 'src/a.ts': 'top one two' }, ['top>one', 'top>two']), scope));
+    const after = keepArranged(sceneOf(makeGraph({ 'src/a.ts': 'top two' }, ['top>two']), scope), before);
+    expect([...after.places.keys()].sort()).toEqual(['src/a.ts#top', 'src/a.ts#two']);
+    expect(after.places.get('src/a.ts#two')).toEqual(before.places.get('src/a.ts#two'));
+  });
+  it('gives the same drawing for the same code', () => {
+    const draw = () => arrange(sceneOf(kettle(), { at: 'file', path: 'src/lib/brews.ts' })).places;
+    expect([...draw()]).toEqual([...draw()]);
+  });
+});
+
+describe('wires', () => {
+  it('leave and arrive level', () => {
+    const path = wirePath({ x: 0, y: 0 }, { x: 200, y: 90 });
+    const [, c1y, , c2y] = /C([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)/.exec(path)?.slice(1).map(Number) ?? [];
+    expect(c1y).toBe(0);
+    expect(c2y).toBe(90);
+  });
+  it('go around when they lead back', () => {
+    const path = wirePath({ x: 300, y: 50 }, { x: 0, y: 80 }, [], -20);
+    expect(path).toContain('-20');
+    expect(path.endsWith('0 80')).toBe(true);
+  });
+  it('arrive at the head of a box, or at a row', () => {
+    const scene = sceneOf(kettle(), { at: 'area', area: 'area:src/lib' });
+    const store = box(scene, 'src/lib/store.ts');
+    expect(pinIn(store, null).y).toBeLessThan(pinIn(store, 'src/lib/store.ts#readStore').y);
+  });
+});
+
+describe('words', () => {
+  it('say what a wire means', () => {
+    const atlas = atlasOf(kettle());
+    const say = (from: string, to: string) => {
+      const link = atlas.usedIn(from).find((l) => l.to === to);
+      return link ? sayLink(link, atlas) : '';
+    };
+    expect(say('src/app/App.ts#App.finish', 'src/lib/brews.ts#addBrew')).toBe(
+      'App calls addBrew in finish, line 8',
+    );
+    expect(say('src/app/App.ts#App', 'src/app/App.ts#App.finish')).toBe('App uses finish, line 5');
+  });
+  it('count repeats and say when something is a guess', () => {
+    const atlas = atlasOf(
+      makeGraph({ 'a.py': 'one two' }, [
+        'one>two calls 4 likely',
+        'one>two calls 9 likely',
+        'two>two calls 2',
+      ]),
+    );
+    const [link] = atlas.usedIn('a.py#one');
+    const [self] = atlas.usedIn('a.py#two');
+    expect(link && sayLink(link, atlas)).toBe('one probably calls two, 2 times, first on line 4');
+    expect(self && sayLink(self, atlas)).toBe('two calls itself, line 2');
+  });
+  it('describe a box to someone who cannot see it', () => {
+    const atlas = atlasOf(kettle());
+    const scene = buildScene(atlas, { at: 'file', path: 'src/hooks/timer.ts' });
+    expect(sayBox(box(scene, 'src/hooks/timer.ts#useTimer'), atlas)).toBe(
+      'useTimer, hook, used by App, uses 0',
+    );
+  });
+});

@@ -50,6 +50,10 @@
 .crumb {
   flex: 0 1 auto;
   min-width: 26px;
+  overflow: hidden;
+}
+.crumb :focus-visible {
+  outline-offset: -2px;
 }
 .crumb[data-last] {
   flex-shrink: 0.05;
@@ -133,9 +137,15 @@
     display: none;
   }
 }
-@container (max-width: 520px) {
-  .crumb:not([data-last], :first-child),
+@container (max-width: 560px) {
+  /* Only the last two places. The rest is a step or two out. */
+  .crumb:not([data-last], :nth-last-child(3)),
   .joint:not(:nth-last-child(2)) {
+    display: none;
+  }
+}
+@container (max-width: 380px) {
+  .steps {
     display: none;
   }
 }

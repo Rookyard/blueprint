@@ -24,13 +24,15 @@
   position: absolute;
   z-index: 6;
   bottom: 12px;
-  left: 176px;
+  left: 134px;
   display: flex;
   align-items: center;
   gap: 14px;
   height: 28px;
-  padding: 0 6px;
-  background: var(--paper);
+  padding: 0 11px;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2);
   color: var(--ink-2);
   font-size: var(--text-s);
 }
@@ -107,7 +109,7 @@
     display: none;
   }
 }
-@container sheet (max-width: 330px) {
+@container sheet (max-width: 280px) {
   .block {
     display: none;
   }
