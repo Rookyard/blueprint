@@ -29,10 +29,19 @@ export function FieldView({
   const { theme } = useTheme();
   const { calm, liveArt } = useMotion();
 
+  const latest = useRef({ theme, projects, calm: calm || !liveArt });
+  latest.current = { theme, projects, calm: calm || !liveArt };
+
   useEffect(() => {
     if (!canvas.current) return;
     const made = new Field(canvas.current, { dot, horizon, town });
+    const now = latest.current;
+    made.setCalm(now.calm);
+    made.setProjects(now.projects);
+    made.setSky(now.theme.sky);
     field.current = made;
+    ready.current?.(made);
+    made.start();
     return () => {
       field.current = null;
       made.destroy();
@@ -42,17 +51,15 @@ export function FieldView({
   useEffect(() => {
     field.current?.setCalm(calm || !liveArt);
   }, [calm, liveArt]);
+  const shown = useRef(theme);
   useEffect(() => {
+    if (shown.current === theme) return;
+    shown.current = theme;
     field.current?.setSky(theme.sky, { wipe });
   }, [theme, wipe]);
   useEffect(() => {
     field.current?.setProjects(projects);
   }, [projects]);
-  useEffect(() => {
-    if (!field.current) return;
-    ready.current?.(field.current);
-    field.current.start();
-  }, []);
 
   return <canvas ref={canvas} className={className} aria-hidden="true" />;
 }

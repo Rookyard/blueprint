@@ -6,7 +6,7 @@ belong to everyone: you may add optional fields for your own domain, never renam
 
 | Area        | Owns                                                                                                                                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| opening     | `renderer/features/opening`, `renderer/field/Field.ts`, `FieldView.tsx`, `dots.ts`, `renderer/app/Logo.tsx`, `resources/icons`                               |
+| opening     | `renderer/features/opening`, `renderer/field/Field.ts`, `FieldView.tsx`, `dots.ts`, `renderer/app/Logo.tsx`, `renderer/app/Backdrop.tsx`, `resources/icons`  |
 | setup       | `renderer/features/setup`                                                                                                                                    |
 | appearance  | `renderer/styles`, `renderer/features/settings`, `renderer/app/motion.ts`, `main/services/settings.ts`                                                       |
 | home        | `renderer/features/home`, `renderer/field/town.ts`, `main/services/projects.ts`                                                                              |
