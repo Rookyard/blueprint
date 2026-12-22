@@ -530,6 +530,19 @@ describe('asking', () => {
 });
 
 describe('what a program says about itself', () => {
+  it('keeps running after a problem it told about, so it still knows the conversation', async () => {
+    const world = await agentWorld({
+      scripts: {
+        a: async ({ count }) => (count === 0 ? { reason: 'failed', message: 'No network.' } : undefined),
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    expect((await world.idle(id)).status).toBe('failed');
+    await world.service.retry(id);
+    await until(async () => (await world.service.sessions())[0]?.status === 'ready');
+    expect(world.started.a).toBe(1);
+  });
   it('tells what to do when a turn fails, and keeps that with the conversation', async () => {
     const world = await agentWorld({
       scripts: {
@@ -564,6 +577,43 @@ describe('what a program says about itself', () => {
 });
 
 describe('programs that write by themselves', () => {
+  it('credits the one that did it when two were about to change the same file', async () => {
+    const step = { id: 't', at: '', type: 'tool' as const, kind: 'edit' as const, title: 'Edit' };
+    const edits = [{ path: 'a.txt', before: 'old', after: 'new' }];
+    const both = { places: [{ path: 'a.txt' }], edits };
+    let second = false;
+    const world = await agentWorld({
+      files: { 'a.txt': 'old' },
+      scripts: {
+        a: async ({ context }) => {
+          context.say({ ...step, ...both, status: 'running' });
+          await until(() => second);
+          await world.folder.write('a.txt', new TextEncoder().encode('new'));
+          // The folder watcher is quicker than the program.
+          await world.project.noticed([{ path: 'a.txt', type: 'changed', kind: 'file' }]);
+          await sleep(30);
+          context.say({ ...step, ...both, status: 'done' });
+        },
+        b: async ({ context }) => {
+          context.say({ ...step, ...both, status: 'running' });
+          second = true;
+          await sleep(120);
+          context.say({ ...step, ...both, status: 'failed' });
+        },
+      },
+    });
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => world.service.start({ agentId: id })));
+    await Promise.all([a, b].map((s) => world.service.send(s!.id, { text: 'Go' })));
+    await Promise.all([a, b].map((s) => world.idle(s!.id)));
+    // Nobody hears about it a second time either.
+    const heard: string[] = [];
+    world.emitter.on('files:changed', (changes) => heard.push(...changes.map((c) => c.path)));
+    await sleep(600);
+    expect(heard).toEqual([]);
+    const { moments } = await world.project.history.list({});
+    expect(moments.filter((m) => m.kind === 'agent-turn').map((m) => m.sessionId)).toEqual([a?.id]);
+  });
+
   it('has the last change in the turn it belongs to, also when nothing is said after it', async () => {
     const world = await agentWorld({
       files: { 'a.txt': 'old' },
