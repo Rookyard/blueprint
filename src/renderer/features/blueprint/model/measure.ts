@@ -57,10 +57,10 @@ export function sizeOf(box: SceneBox): Size {
       const right = widest(box.outputs, rightWidth);
       const head = code(box.name, 13) + plain(box.kind, 11) + 64;
       const body = left + right + (left && right ? 24 : 0) + 28;
-      const foot = box.returns ? code(shortType(box.returns), 11) + 116 : 0;
+      const foot = box.returns ? code(shortType(box.returns), 11) + 56 : 0;
       return {
         width: snap(Math.max(head, body, foot, plain(box.where, 11) + 24), 192, 336),
-        height: HEAD + SUB + (rows ? rows * ROW + PAD * 2 : 0) + FOOT,
+        height: HEAD + SUB + (rows ? rows * ROW + PAD * 2 : 0) + (box.returns ? FOOT : 0),
       };
     }
   }

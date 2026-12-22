@@ -3,7 +3,7 @@
   --paper: light-dark(var(--panel-2), var(--panel));
   --card: light-dark(var(--panel), var(--panel-2));
   --wire: color-mix(in srgb, var(--ink-3) 70%, var(--panel));
-  --dot: color-mix(in srgb, var(--line-2) 75%, var(--panel));
+  --dot: color-mix(in srgb, var(--line-2) 90%, var(--panel));
   --map-shade: color-mix(in srgb, var(--ink-3) 18%, transparent);
 
   display: flex;

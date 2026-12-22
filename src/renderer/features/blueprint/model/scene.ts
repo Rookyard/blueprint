@@ -51,6 +51,8 @@ export interface SceneBox {
   id: string;
   look: Look;
   kind: BoxKind;
+  /** The kind that gives it its color. For places: what they're mostly made of. */
+  tint: BoxKind;
   name: string;
   /** The small line under the name: where it lives. */
   where: string;
@@ -67,6 +69,8 @@ export interface SceneBox {
   /** Connections that lead to boxes that aren't on this sheet. */
   moreIn: number;
   moreOut: number;
+  /** A wire arrives at its name on this sheet. */
+  wiredIn?: boolean;
   /** Still being written: an agent is typing it and it isn't saved yet. */
   draft: boolean;
   change?: 'added' | 'changed';
@@ -177,6 +181,10 @@ function groupBox(
     id,
     look: 'group',
     kind,
+    tint: mostly(
+      files.flatMap((f) => atlas.inFile(f)),
+      kind,
+    ),
     name,
     where: `${count(files.length, 'file')}, ${count(boxCount, 'box', 'boxes')}`,
     rows,
@@ -234,6 +242,10 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
       id: other.id,
       look: 'short',
       kind: 'area',
+      tint: mostly(
+        other.files.flatMap((f) => atlas.inFile(f)),
+        'area',
+      ),
       name: other.name,
       where: count(other.files.length, 'file'),
       outside: true,
@@ -313,6 +325,7 @@ function fileBox(atlas: Atlas, path: ProjectPath, folder: string): SceneBox {
     id: path,
     look: 'file',
     kind: 'file',
+    tint: mostly(tops, 'file'),
     name: nameOfSymbol(path),
     where: home && home !== folder ? home : count(file?.lines ?? 0, 'line'),
     rows,
@@ -446,18 +459,18 @@ function boxScene(atlas: Atlas, center: SymbolId, options: SceneOptions): Sheet 
     const isOpen = opened.has(`${id} out`) || (wiredOut && f.depth < reach);
     const box = symbolBox(atlas, s, id === center || isOpen ? 'full' : 'short', shown);
     if (id === center) hidden += box.moreIn + box.moreOut;
+    // Each side only leads further out: callers to their callers, calls to what they call.
+    else if (f.side === 'in') box.moreOut = 0;
+    else box.moreIn = 0;
     boxes.push(box);
   }
   const wires = new WireSet();
-  const outward = (id: SymbolId) => found.get(id)?.side !== 'in';
+  // At one step, a wire between two neighbors only adds noise: the picture is about the middle.
+  const plain = reach === 1 && opened.size === 0 && !options.extra?.size;
   for (const box of boxes) {
     for (const l of atlas.usedIn(box.id)) {
-      const to = found.get(l.to);
-      if (!to) continue;
-      // Wires between two neighbors that don't lead toward the middle only add noise at one step.
-      const matters =
-        box.id === center || l.to === center || reach > 1 || opened.size > 0 || options.extra?.size;
-      if (matters || outward(box.id)) wires.add(l.from, box.look === 'full' ? l.to : null, l.to, null, l);
+      if (!found.has(l.to) || (plain && box.id !== center && l.to !== center)) continue;
+      wires.add(l.from, box.look === 'full' ? l.to : null, l.to, null, l);
     }
   }
   return finish(boxes, wires, hidden);
@@ -485,7 +498,9 @@ function changedScene(atlas: Atlas, options: SceneOptions): Sheet {
   const boxes = [...shown].flatMap((id) => {
     const s = atlas.box(id);
     const change = changed.get(id);
-    return s ? [symbolBox(atlas, s, change ? 'full' : 'short', shown, { change, outside: !change })] : [];
+    if (!s) return [];
+    const box = symbolBox(atlas, s, change ? 'full' : 'short', shown, { change, outside: !change });
+    return [change ? box : { ...box, moreIn: 0, moreOut: 0 }];
   });
   const wires = new WireSet();
   for (const id of shown) {
@@ -528,6 +543,7 @@ function symbolBox(
     id: node.id,
     look,
     kind: node.kind,
+    tint: node.kind,
     name: node.name,
     where: node.kind === 'file' ? 'code outside functions' : parent ? `in ${parent.name}, ${place}` : place,
     node,
@@ -634,11 +650,15 @@ class WireSet {
   }
   list = () => [...this.wires.values()];
 }
-const finish = (boxes: SceneBox[], wires: WireSet, hidden: number): Sheet => ({
-  boxes,
-  wires: wires.list(),
-  hidden: Math.max(0, hidden),
-});
+function finish(boxes: SceneBox[], set: WireSet, hidden: number): Sheet {
+  const wires = set.list();
+  const reached = new Set(wires.filter((w) => w.toPin === null).map((w) => w.to));
+  return {
+    boxes: boxes.map((b) => ({ ...b, wiredIn: reached.has(b.id) })),
+    wires,
+    hidden: Math.max(0, hidden),
+  };
+}
 
 function everyLink(atlas: Atlas, files: ProjectPath[]): Link[] {
   const links: Link[] = [];
@@ -661,6 +681,16 @@ export function keepBest<T>(items: readonly T[], most: number, weigh: (item: T) 
       .map((i) => i.item),
   );
   return items.filter((i) => best.has(i));
+}
+const LEAD: SymbolKind[] = ['component', 'hook', 'class', 'function', 'value', 'type'];
+/** A folder of screens looks like screens, a folder of hooks like hooks. */
+function mostly(symbols: SymbolNode[], fallback: BoxKind): BoxKind {
+  const counts = new Map<SymbolKind, number>();
+  for (const s of symbols) {
+    if (!s.parentId) counts.set(s.kind, (counts.get(s.kind) ?? 0) + (quiet(s) ? 0.01 : 1));
+  }
+  const best = [...counts].sort((a, b) => b[1] - a[1] || LEAD.indexOf(a[0]) - LEAD.indexOf(b[0]))[0];
+  return best?.[0] ?? fallback;
 }
 /** Types and plain values step back behind things that do something. */
 const quiet = (s: SymbolNode) => (s.kind === 'type' || s.kind === 'value' ? 1 : 0);
