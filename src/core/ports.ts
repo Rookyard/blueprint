@@ -22,6 +22,8 @@ import type { Folder } from './platform';
 export interface Attribution {
   /** "The next change to this path in the coming moments is mine." */
   expect(path: ProjectPath, actor: Actor): void;
+  /** It didn't happen after all, so whatever changes there next is somebody else's. */
+  forget(path: ProjectPath): void;
   /**
    * Falls back to the only agent running a command, then to `outside`. Unless it has to be `certain`,
    * the only working agent comes before that, because programs don't always say what they do.

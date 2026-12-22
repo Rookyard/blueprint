@@ -176,6 +176,7 @@ export class FilesService implements FilesApi {
       try {
         await this.folder.write(path, bytes, now);
       } catch (error) {
+        this.options.attribution.forget(path);
         if (!(error instanceof AppError && error.code === 'changed-on-disk')) throw error;
         const there = await this.folder.read(path);
         const diskHash = there ? await sha256(there) : null;

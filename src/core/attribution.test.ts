@@ -34,6 +34,20 @@ describe('whose change it is', () => {
   });
 });
 
+it('stops being the person when their save did not work out', async () => {
+  const { project, folder } = await openMemoryProject({ 'a.ts': 'one\n' });
+  const { hash } = await project.files.read('a.ts');
+  const write = folder.write.bind(folder);
+  folder.write = async (path, bytes, over) => {
+    folder.write = write;
+    await write('a.ts', toBytes('from another program\n'));
+    await write(path, bytes, over);
+  };
+  expect((await project.files.save({ path: 'a.ts', text: 'mine\n', baseHash: hash })).ok).toBe(false);
+  await project.noticed([{ path: 'a.ts', type: 'changed', kind: 'file' }]);
+  expect((await project.history.list({})).moments[0]?.actor.kind).toBe('outside');
+});
+
 describe('a file the person just saved', () => {
   const save = async () => {
     const { project, folder } = await openMemoryProject({ 'a.ts': 'one\n' });
