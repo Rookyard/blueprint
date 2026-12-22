@@ -8,7 +8,8 @@
  *   npm run dist:win -- --arm64      for Windows on Arm
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -25,7 +26,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const env = { ...process.env };
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
 try {
-  if (process.platform !== 'win32') pretendWine();
+  if (process.platform === 'win32') await useCompilerDirectly();
+  else pretendWine();
   // First, because the app shows these in its settings.
   run('scripts/notices.mjs');
   run('node_modules/electron-vite/bin/electron-vite.js', 'build');
@@ -50,6 +52,17 @@ function run(script, ...args) {
     stdio: 'inherit',
   });
   if (status !== 0) process.exit(status ?? 1);
+}
+/**
+ * On Windows, electron-builder starts this version of the installer's compiler through a batch file,
+ * and that one breaks arguments with quotes in them. The program itself is right next to it.
+ */
+async function useCompilerDirectly() {
+  const file = path.join(root, 'node_modules/app-builder-lib/out/toolsets/windows.js');
+  const { getMakeNsisPath } = createRequire(import.meta.url)(file);
+  const folder = path.dirname((await getMakeNsisPath('1.2.1')).path);
+  copyFileSync(path.join(folder, 'elevate.exe'), path.join(folder, 'windows/elevate.exe'));
+  env.ELECTRON_BUILDER_NSIS_DIR = path.join(folder, 'windows');
 }
 /** See packaging/no-wine.mjs. electron-builder expects a folder that looks like a Wine install. */
 function pretendWine() {
