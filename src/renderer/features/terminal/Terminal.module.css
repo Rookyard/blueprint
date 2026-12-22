@@ -165,6 +165,11 @@
 .screen > div {
   height: 100%;
 }
+/* Reversed text: xterm's plain renderer takes the wrong color as the one to keep readable. */
+.screen :global(.xterm-bg-257):not([class*='xterm-fg-']) {
+  /* biome-ignore lint/complexity/noImportantStyles: xterm writes the wrong color inline */
+  color: var(--panel) !important;
+}
 .problem {
   flex: 1;
   min-height: 0;

@@ -57,10 +57,7 @@ const config: Configuration = {
   },
 
   win: {
-    target: [
-      { target: 'nsis', arch: ['x64'] },
-      { target: 'zip', arch: ['x64'] },
-    ],
+    target: ['nsis', 'zip'],
     icon,
     // No certificate yet, so Windows shows "unknown publisher" the first time. Said in the README.
     signExecutable: false,
@@ -83,8 +80,7 @@ const config: Configuration = {
     packElevateHelper: false,
   },
   // biome-ignore-end lint/suspicious/noTemplateCurlyInString: electron-builder fills these in
-  // On Linux the uninstaller is written by running a 32-bit program, which this Wine can do.
-  toolsets: { wine: '1.0.1', nsis: '1.2.1' },
+  toolsets: { nsis: '1.2.1' },
   publish: null,
 };
 export default config;
