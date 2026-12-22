@@ -88,7 +88,14 @@ const REASONS: Record<StopReason, TurnResult['reason']> = {
   refusal: 'refused',
   cancelled: 'stopped',
 };
-const OUR_TOOLS = /(?:^|[^a-z])(leave_note|whats_connected|read_notes)$/i;
+/** Programs dress a tool's name up in their own way: `mcp__x__leave_note`, `leave_note (x MCP Server)`. */
+const OUR_TOOLS =
+  /^(?:[\w.:/-]*[^a-z])?(leave_note|whats_connected|read_notes)(?: \([\w -]+ MCP Server\))?$/i;
+const OUR_TITLES: Record<string, string> = {
+  leave_note: toolVerb.note,
+  whats_connected: 'Look at what is connected',
+  read_notes: 'Read the notes',
+};
 
 /** Programs from before models became a session option. */
 interface OldModels {
@@ -135,6 +142,8 @@ class AcpSession implements DriverSession {
   /** Every path a step is about, those outside the project too. */
   private touched = new Map<string, Set<string>>();
   private watched = new Map<string, () => void>();
+  /** Steps that use one of our own tools, by which one. */
+  private ours = new Map<string, string>();
 
   constructor(
     private context: DriverContext,
@@ -405,6 +414,7 @@ class AcpSession implements DriverSession {
       for (const unwatch of this.watched.values()) unwatch();
       this.watched.clear();
       this.touched.clear();
+      this.ours.clear();
     }
   }
   private async run(input: PromptInput): Promise<TurnResult> {
@@ -595,7 +605,7 @@ class AcpSession implements DriverSession {
     const step = await this.tool({ ...toolCall, status: 'pending' }, true);
     const reached = [...(this.touched.get(toolCall.toolCallId) ?? [])];
     const outside = reached.some((file) => talk.path(file) === null);
-    const ours = step.kind === 'note';
+    const ours = this.ours.has(toolCall.toolCallId);
     const calm = ours || (['read', 'search', 'edit', 'think'].includes(step.kind) && !outside);
     const input = toolCall.rawInput as { command?: unknown; url?: unknown } | undefined;
     const line = typeof input?.command === 'string' ? input.command : undefined;
@@ -609,9 +619,10 @@ class AcpSession implements DriverSession {
             : undefined),
         toolId: step.id,
         about: {
-          kind: step.kind,
+          // Some programs don't say that a step is a command, but the command is in it.
+          kind: step.kind === 'other' && line ? 'run' : step.kind,
           paths: talk.reach(reached),
-          ...(step.kind === 'run' ? { command: line ?? step.title } : {}),
+          ...(step.kind === 'run' || line ? { command: line ?? step.title } : {}),
           ...(typeof input?.url === 'string' ? { address: input.url } : {}),
         },
         risk: calm ? 'low' : 'high',
@@ -680,8 +691,12 @@ class AcpSession implements DriverSession {
     const old = talk.tool(update.toolCallId);
     const patch: Partial<Omit<ToolItem, 'id' | 'at' | 'type'>> = {};
     const called = `${update.name ?? ''} ${update.title ?? ''}`.trim();
-    const ours = Boolean(this.bridge && OUR_TOOLS.test((update.name ?? update.title ?? '').trim()));
-    if (ours) patch.kind = 'note';
+    if (!old || waiting) {
+      const ours = ourTool(update, this.bridge?.name);
+      if (ours) this.ours.set(update.toolCallId, ours);
+    }
+    const our = this.ours.get(update.toolCallId);
+    if (our) patch.kind = our === 'leave_note' ? 'note' : 'read';
     else if (update.kind) patch.kind = KINDS[update.kind] ?? 'other';
     const kind = patch.kind ?? old?.kind ?? 'other';
     const reached = this.touched.get(update.toolCallId) ?? new Set<string>();
@@ -700,7 +715,14 @@ class AcpSession implements DriverSession {
       if (text) patch.output = text;
     }
     if (patch.output) patch.output = hideSecrets(patch.output, this.ready?.secrets);
-    if (called && !(ours && old)) patch.title = title(kind, update, talk);
+    if (our) {
+      patch.title = OUR_TITLES[our];
+      // The note is on the code already, and what it read is for the agent.
+      patch.output = undefined;
+      const about = (update.rawInput as { path?: unknown } | undefined)?.path;
+      const file = typeof about === 'string' ? talk.path(about) : null;
+      if (file) patch.places = [{ path: file }];
+    } else if (called) patch.title = title(kind, update, talk);
     if (update.status || !old) {
       patch.status =
         update.status === 'completed'
@@ -737,7 +759,9 @@ class AcpSession implements DriverSession {
   private async wholeEdit(file: string, oldText: string | null, newText: string, old?: ToolItem) {
     const known = old?.edits.find((e) => e.path === file);
     const before = known ? known.before : await this.talk.read(file);
-    if (before === null || oldText === null) return { path: file, before, after: newText };
+    // A new file may be on the disk already by the time it's told.
+    if (oldText === null) return { path: file, before: before === newText ? null : before, after: newText };
+    if (before === null) return { path: file, before, after: newText };
     if (before === oldText) return { path: file, before, after: newText };
     const after = applyReplacement(before, oldText, newText);
     if (after !== null) return { path: file, before, after };
@@ -767,13 +791,27 @@ class AcpSession implements DriverSession {
   }
 }
 
+/** Which of our own tools a step uses, if any. */
+function ourTool(update: ToolCallUpdate, server: string | undefined): string | undefined {
+  // A command or a change stays what it is, whatever words its title holds.
+  if (!server || !['other', 'read', 'think', undefined, null].includes(update.kind)) return undefined;
+  // Gemini CLI says which server and tool it is: https://geminicli.com/docs/cli/acp-mode/
+  const meta = update._meta?.['gemini-cli'] as
+    | { mcp?: { server_name?: unknown; tool_name?: unknown } }
+    | undefined;
+  if (meta?.mcp?.server_name === server && typeof meta.mcp.tool_name === 'string') {
+    return meta.mcp.tool_name in OUR_TITLES ? meta.mcp.tool_name : undefined;
+  }
+  const found = OUR_TOOLS.exec(update.name ?? '') ?? OUR_TOOLS.exec((update.title ?? '').trim());
+  return found?.[1]?.toLowerCase();
+}
+
 const short = (line: string) => {
   const first = line.split('\n')[0] ?? '';
   return first.length > 60 ? `${first.slice(0, 57)}...` : first;
 };
 /** What the program calls the step, without absolute paths and code marks. */
 function title(kind: ToolKind, update: ToolCallUpdate, talk: Conversation): string {
-  if (kind === 'note') return toolVerb.note;
   const said = (update.title ?? update.name ?? '').replace(/`/g, '').trim();
   const clean = talk.shortPaths(
     said,

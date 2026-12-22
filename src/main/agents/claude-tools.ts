@@ -88,10 +88,16 @@ export function titleOf(tool: string, input: Input, talk: Conversation, bridge?:
 }
 
 /** The whole file before and after, worked out from what the tool is about to do. */
-export async function editsOf(tool: string, input: Input, talk: Conversation): Promise<ToolItem['edits']> {
+export async function editsOf(
+  tool: string,
+  input: Input,
+  talk: Conversation,
+  /** The file as it was when the program began to write about it. By now it may have changed it. */
+  earlier?: Promise<string | null>,
+): Promise<ToolItem['edits']> {
   const path = talk.path(fileOf(input));
   if (!path) return [];
-  const before = await talk.read(path);
+  const before = await (earlier ?? talk.read(path));
   if (tool === 'Write') return [{ path, before, after: text(input.content) }];
   const changes =
     tool === 'MultiEdit' && Array.isArray(input.edits)
