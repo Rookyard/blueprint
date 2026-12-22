@@ -1,13 +1,16 @@
 import type { AgentsApi, AgentsEvents } from './contracts/agents';
 import type { AppApi, AppEvents } from './contracts/app';
 import type { AppErrorShape, Unsubscribe } from './contracts/common';
+import type { DebugApi, DebugEvents } from './contracts/debug';
 import type { FilesApi, FilesEvents } from './contracts/files';
+import type { GitApi, GitEvents } from './contracts/git';
 import type { GraphApi, GraphEvents } from './contracts/graph';
 import type { HistoryApi, HistoryEvents } from './contracts/history';
 import type { NotesApi, NotesEvents } from './contracts/notes';
 import type { ProjectsApi, ProjectsEvents } from './contracts/projects';
 import type { SettingsApi, SettingsEvents } from './contracts/settings';
 import type { TerminalApi, TerminalEvents } from './contracts/terminal';
+import type { UpdatesApi, UpdatesEvents } from './contracts/updates';
 
 export interface Api {
   app: AppApi;
@@ -19,6 +22,9 @@ export interface Api {
   notes: NotesApi;
   agents: AgentsApi;
   terminal: TerminalApi;
+  git: GitApi;
+  debug: DebugApi;
+  updates: UpdatesApi;
 }
 export type Domain = keyof Api;
 
@@ -31,7 +37,10 @@ export interface ApiEvents
     HistoryEvents,
     NotesEvents,
     AgentsEvents,
-    TerminalEvents {}
+    TerminalEvents,
+    GitEvents,
+    DebugEvents,
+    UpdatesEvents {}
 export type EventName = keyof ApiEvents;
 
 /** What the preload script puts on `window`, and nothing else. */

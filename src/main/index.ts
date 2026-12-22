@@ -10,6 +10,8 @@ import { createAgentHost } from './agents/host';
 import { commandRunner } from './agents/runner';
 import { diskCopies } from './copies';
 import { CrashLog } from './crash-log';
+import { createDebugService } from './debug/service';
+import { createGitService } from './git/service';
 import { closeLocks, prepareLocks } from './locks';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
@@ -17,6 +19,7 @@ import { appService } from './services/app';
 import { ProjectsService } from './services/projects';
 import { followScale, SettingsService } from './services/settings';
 import { createTerminalService } from './terminal/service';
+import { createUpdatesService } from './updates/service';
 import { createWindow } from './window';
 
 let window: BrowserWindow | null = null;
@@ -96,6 +99,28 @@ async function start() {
     diskCopies,
   );
 
+  const root = () => current?.root ?? null;
+  const git = createGitService({ emitter, project: () => projects.active(), root });
+  const debug = createDebugService({
+    emitter,
+    project: () => projects.active(),
+    root,
+    settings: () => settings.now(),
+    data,
+  });
+  /** Someone waits to hear whether the app really closes. */
+  let closing: ((yes: boolean) => void) | null = null;
+  const updates = createUpdatesService({
+    emitter,
+    settings: () => settings.now(),
+    data,
+    close: () =>
+      new Promise((resolve) => {
+        closing = resolve;
+        emitter.emit('app:before-close', { reason: 'update' });
+      }),
+  });
+
   /** Calls whichever project is open at that moment. */
   const live = <T extends object>(pick: () => T): T =>
     new Proxy({} as T, {
@@ -114,6 +139,7 @@ async function start() {
         () => current,
         () => {
           mayClose = true;
+          if (closing) return closing(true);
           window?.close();
         },
       ),
@@ -125,6 +151,9 @@ async function start() {
       notes: live(() => projects.need().notes),
       agents,
       terminal,
+      git,
+      debug,
+      updates,
     },
     () => window?.webContents ?? null,
   );
@@ -157,7 +186,12 @@ async function start() {
   window.on('closed', () => {
     window = null;
   });
-  app.on('will-quit', () => terminal.closeAll());
+  app.on('will-quit', () => {
+    terminal.closeAll();
+    void debug.stopAll();
+    void git.stop();
+  });
+  updates.begin();
   app.on('window-all-closed', () => {
     void projects.close().finally(() => app.quit());
   });
