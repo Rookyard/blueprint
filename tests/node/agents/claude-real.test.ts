@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { AgentDriver, DriverSession } from '../../../src/core/ports';
 import { claudeDriver } from '../../../src/main/agents/claude-code';
-import { type Bench, bench, until } from './bench';
+import { type Bench, bench, needed, until } from './bench';
 // @ts-expect-error a plain script without types
 import { startFakeApi } from './fake-api.mjs';
 
@@ -51,6 +51,7 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
         args: [],
         // From nothing, so no sign-in of whoever runs this is anywhere near.
         env: {
+          ...needed,
           PATH: process.env.PATH ?? '',
           HOME: home,
           CLAUDE_CONFIG_DIR: path.join(home, 'config'),
