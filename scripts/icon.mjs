@@ -1,7 +1,7 @@
 /**
  * Draws the app icon from the mark in src/renderer/app/mark.ts:
  *
- *   node scripts/icon.mjs            writes resources/icons/icon.svg, icon.png (1024) and icon.ico
+ *   node scripts/icon.mjs            writes icon.svg, icon.png (1024), icon.ico and icon.icns to resources/icons
  *
  * Needs Node 22.18 or newer, which reads the TypeScript file as it is.
  *
@@ -42,6 +42,20 @@ const SIZES = {
   1024: { mark: MARK, at: [176, 136], unit: 28, dot: 16, round: 216, floor: 780 },
 };
 
+/**
+ * On a Mac an icon is a smaller tile with room around it, so ours lines up with the others in the Dock:
+ * 824 of 1024 pixels. `tile` is drawn like the sizes above and put in the middle.
+ */
+const MAC_SIZES = {
+  16: { tile: 14, mark: TINY_MARK, at: [-1, -1], unit: 1, dot: 1, round: 3, floor: 12 },
+  32: { tile: 28, mark: SMALL_MARK, at: [7, 6], unit: 1, dot: 1, round: 6, floor: 23 },
+  64: { tile: 52, mark: SMALL_MARK, at: [10, 8], unit: 2, dot: 2, round: 12, floor: 42 },
+  128: { tile: 104, mark: MARK, at: [16, 13], unit: 3, dot: 2, round: 23, floor: 80 },
+  256: { tile: 208, mark: MARK, at: [32, 26], unit: 6, dot: 4, round: 47, floor: 160 },
+  512: { tile: 412, mark: MARK, at: [62, 48], unit: 12, dot: 8, round: 93, floor: 320 },
+  1024: { tile: 824, mark: MARK, at: [136, 112], unit: 23, dot: 16, round: 186, floor: 640 },
+};
+
 const bayer = (x, y) => {
   let v = 0;
   for (let bit = 0; bit < 3; bit++) {
@@ -53,8 +67,8 @@ const bayer = (x, y) => {
 };
 
 /** Which ink a pixel gets, before the corners are cut. */
-function inkAt(size, x, y) {
-  const { mark, at, unit, dot, floor } = SIZES[size];
+function inkAt(size, x, y, sizes = SIZES) {
+  const { mark, at, unit, dot, floor } = sizes[size];
   const inside = ([rx, ry, rw, rh]) => {
     const px = (x - at[0]) / unit;
     const py = (y - at[1]) / unit;
@@ -74,8 +88,7 @@ function inkAt(size, x, y) {
 }
 
 /** How much of a pixel is inside the rounded square. */
-function cover(size, x, y) {
-  const r = SIZES[size].round;
+function cover(size, x, y, r = SIZES[size].round) {
   const cx = Math.max(r, Math.min(size - r, x + 0.5));
   const cy = Math.max(r, Math.min(size - r, y + 0.5));
   if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < r - 1) return 1;
@@ -100,6 +113,21 @@ function pixels(size) {
   return out;
 }
 
+/** The tile in the middle of nothing. */
+function macPixels(size) {
+  const { tile, round } = MAC_SIZES[size];
+  const edge = (size - tile) / 2;
+  const out = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < tile; y++) {
+    for (let x = 0; x < tile; x++) {
+      const n = Number.parseInt(inkAt(size, x, y, MAC_SIZES).slice(1), 16);
+      const alpha = Math.round(cover(tile, x, y, round) * 255);
+      out.set([n >> 16, (n >> 8) & 255, n & 255, alpha], ((y + edge) * size + x + edge) * 4);
+    }
+  }
+  return out;
+}
+
 const table = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -110,8 +138,7 @@ const crc = (bytes) => {
   for (const b of bytes) c = table[(c ^ b) & 255] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
-function png(size) {
-  const data = pixels(size);
+function png(size, data = pixels(size)) {
   const rows = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) data.copy(rows, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
   const chunk = (type, body) => {
@@ -172,6 +199,45 @@ function ico(sizes) {
   }
   return Buffer.concat([head, ...images]);
 }
+/** What a Mac reads: named blocks, big sizes as PNG and the two smallest as plain color planes. */
+function icns() {
+  const block = (name, body) => {
+    const head = Buffer.alloc(8);
+    head.write(name, 0, 'latin1');
+    head.writeUInt32BE(body.length + 8, 4);
+    return Buffer.concat([head, body]);
+  };
+  /** Each plane goes in runs of up to 128 bytes: how many, less one, then the bytes themselves. */
+  const planes = (size) => {
+    const data = macPixels(size);
+    const parts = [Buffer.from('ARGB')];
+    for (const channel of [3, 0, 1, 2]) {
+      const plane = Buffer.from(Array.from({ length: size * size }, (_, i) => data[i * 4 + channel]));
+      for (let at = 0; at < plane.length; at += 128) {
+        const run = plane.subarray(at, at + 128);
+        parts.push(Buffer.from([run.length - 1]), run);
+      }
+    }
+    return Buffer.concat(parts);
+  };
+  const picture = (size) => png(size, macPixels(size));
+  return block(
+    'icns',
+    Buffer.concat([
+      block('ic04', planes(16)),
+      block('ic05', planes(32)),
+      block('ic07', picture(128)),
+      block('ic08', picture(256)),
+      block('ic09', picture(512)),
+      block('ic10', picture(1024)),
+      // The same sizes in points, for sharp screens.
+      block('ic11', picture(32)),
+      block('ic12', picture(64)),
+      block('ic13', picture(256)),
+      block('ic14', picture(512)),
+    ]),
+  );
+}
 /** The same picture as the 1024 one, as shapes: one path for each ink. */
 function svg() {
   const size = 1024;
@@ -210,9 +276,12 @@ await mkdir(out, { recursive: true });
 await writeFile(path.join(out, 'icon.svg'), svg());
 await writeFile(path.join(out, 'icon.png'), png(1024));
 await writeFile(path.join(out, 'icon.ico'), ico([16, 24, 32, 48, 64, 128, 256]));
+await writeFile(path.join(out, 'icon.icns'), icns());
 if (process.argv.includes('--sizes')) {
   const folder = path.resolve(import.meta.dirname, '../shots/icon');
   await mkdir(folder, { recursive: true });
   for (const size of Object.keys(SIZES)) await writeFile(path.join(folder, `${size}.png`), png(Number(size)));
+  for (const size of Object.keys(MAC_SIZES))
+    await writeFile(path.join(folder, `mac-${size}.png`), png(Number(size), macPixels(Number(size))));
 }
-console.log(`Wrote icon.svg, icon.png and icon.ico to ${out}`);
+console.log(`Wrote icon.svg, icon.png, icon.ico and icon.icns to ${out}`);
