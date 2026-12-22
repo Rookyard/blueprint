@@ -62,6 +62,8 @@ function distance(a: string, b: string) {
 }
 
 const LEAVE = 210;
+/** The word is half gone when the next room comes in, so the two are never read through each other. */
+const MAKES_WAY = 170;
 const LEAVE_STAGGER = 16;
 
 interface Letter {
@@ -93,7 +95,7 @@ export function play(options: Options): Playing {
   let over = false;
   let leaving = -1;
   let cursor: Shape | null = null;
-  const passed = { sky: false, town: false, sun: false, leave: false };
+  const passed = { sky: false, town: false, sun: false, leave: false, over: false };
 
   /** The middle of the word, as shares of the window. The sky prints out from here. */
   const middle = () => {
@@ -127,6 +129,10 @@ export function play(options: Options): Playing {
     passed.leave = true;
     leaving = time;
     for (const l of letters) l.box = { width: l.el.offsetWidth, height: l.el.offsetHeight };
+  };
+  const handOver = () => {
+    if (passed.over) return;
+    passed.over = true;
     onDone();
   };
   /** Everything that happens at a moment, before the picture for that moment is drawn. */
@@ -157,7 +163,8 @@ export function play(options: Options): Playing {
     // Where the sky is printed the field draws it, behind the hills. The rest is drawn below.
     cursor = passed.sun ? null : cursorNow(plan);
     if (cursor && passed.sky) field.borrowSun(cursor);
-    if (time >= BEATS.leave && !passed.leave) leave();
+    if (time >= BEATS.leave - MAKES_WAY && !passed.leave) leave();
+    if (leaving >= 0 && time >= leaving + MAKES_WAY) handOver();
   };
 
   const draw = (frame: LayerFrame) => {
@@ -242,6 +249,7 @@ export function play(options: Options): Playing {
 
   const finish = () => {
     if (over) return;
+    handOver();
     over = true;
     field.setLayer(null);
     stage.replaceChildren();
@@ -285,10 +293,7 @@ export function play(options: Options): Playing {
             if (box) unprint(letter, t, size, box.x + box.width / 2, box.y + box.height / 2);
           }
           if (t < 1) requestAnimationFrame(step);
-          else {
-            onDone();
-            finish();
-          }
+          else finish();
         };
         step();
         return;

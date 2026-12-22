@@ -35,6 +35,8 @@
   --radius-l: 11px;
 
   --title-bar: 40px;
+  /* The strip at the top of every view and panel, so their lines meet across the gaps. */
+  --view-bar: 40px;
   --row: 26px;
   --control: 30px;
   --big-control: clamp(42px, 4.4vmin, 60px);
