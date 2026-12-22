@@ -4,7 +4,7 @@
  * shown. If one fails, everything written so far is put back.
  */
 import type { Actor, ProjectPath } from '../../shared';
-import { AppError, baseName, joinPath } from '../../shared';
+import { AppError, baseName, folderOf, joinPath } from '../../shared';
 import { type Folder, sha256 } from '../platform';
 import type { Attribution } from '../ports';
 import { each } from './codec';
@@ -24,6 +24,8 @@ const AT_ONCE = 8;
 export class Writer {
   /** Contents at hand, so a small change needs no second read. */
   private goals = new Map<string, Uint8Array>();
+  /** Folders that are spelled the way they should be. */
+  private spelled = new Map<ProjectPath, Promise<void>>();
 
   constructor(
     private folder: Folder,
@@ -56,11 +58,12 @@ export class Writer {
     try {
       for (const group of inSafeOrder(ops)) {
         await each(group, AT_ONCE, async (op) => {
-          await this.check(op);
+          const disk = await this.check(op);
           done.push(op);
-          await this.put(op.path, op.goal);
+          await this.put(op.path, op.goal, disk);
         });
       }
+      await this.leaveNoShells(ops);
     } catch (error) {
       console.warn('[timeline] going back stopped, putting everything back', error);
       const stuck = await this.putBack(done);
@@ -73,7 +76,7 @@ export class Writer {
           'Nothing is lost: go back to "Saved before going back", at the top of the timeline.',
         );
       }
-      if (error instanceof AppError && error.code === 'plan-outdated') throw error;
+      if (isOutdated(error)) throw error;
       throw new AppError(
         'write-failed',
         "One of the files couldn't be changed, so everything was put back as it was.",
@@ -91,22 +94,42 @@ export class Writer {
         if (key === op.now) continue;
         // Somebody else wrote here in the meantime. Theirs is newer than ours, so it stays.
         if (key !== op.goal && key !== null) continue;
-        await this.put(op.path, op.now);
-      } catch {
-        stuck.push(op.path);
+        await this.put(op.path, op.now, disk);
+      } catch (error) {
+        if (!isOutdated(error)) stuck.push(op.path);
       }
     }
     return stuck;
   }
 
-  private async put(path: ProjectPath, key: Key) {
+  /** `over` is what's there right now. When that turns out not to be true, nothing is written. */
+  private async put(path: ProjectPath, key: Key, over: Uint8Array | null) {
     this.attribution?.expect(path, you);
     this.looker.forget(path);
     if (key === null) return this.folder.remove(path);
     const bytes = this.goals.get(key) ?? (await this.contents.read(key));
     if (!bytes) throw new Error(`No contents for ${path}`);
     await this.makeWay(path);
-    await this.folder.write(path, bytes);
+    await this.spell(folderOf(path));
+    await this.folder.write(path, bytes, over).catch((error) => {
+      this.attribution?.forget(path);
+      throw error instanceof AppError && error.code === 'changed-on-disk' ? outdated() : error;
+    });
+  }
+  /**
+   * On Windows a file for `src` ends up in `Src` when that's there. Once everything in it has left,
+   * the folder goes too, so it's made again with the letters it had.
+   */
+  private spell(path: ProjectPath): Promise<void> {
+    if (path === '') return Promise.resolve();
+    const known = this.spelled.get(path);
+    if (known) return known;
+    const work = this.spell(folderOf(path)).then(async () => {
+      if ((await this.folder.stat(path))?.kind !== 'folder' || (await this.looker.hasExactName(path))) return;
+      await this.clear(path);
+    });
+    this.spelled.set(path, work);
+    return work;
   }
   /** The file as it is now, or a refusal when it isn't what the person was shown. */
   private async check(op: Op): Promise<Uint8Array | null> {
@@ -123,18 +146,34 @@ export class Writer {
   private async makeWay(path: ProjectPath) {
     const stat = await this.folder.stat(path);
     if (stat?.kind !== 'folder') return;
-    const isEmpty = async (folder: ProjectPath): Promise<boolean> => {
-      for (const item of await this.folder.list(folder)) {
-        if (item.kind === 'file' || item.isLink || !(await isEmpty(joinPath(folder, item.name))))
-          return false;
+    if (!(await this.clear(path))) throw new Error(`There's a folder with files at ${path}`);
+  }
+  /** Takes a folder away when there's nothing in it but other empty folders. False when it stays. */
+  private async clear(folder: ProjectPath): Promise<boolean> {
+    // Looked through completely before the first one goes.
+    const all = [folder];
+    for (const at of all) {
+      for (const item of await this.folder.list(at)) {
+        if (item.kind === 'file' || item.isLink) return false;
+        all.push(joinPath(at, item.name));
       }
-      return true;
-    };
-    if (!(await isEmpty(path))) throw new Error(`There's a folder with files at ${path}`);
-    await this.folder.remove(path);
+    }
+    // The deepest come last, so they go first.
+    for (const at of all.reverse()) if (!(await this.folder.removeEmpty(at))) return false;
+    return true;
+  }
+  /** Folders that only held files that went away go with them, like git does it. */
+  private async leaveNoShells(ops: Op[]) {
+    for (const op of ops) {
+      if (op.goal !== null) continue;
+      for (let at = folderOf(op.path); at !== ''; at = folderOf(at)) {
+        if (!(await this.folder.removeEmpty(at).catch(() => false))) break;
+      }
+    }
   }
 }
 
+const isOutdated = (error: unknown) => error instanceof AppError && error.code === 'plan-outdated';
 export const outdated = () =>
   new AppError('plan-outdated', 'The project changed since you looked.', 'Look again and confirm.');
 

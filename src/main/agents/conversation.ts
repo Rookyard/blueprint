@@ -3,6 +3,7 @@
  * grows in place, one entry per tool step, paths inside the project, and what the agent is on now.
  */
 import { fileURLToPath } from 'node:url';
+import { textOf } from '../../core/files/text';
 import { toText } from '../../core/platform';
 import type { AskInput, DriverContext } from '../../core/ports';
 import {
@@ -286,7 +287,7 @@ export class Conversation {
   }
   async read(path: ProjectPath): Promise<string | null> {
     const bytes = await this.context.folder.read(path).catch(() => null);
-    return bytes ? toText(bytes) : null;
+    return bytes ? (textOf(bytes) ?? toText(bytes)) : null;
   }
 
   /** Asks, unless the turn is stopped first. Null means "stopped". */

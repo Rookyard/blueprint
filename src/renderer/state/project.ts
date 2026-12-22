@@ -14,13 +14,20 @@ export const useProject = create<ProjectState>(() => ({
 }));
 
 export async function startProject(): Promise<void> {
+  // Listening comes first. A project can open while the questions below are still being answered, and
+  // then what the answer says is already old.
+  const heard: Partial<Pick<ProjectState, 'current' | 'recent'>> = {};
+  const hear = (news: typeof heard) => {
+    Object.assign(heard, news);
+    useProject.setState(news);
+  };
+  api.on('projects:opened', (project) => hear({ current: project }));
+  api.on('projects:closed', () => hear({ current: null }));
+  api.on('projects:recent-changed', (recent) => hear({ recent }));
   const [current, recent, app] = await Promise.all([
     api.projects.current(),
     api.projects.recent(),
     api.app.info(),
   ]);
-  useProject.setState({ current, recent, app });
-  api.on('projects:opened', (project) => useProject.setState({ current: project }));
-  api.on('projects:closed', () => useProject.setState({ current: null }));
-  api.on('projects:recent-changed', (next) => useProject.setState({ recent: next }));
+  useProject.setState({ current, recent, app, ...heard });
 }

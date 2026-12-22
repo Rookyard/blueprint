@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AppError, type FileChange } from '../../shared';
+import { AppError, type FileChange, PRODUCT } from '../../shared';
 import { ChangeAttribution } from '../attribution';
-import { toBytes } from '../platform';
+import { sha256, toBytes } from '../platform';
 import { MemoryFolder } from '../platform/memory';
 import { openMemoryProject } from '../testing/project';
 import { copyName, problemWithName, splitName } from './names';
 import { FilesService } from './service';
-import { decode, encode, eolOf, withEndings, withPlainEndings } from './text';
+import { decode, encode, eolOf, rewrite, withEndings, withPlainEndings } from './text';
 
 /** Files on their own, with everything they tell the project. */
 function open(start: Record<string, string> = {}, hide = ['.git', 'node_modules']) {
@@ -157,6 +157,42 @@ describe('reading and saving', () => {
       diskHash: null,
     });
     expect(told).toEqual([]);
+  });
+  it('writes nothing when someone changes the file during the save itself', async () => {
+    const { files, folder, told, text } = open({ 'a.txt': 'one' });
+    const { hash } = await files.read('a.txt');
+    const write = folder.write.bind(folder);
+    folder.write = async (path, bytes, over) => {
+      await write('a.txt', toBytes('an agent was here'));
+      return write(path, bytes, over);
+    };
+    const theirs = await sha256(toBytes('an agent was here'));
+    expect(await files.save({ path: 'a.txt', text: 'mine', baseHash: hash })).toEqual({
+      ok: false,
+      reason: 'changed-on-disk',
+      diskHash: theirs,
+    });
+    expect(await text('a.txt')).toBe('an agent was here');
+    expect(told).toEqual([]);
+  });
+  it('puts a version nobody noticed on the timeline before saving over it', async () => {
+    const { project, folder } = await openMemoryProject({ 'a.txt': 'one' });
+    await folder.write('a.txt', toBytes('from another program'));
+    const { hash } = await project.files.read('a.txt');
+    await project.files.save({ path: 'a.txt', text: 'mine', baseHash: hash });
+    const { moments } = await project.history.list({});
+    expect(moments.map((m) => m.actor.kind)).toEqual(['you', 'outside', 'app']);
+    const [mine] = moments;
+    expect((await project.history.fileAt(mine?.id ?? '', 'a.txt', 'before')).text).toBe(
+      'from another program',
+    );
+  });
+  it('keeps our own folder in the project off the timeline, also when somebody edits in it', async () => {
+    const path = `${PRODUCT.projectFolder}/notes.json`;
+    const { project } = await openMemoryProject({ 'a.txt': 'one', [path]: '{}' });
+    const { hash } = await project.files.read(path);
+    await project.files.save({ path, text: '{ }', baseHash: hash });
+    expect((await project.history.list({})).moments.map((m) => m.kind)).toEqual(['start']);
   });
   it('lets only one of many saves from the same start win', async () => {
     const { files, told } = open({ 'a.txt': 'start' });
@@ -368,10 +404,49 @@ describe('what is left out', () => {
     const { files } = open({ '.~0123456789ab.tmp': 'half', 'a.deadbeef.tmp': 'theirs' });
     expect((await files.list('')).map((e) => e.name)).toEqual(['a.deadbeef.tmp']);
   });
+  it('opens a project with a folder nobody may look into, and takes nothing in it for deleted', async () => {
+    const { project, folder } = await openMemoryProject({ 'a.ts': '1', 'locked/b.ts': '2' });
+    const [list, stat] = [folder.list.bind(folder), folder.stat.bind(folder)];
+    const shut = (path: string) => {
+      if (path.startsWith('locked')) throw new AppError('locked', "locked can't be changed right now.");
+    };
+    folder.list = async (path) => {
+      shut(path);
+      return list(path);
+    };
+    folder.stat = async (path) => {
+      if (path !== 'locked') shut(path);
+      return stat(path);
+    };
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await project.files.all()).toEqual(['a.ts']);
+    await project.history.checkpoint('Here');
+    expect((await project.history.list({})).moments.map((m) => m.kind)).toEqual(['checkpoint', 'start']);
+    quiet.mockRestore();
+  });
   it('says so when the project folder is gone', async () => {
     const { files, folder } = open();
     expect(await files.list('')).toEqual([]);
     folder.stat = async () => null;
     expect(await code(files.list(''))).toBe('no-folder');
+  });
+});
+
+describe('a file rewritten by a program that only knows text', () => {
+  const old = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+  it('keeps the encoding, the mark and the line endings it had', () => {
+    const cafe = old('café\r\nthé\r\n');
+    expect(rewrite('café\nthé vert\n', cafe)).toEqual(old('café\r\nthé vert\r\n'));
+    const marked = toBytes('\ufeffa\r\nb\r\n');
+    expect(rewrite('a\nB\n', marked)).toEqual(toBytes('\ufeffa\r\nB\r\n'));
+    expect(rewrite('\ufeffa\r\nB\r\n', marked)).toEqual(toBytes('\ufeffa\r\nB\r\n'));
+  });
+  it('changes only the line endings when that was the point', () => {
+    expect(rewrite('a\nb\n', toBytes('a\r\nb\r\n'))).toEqual(toBytes('a\nb\n'));
+    expect(rewrite('a\r\nb\r\n', toBytes('a\nb\n'))).toEqual(toBytes('a\r\nb\r\n'));
+  });
+  it('writes new and binary files as they come', () => {
+    expect(rewrite('\ufeffa\r\n', null)).toEqual(toBytes('\ufeffa\r\n'));
+    expect(rewrite('a\n', Uint8Array.of(0, 1, 2))).toEqual(toBytes('a\n'));
   });
 });

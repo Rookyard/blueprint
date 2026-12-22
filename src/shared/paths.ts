@@ -31,3 +31,11 @@ export function extensionOf(path: ProjectPath): string {
 }
 export const isInside = (path: ProjectPath, folder: ProjectPath): boolean =>
   folder === '' || path === folder || path.startsWith(`${folder}/`);
+/** Where a file is after these moves, old place to new. A folder takes everything in it along. */
+export function placeAfter(path: ProjectPath, moved: ReadonlyMap<ProjectPath, ProjectPath>): ProjectPath {
+  for (let at = path; at !== ''; at = folderOf(at)) {
+    const to = moved.get(at);
+    if (to !== undefined) return to + path.slice(at.length);
+  }
+  return path;
+}

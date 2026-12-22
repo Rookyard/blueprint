@@ -22,8 +22,13 @@ export interface DiffViewProps {
 /** Rows drawn before asking. A diff longer than this is a list of files, not something to read. */
 const PAGE = 1200;
 
-export function DiffView({ path, before, after, layout = 'inline', fold = true, fit }: DiffViewProps) {
+/** The timeline gives a file as it was on disk, and the editor works with one kind of line ending. */
+const plain = (text: string | null) => (text?.includes('\r') ? text.replace(/\r\n?/g, '\n') : text);
+
+export function DiffView({ layout = 'inline', fold = true, path, fit, ...given }: DiffViewProps) {
   const settings = useSettings((s) => s.editor);
+  const before = useMemo(() => plain(given.before), [given.before]);
+  const after = useMemo(() => plain(given.after), [given.after]);
   const plan = useMemo(() => planDiff(before, after, fold), [before, after, fold]);
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [limit, setLimit] = useState(PAGE);
@@ -74,7 +79,9 @@ export function DiffView({ path, before, after, layout = 'inline', fold = true, 
           : before === null
             ? 'A new, empty file.'
             : before === after
-              ? 'Nothing changed in this file.'
+              ? given.before === given.after
+                ? 'Nothing changed in this file.'
+                : 'Only the line endings changed.'
               : 'Only the line break at the end changed.'}
       </p>
     );

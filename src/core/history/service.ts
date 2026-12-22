@@ -23,10 +23,12 @@ import type {
 } from '../../shared';
 import { AppError, baseName, nameOfSymbol, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
-import { type Folder, looksBinary, toBytes, toText } from '../platform';
+import { Pace } from '../files/pace';
+import { decode, encode, textOf } from '../files/text';
+import { type Folder, looksBinary, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
-import { Queue } from './codec';
+import { encodeLines, Queue, readLines } from './codec';
 import { Contents } from './contents';
 import { compare, describeFiles, type Touched, titleFor } from './describe';
 import { matches } from './filter';
@@ -42,6 +44,7 @@ import {
   type SavedMoment,
   type Side,
   sameActor,
+  UNREAD,
 } from './journal';
 import { Log } from './log';
 import { Looker } from './looker';
@@ -71,8 +74,19 @@ const SAME_BURST = 5_000;
 /** Deleting or adding several files arrives as one change each. */
 const SAME_ACTION = 1_500;
 
+/** How often to try again when the disk doesn't take the timeline. */
+const TRY_AGAIN = 15_000;
+
 const you: Actor = { kind: 'you' };
 const app: Actor = { kind: 'app' };
+
+/** What going back is about to do, on disk until it's done. */
+const GOING = 'timeline/v1/going';
+interface Going {
+  ops: Change[];
+  title: string;
+  more: Partial<Moment>;
+}
 
 interface Turn {
   actor: Actor;
@@ -104,10 +118,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private leaving = false;
   /** Without knowing how the project was, nothing can be put on the timeline. */
   private isCaughtUp = false;
+  /** The disk refused something, and the person was told. */
+  private held = false;
+  private trying: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private folder: Folder,
-    data: Folder,
+    private data: Folder,
     listFiles: () => Promise<ProjectPath[]>,
     private emitter: Emitter,
     private options: HistoryOptions = {},
@@ -176,9 +193,10 @@ export class HistoryService implements HistoryApi, ChangeLog {
       console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
     }
     known();
-    const found = await this.looker.scan(() => this.leaving);
+    const everything = await this.looker.scan(() => this.leaving);
     // Closed before everything was looked at. Next time it starts over.
     if (this.leaving) return;
+    const found = this.journal.started ? await this.finishGoing(everything) : everything;
     if (this.journal.started) {
       await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
     } else {
@@ -187,10 +205,29 @@ export class HistoryService implements HistoryApi, ChangeLog {
     this.isCaughtUp = true;
     await this.looker.save();
   }
+  /**
+   * The app was stopped while it was going back. Says so on the timeline, so it can be undone or done
+   * again. Returns the changes that have nothing to do with it.
+   */
+  private async finishGoing(found: Change[]): Promise<Change[]> {
+    const bytes = await this.data.read(GOING).catch(() => null);
+    const [going] = bytes ? (readLines(bytes).values as Going[]) : [];
+    if (!going) return found;
+    const goals = new Map(going.ops.map(([path, , goal]) => [path, goal]));
+    const isOurs = ([path, , after]: Change) => goals.has(path) && goals.get(path) === after;
+    const ours = found.filter(isOurs);
+    const halfway = ours.length < going.ops.length;
+    const title = halfway ? 'Going back stopped halfway' : going.title;
+    await this.push('went-back', you, ours, title, { ...going.more, ...(halfway ? { halfway } : {}) });
+    await this.data.remove(GOING).catch(() => {});
+    return found.filter((change) => !isOurs(change));
+  }
   /** The project as it is right now becomes the bottom of the timeline. */
   private async firstDay(found: Change[]) {
     const tree = new Map<ProjectPath, string>();
     for (const [path, , after] of found) if (after !== null) tree.set(path, after);
+    // Leaving these out would make them new files later, and going back would take them away.
+    for (const path of this.looker.unread) tree.set(path, UNREAD);
     const oldest = this.journal.entries[0]?.moment.at;
     const moment: SavedMoment = {
       ...this.blank('start', app, 'Opened the project'),
@@ -234,6 +271,32 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.contents.settle().catch(() => {});
       await this.looker.save().catch(() => {});
       await this.log.close();
+      if (this.trying) clearTimeout(this.trying);
+      this.trying = null;
+    });
+  }
+
+  /** Says so when the disk doesn't take the timeline, and when it does again. */
+  private checkHeld(): void {
+    const held = this.log.isWaiting || this.contents.isHolding;
+    if (held !== this.held) {
+      this.held = held;
+      this.emitter.emit('history:held', held);
+    }
+    if (!held || this.trying) return;
+    this.trying = setTimeout(() => {
+      this.trying = null;
+      void this.writeHeld();
+    }, TRY_AGAIN);
+    (this.trying as { unref?: () => void }).unref?.();
+  }
+  writeHeld(): Promise<boolean> {
+    return this.queue.run(async () => {
+      // Contents first: a point on the timeline without them would lead nowhere.
+      await this.contents.settle().catch(() => {});
+      if (!this.contents.isHolding) await this.log.settle().catch(() => {});
+      this.checkHeld();
+      return !this.held;
     });
   }
 
@@ -267,6 +330,22 @@ export class HistoryService implements HistoryApi, ChangeLog {
       return moment;
     });
   }
+  lookBefore(paths: ProjectPath[]): Promise<void> {
+    // The agent about to write didn't do this, or it would have gone through here as well.
+    return this.queue.run(() => this.catchUp(paths, true));
+  }
+  /** Whether the timeline already has this file exactly as it is on disk. */
+  knows(path: ProjectPath): Promise<boolean> {
+    return this.queue.run(async () => (await this.looker.changesAt([path])).length === 0);
+  }
+  /** Whether this file, as it is on disk now, can be brought back once it's gone. */
+  isKept(path: ProjectPath): Promise<boolean> {
+    return this.queue.run(async () => {
+      if ((await this.looker.changesAt([path])).length > 0) return false;
+      const now = this.journal.now(path);
+      return now !== null && !isBig(now) && this.contents.isSaved(now);
+    });
+  }
   /** Files that were locked when they changed get another look with the next change. */
   private async lookAgain(done: ProjectPath[]) {
     const paths = [...this.looker.unread].filter((path) => !done.includes(path));
@@ -275,8 +354,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.add(await this.looker.changesAt([path]), this.actorFor(path));
     }
   }
-  private actorFor = (path: ProjectPath): Actor =>
-    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
+  private actorFor = (path: ProjectPath, certain?: boolean): Actor =>
+    this.options.attribution?.actorFor(path, certain) ?? { kind: 'outside' };
 
   /** Puts changes on the timeline: into the agent's open turn, the last edit, or a moment of their own. */
   private async add(changes: Change[], actor: Actor, title?: string): Promise<Moment | null> {
@@ -317,7 +396,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
         return null;
       if (moment.kind !== kind || !sameActor(moment.actor, actor) || moment.open) continue;
       if (moment.pinned || moment.label) continue;
-      const quiet = this.now() - (steps[entry.to - 1]?.at ?? 0);
+      // Also when the clock was set back since: that was another time.
+      const quiet = Math.abs(this.now() - (steps[entry.to - 1]?.at ?? 0));
       const joins =
         this.isSameEdit(entry, changes, kind === 'outside', quiet) ||
         (quiet < SAME_BURST && completesMove(entry, changes)) ||
@@ -392,6 +472,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private announce(id: string, event: 'history:added' | 'history:updated'): Moment {
     const { moment } = this.need(id);
     this.emitter.emit(event, moment);
+    this.checkHeld();
     if (event === 'history:added' && ++this.cleanings % 400 === 0) {
       void this.inTurn(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     }
@@ -428,7 +509,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const bytes = isBig(key) ? null : await this.read(key);
     if (!bytes) return { text: null, exists: true, binary: false };
     const binary = looksBinary(bytes);
-    return { text: binary ? null : toText(bytes), exists: true, binary };
+    return { text: binary ? null : (textOf(bytes) ?? toText(bytes)), exists: true, binary };
   }
   async treeAt(momentId: string, side: Side) {
     const entry = this.need(momentId);
@@ -478,13 +559,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
   // Going back
 
   /** Puts everything the timeline hasn't heard about yet on it, credited as well as we can. */
-  private async catchUp(paths?: ProjectPath[]) {
+  private async catchUp(paths?: ProjectPath[], certain = false) {
     const found = paths
       ? await this.looker.changesAt(await this.looker.filesAt(paths))
       : await this.looker.scan();
     const groups = new Map<string, { actor: Actor; changes: Change[] }>();
     for (const change of found) {
-      const actor = this.actorFor(change[0]);
+      const actor = this.actorFor(change[0], certain);
       const key = JSON.stringify(actor);
       const group = groups.get(key) ?? { actor, changes: [] };
       group.changes.push(change);
@@ -549,7 +630,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const target = { momentId: input.momentId, side: input.side };
     const { ops, skipped, starts } = await this.compareWith(target, paths);
     const files: GoBackPlan['files'] = [];
+    const pace = new Pace();
     for (const [index, { path, now, goal }] of ops.entries()) {
+      await pace.rest();
       const counts = index < 500 ? await compare(path, now, goal, this.read, false) : { plus: 0, minus: 0 };
       const action = goal === null ? 'remove' : now === null ? 'create' : 'write';
       files.push({ path, action, plus: counts.plus, minus: counts.minus });
@@ -572,7 +655,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     goal: Key,
     isVisible = this.looker.visibility(),
   ): Promise<string | null> {
+    if (goal === UNREAD) return "It couldn't be read back then, so there's no copy of it.";
     if (isBig(goal)) return 'It was too big to keep a copy of.';
+    if (now === UNREAD) return "It can't be read right now, so it stays as it is.";
     if (isBig(now)) return "Today's version is too big to save a copy of first, so it stays as it is.";
     if (goal !== null && !(await this.contents.read(goal)))
       return 'The saved copy of that version is damaged.';
@@ -630,16 +715,11 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (why) throw refuse(why);
     if (!this.options.symbols) throw refuse("Functions can't be read right now.");
     const [today, old] = await Promise.all([this.read(now), this.read(goal)]);
-    if (!today || !old || looksBinary(today) || looksBinary(old)) throw refuse("This file isn't code.");
-    const answer = await replaceFunction(
-      path,
-      scope.symbolId,
-      toText(today),
-      toText(old),
-      this.options.symbols,
-    );
+    const [like, then] = [today && decode(today), old && decode(old)];
+    if (!like || !then) throw refuse("This file isn't code.");
+    const answer = await replaceFunction(path, scope.symbolId, like.raw, then.raw, this.options.symbols);
     if (!answer.ok) throw refuse(answer.reason);
-    const key = await this.contents.keep(toBytes(answer.text));
+    const key = await this.contents.keep(encode(answer.text, like));
     const plan: GoBackPlan = {
       id: newId('plan'),
       target: { momentId: input.momentId, side: input.side },
@@ -714,6 +794,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await writer.secure(ops);
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
+      const steps = ops.map((op): Change => [op.path, op.now, op.goal]);
+      await this.data.write(GOING, encodeLines([{ ops: steps, title, more } satisfies Going]));
     } catch (error) {
       if (error instanceof AppError) throw error;
       console.warn('[timeline] no safety copy', error);
@@ -728,11 +810,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
     } catch (error) {
       // Whatever is on disk now goes on the timeline, so it keeps telling the truth.
       await this.catchUp(ops.map((op) => op.path)).catch(() => {});
+      await this.data.remove(GOING).catch(() => {});
       throw error;
     }
 
     const changes: Change[] = ops.map((op) => [op.path, op.now, op.goal]);
     const moment = (await this.push('went-back', you, changes, title, more)) as Moment;
+    await this.data.remove(GOING).catch(() => {});
     return {
       moment,
       changes: ops.map((op) => ({
@@ -816,11 +900,11 @@ export class HistoryService implements HistoryApi, ChangeLog {
         this.read(run.before),
       ]);
       if (!mine || !after || !before) return { reason: 'The saved copy of that version is damaged.' };
-      if ([mine, after, before].some(looksBinary))
-        return { reason: "It isn't text, and it has changed since." };
-      const text = takeOut(toText(mine), toText(after), toText(before));
+      const [like, theirs, old] = [decode(mine), decode(after), decode(before)];
+      if (!like || !theirs || !old) return { reason: "It isn't text, and it has changed since." };
+      const text = takeOut(like.raw, theirs.raw, old.raw);
       if (text === null) return { reason: 'The same lines have been changed since.' };
-      current = await this.contents.keep(toBytes(text));
+      current = await this.contents.keep(encode(text, like));
     }
     if (from !== undefined) {
       const hidden = await this.whyNot(path, now, null);

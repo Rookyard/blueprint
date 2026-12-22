@@ -1,7 +1,8 @@
 /** The project as our own agent sees it: files with safe paths, readable text and no surprises. */
 import ignore, { type Ignore } from 'ignore';
 import { AppError, baseName, joinPath, PRODUCT, type ProjectPath } from '../../../../shared';
-import { type Folder, looksBinary, toBytes, toText } from '../../../platform';
+import { decode } from '../../../files/text';
+import { type Folder, toBytes, toText } from '../../../platform';
 import { projectPathOf } from '../blueprint-tools';
 
 const TOO_BIG = 1024 * 1024;
@@ -77,11 +78,14 @@ export class Desk {
     if (stat.size > TOO_BIG) throw new AppError('too-big', `${path} is too big to read (over 1 MB).`);
     const bytes = await this.folder.read(path);
     if (!bytes) return null;
-    if (looksBinary(bytes)) throw new AppError('binary', `${path} isn't text.`);
-    const raw = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
-    const mark = raw.startsWith('\uFEFF') ? '\uFEFF' : '';
-    const body = raw.slice(mark.length);
-    return { text: body.replace(/\r\n/g, '\n'), eol: body.includes('\r\n') ? '\r\n' : '\n', mark };
+    const decoded = decode(bytes);
+    if (!decoded) throw new AppError('binary', `${path} isn't text.`);
+    const { raw, mark } = decoded;
+    return {
+      text: raw.replace(/\r\n/g, '\n'),
+      eol: raw.includes('\r\n') ? '\r\n' : '\n',
+      mark: mark ? '\uFEFF' : '',
+    };
   }
   /** Text the way the file on disk wants it. */
   dress(text: string, like: Pick<TextFile, 'eol' | 'mark'> | null): string {

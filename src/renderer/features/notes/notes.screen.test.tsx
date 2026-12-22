@@ -164,7 +164,10 @@ test('words typed into the form are still there after closing it by accident', a
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   act(() => writeNote({ path: 'README.md' }));
   expect(((await screen.findByLabelText('In a few words')) as HTMLInputElement).value).toBe('Half a thought');
-  await user.keyboard('{Escape}');
+  // Also after a restart, which only leaves what's in storage.
+  expect(localStorage.getItem('note-drafts')).toContain('Half a thought');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(localStorage.getItem('note-drafts')).not.toContain('Half a thought');
 });
 
 test('Markdown in notes cannot run or load anything', async () => {

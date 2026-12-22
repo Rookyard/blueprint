@@ -3,7 +3,7 @@
  * change, and whose it is, is up to the service.
  */
 import type { FileEntry, ProjectPath } from '../../shared';
-import { AppError, folderOf, joinPath } from '../../shared';
+import { AppError, folderOf, isInside, joinPath, PRODUCT } from '../../shared';
 import { type Folder, sha256 } from '../platform';
 import { each, encodeLines, readLines } from './codec';
 import type { Contents } from './contents';
@@ -21,8 +21,9 @@ export interface LookerOptions {
   biggest: () => number;
 }
 
-/** Whatever the settings say, the project's own git folder is never followed or touched. */
-const allowed = (path: ProjectPath) => path !== '' && !path.toLowerCase().split('/').includes('.git');
+/** Whatever the settings say, the project's own git folder and our own are never followed or touched. */
+const allowed = (path: ProjectPath) =>
+  path !== '' && !isInside(path, PRODUCT.projectFolder) && !path.toLowerCase().split('/').includes('.git');
 
 export class Looker {
   /** Size and time of every file when it was last read, to know which ones to read again. */
@@ -64,10 +65,18 @@ export class Looker {
     await packer.finish();
     const visible = new Set(paths);
     const missing = [...this.journal().tree.keys()].filter((path) => !visible.has(path));
+    const names = missing.length > 0 ? new Set(paths.map((path) => path.toLowerCase())) : new Set<string>();
+    const lists = new Map<ProjectPath, Promise<Set<string>>>();
     await each(missing, 24, async (path) => {
       // Still there but ignored or hidden now: it isn't ours to follow anymore, and it isn't gone.
       const stat = await this.stat(path);
-      if (stat === null || stat?.kind === 'folder') found.push([path, this.journal().now(path), null]);
+      const isGone =
+        stat === null ||
+        stat?.kind === 'folder' ||
+        // Windows still finds `cart.ts` after it became `Cart.ts`. Believing that would put one file
+        // on the timeline twice, and going back would remove it.
+        (stat !== undefined && names.has(path.toLowerCase()) && !(await this.hasExactName(path, lists)));
+      if (isGone) found.push([path, this.journal().now(path), null]);
     });
     return found.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   }
@@ -183,11 +192,17 @@ export class Looker {
     return [...all];
   }
   /** Whether a file has exactly this name, letter case included. */
-  async hasExactName(path: ProjectPath): Promise<boolean> {
+  async hasExactName(
+    path: ProjectPath,
+    lists = new Map<ProjectPath, Promise<Set<string>>>(),
+  ): Promise<boolean> {
     const parts = path.split('/');
-    for (let i = 0; i < parts.length; i++) {
-      const items = await this.folder.list(parts.slice(0, i).join('/'));
-      if (!items.some((item) => item.name === parts[i])) return false;
+    for (const [i, name] of parts.entries()) {
+      const at = parts.slice(0, i).join('/');
+      const names =
+        lists.get(at) ?? this.folder.list(at).then((items) => new Set(items.map((item) => item.name)));
+      lists.set(at, names);
+      if (!(await names).has(name)) return false;
     }
     return true;
   }

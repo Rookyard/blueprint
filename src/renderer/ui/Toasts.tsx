@@ -11,12 +11,17 @@ interface Toast {
   hint?: string;
   tone: 'plain' | 'problem';
   action?: { label: string; run: () => void };
+  /** Until the person answers or it's taken away, for things nobody should miss. */
+  stays?: boolean;
 }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 export function toast(text: string, options: Partial<Omit<Toast, 'id' | 'text'>> = {}) {
   const next = { id: newId('t'), text, tone: 'plain' as const, ...options };
   useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), next].slice(-3) }));
 }
+/** For a message that isn't true anymore. */
+export const takeToastAway = (text: string) =>
+  useToasts.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== text) }));
 /** Says what went wrong in the error's own words. */
 export function toastError(error: unknown) {
   const known = error instanceof AppError;
@@ -40,6 +45,7 @@ export function Toasts() {
 }
 function ToastCard({ toast: t }: { toast: Toast }) {
   useEffect(() => {
+    if (t.stays) return;
     const timer = setTimeout(() => dismiss(t.id), t.tone === 'problem' || t.action ? 9000 : 4000);
     return () => clearTimeout(timer);
   }, [t]);

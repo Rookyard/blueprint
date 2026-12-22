@@ -61,7 +61,8 @@ export function OldVersion({ params, visible }: ViewProps<OldVersionParams>) {
   if (problem) return <Empty title="This version is gone" text={problem} />;
   if (!moment || !old) return null;
   const when = sayMoment(moment.at);
-  const same = old.text !== null && old.text === now;
+  // The timeline gives the file as it was on disk, with the line endings Windows uses.
+  const same = old.text !== null && old.text.replace(/\r\n?/g, '\n') === now;
   return (
     <div className={css.version}>
       <header className={css.header}>

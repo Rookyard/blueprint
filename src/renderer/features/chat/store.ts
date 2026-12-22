@@ -40,13 +40,69 @@ export const useChat = create<ChatState>(() => ({
   focus: 0,
 }));
 
-/** Half-written messages point at one project's files, so they don't follow into the next. */
+/**
+ * Half-written messages point at one project's files, so they don't follow into the next. They wait
+ * for the person to come back, also after a restart.
+ */
 export function enterProject(projectId: string) {
   useChat.setState((s) => {
     if (s.projectId === projectId) return s;
-    if (s.projectId === null) return { projectId };
-    return { projectId, open: NEW, listing: false, drafts: {}, jump: null };
+    const drafts = keptDrafts(projectId);
+    if (s.projectId === null) {
+      // Something may be waiting already, such as a message from the home screen. It goes below.
+      for (const [key, draft] of Object.entries(s.drafts)) {
+        const text = [drafts[key]?.text.trimEnd(), draft.text].filter(Boolean).join('\n\n');
+        drafts[key] = { ...draft, text, attach: [...(drafts[key]?.attach ?? []), ...draft.attach] };
+      }
+      return { projectId, drafts };
+    }
+    return { projectId, open: NEW, listing: false, drafts, jump: null };
   });
+}
+
+const keyFor = (projectId: string) => `chat-drafts:${projectId}`;
+function keptDrafts(projectId: string): Record<string, Draft> {
+  try {
+    const kept = JSON.parse(localStorage.getItem(keyFor(projectId)) ?? '{}') as Record<
+      string,
+      Partial<Draft>
+    >;
+    return Object.fromEntries(
+      Object.entries(kept).flatMap(([key, { text, attach }]) =>
+        typeof text === 'string'
+          ? [[key, { ...blank, text, attach: Array.isArray(attach) ? attach : [] }]]
+          : [],
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+function keepDrafts({ projectId, drafts }: ChatState) {
+  if (projectId === null) return;
+  // Pictures are too big to keep this way.
+  const kept = Object.entries(drafts).flatMap(([key, { text, attach }]) =>
+    text.trim() || attach.length > 0 ? [[key, { text, attach }] as const] : [],
+  );
+  try {
+    if (kept.length === 0) localStorage.removeItem(keyFor(projectId));
+    else localStorage.setItem(keyFor(projectId), JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Storage is full or off. The words are still in the box.
+  }
+}
+let keeping: ReturnType<typeof setTimeout> | undefined;
+useChat.subscribe((now, before) => {
+  if (now.projectId !== before.projectId) {
+    clearTimeout(keeping);
+    keepDrafts(before);
+  } else if (now.drafts !== before.drafts) {
+    clearTimeout(keeping);
+    keeping = setTimeout(() => keepDrafts(useChat.getState()), 300);
+  }
+});
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => keepDrafts(useChat.getState()));
 }
 
 export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;

@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { RULES_FILE } from '../../../core/files/ignore';
 import type { FileChange, FileEntry, ProjectPath } from '../../../shared';
-import { AppError, baseName, folderOf, isInside } from '../../../shared';
+import { AppError, baseName, folderOf, isInside, placeAfter } from '../../../shared';
 import { api } from '../../api';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
@@ -169,9 +169,9 @@ function dropFolders(gone: ProjectPath[]): void {
 }
 /** Things that moved stay open, stay selected and keep their tab. */
 function follow(moved: ReadonlyMap<ProjectPath, ProjectPath>): void {
-  const swap = (path: string) => moved.get(path) ?? path;
+  const swap = (path: string) => placeAfter(path, moved);
   const swapAll = (paths: ReadonlySet<string>) =>
-    [...paths].some((path) => moved.has(path)) ? new Set([...paths].map(swap)) : paths;
+    [...paths].some((path) => swap(path) !== path) ? new Set([...paths].map(swap)) : paths;
   set((s) => ({
     open: swapAll(s.open),
     selected: swapAll(s.selected),
@@ -183,7 +183,9 @@ function follow(moved: ReadonlyMap<ProjectPath, ProjectPath>): void {
   let changes = false;
   for (const [id, tab] of Object.entries(tabs)) {
     const params = tab.params as { path?: ProjectPath } | null;
-    const to = tab.type === 'editor' && !tab.dirty && params?.path ? moved.get(params.path) : undefined;
+    // Text that isn't saved goes along: the editor puts it down for the new name first.
+    const path = tab.type === 'editor' ? params?.path : undefined;
+    const to = path && swap(path) !== path ? swap(path) : undefined;
     next[id] = to ? { ...tab, params: { ...params, path: to }, key: `editor:${to}` } : tab;
     changes ||= to !== undefined;
   }
