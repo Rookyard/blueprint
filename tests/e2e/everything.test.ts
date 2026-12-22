@@ -23,7 +23,7 @@ test.describe.configure({ mode: 'serial' });
 const picker = 'It opens the folder picker of the system, which only a person can close.';
 const RULES: Omit<Rules, 'opened' | 'tell'> = {
   leave: [
-    { item: /\|button\|(Open a project|Open another folder|Choose another place)/, because: picker },
+    { item: /\|button\|(Open a project|Open a folder|Open another folder|Choose another place)/, because: picker },
     { item: /\|button\|(Open your first project|A folder you already have)/, because: picker },
     { item: /\|(menuitem|option)\|(Open a project|Open another folder|Open a folder)/, because: picker },
   ],

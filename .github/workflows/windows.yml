@@ -38,13 +38,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Tests that behave differently on Windows
         run: npm test -- src/main src/core/history src/core/files tests/node
+      # The minutes are scarce, so one failing test doesn't keep the rest from being tried.
       - name: Make the installer
+        id: make
+        if: ${{ !cancelled() }}
         run: npm run dist:win -- --installer
       - name: Install it
+        id: install
+        if: ${{ !cancelled() && steps.make.outcome == 'success' }}
         run: ./tests/windows/installer.ps1 -Install
       - name: Use the installed app
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run e2e
       - name: Take it off again
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: ./tests/windows/installer.ps1 -Uninstall
       - name: Pictures and reports
         if: always()
@@ -58,7 +65,7 @@ jobs:
           retention-days: 3
       # 100 MB each, and the free storage is 500 MB, so only builds meant for people are kept.
       - name: The installer
-        if: startsWith(github.ref_name, 'windows/release')
+        if: ${{ !cancelled() && steps.make.outcome == 'success' && startsWith(github.ref_name, 'windows/release') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
