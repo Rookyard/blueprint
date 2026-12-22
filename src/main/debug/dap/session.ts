@@ -73,6 +73,8 @@ export interface Held {
   indexed?: number;
   /** The debugger's name for a thing inside, where ours differs. */
   names?: Map<string, string>;
+  /** What to type to get a thing inside. */
+  texts?: Map<string, string>;
   /** Computed only when somebody opens it. */
   lazy?: boolean;
 }
@@ -562,7 +564,14 @@ export abstract class DapSession implements DriverSession {
       ...this.showScope(scope),
       value: '',
       size: scope.namedVariables,
-      ref: this.hold({ peer, frame, ref: scope.variablesReference, fresh: peer.fresh, scope: index }),
+      ref: this.hold({
+        peer,
+        frame,
+        ref: scope.variablesReference,
+        fresh: peer.fresh,
+        scope: index,
+        type: scope.name,
+      }),
     }));
   }
 
@@ -616,6 +625,10 @@ export abstract class DapSession implements DriverSession {
     if (shown.name !== variable.name) {
       parent.names ??= new Map();
       parent.names.set(shown.name, variable.name);
+    }
+    if (variable.evaluateName) {
+      parent.texts ??= new Map();
+      parent.texts.set(shown.name, variable.evaluateName);
     }
     const ref = variable.variablesReference
       ? this.hold({

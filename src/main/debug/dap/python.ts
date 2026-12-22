@@ -324,16 +324,26 @@ class PythonSession extends DapSession {
     const body = await this.refusable(`isinstance(${inspect}, ${kinds})`, frame, 'watch').catch(() => null);
     return body?.result === 'True';
   }
-  protected override async whyNotSet(_error: Error, held: Held, value: string): Promise<string | undefined> {
-    // debugpy only says that it didn't work. The value alone often says why.
-    if (held.frame && !mayChange(value)) {
-      const why = await this.refusable(value, held.frame, 'watch').then(
-        () => null,
-        (e: Error) => e.message,
+  /** debugpy's own way to change a value says nothing when it didn't work. An assignment does. */
+  override async setValue(ref: string, name: string, value: string): Promise<DebugValue> {
+    const held = this.holding(ref);
+    const { frame, scope, type } = held;
+    const text = held.texts?.get(name);
+    if (!frame || !text) return super.setValue(ref, name, value);
+    const global = scope !== undefined && type === 'Globals';
+    const place = global ? `globals()[${JSON.stringify(text)}]` : text;
+    try {
+      await this.refusable(`${place} = ${value.trim()}`, frame, 'repl');
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== 'threw') throw error;
+      const why = /^(NameError|SyntaxError)/.test(error.message) ? 'Text needs quotes around it.' : '';
+      throw new AppError(
+        'not-set',
+        `${name} couldn't be changed.`,
+        [error.message, why].filter(Boolean).join('. '),
       );
-      if (why) return /^(NameError|SyntaxError)/.test(why) ? `${why}. Text needs quotes around it.` : why;
     }
-    return 'Python has no way to change this one from outside.';
+    return { ...this.answer(text, frame, await this.refusable(place, frame, 'watch')), name, canSet: true };
   }
 
   async type(text: string): Promise<void> {
