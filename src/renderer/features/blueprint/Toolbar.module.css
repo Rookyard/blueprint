@@ -49,8 +49,9 @@
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   content: '';
 }
+/* When there's no room, the place just before this one gives way first, and the one you're in last. */
 .crumb {
-  flex: 0 1 auto;
+  flex: 0 40 auto;
   min-width: 26px;
   max-width: 200px;
   overflow: hidden;
@@ -58,8 +59,11 @@
 .crumb :focus-visible {
   outline-offset: -2px;
 }
+.crumb:nth-last-child(3) {
+  flex-shrink: 4000;
+}
 .crumb[data-last] {
-  flex-shrink: 0.05;
+  flex-shrink: 1;
 }
 .crumb > * {
   display: block;

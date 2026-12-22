@@ -24,11 +24,11 @@
   position: absolute;
   z-index: 6;
   bottom: 12px;
-  left: 134px;
+  left: 138px;
   display: flex;
   align-items: center;
   gap: 0 14px;
-  max-width: calc(100% - 134px - 278px);
+  max-width: calc(100% - 138px - 278px);
   height: 28px;
   overflow: hidden;
   padding: 0 11px;
