@@ -46,6 +46,11 @@
 
   /* Menus and dialogs lift off the page with a hard edge, not a soft cloud. */
   --lift: 0 0 0 1px var(--line-2), 0 6px 0 -2px color-mix(in srgb, var(--ink) 10%, transparent);
+  /* Panels touch the frame without a line, except where hard edges were asked for. */
+  --edge: 0 0 0 0 transparent;
+}
+:root[data-theme='contrast'] {
+  --edge: 0 0 0 1px var(--line-2);
 }
 :root[data-motion='calm'] {
   --fast: 1ms;
@@ -132,6 +137,44 @@ pre,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Fields draw their ring on their own edge. */
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+}
+/*
+ * The title bar and the sidebar are on the frame, which has a color of its own. Marks and words that
+ * also appear on panels get the version that's clear here, without knowing where they are.
+ */
+.on-frame {
+  --ink: var(--frame-ink);
+  --ink-2: var(--frame-ink-2);
+  --ink-3: var(--frame-ink-2);
+  --added: var(--added-frame);
+  --changed: var(--changed-frame);
+  --removed: var(--removed-frame);
+  --accent-text: var(--accent-text-frame);
+  --box-function: var(--box-function-frame);
+  --box-function-text: var(--box-function-frame);
+  --box-component: var(--box-component-frame);
+  --box-component-text: var(--box-component-frame);
+  --box-hook: var(--box-hook-frame);
+  --box-hook-text: var(--box-hook-frame);
+  --box-class: var(--box-class-frame);
+  --box-class-text: var(--box-class-frame);
+  --box-value: var(--box-value-frame);
+  --box-value-text: var(--box-value-frame);
+  --box-file: var(--box-file-frame);
+  --box-file-text: var(--box-file-frame);
+  --agent-0: var(--agent-0-frame);
+  --agent-1: var(--agent-1-frame);
+  --agent-2: var(--agent-2-frame);
+  --agent-3: var(--agent-3-frame);
+  --agent-4: var(--agent-4-frame);
+  --agent-5: var(--agent-5-frame);
+  --agent-6: var(--agent-6-frame);
+  --agent-7: var(--agent-7-frame);
+}
 .on-frame :focus-visible,
 .on-frame:focus-visible {
   outline-color: var(--frame-ink);
@@ -160,8 +203,32 @@ pre,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* A theme change is one cross-fade of the whole window. See ThemeProvider. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--theme-fade, 240ms);
+  animation-timing-function: linear;
+}
+:root[data-changing] *,
+:root[data-changing] *::before,
+:root[data-changing] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: it has to win over every component for one moment */
+  transition: none !important;
+}
+
+/* Windows contrast themes: `windowsContrast` in themes.ts hands their colors to our variables. */
 @media (forced-colors: active) {
-  :focus-visible {
-    outline-color: Highlight;
+  :root,
+  :root[data-theme] {
+    forced-color-adjust: none;
+    --edge: 0 0 0 1px CanvasText;
+    --lift: 0 0 0 2px CanvasText;
+  }
+  a {
+    text-decoration: underline;
   }
 }

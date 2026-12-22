@@ -1,0 +1,195 @@
+.picker {
+  /* How tall the strip with the whole day is. */
+  --strip: 120px;
+  container: picker / inline-size;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.choice:focus-visible {
+  outline-offset: 6px;
+}
+.window {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  outline: 1px solid var(--line-2);
+}
+.choice:hover .window {
+  outline-color: var(--ink-3);
+}
+.choice[data-state='checked'] .window {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.app {
+  position: absolute;
+  top: 32%;
+  left: 36%;
+  width: 88%;
+  line-height: 0;
+}
+.app svg {
+  width: 100%;
+  height: auto;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+}
+.name svg {
+  color: var(--accent-text);
+}
+.line {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+
+.day {
+  grid-column: 1 / -1;
+}
+.day .window {
+  height: var(--strip);
+  aspect-ratio: auto;
+}
+.parts {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.part {
+  position: relative;
+  overflow: hidden;
+}
+.part .app {
+  top: calc(var(--strip) * 0.62);
+  width: max(88%, 118px);
+  transition: translate var(--slow) var(--ease-out);
+}
+.part[data-now='true'] .app {
+  translate: 0 calc(var(--strip) * -0.28);
+}
+.times {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.times > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+}
+.times > span[data-now='true'] {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+@container picker (max-width: 430px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * On the sky in setup. A moon or a cloud can pass behind any word, so each choice is one printed
+ * card: the picture, with its words on a flat plate below it.
+ */
+.large .choice {
+  gap: 0;
+  overflow: hidden;
+  background: var(--frame);
+  box-shadow: 0 0 0 1px var(--frame-line);
+  color: var(--frame-ink);
+}
+.large .choice:hover {
+  background: var(--frame-hover);
+}
+.large .choice[data-state='checked'] {
+  background: var(--frame-active);
+  box-shadow: 0 0 0 3px var(--frame-ink);
+}
+.large .choice:focus-visible {
+  outline-color: var(--frame-ink);
+}
+.large .window,
+.large .choice[data-state='checked'] .window {
+  border-radius: 0;
+  outline: 0;
+}
+.large {
+  --strip: 144px;
+}
+.large .words {
+  padding: 8px 11px 11px;
+}
+.large .day .words {
+  padding-top: 4px;
+}
+.large .times {
+  padding-top: 9px;
+}
+.large .times > span {
+  padding-left: 11px;
+}
+.large .times,
+.large .line {
+  color: var(--frame-ink-2);
+}
+.large .name svg,
+.large .times > span[data-now='true'] {
+  color: inherit;
+}
+@container picker (min-width: 940px) {
+  .large .grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+}
+/* Short windows: flatter pictures, so more of them are in view at once. */
+@media (max-height: 760px) {
+  .large {
+    --strip: 92px;
+  }
+  .large .choice:not(.day) .window {
+    aspect-ratio: 5 / 2;
+  }
+  .large .choice:not(.day) .app {
+    top: 20%;
+  }
+}
