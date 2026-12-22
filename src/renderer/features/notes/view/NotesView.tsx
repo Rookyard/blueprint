@@ -247,6 +247,9 @@ function NothingYet() {
   const { name } = useActor({ kind: 'you' });
   return (
     <section className={css.nothing}>
+      <header>
+        <h1>Notes</h1>
+      </header>
       <Drawing />
       <h2>Nothing written down yet{name === 'You' ? '' : `, ${name}`}</h2>
       <p>
