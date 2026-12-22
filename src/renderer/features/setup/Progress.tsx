@@ -6,18 +6,20 @@ import { DOT, runPath, type WirePath, wirePath } from './wire';
 
 interface Props {
   place: Place;
+  /** The furthest question seen so far. */
+  reached: number;
   answers: Answers;
   onGo: (step: Step) => void;
 }
-export function Progress({ place, answers, onGo }: Props) {
+export function Progress({ place, reached, answers, onGo }: Props) {
   const at = place === 'done' ? STEPS.length : STEPS.indexOf(place);
   return (
     <nav className={css.progress} aria-label="Setup steps">
       <ol>
         {STEPS.map((step, index) => {
           const state = index < at ? 'past' : index === at ? 'now' : 'ahead';
-          const given = answer(step, answers);
-          const value = given ?? (state === 'past' ? WITHOUT[step] : null);
+          const value =
+            index > reached ? null : (answer(step, answers) ?? (state === 'past' ? WITHOUT[step] : null));
           return (
             <li key={step}>
               <button
@@ -33,7 +35,7 @@ export function Progress({ place, answers, onGo }: Props) {
                     {state === 'past' && <Check size={11} weight="bold" aria-hidden="true" />}
                   </span>
                   <span className={css.body}>
-                    {state === 'ahead' && step !== 'agent' ? null : value}
+                    {value}
                     {state === 'now' && !value && <span className={css.cursor} aria-hidden="true" />}
                   </span>
                 </span>
