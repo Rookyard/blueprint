@@ -620,23 +620,39 @@ export const themes: Record<ThemeId, Theme> = {
 const kebab = (name: string) => name.replace(/[A-Z0-9]+/g, (m) => `-${m.toLowerCase()}`);
 
 const BOX_KINDS = ['boxFunction', 'boxComponent', 'boxHook', 'boxClass', 'boxValue', 'boxFile'] as const;
-/** The same hue, moved towards the ink until it reads as text on a panel. */
-function readable(color: string, { colors }: Theme): string {
-  for (let share = 0; share < 1; share += 0.05) {
-    const next = mix(color, colors.ink, share);
-    if (contrast(next, colors.panel) >= 4.5 && contrast(next, colors.panel2) >= 4.5) return next;
+/** The same hue, darker or lighter, until it's clear on every one of these backgrounds. */
+function clearOn(color: string, backgrounds: string[], dark: boolean, ratio: number): string {
+  const end = dark ? '#FFFFFF' : '#000000';
+  for (let share = 0; share < 1; share += 0.04) {
+    const next = mix(color, end, share);
+    if (backgrounds.every((b) => contrast(next, b) >= ratio)) return next;
   }
-  return colors.ink;
+  return end;
 }
 
-/** `frameInk2` becomes `--frame-ink-2`, `code.keyword` becomes `--code-keyword`. */
+/**
+ * `frameInk2` becomes `--frame-ink-2`, `code.keyword` becomes `--code-keyword`.
+ *
+ * Some colors are worked out here, so no theme can get them wrong. `--box-hook-text` is the color of
+ * a kind as text on a panel. Names that end in `-frame` are for the sidebar and title bar: base.css
+ * puts them in place of the usual ones inside `.on-frame`, so the same mark is clear in both places.
+ */
 export function themeVariables(theme: Theme): Record<string, string> {
+  const { colors: c } = theme;
   const vars: Record<string, string> = {};
-  for (const [name, value] of Object.entries(theme.colors)) vars[`--${kebab(name)}`] = value;
+  for (const [name, value] of Object.entries(c)) vars[`--${kebab(name)}`] = value;
   for (const [name, value] of Object.entries(theme.code)) vars[`--code-${kebab(name)}`] = value;
-  for (const kind of BOX_KINDS) vars[`--${kebab(kind)}-text`] = readable(theme.colors[kind], theme);
+  const frames = [c.frame, c.frameHover, c.frameActive];
+  for (const kind of BOX_KINDS) {
+    vars[`--${kebab(kind)}-text`] = clearOn(c[kind], [c.panel, c.panel2], theme.dark, 4.5);
+    vars[`--${kebab(kind)}-frame`] = clearOn(c[kind], frames, theme.dark, 3);
+  }
+  for (const name of ['added', 'changed', 'removed', 'accentText'] as const) {
+    vars[`--${kebab(name)}-frame`] = clearOn(c[name], frames, theme.dark, 4.5);
+  }
   theme.agents.forEach((value, index) => {
     vars[`--agent-${index}`] = value;
+    vars[`--agent-${index}-frame`] = clearOn(value, frames, theme.dark, 3);
   });
   return vars;
 }

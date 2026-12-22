@@ -117,7 +117,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const scale = useSettings((s) => s.appearance.uiScale);
   const preview = useProject((s) => s.app.isPreview);
   const trying = useTrying((s) => s.id);
-  const indoors = usePhase((s) => s.phase === 'workspace');
+  const phase = usePhase((s) => s.phase);
   const { calm } = useMotion();
   const sky = useSky(hours);
 
@@ -156,9 +156,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => paint(theme), [contrast]);
   useEffect(() => {
     // The native window buttons sit on the frame in the IDE, and on the top of the sky elsewhere.
-    const background = indoors ? theme.colors.frame : (theme.sky.bands[0] ?? theme.colors.frame);
+    const background =
+      phase === 'workspace' ? theme.colors.frame : (theme.sky.bands[0] ?? theme.colors.frame);
     fadeTitleBar({ background, symbols: theme.colors.frameInk }, calm ? 0 : pace);
-  }, [theme, indoors, calm]);
+  }, [theme, phase, calm]);
   useEffect(() => {
     document.documentElement.dataset.motion = calm ? 'calm' : 'full';
   }, [calm]);
