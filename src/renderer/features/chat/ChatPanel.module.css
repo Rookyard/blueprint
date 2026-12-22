@@ -176,6 +176,33 @@ li:hover .trash,
 .trash:focus-visible {
   opacity: 1;
 }
+.hit {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  text-align: left;
+}
+.hit:hover {
+  background: var(--panel-2);
+}
+.hit span,
+.hit small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hit small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.hit mark {
+  background: var(--changed-soft);
+  color: inherit;
+}
 .none,
 .quiet {
   padding: var(--space-4);

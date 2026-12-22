@@ -192,6 +192,16 @@ export interface SwarmMember {
   conflicts?: ProjectPath[];
   momentId?: string;
 }
+/** A place in a conversation where some words were said. */
+export interface ChatHit {
+  sessionId: string;
+  itemId: string;
+  at: IsoTime;
+  /** The words around the match, on one line. `from` and `to` mark the match in it. */
+  line: string;
+  from: number;
+  to: number;
+}
 /** A yes the person gave for good: one agent, one exact kind of thing, in one project. */
 export interface Allowance {
   id: string;
@@ -272,6 +282,8 @@ export interface AgentsApi {
   unqueue(sessionId: string, queuedId: string): Promise<void>;
   /** Sends what's waiting, after a stop held it back. */
   sendQueued(sessionId: string): Promise<void>;
+  /** Finds words in every conversation of this project, newest conversations first. */
+  find(text: string): Promise<ChatHit[]>;
   /** All of a step's output, when the conversation only shows part of it. */
   output(sessionId: string, itemId: string): Promise<string>;
   /** Things the person said yes to for good in this project. */

@@ -174,6 +174,9 @@ export class AgentsService implements AgentsApi {
   async transcript(id: string) {
     return (await this.talk(id)).transcript();
   }
+  async find(text: string) {
+    return (await this.need()).find(text);
+  }
   async output(id: string, itemId: string) {
     return (await this.talk(id)).output(itemId);
   }

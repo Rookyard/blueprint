@@ -1,7 +1,7 @@
 import { CaretDown, DotsThree, MagnifyingGlass, Plus, Trash } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as practice from '../../../core/agents/drivers/practice';
-import type { AgentSession, ConnectedAgent, Project } from '../../../shared';
+import type { AgentSession, ChatHit, ConnectedAgent, Project } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
@@ -15,7 +15,7 @@ import css from './ChatPanel.module.css';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { agentName, whoColor } from './Rows';
-import { addToDraft, NEW, newConversation, openSession, useChat } from './store';
+import { addToDraft, NEW, newConversation, openAt, openSession, useChat } from './store';
 import { isBusy, statusWords } from './words';
 
 export const PRACTICE = 'practice';
@@ -175,6 +175,18 @@ function SessionList({ current }: { current: string }) {
   const all = Object.values(sessions).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
   const words = query.trim().toLowerCase();
   const found = words ? all.filter((s) => s.title.toLowerCase().includes(words)) : all;
+  const [hits, setHits] = useState<ChatHit[]>([]);
+  useEffect(() => {
+    let here = true;
+    const timer = setTimeout(() => {
+      const looking = words.length < 2 ? Promise.resolve([]) : api.agents.find(words);
+      looking.then((next) => here && setHits(next)).catch(toastError);
+    }, 140);
+    return () => {
+      here = false;
+      clearTimeout(timer);
+    };
+  }, [words]);
   const busy = found.filter(isBusy);
   const rest = found.filter((s) => !isBusy(s));
   if (all.length === 0) {
@@ -186,13 +198,13 @@ function SessionList({ current }: { current: string }) {
   }
   return (
     <div className={css.list}>
-      {all.length > 8 && (
+      {all.length > 3 && (
         <label className={css.search}>
           <MagnifyingGlass size={14} aria-hidden="true" />
           <input
             value={query}
-            placeholder="Find a conversation"
-            aria-label="Find a conversation"
+            placeholder="Find something you talked about"
+            aria-label="Find something you talked about"
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
@@ -201,7 +213,28 @@ function SessionList({ current }: { current: string }) {
       {rest.length > 0 && (
         <SessionGroup title={busy.length > 0 ? 'Before' : ''} sessions={rest} current={current} />
       )}
-      {found.length === 0 && <p className={css.none}>No conversation is called that.</p>}
+      {words && hits.length > 0 && (
+        <section>
+          <h3>Said in conversations</h3>
+          <ul>
+            {hits.map((hit) => (
+              <li key={hit.itemId}>
+                <button type="button" className={css.hit} onClick={() => openAt(hit.sessionId, hit.itemId)}>
+                  <span className="voice">
+                    {hit.line.slice(0, hit.from)}
+                    <mark>{hit.line.slice(hit.from, hit.to)}</mark>
+                    {hit.line.slice(hit.to)}
+                  </span>
+                  <small>
+                    {sessions[hit.sessionId]?.title}, <When at={hit.at} />
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {words && found.length + hits.length === 0 && <p className={css.none}>Nobody said that here.</p>}
     </div>
   );
 }

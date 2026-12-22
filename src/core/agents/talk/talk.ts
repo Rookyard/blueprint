@@ -150,6 +150,11 @@ export class Talk {
     return this.items;
   }
 
+  /** The same, without keeping it in memory when nobody has it open. */
+  async peek(): Promise<ChatItem[]> {
+    return this.items ?? this.home.transcripts.read(this.id);
+  }
+
   set(patch: Partial<AgentSession>) {
     // Whoever hears about a new status should already have the entries that led to it.
     this.batch.flush();
