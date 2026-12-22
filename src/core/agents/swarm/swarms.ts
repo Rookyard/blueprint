@@ -314,6 +314,8 @@ export class Swarms {
   filesChanged(changes: FileChange[]) {
     for (const change of changes) {
       if (change.kind !== 'file' || change.actor.kind !== 'agent') continue;
+      // Build output and the like isn't anyone's work.
+      if ('ignored' in change && change.ignored) continue;
       const { sessionId } = change.actor;
       const found = this.of(sessionId);
       const watch = found && this.watches.get(found.swarm.id);

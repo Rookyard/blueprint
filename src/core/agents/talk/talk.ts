@@ -575,6 +575,7 @@ export class Talk {
           done: false,
         };
       },
+      notes: () => project.notes.list(),
       graph: () => project.graph.get(),
       wantsNotes: () => settings().agents.notes,
     };
@@ -601,8 +602,9 @@ export class Talk {
 
   /** The project folder, remembering which version of each file this agent has read. */
   private watched(folder: Folder): Folder {
-    const read = async (path: string) => {
-      const bytes = await folder.read(path);
+    const read = async (...args: Parameters<Folder['read']>) => {
+      const [path] = args;
+      const bytes = await folder.read(...args);
       if (bytes && bytes.length < 1_000_000) this.seen.set(path, toText(bytes));
       return bytes;
     };

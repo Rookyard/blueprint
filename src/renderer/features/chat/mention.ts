@@ -69,3 +69,15 @@ export function insertMention(text: string, start: number, cursor: number, name:
   const space = after.startsWith(' ') || after.startsWith('\n') ? '' : ' ';
   return { text: `${text.slice(0, start)}${name}${space}${after}`, cursor: start + name.length + 1 };
 }
+
+/** Paths in what was dropped: a JSON list, as the file organizer gives, or one per line. */
+export function droppedPaths(data: string): string[] {
+  let list: unknown = null;
+  try {
+    list = JSON.parse(data);
+  } catch {
+    // Plain text.
+  }
+  const names = Array.isArray(list) ? list.filter((p) => typeof p === 'string') : data.split('\n');
+  return names.map((name) => name.trim().replace(/\\/g, '/')).filter(Boolean);
+}

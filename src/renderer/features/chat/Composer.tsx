@@ -20,7 +20,14 @@ import { fileIcon } from '../files/public';
 import { Attachments, attachmentLabel, Pictures } from './Attachments';
 import css from './Composer.module.css';
 import { pastPrompts, rememberPrompt } from './history';
-import { type Candidate, candidates, findCandidates, insertMention, mentionAt } from './mention';
+import {
+  type Candidate,
+  candidates,
+  droppedPaths,
+  findCandidates,
+  insertMention,
+  mentionAt,
+} from './mention';
 import { isPicture, MOST_BYTES, MOST_PICTURES, readPicture, whenReady } from './pictures';
 import { whoColor } from './Rows';
 import {
@@ -170,9 +177,9 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
     setDropping(false);
-    const texts = [...e.dataTransfer.types]
+    const dropped = [...e.dataTransfer.types]
       .filter((type) => type !== 'Files')
-      .map((type) => e.dataTransfer.getData(type));
+      .flatMap((type) => droppedPaths(e.dataTransfer.getData(type)));
     const pictures = [...e.dataTransfer.files].filter(isPicture);
     if (pictures.length > 0) {
       void addPictures(pictures);
@@ -180,8 +187,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     }
     const outside = e.dataTransfer.types.includes('Files');
     const files = new Set(await api.files.all().catch(() => []));
-    const names = texts.flatMap((t) => t.split(/[\n",[\]]+/)).map((t) => t.trim().replace(/\\/g, '/'));
-    const found = [...new Set(names.filter((n) => files.has(n)))];
+    const found = [...new Set(dropped.filter((path) => files.has(path)))];
     if (found.length > 0) attach(found.map((path) => ({ kind: 'file', path })));
     else if (outside) {
       toast('Only files from this project can go along.', { hint: 'Copy it into the project first.' });

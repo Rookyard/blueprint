@@ -15,7 +15,7 @@ import css from './ChatPanel.module.css';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { agentName, whoColor } from './Rows';
-import { addToDraft, NEW, newConversation, openAt, openSession, useChat } from './store';
+import { addToDraft, enterProject, NEW, newConversation, openAt, openSession, useChat } from './store';
 import { isBusy, statusWords } from './words';
 
 export const PRACTICE = 'practice';
@@ -30,6 +30,9 @@ export function ChatPanel({ visible }: { visible: boolean }) {
   // Pick up where the person left off: the newest conversation of this project.
   const projectId = project?.id;
   const chosenFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (projectId) enterProject(projectId);
+  }, [projectId]);
   const [since] = useState(() => new Date().toISOString());
   const newest = useMemo(() => {
     const all = Object.values(sessions).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));

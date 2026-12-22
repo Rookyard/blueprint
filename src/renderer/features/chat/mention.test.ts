@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectGraph, SymbolNode } from '../../../shared';
-import { candidates, findCandidates, insertMention, mentionAt } from './mention';
+import { candidates, droppedPaths, findCandidates, insertMention, mentionAt } from './mention';
 
 const graph = {
   symbols: {
@@ -41,4 +41,9 @@ describe('mentions', () => {
     });
     expect(insertMention('fix @cu', 4, 7, 'cupTimes').text).toBe('fix cupTimes ');
   });
+});
+
+it('reads dropped files, brackets and commas in names included', () => {
+  expect(droppedPaths('["app/[id]/page.tsx","a, b.ts"]')).toEqual(['app/[id]/page.tsx', 'a, b.ts']);
+  expect(droppedPaths('src\\a.ts\nsrc/b.ts\n')).toEqual(['src/a.ts', 'src/b.ts']);
 });
