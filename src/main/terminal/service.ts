@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { IPty, spawn as spawnPty } from 'node-pty';
 import type { Emitter } from '../../core/emitter';
 import { AppError, newId, type TerminalApi, type TerminalInfo } from '../../shared';
+import { endAll, familiesNow, familyOf } from '../family';
 import { cleanEnvironment, freshPath } from './environment';
 import { Flow, Output } from './output';
 import { type Computer, findShells, type Shell, thisComputer } from './shells';
@@ -179,11 +180,11 @@ export function createTerminalService(
     return tell(terminal);
   }
 
-  function end(terminal: Terminal) {
+  function end(terminal: Terminal, leaving = false) {
     const { pty } = terminal;
     terminal.pty = null;
     terminal.flow.stop();
-    if (pty) endPrograms(pty, windows);
+    if (pty) void endPrograms(pty, windows, leaving);
   }
 
   // A terminal belongs to the project it was opened in.
@@ -258,7 +259,7 @@ export function createTerminalService(
       tell(terminal, { running: false, closed: true });
     },
     closeAll() {
-      for (const terminal of terminals.values()) end(terminal);
+      for (const terminal of terminals.values()) end(terminal, true);
       terminals.clear();
     },
   };
@@ -292,30 +293,25 @@ function openOnWindows(open: (options: object) => IPty): IPty {
 }
 
 /** Ends the shell and everything still running in it. Windows opened from it stay open. */
-function endPrograms(pty: IPty, windows: boolean) {
+async function endPrograms(pty: IPty, windows: boolean, leaving: boolean) {
   const { pid } = pty;
-  try {
-    // On Windows this closes the console, which ends every program attached to it.
-    pty.kill();
-  } catch {
-    // Already gone.
-  }
-  if (!windows) {
+  const hangUp = () => {
     try {
-      process.kill(-pid, 'SIGHUP');
+      // On Windows this closes the console, which ends every program attached to it.
+      pty.kill();
     } catch {
       // Already gone.
     }
-    setTimeout(() => {
-      for (const target of [-pid, pid]) {
-        try {
-          process.kill(target, 'SIGKILL');
-        } catch {
-          // Already gone.
-        }
-      }
-    }, 1500).unref();
-  }
+  };
+  if (windows) return hangUp();
+  // Every command in a shell is a group of its own, so ending the shell's group isn't enough. Asked
+  // first, because once the shell is gone nothing says what was started from it.
+  const family = leaving ? familiesNow([pid]) : await familyOf(pid);
+  hangUp();
+  endAll([-pid], 'SIGHUP');
+  // They get a moment to finish what they were doing. The app doesn't wait for that when it closes.
+  if (leaving) return endAll(family, 'SIGTERM');
+  setTimeout(() => endAll([...family, -pid, pid]), 1500).unref();
 }
 
 /** Waits for the prompt before typing, so nothing gets lost while the shell starts. */

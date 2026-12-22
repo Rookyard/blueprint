@@ -12,6 +12,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { AppError } from '../../shared';
+import { endAll, familiesNow, familyOf } from '../family';
 import {
   type Computer,
   cmdProgram,
@@ -263,11 +264,13 @@ export async function launch(input: LaunchInput): Promise<Running> {
     },
     end: async (patience = 1500) => {
       if (!running) return;
+      const family = windows ? [] : await familyOf(entry.pid);
       if (child.stdin.writable) child.stdin.end();
       const quiet = await Promise.race([ended.then(() => true), after(patience)]);
       if (quiet) {
         // What it started may outlive it. Harmless when nothing is left.
         if (!windows) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
         return;
       }
       if (windows) {
@@ -285,6 +288,7 @@ export async function launch(input: LaunchInput): Promise<Running> {
       } else {
         signalGroup(entry.pid, 'SIGTERM');
         if (!(await Promise.race([ended.then(() => true), after(1500)]))) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
       }
       await Promise.race([ended, after(3000)]);
     },
@@ -303,6 +307,7 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
 
 /** The app is closing: no waiting, no promises. */
 function endAllNow() {
+  if (process.platform !== 'win32') endAll(familiesNow([...alive].map(({ pid }) => pid)));
   for (const { pid } of alive) {
     if (process.platform === 'win32') {
       spawnSync(taskkillProgram(), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
