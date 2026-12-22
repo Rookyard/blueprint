@@ -27,6 +27,23 @@ export function isLocal(address: string): boolean {
   );
 }
 
+/** Only this computer, so nobody else can listen in. */
+function isHere(address: string): boolean {
+  const host = new URL(address).hostname.replace(/^\[|\]$/g, '');
+  return (
+    host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127(\.\d+){3}$/.test(host)
+  );
+}
+/** Would a key saved for the old address go to someone else at the new one? */
+export function isElsewhere(before: string | undefined, after: string): boolean {
+  try {
+    const [old, next] = [tidyAddress(before ?? ''), tidyAddress(after)];
+    return new URL(old).origin !== new URL(next).origin && !(isHere(old) && isHere(next));
+  } catch {
+    return before !== after;
+  }
+}
+
 /** People type `localhost:11434`, or paste the whole address from a guide. */
 export function tidyAddress(typed: string): string {
   const text = typed.trim();
@@ -71,6 +88,13 @@ export function connectionFor(
   }
   if (clean && /[^\x21-\x7e]/.test(clean)) {
     throw new AppError('key', 'That key has characters in it that no key has. Copy it again.');
+  }
+  if (clean && address.startsWith('http:') && !isHere(address)) {
+    throw new AppError(
+      'not-private',
+      `The key for ${agent.name} would go over your network where others could read it.`,
+      'Use an address that starts with https, or a server that needs no key.',
+    );
   }
   return { provider, connection: { fetch, key: clean, address, local: isLocal(address) } };
 }

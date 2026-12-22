@@ -1,9 +1,12 @@
 /** The project as our own agent sees it: files with safe paths, readable text and no surprises. */
 import ignore, { type Ignore } from 'ignore';
-import { AppError, baseName, joinPath, PRODUCT, type ProjectPath } from '../../../../shared';
+import { AppError, joinPath, PRODUCT, type ProjectPath } from '../../../../shared';
+import { isShortName, looksPrivate } from '../../../files/guarded';
 import { decode } from '../../../files/text';
 import { type Folder, toBytes, toText } from '../../../platform';
 import { projectPathOf } from '../blueprint-tools';
+
+export { looksPrivate };
 
 const TOO_BIG = 1024 * 1024;
 const HIDDEN = new Set([
@@ -25,19 +28,6 @@ export interface TextFile {
   mark: string;
 }
 
-/** Files whose contents are somebody's keys. They're never read without asking. */
-export function looksPrivate(path: ProjectPath): boolean {
-  const name = baseName(path).toLowerCase();
-  if (/\.(example|sample|template|dist)$/.test(name)) return false;
-  return (
-    /^\.env(\..+)?$/.test(name) ||
-    /\.(pem|key|pfx|p12|keystore|jks|kdbx)$/.test(name) ||
-    /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name) ||
-    /^(\.npmrc|\.netrc|_netrc|\.pypirc|\.htpasswd|credentials|credentials\.json)$/.test(name) ||
-    /^(secrets?|service[-_]?account.*)\.(json|ya?ml|toml|env)$/.test(name)
-  );
-}
-
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 export class Desk {
@@ -55,9 +45,11 @@ export class Desk {
     const parts = path.split('/');
     const odd =
       // "C:file" and "file.txt:hidden" mean something else on Windows, and so do names like "nul".
-      // It also drops dots and spaces at the end of a name, so "safe.txt." would be another file.
+      // It also drops dots and spaces at the end of a name, so "safe.txt." would be another file, and
+      // finds `.git` under the short name `GIT~1`.
       // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing them is the point.
-      /[:\u0000-\u001f]/.test(path) || parts.some((p) => RESERVED.test(p) || /[. ]$/.test(p));
+      /[:\u0000-\u001f]/.test(path) ||
+      parts.some((p) => RESERVED.test(p) || /[. ]$/.test(p) || isShortName(p));
     if (odd) throw new AppError('odd-path', `"${input}" isn't a file name that works everywhere.`);
     if (use === 'write') {
       if (path === '') throw new AppError('odd-path', 'That is the project folder, not a file.');

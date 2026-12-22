@@ -157,6 +157,15 @@ const scripts = {
     );
     await answer([{ type: 'text', text: decision.behavior }], 'end_turn');
   },
+  async unusual() {
+    await mayI('Glob', { pattern: `${path.dirname(process.cwd())}/**/*.pem` }, 'u1');
+    await mayI('Read', { file_path: path.join(process.cwd(), '.env') }, 'u2');
+    await mayI('mcp__db__query', { sql: 'drop table teas' }, 'u3');
+    await mayI('Bash', { command: 'npm test', dangerouslyDisableSandbox: true }, 'u4');
+    const query = `how to brew ${'very '.repeat(20)}good tea`;
+    await mayI('WebSearch', { query }, 'u5');
+    await answer([{ type: 'text', text: 'asked' }], 'end_turn');
+  },
   async plan() {
     const { behavior } = await mayI('ExitPlanMode', { plan: 'First this, then that.' }, 'toolu_4');
     await answer([{ type: 'text', text: behavior }], 'end_turn');

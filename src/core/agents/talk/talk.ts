@@ -18,7 +18,7 @@ import type { OpenProject } from '../../project';
 import { merge3 } from '../swarm/merge';
 import { ItemBatch, Latest } from './batch';
 import { recap } from './recap';
-import { judge, leaves, mustAsk, titleFrom } from './rules';
+import { judge, leaves, mustAsk, plainToSee, titleFrom } from './rules';
 import type { Allowances, Transcripts } from './transcripts';
 
 type Tool = Extract<ChatItem, { type: 'tool' }>;
@@ -720,11 +720,13 @@ export class Talk {
       const { about: _about, ...shown } = input;
       const item: Ask = {
         ...shown,
+        title: plainToSee(input.title),
+        ...(input.detail === undefined ? {} : { detail: plainToSee(input.detail) }),
         id: newId('i'),
         at: now(),
         type: 'ask',
         risk: verdict.outside ? 'high' : input.risk,
-        ...(verdict.question ? {} : { always: verdict.covers }),
+        ...(verdict.question ? {} : { always: plainToSee(verdict.covers) }),
         ...(verdict.outside ? { outside: true } : {}),
       };
       this.asks.set(item.id, {
@@ -741,7 +743,7 @@ export class Talk {
                 id: newId('ok'),
                 agentId: this.session.agentId,
                 key: verdict.key,
-                label: verdict.covers,
+                label: plainToSee(verdict.covers),
                 at: now(),
               },
             ]);

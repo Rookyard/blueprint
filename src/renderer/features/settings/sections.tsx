@@ -266,8 +266,10 @@ export function WatchSettings() {
 
 const ASK = {
   everything: 'Every change and every command waits for your yes.',
-  risky: 'Commands, deleting, and anything outside the project wait for your yes.',
-  nothing: 'Agents work without asking inside the project. They still ask before anything outside it.',
+  risky:
+    "Commands, deleting, git's and agents' own settings, and anything outside the project wait for your yes.",
+  nothing:
+    'Agents work without asking inside the project. They still ask before leaving it, or reading what looks like a key.',
 };
 const NOTES = {
   always: 'Agents write down why they built or changed something.',

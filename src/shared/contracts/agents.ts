@@ -232,7 +232,7 @@ export interface Allowance {
 export interface CopyPlan {
   files: number;
   bytes: number;
-  /** Ignored by git and probably private, such as `.env`. Only copied when the person says so. */
+  /** Probably private, such as `.env`. Only copied when the person says so. */
   leftOut: ProjectPath[];
 }
 /** One file two sides changed in ways that don't fit together. */

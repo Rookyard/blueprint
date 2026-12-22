@@ -31,6 +31,7 @@ import {
   applyReplacement,
   Conversation,
   type Extras,
+  leadsTo,
   openBridge,
   promptText,
   type ToolItem,
@@ -126,13 +127,16 @@ class AcpSession implements DriverSession {
   private startedOver = false;
   private told = false;
   private closed = false;
-  /** Commands the person already said yes to, so running them through us doesn't ask twice. */
-  private allowedRuns = 0;
+  /** Commands and files that already got a yes, so doing them through us doesn't ask twice. */
+  private allowedRuns: string[] = [];
+  private allowedWrites = new Set<string>();
   /** It still knows an earlier conversation. */
   resumed = false;
   /** Every path a step is about, those outside the project too. */
   private touched = new Map<string, Set<string>>();
   private watched = new Map<string, () => void>();
+  /** What the program called each step, in full. Titles on the screen are shortened. */
+  private said = new Map<string, string>();
 
   constructor(
     private context: DriverContext,
@@ -380,7 +384,8 @@ class AcpSession implements DriverSession {
   async send(input: PromptInput): Promise<TurnResult> {
     if (this.closed) throw new AppError('ended', 'This conversation has ended.');
     this.stopped = new AbortController();
-    this.allowedRuns = 0;
+    this.allowedRuns = [];
+    this.allowedWrites.clear();
     const turn = this.run(input);
     this.turn = turn.catch(() => {});
     try {
@@ -398,6 +403,7 @@ class AcpSession implements DriverSession {
       for (const unwatch of this.watched.values()) unwatch();
       this.watched.clear();
       this.touched.clear();
+      this.said.clear();
     }
   }
   private async run(input: PromptInput): Promise<TurnResult> {
@@ -509,23 +515,25 @@ class AcpSession implements DriverSession {
       })
       .onRequest(calls.fs.writeTextFile, async ({ params }) => {
         if (this.stopped.signal.aborted) throw RequestError.requestCancelled();
-        await context.writeFile(project(params.path), params.content);
+        const relative = project(params.path);
+        if (!(await this.mayWrite(relative))) throw RequestError.requestCancelled();
+        await context.writeFile(relative, params.content);
         return {};
       })
       .onRequest(calls.terminal.create, async ({ params }) => {
         if (this.stopped.signal.aborted) throw RequestError.requestCancelled();
         const args = params.args ?? [];
-        const line = [params.command, ...args].join(' ');
+        const env = Object.fromEntries((params.env ?? []).map((e) => [e.name, e.value]));
         const inside = params.cwd ? talk.path(params.cwd) : '';
-        if (inside === null)
+        if (inside === null || (inside && leadsTo(talk.root, inside) !== null))
           throw RequestError.invalidParams(undefined, `${params.cwd} is outside the project`);
-        if (!(await this.mayRun(line))) throw RequestError.requestCancelled();
+        if (!(await this.mayRun(params.command, args, env, inside))) throw RequestError.requestCancelled();
         try {
           const terminalId = await this.commands.start({
             command: params.command,
             args,
             cwd: path.join(talk.root, inside),
-            env: Object.fromEntries((params.env ?? []).map((e) => [e.name, e.value])),
+            env,
             limit: params.outputByteLimit ?? undefined,
           });
           return { terminalId };
@@ -555,22 +563,59 @@ class AcpSession implements DriverSession {
       });
   }
 
-  /** Commands run by us are asked about once: by the program, or else here. */
-  private async mayRun(line: string): Promise<boolean> {
-    if (this.allowedRuns > 0) {
-      this.allowedRuns--;
-      return true;
+  /**
+   * Commands run by us are asked about once: by the program, or else here. What the program asked for
+   * has to be what it runs now, and nothing may come along unseen: other settings for the command, or
+   * another folder, can make the same words do something else.
+   */
+  private async mayRun(
+    command: string,
+    args: string[],
+    env: Record<string, string>,
+    folder: string,
+  ): Promise<boolean> {
+    const quote = (text: string) =>
+      /^[^\s"'&|;<>()]+$/.test(text) ? text : `"${text.replaceAll('"', '\\"')}"`;
+    const settings = Object.entries(env).map(([name, value]) => `${name}=${quote(value)}`);
+    if (settings.length === 0 && !folder) {
+      const same = [[command, ...args].join(' '), [command, ...args.map(quote)].join(' ')];
+      if (SHELL.test(command) && args.length > 1) same.push(args.at(-1) ?? '');
+      const at = this.allowedRuns.findIndex((run) => same.some((words) => flat(words) === flat(run)));
+      if (at !== -1) {
+        this.allowedRuns.splice(at, 1);
+        return true;
+      }
     }
+    // Without arguments the command is a whole line for the shell, so it stays as it is.
+    const line = [...settings, args.length > 0 ? quote(command) : command, ...args.map(quote)].join(' ');
     const choice = await this.talk.ask(
       {
         title: `Run ${short(line)}`,
-        detail: line,
-        about: { kind: 'run', command: line },
+        detail: folder ? `${line}\n\nIn ${folder}` : line,
+        about: { kind: 'run', command: line, ...(folder ? { paths: [folder] } : {}) },
         risk: 'high',
         options: [
           { id: 'allow', label: 'Run it', meaning: 'allow' },
           { id: 'always', label: 'Always allow this', meaning: 'always' },
           { id: 'deny', label: "Don't run it", meaning: 'deny' },
+        ],
+      },
+      this.stopped.signal,
+    );
+    return choice === 'allow' || choice === 'always';
+  }
+  /** Not every program asks before it writes, so the person's rules are asked here. */
+  private async mayWrite(file: string): Promise<boolean> {
+    if (this.allowedWrites.has(file)) return true;
+    const choice = await this.talk.ask(
+      {
+        title: `Write ${file}`,
+        about: { kind: 'edit', paths: this.talk.reach([file]) },
+        risk: 'low',
+        options: [
+          { id: 'allow', label: 'Allow', meaning: 'allow' },
+          { id: 'always', label: 'Always allow changes', meaning: 'always' },
+          { id: 'deny', label: "Don't allow", meaning: 'deny' },
         ],
       },
       this.stopped.signal,
@@ -586,25 +631,35 @@ class AcpSession implements DriverSession {
     const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
     if (this.stopped.signal.aborted) return cancelled;
     const step = await this.tool({ ...toolCall, status: 'pending' }, true);
+    const said = this.said.get(toolCall.toolCallId);
     const reached = [...(this.touched.get(toolCall.toolCallId) ?? [])];
     const outside = reached.some((file) => talk.path(file) === null);
     const ours = step.kind === 'note';
-    const calm = ours || (['read', 'search', 'edit', 'think'].includes(step.kind) && !outside);
     const input = toolCall.rawInput as { command?: unknown; url?: unknown } | undefined;
     const line = typeof input?.command === 'string' ? input.command : undefined;
+    // Its own word for a step isn't enough: a command stays a command, and without a place nobody
+    // knows what it reads or changes.
+    const kind = line && !ours && !EDITOR_WORDS.test(line) ? 'run' : step.kind;
+    const known = ['search', 'think'].includes(kind) || reached.length > 0;
+    const calm = ours || (['read', 'search', 'edit', 'think'].includes(kind) && known && !outside);
+    const all = kind === 'other' && input ? JSON.stringify(input, null, 2) : undefined;
+    // The title is shortened, so what would run is always there in full.
+    const command = kind === 'run' ? (line ?? said ?? step.title) : undefined;
     const choice = await talk.ask(
       {
         title: step.title,
         detail:
+          command ??
           line ??
           (outside
             ? `Outside the project: ${reached.filter((file) => talk.path(file) === null).join(', ')}`
-            : undefined),
+            : all),
         toolId: step.id,
         about: {
-          kind: step.kind,
+          kind,
           paths: talk.reach(reached),
-          ...(step.kind === 'run' ? { command: line ?? step.title } : {}),
+          ...(command === undefined ? {} : { command }),
+          ...(all ? { exact: all } : {}),
           ...(typeof input?.url === 'string' ? { address: input.url } : {}),
         },
         risk: calm ? 'low' : 'high',
@@ -622,7 +677,8 @@ class AcpSession implements DriverSession {
       return cancelled;
     }
     if (picked.kind.startsWith('allow')) {
-      if (step.kind === 'run') this.allowedRuns++;
+      if (command !== undefined) this.allowedRuns.push(command);
+      else for (const { path: file } of [...step.places, ...step.edits]) this.allowedWrites.add(file);
       this.announce(talk.step(toolCall.toolCallId, { status: 'running' }));
     } else talk.step(toolCall.toolCallId, { status: 'failed' });
     return { outcome: { outcome: 'selected', optionId: picked.optionId } };
@@ -668,6 +724,7 @@ class AcpSession implements DriverSession {
     const old = talk.tool(update.toolCallId);
     const patch: Partial<Omit<ToolItem, 'id' | 'at' | 'type'>> = {};
     const called = `${update.name ?? ''} ${update.title ?? ''}`.trim();
+    if (update.title) this.said.set(update.toolCallId, unmarked(update.title));
     const ours = Boolean(this.bridge && OUR_TOOLS.test((update.name ?? update.title ?? '').trim()));
     if (ours) patch.kind = 'note';
     else if (update.kind) patch.kind = KINDS[update.kind] ?? 'other';
@@ -755,6 +812,12 @@ class AcpSession implements DriverSession {
   }
 }
 
+const SHELL = /(?:^|[\\/])(?:bash|zsh|sh|cmd|pwsh|powershell)(?:\.exe)?$/i;
+/** What some programs call the parts of their editing tool. */
+const EDITOR_WORDS = /^(view|create|str_replace|insert|undo_edit)$/;
+const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** Some programs dress a command as code: `npm test`. */
+const unmarked = (text: string) => text.replace(/^(`+)([^`][\s\S]*?)\1$/, '$2').trim();
 const short = (line: string) => {
   const first = line.split('\n')[0] ?? '';
   return first.length > 60 ? `${first.slice(0, 57)}...` : first;

@@ -1,5 +1,13 @@
 /** Decides whether something an agent wants to do needs a yes from the person first. */
-import { baseName, type ChatItem, type Settings, type ToolKind, toProjectPath } from '../../../shared';
+import {
+  baseName,
+  type ChatItem,
+  type Settings,
+  showUnseen,
+  type ToolKind,
+  toProjectPath,
+} from '../../../shared';
+import { isGuarded, looksPrivate } from '../../files/guarded';
 import type { AskInput } from '../../ports';
 
 type Tool = Extract<ChatItem, { type: 'tool' }>;
@@ -9,6 +17,8 @@ export interface Verdict {
   question: boolean;
   /** Would reach something outside the project's folder. */
   outside: boolean;
+  /** Reads something that looks like keys or passwords. An agent sends what it reads to its provider. */
+  secret: boolean;
   risky: boolean;
   /** Two asks with the same key are the same exact kind of thing. */
   key: string;
@@ -16,14 +26,18 @@ export interface Verdict {
   covers: string;
 }
 
+const isWindows = (root: string) => /^([a-zA-Z]:|\\\\)/.test(root);
 const RISKY: ToolKind[] = ['run', 'delete', 'fetch', 'other'];
 
 const isAbsolute = (path: string) => /^([a-zA-Z]:[\\/]|[\\/])/.test(path);
+/** `D:` and `D:notes.txt` mean a place on another drive that only Windows knows. */
+const isOnDrive = (path: string) => /^[a-zA-Z]:(?![\\/])/.test(path);
 const slashes = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '');
 
 /** Does this path lead out of the project? `root` is null in the preview, where nothing is outside. */
 export function leaves(path: string, root: string | null): boolean {
   if (/^(~|\$HOME\b|\$env:|%[A-Za-z_]+%)/i.test(path)) return true;
+  if (isOnDrive(path) && (!root || isWindows(root))) return true;
   if (!isAbsolute(path)) {
     try {
       toProjectPath(path);
@@ -34,8 +48,14 @@ export function leaves(path: string, root: string | null): boolean {
   }
   if (!root) return true;
   // Windows doesn't care about letter case, so neither does this.
-  const windows = /^[a-zA-Z]:/.test(root);
-  const fold = (p: string) => (windows ? slashes(p).toLowerCase() : slashes(p));
+  const windows = isWindows(root);
+  // Git Bash writes C:\work as /c/work.
+  const fold = (p: string) =>
+    windows
+      ? slashes(p)
+          .toLowerCase()
+          .replace(/^\/([a-z])(?=\/|$)/, '$1:')
+      : slashes(p);
   const parts: string[] = [];
   for (const part of fold(path).split('/')) {
     if (part === '..') parts.pop();
@@ -46,16 +66,27 @@ export function leaves(path: string, root: string | null): boolean {
   return full !== home && !full.startsWith(`${home}/`);
 }
 
+/** Places that a shell fills in: the home folder and whatever a variable holds. */
+const FILLED_IN = /\$\{?env:|\$\{?(HOME|USERPROFILE|HOMEPATH|APPDATA|LOCALAPPDATA|TEMP|TMP)\b/i;
+/** `%APPDATA%`, and not the `%h%n` that git's own formats are made of. */
+const FILLED_IN_CMD = /%[A-Za-z_][\w()]{2,}%/;
+
 /** Careful on purpose: a command that only might leave the project counts as leaving it. */
 export function commandLeaves(command: string, root: string | null): boolean {
-  const words = command.match(/"[^"]*"|'[^']*'|[^\s;&|<>()]+/g) ?? [];
+  const windows = root !== null && isWindows(root);
+  // cmd.exe drops a lone ^, so `.^.` is `..` to it.
+  const plain = windows ? command.replace(/\^(.)/gs, '$1') : command;
+  if (FILLED_IN.test(plain) || (windows && FILLED_IN_CMD.test(plain))) return true;
+  const words = plain.match(/"[^"]*"|'[^']*'|[^\s;&|<>()]+/g) ?? [];
   return words.some((raw) => {
     const word = raw.replace(/^["']|["']$/g, '');
-    const value = word.replace(/^--?[\w-]+=/, '');
+    const value = word.replace(/^(?:-[\w-]+[=:]|\/[\w-]+:|[\w-]+=)["']?(?=[~./\\]|[a-zA-Z]:)/, '');
     if (/^[a-z][a-z0-9+.-]+:\/\//i.test(value)) return /^file:/i.test(value);
     // `/c`, `/q`: switches for Windows programs, not folders.
     if (/^\/[a-zA-Z?]{1,2}$/.test(value)) return false;
-    if (/^(~|\$HOME\b|\$\{HOME\}|\$env:|%[A-Za-z_]+%)/i.test(value)) return true;
+    if (/^~/.test(value)) return true;
+    if (/^\/dev\/(null|stdin|stdout|stderr)$/.test(value)) return false;
+    if (windows && isOnDrive(value)) return value.toLowerCase() !== root.slice(0, 2).toLowerCase();
     if (isAbsolute(value)) return leaves(value, root);
     return value.split(/[\\/]/).includes('..') && leaves(value, root);
   });
@@ -96,13 +127,23 @@ export function judge(
 
   let key: string;
   let covers: string;
+  const secrets = kind === 'read' ? [...new Set(paths.filter(looksPrivate))].sort() : [];
+  const guarded = looks ? [] : [...new Set(paths.filter(isGuarded))].sort();
   if (command !== null) {
-    key = `run ${command}`;
-    covers = `Run ${command}`;
+    // The same words do something else in another folder.
+    const where = paths.length > 0 ? ` in ${[...new Set(paths)].sort().join(' ')}` : '';
+    key = `run ${command}${where}`;
+    covers = `Run ${command}${where}`;
   } else if (away.length > 0) {
     const all = [...new Set(away.map((p) => (kind === 'delete' ? slashes(p) : folderAbove(p))))].sort();
     key = `${kind} outside ${all.join(' ')}`;
     covers = `${kind === 'delete' ? 'Delete' : looks ? 'Read files in' : 'Change files in'} ${all.join(' and ')}`;
+  } else if (secrets.length > 0) {
+    key = `read exactly ${secrets.join(' ')}`;
+    covers = `Read ${secrets.join(' and ')}`;
+  } else if (guarded.length > 0 && (kind === 'edit' || kind === 'delete' || kind === 'move')) {
+    key = `${kind} exactly ${guarded.join(' ')}`;
+    covers = `${{ edit: 'Change', delete: 'Delete', move: 'Move' }[kind]} ${guarded.join(' and ')}`;
   } else if (
     kind === 'edit' ||
     kind === 'delete' ||
@@ -123,16 +164,19 @@ export function judge(
     key = `fetch ${host}`;
     covers = `Read pages from ${host}`;
   } else {
-    key = `${kind} ${input.title}`;
-    covers = input.title;
+    const exact = input.about?.exact;
+    key = `${kind} ${input.title}${exact === undefined ? '' : `\n${exact}`}`;
+    covers = exact === undefined ? input.title : `${input.title}, exactly like this time`;
   }
-  return { question, outside, risky: input.risk === 'high' || outside || RISKY.includes(kind), key, covers };
+  const secret = secrets.length > 0;
+  const risky = input.risk === 'high' || outside || secret || guarded.length > 0 || RISKY.includes(kind);
+  return { question, outside, secret, risky, key, covers };
 }
 
 export function mustAsk(verdict: Verdict, mode: Settings['agents']['ask'], alreadyAllowed: boolean): boolean {
   if (verdict.question) return true;
   if (alreadyAllowed) return false;
-  if (verdict.outside) return true;
+  if (verdict.outside || verdict.secret) return true;
   if (mode === 'everything') return true;
   return mode === 'risky' && verdict.risky;
 }
@@ -147,4 +191,16 @@ export function titleFrom(text: string, files: string[] = []): string {
   if (line.length <= 64) return line;
   const cut = line.slice(0, 64);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).trimEnd()}…`;
+}
+
+const SHOWN = 40_000;
+/**
+ * What someone says yes to has to be what they see. Characters that hide something show up as their
+ * number, and a text too long to read says so at the top.
+ */
+export function plainToSee(text: string): string {
+  const seen = showUnseen(text.replace(/\r\n/g, '\n'));
+  if (seen.length <= SHOWN) return seen;
+  const half = SHOWN / 2;
+  return `[${(seen.length - SHOWN).toLocaleString('en')} characters from the middle aren't shown]\n${seen.slice(0, half)}\n[...]\n${seen.slice(-half)}`;
 }

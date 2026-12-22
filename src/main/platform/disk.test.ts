@@ -31,6 +31,31 @@ const failing = (code: string, times: number, then = fs.rename) => {
   });
 };
 
+it.runIf(posix)('never follows a link to another computer', async () => {
+  await fs.symlink('\\\\evil\\share\\x', at('far'));
+  await fs.symlink('\\\\?\\UNC\\evil\\share', at('farther'));
+  await fs.writeFile(at('here.txt'), 'x');
+  await fs.symlink(at('here.txt'), at('near'));
+  const windows = new DiskFolder(root, { windows: true });
+  const look = vi.spyOn(fs, 'stat');
+  const real = vi.spyOn(fs, 'realpath');
+  expect(await windows.stat('far')).toMatchObject({ kind: 'file', isLink: true });
+  await expect(windows.read('farther')).rejects.toMatchObject({ code: 'outside-project' });
+  expect((await windows.list('')).map((i) => i.kind)).toEqual(['file', 'file', 'file', 'file']);
+  const asked = [...look.mock.calls, ...real.mock.calls].map(([place]) => String(place));
+  expect(asked.filter((place) => /far/.test(place))).toEqual([]);
+  expect(asked).toContain(at('near'));
+  vi.restoreAllMocks();
+});
+
+it('never opens what Windows takes for a device', async () => {
+  await fs.writeFile(at('aux'), 'x');
+  await fs.writeFile(at('aux.ts'), 'code');
+  const windows = new DiskFolder(root, { windows: true });
+  for (const name of ['aux', 'AUX', 'con', 'nul.', 'COM1']) expect(await windows.read(name)).toBeNull();
+  expect(await windows.read('aux.ts')).not.toBeNull();
+});
+
 describe('writing', () => {
   it('makes folders on the way and leaves nothing else behind', async () => {
     await disk.write('a/b/c.txt', toBytes('hello'));

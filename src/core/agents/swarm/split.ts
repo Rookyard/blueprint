@@ -1,9 +1,11 @@
 /** Asks one agent to propose who does what. It can look, but not touch. */
 import type { AgentKind, ChatItem, ConnectedAgent, ProjectPath } from '../../../shared';
 import { AppError, newId, toProjectPath } from '../../../shared';
+import { looksPrivate } from '../../files/guarded';
 import type { Folder } from '../../platform';
 import type { AgentDriver } from '../../ports';
 import type { OpenProject } from '../../project';
+import { leaves } from '../talk/rules';
 import { readSplit, splitPrompt } from './brief';
 
 const PATIENCE = 180_000;
@@ -55,9 +57,10 @@ export async function suggestSplit(input: {
     },
     focus: () => {},
     // Looking around inside the project is fine. Everything else is a no.
-    ask: async ({ about, options }) => {
-      const looking = about?.kind === 'read' || about?.kind === 'search';
-      const inside = about?.paths?.every((p) => !/^([a-zA-Z]:|[\\/]|~|\.\.)/.test(p)) ?? false;
+    ask: async ({ about, options, risk }) => {
+      const looking = risk === 'low' && (about?.kind === 'read' || about?.kind === 'search');
+      const inside =
+        about?.paths?.every((p) => !leaves(p, null) && !looksPrivate(p) && !/^[\\/]/.test(p)) ?? false;
       const want = looking && inside ? 'allow' : 'deny';
       return (options.find((o) => o.meaning === want) ?? options.at(-1))?.id ?? '';
     },

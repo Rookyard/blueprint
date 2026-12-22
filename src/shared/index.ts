@@ -12,3 +12,4 @@ export * from './contracts/terminal';
 export * from './ids';
 export * from './paths';
 export * from './product';
+export * from './unseen';

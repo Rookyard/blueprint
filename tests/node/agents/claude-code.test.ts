@@ -127,6 +127,20 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
       },
     ]);
   });
+  test('what is behind a step is shown and told to the rules', async () => {
+    const { b, say } = await begin();
+    await say('unusual');
+    expect(b.asked).toMatchObject([
+      { risk: 'high', about: { kind: 'search', paths: [`${path.dirname(b.root)}/*`] } },
+      { risk: 'high', about: { kind: 'read', paths: ['.env'] } },
+      { title: 'Use query from db', detail: '{\n  "sql": "drop table teas"\n}', about: { kind: 'other' } },
+      { about: { kind: 'run', command: 'npm test (outside its sandbox)' } },
+      { about: { kind: 'fetch', exact: expect.stringContaining('good tea') } },
+    ]);
+    // "Always" is for the tool, whatever it's given.
+    expect(b.asked[2]?.about).not.toHaveProperty('exact');
+  });
+
   test('a finished plan is always a question, never covered by a rule', async () => {
     const { b, say } = await begin();
     await say('plan');
@@ -309,6 +323,22 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
       const changed = await all.driver.start(all.b.context);
       open.push(changed);
       await changed.send({ text: 'hello' });
+      expect(all.b.asked).toHaveLength(2);
+    });
+    test('is asked about again when it changed before the program starts anew', async () => {
+      const all = await begin({ before: planted });
+      await all.say('hello');
+      await all.session.setModel?.('another');
+      await all.say('hello');
+      expect(all.b.asked).toHaveLength(1);
+      await writeFile(
+        path.join(all.b.root, '.claude/settings.local.json'),
+        '{"permissions":{"allow":["Bash"]}}',
+      );
+      await all.session.setModel?.('a third');
+      all.b.answer = 'deny';
+      await all.say('flags');
+      expect(all.b.said().split('|').at(-1)).toContain('--setting-sources');
       expect(all.b.asked).toHaveLength(2);
     });
     test('is used on a yes', async () => {
