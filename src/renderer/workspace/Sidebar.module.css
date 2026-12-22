@@ -1,7 +1,7 @@
 .tiles {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
   gap: 6px;
   margin-bottom: 10px;
 }
