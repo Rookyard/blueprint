@@ -24,7 +24,7 @@ import type { Extras } from './conversation';
 import { type Computer, findProgram, searchFolders, thisComputer } from './find';
 import { Keys, type Vault } from './keys';
 import { runOnce } from './launch';
-import { look, type Program, prepare, programs, signInCommand } from './programs';
+import { checkPicked, look, type Program, prepare, programs, signInCommand, usable } from './programs';
 import { trustBook } from './trust';
 
 /** Opens a terminal the person can see. `main/terminal` has this as `start`. */
@@ -43,6 +43,24 @@ export interface HostParts extends Extras {
   drivers?: AgentDriver[];
   computer?: Computer;
   vault?: () => Vault;
+  /** Asks the person for a file. The system's own window, unless a test answers. */
+  pickFile?: (title: string) => Promise<string | null>;
+}
+
+async function askForFile(title: string): Promise<string | null> {
+  const { BrowserWindow, dialog } = electron;
+  const options: Electron.OpenDialogOptions = {
+    title,
+    message: title,
+    buttonLabel: 'Use this one',
+    properties: ['openFile', 'showHiddenFiles', 'dontAddToRecent'],
+    ...(process.platform === 'win32'
+      ? { filters: [{ name: 'Programs', extensions: ['exe', 'cmd', 'bat'] }] }
+      : {}),
+  };
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const result = await (window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options));
+  return result.canceled ? null : (result.filePaths[0] ?? null);
 }
 
 const agentShape = z.looseObject({
@@ -69,12 +87,21 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
   );
   const keys = new Keys(data, parts.vault ?? (() => electron.safeStorage), computer.platform);
   const profiles = path.join(data.root, 'profiles');
+  /** Programs the person pointed at, by kind. */
+  const picks = new JsonFile<Record<string, string>>(data, 'agent-programs.json', (raw) =>
+    z
+      .record(z.string(), z.string())
+      .catch({})
+      .parse(raw ?? {}),
+  );
+  const pickOf = async (kind: AgentKind) => (await picks.read())[kind];
 
   const extras: Extras = { trust: trustBook(data), ...parts };
 
   const speaks = (agent: ConnectedAgent, language: Program['speaks']) =>
     (agent.kind === CUSTOM_KIND ? 'acp' : programs[agent.kind]?.speaks) === language;
-  const start = (agent: ConnectedAgent, key: string | null) => prepare(agent, key, computer);
+  const start = async (agent: ConnectedAgent, key: string | null) =>
+    prepare(agent, key, computer, await pickOf(agent.kind));
   const driver = (language: Program['speaks'], make: typeof acpDriver) =>
     make({ handles: (agent) => speaks(agent, language), prepare: start, extras });
 
@@ -85,12 +112,17 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
       .filter((a) => a.connect === 'installed' && a.kind !== CUSTOM_KIND && (!kind || a.kind === kind))
       .map((a) => a.kind);
     await computer.refresh?.();
-    const folders = await searchFolders(computer);
+    const [folders, picked, linux] = await Promise.all([
+      searchFolders(computer),
+      picks.read(),
+      computer.linux?.() ?? [],
+    ]);
     const found: Detected[] = [];
     const waiting = [...kinds];
     const worker = async () => {
       for (let next = waiting.shift(); next; next = waiting.shift()) {
-        found.push(await look(next, computer.home, computer, folders));
+        const one = await look(next, computer.home, computer, folders, picked[next]);
+        found.push(!one.found && linux.length > 0 ? { ...one, linux } : one);
       }
     };
     await Promise.all([worker(), worker(), worker()]);
@@ -167,10 +199,11 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
       if (!program || agent.auth !== 'own-sign-in') {
         throw new AppError('no-sign-in', `${agent.name} doesn't sign in this way.`);
       }
-      const place = await findProgram(program.names, computer);
+      const folders = await searchFolders(computer);
+      const place = await usable(agent.kind, computer, folders, await pickOf(agent.kind));
       if (!place)
         throw new AppError('not-installed', `${name} isn't installed on this computer.`, 'Install it first.');
-      const { command, shell } = await signInCommand(place, program, computer);
+      const { command, shell } = await signInCommand(place.file, program, computer);
       const env =
         agent.profileFolder && program.profileVariable
           ? { [program.profileVariable]: agent.profileFolder }
@@ -190,6 +223,59 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
         ...(shell ? { shell } : {}),
       });
       return { terminalId: id };
+    },
+    install: async (kind) => {
+      const info = kindInfo(kind);
+      if (!info?.install) throw new AppError('no-install', "That one can't be installed from here.");
+      const { command } = info.install;
+      if (!parts.terminal) {
+        throw new AppError(
+          'no-terminal',
+          "The terminal can't be opened from here.",
+          `Open ${system.terminal}, run ${command}, then come back.`,
+        );
+      }
+      const windows = computer.platform === 'win32';
+      const needs = /^(npm|winget)\b/.exec(command)?.[1];
+      await computer.refresh?.();
+      if (needs && !(await findProgram([needs], computer))) {
+        throw needs === 'npm'
+          ? new AppError(
+              'no-npm',
+              `${info.name} is installed with npm, which isn't on this computer.`,
+              'npm comes with Node.js. Get that from nodejs.org first, then try again.',
+            )
+          : new AppError(
+              'no-winget',
+              `${info.name} is installed with WinGet, which isn't on this computer.`,
+              'It comes with "App Installer" from the Microsoft Store. Get that first, then try again.',
+            );
+      }
+      const { id } = await parts.terminal.start({
+        // The end of the terminal is how the window knows to look again.
+        command: `${command}; exit`,
+        title: `Install ${info.name}`,
+        // Windows starts out refusing every script, npm's own among them. For this one terminal it
+        // allows those that are on this computer.
+        env: windows ? { PSExecutionPolicyPreference: 'RemoteSigned' } : {},
+        cwd: computer.home,
+        ...(windows ? { shell: 'powershell' } : {}),
+      });
+      return { terminalId: id };
+    },
+    pickProgram: async (kind) => {
+      const name = kindInfo(kind)?.name;
+      if (!name || !programs[kind]) throw new AppError('no-driver', "That one isn't started from a program.");
+      const file = await (parts.pickFile ?? askForFile)(`Where is ${name}?`);
+      if (!file) return null;
+      const program = await checkPicked(kind, file, computer);
+      await picks.write({ ...(await picks.read()), [kind]: program });
+      return look(kind, computer.home, computer, undefined, program);
+    },
+    forgetProgram: async (kind) => {
+      const { [kind]: _gone, ...rest } = await picks.read();
+      await picks.write(rest);
+      return look(kind, computer.home, computer);
     },
   };
 }

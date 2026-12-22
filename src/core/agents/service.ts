@@ -65,6 +65,9 @@ export interface AgentHost {
   key(agentId: string): Promise<string | null>;
   makeProfile(agentId: string, kind: AgentKind): Promise<string | undefined>;
   signIn(agent: ConnectedAgent): Promise<{ terminalId: string }>;
+  install(kind: AgentKind): Promise<{ terminalId: string }>;
+  pickProgram(kind: AgentKind): Promise<Detected | null>;
+  forgetProgram(kind: AgentKind): Promise<Detected>;
 }
 
 export class AgentsService implements AgentsApi {
@@ -200,6 +203,15 @@ export class AgentsService implements AgentsApi {
   }
   async signIn(agentId: string) {
     return this.host.signIn(await this.agent(agentId));
+  }
+  install(kind: AgentKind) {
+    return this.host.install(kind);
+  }
+  pickProgram(kind: AgentKind) {
+    return this.host.pickProgram(kind);
+  }
+  forgetProgram(kind: AgentKind) {
+    return this.host.forgetProgram(kind);
   }
 
   async sessions() {
