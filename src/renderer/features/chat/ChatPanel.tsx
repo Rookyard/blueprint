@@ -303,22 +303,12 @@ function SessionGroup({
   );
 }
 
-/** What the practice agent can do comes from its own area. These are here in case it says nothing. */
-function practiceIdeas(): string[] {
-  const { suggestions } = { ...practice } as { suggestions?: () => unknown };
-  const given: unknown = suggestions?.();
-  const texts = Array.isArray(given)
-    ? given.map((s) => (typeof s === 'string' ? s : (s?.text ?? s?.prompt ?? s?.title)))
-    : [];
-  const good = texts.filter((t): t is string => typeof t === 'string' && t !== '');
-  return good.length > 0 ? good : ['Add a second cup with a longer steep'];
-}
 function useIdeas(agent: ConnectedAgent | undefined, isSample: boolean): string[] {
   const graph = useGraph((s) => s.graph);
   const into = useGraph((s) => s.into);
   return useMemo(() => {
     if (!agent) return [];
-    if (agent.kind === PRACTICE) return isSample ? practiceIdeas() : [];
+    if (agent.kind === PRACTICE) return isSample ? practice.suggestions() : [];
     const busiest = Object.values(graph.symbols)
       .filter((s) => s.kind !== 'type' && s.kind !== 'file')
       .sort((a, b) => (into.get(b.id)?.length ?? 0) - (into.get(a.id)?.length ?? 0))[0];

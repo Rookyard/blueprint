@@ -4,22 +4,16 @@
  */
 import type { GoBackScope, ProjectPath } from '../../../shared';
 import { pathOfSymbol } from '../../../shared';
-import * as editor from '../editor/public';
-
-interface Unsaved {
-  unsavedFiles(): ProjectPath[];
-  saveFile(path: ProjectPath): Promise<boolean>;
-}
-const { unsavedFiles, saveFile } = editor as unknown as Partial<Unsaved>;
+import { saveFile, unsavedFiles } from '../editor/public';
 
 export function unsavedIn(scope: GoBackScope): ProjectPath[] {
-  const unsaved = unsavedFiles?.() ?? [];
+  const unsaved = unsavedFiles();
   if (scope.kind === 'project') return unsaved;
   const paths = scope.kind === 'files' ? scope.paths : [pathOfSymbol(scope.symbolId)];
   return unsaved.filter((path) => paths.includes(path));
 }
 /** False when one couldn't be saved. The editor has told the person why. */
 export async function saveFirst(paths: ProjectPath[]): Promise<boolean> {
-  for (const path of paths) if (saveFile && !(await saveFile(path))) return false;
+  for (const path of paths) if (!(await saveFile(path))) return false;
   return true;
 }

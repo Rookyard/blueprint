@@ -48,6 +48,10 @@ export function merge<T>(base: T, patch: unknown): T {
   return next as T;
 }
 
+const noTerminal = async (): Promise<never> => {
+  throw new AppError('preview', 'The terminal works in the installed app, not in this preview.');
+};
+
 export interface MemoryApiOptions {
   settings?: SettingsPatch;
   agents?: ConnectedAgent[];
@@ -213,12 +217,14 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     terminal: {
       shells: async () => [],
       list: async () => [],
-      create: async () => {
-        throw new AppError('preview', 'The terminal works in the installed app, not in this preview.');
-      },
+      create: noTerminal,
       history: async () => '',
+      replay: async () => ({ text: '', end: 0 }),
       write: async () => {},
+      received: async () => {},
       resize: async () => {},
+      rename: noTerminal,
+      restart: noTerminal,
       close: async () => {},
     },
   };
