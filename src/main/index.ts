@@ -114,12 +114,19 @@ async function start() {
     emitter,
     settings: () => settings.now(),
     data,
+    root,
     close: () =>
       new Promise((resolve) => {
+        closing?.(false);
         closing = resolve;
         emitter.emit('app:before-close', { reason: 'update' });
       }),
+    leave: async () => {
+      window?.close();
+      await projects.close();
+    },
   });
+  projects.comeBackTo(await updates.comeBack());
 
   /** Calls whichever project is open at that moment. */
   const live = <T extends object>(pick: () => T): T =>
@@ -181,6 +188,9 @@ async function start() {
   window.on('close', (event) => {
     if (mayClose || window?.webContents.isCrashed()) return;
     event.preventDefault();
+    // They stayed when a new version asked, so this is an ordinary goodbye.
+    closing?.(false);
+    closing = null;
     emitter.emit('app:before-close', { reason: 'window' });
   });
   window.on('closed', () => {
