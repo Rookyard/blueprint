@@ -146,6 +146,7 @@ describe('a conversation', () => {
     const { b, say } = await begin();
     await say('switch');
     expect(b.said()).toBe('ran, ran, ran, ran');
+    expect(b.asked[0]).toMatchObject({ detail: 'node --version' });
     // The first two were what the program had asked for, also inside a shell. The other
     // two did more than was asked: another command, and the same one with a setting that runs code.
     expect(b.asked.map((a) => a.about?.command)).toEqual([

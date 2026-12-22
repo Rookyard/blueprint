@@ -643,10 +643,13 @@ class AcpSession implements DriverSession {
     const known = ['search', 'think'].includes(kind) || reached.length > 0;
     const calm = ours || (['read', 'search', 'edit', 'think'].includes(kind) && known && !outside);
     const all = kind === 'other' && input ? JSON.stringify(input, null, 2) : undefined;
+    // The title is shortened, so what would run is always there in full.
+    const command = kind === 'run' ? (line ?? said ?? step.title) : undefined;
     const choice = await talk.ask(
       {
         title: step.title,
         detail:
+          command ??
           line ??
           (outside
             ? `Outside the project: ${reached.filter((file) => talk.path(file) === null).join(', ')}`
@@ -655,7 +658,7 @@ class AcpSession implements DriverSession {
         about: {
           kind,
           paths: talk.reach(reached),
-          ...(kind === 'run' ? { command: line ?? said ?? step.title } : {}),
+          ...(command === undefined ? {} : { command }),
           ...(all ? { exact: all } : {}),
           ...(typeof input?.url === 'string' ? { address: input.url } : {}),
         },
@@ -674,7 +677,7 @@ class AcpSession implements DriverSession {
       return cancelled;
     }
     if (picked.kind.startsWith('allow')) {
-      if (kind === 'run') this.allowedRuns.push(line ?? said ?? step.title);
+      if (command !== undefined) this.allowedRuns.push(command);
       else for (const { path: file } of [...step.places, ...step.edits]) this.allowedWrites.add(file);
       this.announce(talk.step(toolCall.toolCallId, { status: 'running' }));
     } else talk.step(toolCall.toolCallId, { status: 'failed' });
