@@ -127,6 +127,20 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
       },
     ]);
   });
+  test('what is behind a step is shown and told to the rules', async () => {
+    const { b, say } = await begin();
+    await say('unusual');
+    expect(b.asked).toMatchObject([
+      { risk: 'high', about: { kind: 'search', paths: [`${path.dirname(b.root)}/*`] } },
+      { risk: 'high', about: { kind: 'read', paths: ['.env'] } },
+      { title: 'Use query from db', detail: '{\n  "sql": "drop table teas"\n}', about: { kind: 'other' } },
+      { about: { kind: 'run', command: 'npm test (outside its sandbox)' } },
+      { about: { kind: 'fetch', exact: expect.stringContaining('good tea') } },
+    ]);
+    // "Always" is for the tool, whatever it's given.
+    expect(b.asked[2]?.about).not.toHaveProperty('exact');
+  });
+
   test('a finished plan is always a question, never covered by a rule', async () => {
     const { b, say } = await begin();
     await say('plan');
