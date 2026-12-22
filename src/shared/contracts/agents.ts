@@ -304,12 +304,15 @@ export interface AgentsApi {
   planCopy(): Promise<CopyPlan>;
   settleOverlap(swarmId: string, path: ProjectPath, symbolId?: SymbolId): Promise<void>;
   conflict(swarmId: string, sessionId: string, path: ProjectPath): Promise<Conflict>;
-  /** Keeps the project's version, or puts the agent's in its place. The timeline keeps both. */
+  /**
+   * Keeps the project's version, puts the agent's in its place (the timeline keeps both), or
+   * gives the agent both versions to put together.
+   */
   settleConflict(
     swarmId: string,
     sessionId: string,
     path: ProjectPath,
-    keep: 'project' | 'agent',
+    keep: 'project' | 'agent' | 'ask',
   ): Promise<void>;
   /** For own copies: brings one member's work into the project as one moment. */
   mergeMember(
