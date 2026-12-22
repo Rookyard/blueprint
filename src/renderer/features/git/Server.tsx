@@ -48,23 +48,52 @@ export function serverMenu(git: GitReady): MenuItem[] {
   return [
     ...(first
       ? [
-          { label: 'Look for new commits (fetch)', icon: ArrowsClockwise, keys: keysNow('git.fetch'), run: () => void fetchNow() },
+          {
+            label: 'Look for new commits (fetch)',
+            icon: ArrowsClockwise,
+            keys: keysNow('git.fetch'),
+            run: () => void fetchNow(),
+          },
           ...(git.upstream
-            ? [{ label: 'Get them (pull)', icon: CloudArrowDown, keys: keysNow('git.pull'), run: () => void pullNow() }]
+            ? [
+                {
+                  label: 'Get them (pull)',
+                  icon: CloudArrowDown,
+                  keys: keysNow('git.pull'),
+                  run: () => void pullNow(),
+                },
+              ]
             : []),
           ...(git.branch && git.head
-            ? [{ label: 'Send yours (push)', icon: CloudArrowUp, keys: keysNow('git.push'), run: () => void pushNow() }]
+            ? [
+                {
+                  label: 'Send yours (push)',
+                  icon: CloudArrowUp,
+                  keys: keysNow('git.push'),
+                  run: () => void pushNow(),
+                },
+              ]
             : []),
         ]
       : [{ label: 'Add a server (remote)', icon: Plus, run: () => void addServer() }]),
-    ...(page ? [{ label: "Open the project's page", icon: ArrowSquareOut, run: () => void openPage(page) }] : []),
+    ...(page
+      ? [{ label: "Open the project's page", icon: ArrowSquareOut, run: () => void openPage(page) }]
+      : []),
     ...(open && git.head && !git.middle
-      ? ['divider' as const, { label: 'Put open changes on the shelf (stash)', icon: Tray, run: () => void shelve() }]
+      ? [
+          'divider' as const,
+          { label: 'Put open changes on the shelf (stash)', icon: Tray, run: () => void shelve() },
+        ]
       : []),
     ...(git.upstream && git.ahead > 0 && git.behind > 0
       ? [
           'divider' as const,
-          { label: 'Put yours over it (force push)', icon: Warning, danger: true, run: () => void replaceThere() },
+          {
+            label: 'Put yours over it (force push)',
+            icon: Warning,
+            danger: true,
+            run: () => void replaceThere(),
+          },
         ]
       : []),
   ];

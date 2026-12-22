@@ -7,7 +7,14 @@ const file = (eol = '\n') =>
 test('finds both sides, and who they are', () => {
   const parts = clashParts(file())!;
   expect(clashesIn(parts)).toEqual([
-    { kind: 'clash', index: 0, ours: ['mine'], theirs: ['theirs 1', 'theirs 2'], here: 'HEAD', there: 'bigger-dial' },
+    {
+      kind: 'clash',
+      index: 0,
+      ours: ['mine'],
+      theirs: ['theirs 1', 'theirs 2'],
+      here: 'HEAD',
+      there: 'bigger-dial',
+    },
   ]);
 });
 

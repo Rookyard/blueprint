@@ -17,6 +17,7 @@ import { system } from '../../shared';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
+import { BranchButton } from '../features/git/public';
 import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
 import { useProject } from '../state/project';
@@ -72,6 +73,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
             </button>
           </Tooltip>
           <ProjectMenu name={project?.name ?? ''} />
+          <BranchButton />
           {!focusMode && (
             <IconButton
               icon={SidebarSimple}

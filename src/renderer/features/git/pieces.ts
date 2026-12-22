@@ -44,5 +44,7 @@ export function sayLines(piece: GitPiece): string {
 /** Picked lines, as `piece line`. */
 export const lineKey = (piece: string, line: number) => `${piece} ${line}`;
 export function pickedIn(piece: GitPiece, picked: ReadonlySet<string>): number[] {
-  return piece.lines.flatMap((line, i) => (line.kind !== 'same' && picked.has(lineKey(piece.id, i)) ? [i] : []));
+  return piece.lines.flatMap((line, i) =>
+    line.kind !== 'same' && picked.has(lineKey(piece.id, i)) ? [i] : [],
+  );
 }

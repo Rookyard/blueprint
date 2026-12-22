@@ -17,7 +17,7 @@ const LINE = String.raw`
 
 const GET: Record<SystemName, { text: string; page?: string; command?: string }> = {
   windows: {
-    text: "Git for Windows is free. Install it with the choices it suggests, come back here and press Look again.",
+    text: 'Git for Windows is free. Install it with the choices it suggests, come back here and press Look again.',
     page: 'https://git-scm.com/downloads/win',
   },
   mac: {
@@ -51,7 +51,9 @@ export function NotReady({ git }: { git: Exclude<GitState, GitReady> }) {
   const name = useProject((s) => s.current?.name) ?? 'This project';
   if (git.kind === 'reading' || git.kind === 'no-project') {
     return (
-      <div className={css.waiting}>{git.kind === 'reading' && <Working kind="read" label="Reading the project's history" />}</div>
+      <div className={css.waiting}>
+        {git.kind === 'reading' && <Working kind="read" label="Reading the project's history" />}
+      </div>
     );
   }
   if (git.kind === 'no-program') {
@@ -91,13 +93,14 @@ export function NotReady({ git }: { git: Exclude<GitState, GitReady> }) {
       </Empty>
     );
   }
+  if (git.kind !== 'held') return null;
   return (
     <Empty
       title="This project wants to run something"
       text={
         <>
-          Its git settings start programs of their own, every time git looks at a file. If you didn't put them there,
-          find out what they do before you say yes.
+          Its git settings start programs of their own, every time git looks at a file. If you didn't put them
+          there, find out what they do before you say yes.
           <code className={`selectable ${css.command}`}>{git.why.join('\n')}</code>
         </>
       }
@@ -112,7 +115,13 @@ export function AllCommitted({ git }: { git: GitReady }) {
   const { ahead, behind, head, upstream } = git;
   const send = upstream && ahead > 0 && behind === 0;
   if (!head) {
-    return <Empty art={LINE} title="Nothing to commit yet" text="As soon as there's a file here, it shows up on the left." />;
+    return (
+      <Empty
+        art={LINE}
+        title="Nothing to commit yet"
+        text="As soon as there's a file here, it shows up on the left."
+      />
+    );
   }
   return (
     <Empty

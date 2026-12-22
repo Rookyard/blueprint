@@ -54,7 +54,8 @@ function Me({ me }: { me?: { name: string; email: string } }) {
   const keep = async (here: boolean) => {
     setTried(true);
     if (!name.trim() || badMail) return;
-    if (await setMe({ name: name.trim(), email: email.trim(), here })) toast('Your next commit is signed like this.');
+    if (await setMe({ name: name.trim(), email: email.trim(), here }))
+      toast('Your next commit is signed like this.');
   };
   return (
     <div className={css.me}>

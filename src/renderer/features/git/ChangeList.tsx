@@ -1,7 +1,15 @@
 /** The changed files: what goes in the next commit on top, what doesn't yet below. */
 import { ArrowSquareOut, CheckSquare, MinusSquare, Trash } from '@phosphor-icons/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type KeyboardEvent, type MouseEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { GitReady } from '../../../shared';
 import { baseName, folderOf } from '../../../shared';
 import { type MenuItem, RightClickMenu } from '../../ui';
@@ -85,7 +93,10 @@ export function ChangeList({
   /** Ticks or unticks files. A picked row takes the other picked ones along. */
   const toggle = (row: Extract<ChangeRow, { type: 'file' }>) => {
     const keys = picked.has(row.key) ? [...picked] : [row.key];
-    const paths = keys.map(pathOfKey).filter((k) => k.side === row.side).map((k) => k.path);
+    const paths = keys
+      .map(pathOfKey)
+      .filter((k) => k.side === row.side)
+      .map((k) => k.path);
     void (row.side === 'open' ? choose(paths) : unchoose(paths));
   };
   const toggleTouch = (row: Extract<ChangeRow, { type: 'touch' }>, from: Reading | undefined) => {
@@ -108,7 +119,10 @@ export function ChangeList({
     }
   };
   const openPicked = () =>
-    [...picked].map(pathOfKey).filter((k) => k.side === 'open').map((k) => k.path);
+    [...picked]
+      .map(pathOfKey)
+      .filter((k) => k.side === 'open')
+      .map((k) => k.path);
   const onKeyDown = (e: KeyboardEvent) => {
     const files = rows.flatMap((r, i) => (r.type === 'file' ? [i] : []));
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 400) / 30));
@@ -153,10 +167,22 @@ export function ChangeList({
     const [first] = keys;
     return [
       ...(open.length > 0
-        ? [{ label: `Add ${many(open.length, 'file')} to the commit`, icon: CheckSquare, run: () => void choose(open) }]
+        ? [
+            {
+              label: `Add ${many(open.length, 'file')} to the commit`,
+              icon: CheckSquare,
+              run: () => void choose(open),
+            },
+          ]
         : []),
       ...(chosen.length > 0
-        ? [{ label: `Take ${many(chosen.length, 'file')} out of it`, icon: MinusSquare, run: () => void unchoose(chosen) }]
+        ? [
+            {
+              label: `Take ${many(chosen.length, 'file')} out of it`,
+              icon: MinusSquare,
+              run: () => void unchoose(chosen),
+            },
+          ]
         : []),
       ...(keys.length === 1 && first
         ? [{ label: 'Open the file', icon: ArrowSquareOut, run: () => goTo({ path: first.path }) }]
@@ -219,7 +245,8 @@ export function ChangeList({
                     aria-label={spoken(row)}
                     onClick={(e) => onClick(e, row)}
                     onContextMenu={() => {
-                      if (row.type === 'file' && !picked.has(row.key)) pick(row.side, row.file.path, 'only', rows);
+                      if (row.type === 'file' && !picked.has(row.key))
+                        pick(row.side, row.file.path, 'only', rows);
                     }}
                   >
                     {row.type === 'file' ? <FileCells row={row} /> : <TouchCells row={row} />}

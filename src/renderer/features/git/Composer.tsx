@@ -67,7 +67,11 @@ export function Composer({ git }: { git: GitReady }) {
     ...(nothing
       ? []
       : [
-          { label: 'Commit and send to the server', keys: 'Ctrl+Shift+Enter', run: () => void send({ push: true }) },
+          {
+            label: 'Commit and send to the server',
+            keys: 'Ctrl+Shift+Enter',
+            run: () => void send({ push: true }),
+          },
           ...(chosen > 0 && all > chosen
             ? [{ label: `Commit all ${many(all, 'file')}`, run: () => void send({ all: true }) }]
             : []),
@@ -143,12 +147,7 @@ export function Composer({ git }: { git: GitReady }) {
         )}
       </div>
       <div className={css.go}>
-        <Button
-          look="primary"
-          type="submit"
-          className={css.commit}
-          disabled={nothing || busy !== null}
-        >
+        <Button look="primary" type="submit" className={css.commit} disabled={nothing || busy !== null}>
           {nothing ? 'Nothing to commit' : what}
           {!nothing && git.branch && !again && <span className={css.to}>to {git.branch}</span>}
         </Button>
@@ -205,7 +204,8 @@ function WhoAreYou() {
   return (
     <form className={css.composer} onSubmit={keep} aria-label="Who signs your commits">
       <p className={css.words}>
-        <b>Who signs your commits?</b> Everyone who gets them can see both. Git remembers it for all your projects.
+        <b>Who signs your commits?</b> Everyone who gets them can see both. Git remembers it for all your
+        projects.
       </p>
       <TextField
         label="Name"
