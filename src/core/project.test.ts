@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type Actor, type FileChange, PRODUCT } from '../shared';
+import { type Actor, defaultSettings, type FileChange, PRODUCT } from '../shared';
 import { toBytes } from './platform';
 import { openMemoryProject } from './testing/project';
 
@@ -57,4 +57,18 @@ describe('closing a project', () => {
     await expect(project.stop()).rejects.toThrow('the program hung');
     expect(stopped).toEqual(['agents', 'notes', 'timeline']);
   });
+});
+
+it('takes hidden names out of the blueprint as soon as the setting changes', async () => {
+  const settings = defaultSettings();
+  const { project, emitter } = await openMemoryProject(
+    { 'src/a.ts': 'export const a = 1;\n', 'made/b.ts': 'export const b = 1;\n' },
+    { hide: () => settings.files.hide },
+  );
+  const files = async () => Object.keys((await project.graph.get()).files).sort();
+  expect(await files()).toEqual(['made/b.ts', 'src/a.ts']);
+  settings.files.hide = [...settings.files.hide, 'made'];
+  emitter.emit('settings:changed', settings);
+  await vi.waitFor(async () => expect(await files()).toEqual(['src/a.ts']));
+  await project.stop();
 });

@@ -42,8 +42,10 @@ export class OpenProject {
   readonly history: HistoryService;
   readonly notes: NotesService;
 
+  private stopListening = () => {};
+
   constructor(
-    options: OpenProjectOptions,
+    private options: OpenProjectOptions,
     private emitter: Emitter,
   ) {
     this.id = options.id;
@@ -79,9 +81,18 @@ export class OpenProject {
   async start() {
     await this.history.start();
     await this.notes.start();
+    // Names the person wants to keep out of sight leave the blueprint right away, not next time.
+    let hidden = this.options.hide().join('\n');
+    this.stopListening = this.emitter.on('settings:changed', ({ files }) => {
+      const now = files.hide.join('\n');
+      if (now === hidden) return;
+      hidden = now;
+      this.graph.rebuild().catch((error) => console.error('[project] hidden names', error));
+    });
   }
   /** Everything gets to stop, also after something couldn't. The first problem is told at the end. */
   async stop() {
+    this.stopListening();
     const problems: unknown[] = [];
     for (const stop of [
       ...this.stoppers,
