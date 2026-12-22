@@ -377,9 +377,10 @@ function AskRow({
   );
 }
 
-function useMoment(id?: string): Moment | null {
+/** Undefined while it's being looked up, null when the timeline doesn't have it anymore. */
+function useMoment(id?: string): Moment | null | undefined {
   const near = useHistory((s) => (id ? s.moments.find((m) => m.id === id) : undefined));
-  const [far, setFar] = useState<Moment | null>(null);
+  const [far, setFar] = useState<Moment | null>();
   useEffect(() => {
     if (!id || near) return;
     let here = true;
@@ -452,6 +453,9 @@ function EndRow({
     return (
       <OnWire mark={failed ? 'failed' : 'end'} tail={tail}>
         {words}
+        {item.momentId && moment === null && (
+          <p className={css.askNote}>What this changed isn't kept on the timeline anymore.</p>
+        )}
       </OnWire>
     );
   }
