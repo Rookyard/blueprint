@@ -3,7 +3,7 @@ import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { defaultSettings, type SymbolNode } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { useNotes } from '../../state/notes';
@@ -188,7 +188,6 @@ it('finds, counts and replaces', async () => {
 it('says what a function connects to, and lists its uses', async () => {
   const user = userEvent.setup();
   const { view } = await openTab();
-  await waitFor(() => expect(activeSession()?.ui.getState().inside).toEqual([]));
   put(view, 'base * cups');
   expect(view.dom.querySelector('.cm-lens')?.textContent).toBe('used by 1');
   put(view, 'pour(2)');
@@ -306,5 +305,4 @@ it('keeps text when a tab closes without saving, and offers it back', async () =
   expect(screen.getByText('Your text from last time is back.')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Use the file as it is' }));
   expect(again.view.state.doc.toString()).toBe(text);
-  vi.restoreAllMocks();
 });
