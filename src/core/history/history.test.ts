@@ -600,6 +600,27 @@ describe('after closing and opening again', () => {
   });
 });
 
+describe('comparing', () => {
+  test('two moments, with everything in between as one change', async () => {
+    const t = await open({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': 'c\n' });
+    const one = await edit(t, 'a.txt', '2\n');
+    await edit(t, 'b.txt', '2\n');
+    await edit(t, 'b.txt', '1\n');
+    await edit(t, 'n.txt', 'n\n');
+    await t.folder.move('c.txt', 'd.txt');
+    t.clock.now += 100_000;
+    await t.history.record(['c.txt', 'd.txt'], you);
+    const two = await edit(t, 'a.txt', '3\n4\n');
+    const files = await t.history.compare(one.id, two.id);
+    expect(files.map((f) => [f.path, f.change, f.plus, f.minus])).toEqual([
+      ['a.txt', 'changed', 2, 1],
+      ['d.txt', 'moved', 0, 0],
+      ['n.txt', 'added', 1, 0],
+    ]);
+    expect(await t.history.compare(two.id, two.id)).toEqual([]);
+  });
+});
+
 describe('finding', () => {
   test('filters, pages and text', async () => {
     const t = await open({ 'src/a.ts': 'export function one() {}\n', 'b.txt': '1\n' });

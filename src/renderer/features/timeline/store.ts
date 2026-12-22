@@ -13,6 +13,8 @@ interface TimelineState {
   status: 'idle' | 'loading' | 'ready';
   /** Null follows the newest stop as new ones arrive. */
   picked: string | null;
+  /** The other end, when two points are compared. */
+  against: string | null;
   /** The file being looked at. It's kept while moving through time, as long as it's there. */
   path: string | null;
   symbolId: string | null;
@@ -23,6 +25,7 @@ const initial = (): TimelineState => ({
   more: false,
   status: 'idle',
   picked: null,
+  against: null,
   path: null,
   symbolId: null,
 });
@@ -81,7 +84,11 @@ export const clearFilter = () => {
 };
 export const isFiltered = (filter: HistoryFilter) => Object.keys(filter).length > 0;
 
-export const pick = (id: string | null) => set({ picked: id });
+export const pick = (id: string | null) => set({ picked: id, against: null });
+export const compareWith = (id: string) => {
+  const from = pickedMoment(get())?.id ?? null;
+  set({ picked: from, against: id === from ? null : id });
+};
 export const lookAt = (path: string | null, symbolId: string | null = null) => set({ path, symbolId });
 
 /** The picked moment, or the newest one worth looking at. */
@@ -107,7 +114,14 @@ export async function showMoment(id: string): Promise<void> {
     await loadMore();
     if (get().moments.length === before) break;
   }
-  set({ picked: id });
+  set({ picked: id, against: null });
+}
+
+/** Two points at once. The newest may not fit the filter, and then the filter goes. */
+export function compare(picked: string, against: string): void {
+  if (!get().moments.some((m) => m.id === against)) {
+    void showMoment(picked).then(() => set({ picked, against }));
+  } else set({ picked, against });
 }
 
 let watching = false;

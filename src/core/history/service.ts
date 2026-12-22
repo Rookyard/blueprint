@@ -8,6 +8,7 @@
 import type {
   Actor,
   FileChange,
+  FileEdit,
   FileEntry,
   FileVersion,
   GoBackPlan,
@@ -565,6 +566,22 @@ export class HistoryService implements HistoryApi, ChangeLog {
   async treeAt(momentId: string, side: Side) {
     const entry = this.need(momentId);
     return [...this.journal.treeAt(this.journal.position(entry, side)).keys()].sort();
+  }
+  async compare(earlier: string, later: string): Promise<FileEdit[]> {
+    const { journal } = this;
+    const [a, b] = [this.need(earlier), this.need(later)];
+    const from = Math.min(a.from, b.from);
+    const to = Math.max(a.to, b.to);
+    // As one long moment from the first to the second, so moves are recognised as well.
+    const between: Entry = { moment: b.moment, from, to, runs: new Map() };
+    for (const path of new Set(journal.steps.slice(from, to).map((step) => step.path))) {
+      const before = journal.at(path, journal.position(a, 'after', path));
+      const after = journal.at(path, journal.position(b, 'after', path));
+      if (before === after) continue;
+      between.runs.set(path, [{ before, after, first: from, last: to, arrived: after }]);
+    }
+    const { files } = await describeFiles(between, between.runs.keys(), this.read);
+    return files.sort((x, y) => (x.path < y.path ? -1 : 1));
   }
   async storage() {
     const bytes = (await this.contents.bytes()) + this.log.bytes;
