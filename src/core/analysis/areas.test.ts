@@ -136,6 +136,17 @@ describe('areas', () => {
       'Project setup: 1',
     ]);
   });
+  it("doesn't make an area of the file that marks a folder in Python", () => {
+    const names = show([
+      'shop/settings.py',
+      'shop/urls.py',
+      'shop/apps/__init__.py',
+      ...['cart', 'users'].flatMap((app) =>
+        ['__init__', 'models', 'views'].map((f) => `shop/apps/${app}/${f}.py`),
+      ),
+    ]);
+    expect(names).toEqual(['Shop: 3', 'Cart: 3', 'Users: 3']);
+  });
   it('names folders of pages after what the pages are about', () => {
     const names = makeAreas([
       ...many('app/product/[handle]', 3),

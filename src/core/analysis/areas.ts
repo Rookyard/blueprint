@@ -188,6 +188,7 @@ export function makeAreas(paths: ProjectPath[]): Area[] {
 
   let groups = splitUp(code, room);
   if (groups.length === 1 && groups[0]) groups = splitByName(groups[0], room);
+  groups = withoutEmpty(groups);
 
   const areas: Area[] = groups.map((group) => ({
     id: group.id ?? `area:${group.folder}`,
@@ -308,6 +309,20 @@ function withoutCrumbs(parts: Group[], parent: Group, total: number): Group[] {
   const loose = [...crumbs, ...(own ? [own] : [])];
   const files = loose.flatMap((part) => part.files).sort();
   return [{ folder: parent.folder, files, rest: true }, ...parts.filter((part) => !loose.includes(part))];
+}
+
+/** The `__init__.py` that only marks a folder of apps goes with the code around that folder. */
+function withoutEmpty(groups: Group[]): Group[] {
+  const isEmpty = (group: Group) => group.files.every((path) => baseName(path) === '__init__.py');
+  const real = groups.filter((group) => !isEmpty(group)).map((group) => ({ ...group }));
+  for (const empty of groups.filter(isEmpty)) {
+    const around = real
+      .filter(({ folder }) => folder === '' || empty.folder.startsWith(`${folder}/`))
+      .sort((a, b) => b.folder.length - a.folder.length)[0];
+    if (!around) return groups;
+    around.files = [...around.files, ...empty.files].sort();
+  }
+  return real;
 }
 
 const saysEnough = (folder: string) => {
