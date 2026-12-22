@@ -368,8 +368,15 @@ export function Canvas(props: CanvasProps) {
   const names = useMemo(() => new Map(shown.scene.boxes.map((b) => [b.id, b.name])), [shown]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: keys pressed on boxes bubble up to here
-    <div ref={frame} className={css.canvas} data-phase={phase} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div
+      ref={frame}
+      className={css.canvas}
+      data-phase={phase}
+      role="application"
+      aria-label="Drawing of the code. Arrow keys follow the wires, Enter opens, Escape goes out."
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+    >
       <ReactFlow<BoxNode>
         nodes={nodes}
         nodeTypes={nodeTypes}

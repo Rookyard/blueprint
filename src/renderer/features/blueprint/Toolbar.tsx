@@ -37,7 +37,7 @@ export function Toolbar(props: Props) {
   return (
     <div className={css.bar}>
       <nav className={css.crumbs} aria-label="Where you are in the blueprint">
-        {onBack && <IconButton icon={ArrowLeft} label="Back" size="s" onClick={onBack} />}
+        {onBack && <IconButton icon={ArrowLeft} label="Back" keys="Alt+←" size="s" onClick={onBack} />}
         <ol>
           {crumbs.map((crumb, i) => {
             const last = i === crumbs.length - 1;
@@ -86,7 +86,12 @@ export function Toolbar(props: Props) {
         )}
         <Find atlas={atlas} inputRef={findRef} onGo={onGo} />
         <Menu align="end" items={() => changedItems(props)}>
-          <Button look="quiet" className={css.changed} data-on={changedOnly || undefined}>
+          <Button
+            look="quiet"
+            className={css.changed}
+            data-on={changedOnly || undefined}
+            aria-label="What changed"
+          >
             <ClockCounterClockwise size={15} weight={changedOnly ? 'fill' : 'regular'} aria-hidden="true" />
             <span>What changed</span>
             <CaretDown size={11} aria-hidden="true" />
