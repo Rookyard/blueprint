@@ -172,6 +172,10 @@ export class GraphStore {
     this.wiresOf.set(path, new Set(next.keys()));
   }
 
+  wiresFrom(path: ProjectPath): Wire[] {
+    return [...(this.wiresOf.get(path) ?? [])].flatMap((id) => this.wires.get(id) ?? []);
+  }
+
   setAreas(areas: Area[]) {
     if (same(areas, this.areas)) return;
     this.areas = areas;

@@ -23,6 +23,7 @@ import { looksBinary, toText } from '../platform';
 import { makeAreas } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
 import { isMadeByTools, isScript, languageOf, tooMuch } from './languages';
+import { pythonParts, scriptParts } from './parts';
 import { PythonProject } from './python/links';
 import { readPython } from './python/read';
 import { loadPython, type ReadPython } from './python/tree';
@@ -490,7 +491,18 @@ export class GraphService implements GraphReader {
   }
 
   async parts(id: SymbolId): Promise<Part[]> {
-    await this.known(pathOfSymbol(id));
+    const path = pathOfSymbol(id);
+    await this.known(path);
+    const file = this.store.files.get(path);
+    if (!file) return [];
+    const around = {
+      symbols: file.symbols.flatMap((own) => this.store.symbols.get(own) ?? []),
+      wires: this.store.wiresFrom(path),
+    };
+    const script = this.scripts.files.get(path);
+    if (script) return scriptParts(id, script.source, script.outline, around);
+    const text = this.python.modules.get(path) && (await this.folder.read(path));
+    if (text && this.parsePython) return pythonParts(id, this.parsePython(toText(text)), around);
     return [];
   }
 

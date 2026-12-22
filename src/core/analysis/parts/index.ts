@@ -1,0 +1,286 @@
+/** Taking a box or a file apart into named parts. */
+import ts from 'typescript-api';
+import type { Part, PartKind, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
+import { field, type PyNode, type PyTree } from '../python/tree';
+import { contains, isBefore, shorten } from '../text';
+import type { BoxSyntax, Outline } from '../typescript/outline';
+import { bare, functionIn, isInlineFunction, staticName } from '../typescript/syntax';
+import { buildParts } from './build';
+import type { Step } from './model';
+import { PythonSteps } from './python';
+import { ScriptSteps } from './script';
+import { capital, listed, question, verbPhrase, words } from './words';
+
+export interface Around {
+  /** Boxes in this file, in reading order. */
+  symbols: SymbolNode[];
+  /** Wires that start in this file. */
+  wires: Wire[];
+}
+
+/** Which boxes a stretch of code is, holds or leads to. The ones it holds come first. */
+function connections(around: Around, id: SymbolId) {
+  const isWithin = (inner: string | undefined): boolean => {
+    for (let at = inner; at; at = around.symbols.find((s) => s.id === at)?.parentId)
+      if (at === id) return true;
+    return false;
+  };
+  const isFile = !id.includes('#');
+  const wires = around.wires.filter((wire) => isFile || isWithin(wire.from));
+  const holds = around.symbols.filter((s) => s.id !== id && (isFile ? !s.parentId : s.parentId === id));
+  return (range: Range): SymbolId[] => {
+    const found = new Set<SymbolId>();
+    for (const box of holds) {
+      if (!isBefore(box.range.start, range.start) && !isBefore(range.end, box.range.end)) found.add(box.id);
+    }
+    const sites = wires.flatMap((wire) =>
+      wire.sites
+        .filter((site) => contains(range, site.start) && isBefore(site.start, range.end))
+        .map((site) => ({ site, to: wire.to })),
+    );
+    sites.sort((a, b) => (isBefore(a.site.start, b.site.start) ? -1 : 1));
+    for (const { to } of sites) if (to !== id) found.add(to);
+    return [...found];
+  };
+}
+
+const labelFor = (box: SymbolNode): string => {
+  const said = box.doc && box.doc.length <= 80 ? box.doc.replace(/\.$/, '') : undefined;
+  if (said) return capital(said);
+  if (box.name === 'constructor' || box.name === '__init__') return 'Set it up';
+  if (box.kind === 'component') return `Show the ${words(box.name)}`;
+  if (box.kind === 'hook') return `Use ${words(box.name.replace(/^use/, ''))}`;
+  if (box.kind === 'class' || box.kind === 'type' || box.kind === 'value') return capital(words(box.name));
+  return question(box.name) || verbPhrase(box.name) || capital(words(box.name));
+};
+const kindFor = (box: SymbolNode): PartKind =>
+  box.kind === 'component' ? 'markup' : box.kind === 'value' ? 'state' : 'member';
+
+/** Everything in a file or a class that is a box, and what stands between them. */
+function members(
+  id: SymbolId,
+  boxes: SymbolNode[],
+  others: Array<{ kind: PartKind; label: string; range: Range }>,
+  usesIn: (range: Range) => SymbolId[],
+): Part[] {
+  const all = [
+    ...boxes.map((box) => ({ box, kind: kindFor(box), label: labelFor(box), range: box.range })),
+    ...others.map((other) => ({ box: undefined, ...other })),
+  ];
+  all.sort((a, b) => (isBefore(a.range.start, b.range.start) ? -1 : 1));
+  return all.map(({ box, kind, label, range }, index) => {
+    const uses = usesIn(range).filter((use) => use !== box?.id && use !== id);
+    return {
+      id: `${id}/part${index + 1}`,
+      kind: box?.kind === 'value' && id.includes('#') ? 'state' : kind,
+      label: shorten(label, 90),
+      range,
+      children: [],
+      uses: box ? [box.id, ...uses.filter((use) => !use.startsWith(`${box.id}.`))] : uses,
+    };
+  });
+}
+
+export function scriptParts(id: SymbolId, source: ts.SourceFile, outline: Outline, around: Around): Part[] {
+  const steps = new ScriptSteps(source);
+  const usesIn = connections(around, id);
+  const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
+  if (!id.includes('#')) return members(id, own, looseCode(steps, source, outline), usesIn);
+
+  const box = around.symbols.find((s) => s.id === id);
+  const syntax = outline.syntax.get(id);
+  if (!box || !syntax) return [];
+  if (syntax.fn) {
+    const first = syntax.fn.parameters[0];
+    const last = syntax.fn.parameters[syntax.fn.parameters.length - 1];
+    return buildParts(
+      id,
+      {
+        kind: box.kind === 'component' ? 'component' : box.kind === 'hook' ? 'hook' : 'function',
+        name: box.name,
+        setters: settersAround(syntax.fn),
+        params:
+          first && last
+            ? { names: steps.params(syntax.fn), range: steps.between(first.getStart(source), last.end) }
+            : null,
+        body: steps.body(syntax.fn),
+      },
+      usesIn,
+    );
+  }
+  return members(id, own, insides(steps, syntax, own), usesIn);
+}
+
+/** What `const [left, setLeft] = useState()` in the functions around this one says. */
+function settersAround(fn: ts.Node): Map<string, string> {
+  const setters = new Map<string, string>();
+  for (let at = fn.parent; at; at = at.parent) {
+    if (!ts.isBlock(at)) continue;
+    for (const statement of at.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (
+          !ts.isArrayBindingPattern(name) ||
+          !initializer ||
+          !/^(React\.)?use(State|Reducer)\b/.test(initializer.getText())
+        )
+          continue;
+        const [state, setter] = name.elements;
+        if (!state || !setter || !ts.isBindingElement(state) || !ts.isBindingElement(setter)) continue;
+        if (ts.isIdentifier(state.name) && ts.isIdentifier(setter.name))
+          setters.set(setter.name.text, state.name.text);
+      }
+    }
+  }
+  return setters;
+}
+
+/** Statements at the top of a file that make no box: `createRoot(...).render(...)`. */
+function looseCode(steps: ScriptSteps, source: ts.SourceFile, outline: Outline) {
+  const loose = source.statements.filter((statement) => {
+    if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) return false;
+    if (ts.isExportAssignment(statement) || ts.isEmptyStatement(statement)) return false;
+    if (ts.isVariableStatement(statement))
+      return !statement.declarationList.declarations.some((d) => outline.boxes.has(d));
+    if (ts.isExpressionStatement(statement)) {
+      if (ts.isStringLiteral(statement.expression)) return false;
+      return !outline.boxes.has(statement) && !outline.boxes.has(statement.expression);
+    }
+    return !outline.boxes.has(statement);
+  });
+  return drafted(steps.steps(loose));
+}
+function drafted(steps: Step[]): Array<{ kind: PartKind; label: string; range: Range }> {
+  return buildParts('loose', { kind: 'function', name: '', params: null, body: steps }, () => []).map(
+    ({ kind, label, range }) => ({
+      kind,
+      label,
+      range,
+    }),
+  );
+}
+
+/** Fields of a class or a type, entries of an object. */
+function insides(steps: ScriptSteps, syntax: BoxSyntax, own: SymbolNode[]) {
+  const found: Array<{ kind: PartKind; label: string; range: Range }> = [];
+  const taken = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
+  const add = (node: ts.Node, kind: PartKind, name: string | undefined) => {
+    const range = steps.range(node);
+    if (!name || taken.has(`${range.start.line}:${range.start.column}`)) return;
+    const doc = steps.docOf(node);
+    found.push({
+      kind,
+      label: doc && doc.length <= 80 ? capital(doc.replace(/\.$/, '')) : capital(words(name)),
+      range,
+    });
+  };
+  const { whole, body } = syntax;
+  if (body && ts.isClassLike(body)) {
+    for (const member of body.members) {
+      if (!ts.isPropertyDeclaration(member) || functionIn(member.initializer)) continue;
+      const name = staticName(member.name);
+      add(member, 'state', name && `remember ${words(name)}`);
+    }
+  } else if (ts.isInterfaceDeclaration(whole)) {
+    for (const member of whole.members) add(member, 'member', staticName(member.name));
+  } else if (ts.isEnumDeclaration(whole)) {
+    for (const member of whole.members) add(member, 'member', staticName(member.name));
+  } else if (ts.isTypeAliasDeclaration(whole)) {
+    const at = whole.type;
+    if (ts.isTypeLiteralNode(at))
+      for (const member of at.members) add(member, 'member', staticName(member.name));
+    else if (ts.isUnionTypeNode(at)) {
+      for (const one of at.types) {
+        const text = one.getText().replace(/\s+/g, ' ');
+        found.push({ kind: 'choice', label: shorten(text, 60), range: steps.range(one) });
+      }
+    }
+  } else if (body && ts.isExpression(body)) {
+    const at = objectIn(body);
+    for (const property of at?.properties ?? []) {
+      if (ts.isSpreadAssignment(property)) continue;
+      add(property, 'member', staticName(property.name));
+    }
+  }
+  return found;
+}
+/** The object a value is, or is made from: `create((set) => ({ ... }))`. */
+function objectIn(input: ts.Expression): ts.ObjectLiteralExpression | undefined {
+  const node = bare(input);
+  if (ts.isObjectLiteralExpression(node)) return node;
+  if (ts.isCallExpression(node)) {
+    for (const argument of node.arguments) {
+      const found = objectIn(argument);
+      if (found) return found;
+    }
+  }
+  if (isInlineFunction(node) && !ts.isBlock(node.body)) return objectIn(node.body);
+  return undefined;
+}
+
+export function pythonParts(id: SymbolId, tree: PyTree, around: Around): Part[] {
+  const steps = new PythonSteps(tree);
+  const usesIn = connections(around, id);
+  const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
+  const starts = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
+  const isBox = (node: PyNode) => {
+    const { start } = steps.range(node);
+    return starts.has(`${start.line}:${start.column}`);
+  };
+  if (!id.includes('#')) {
+    const loose = tree.root.children.filter(
+      (node) => !isBox(node) && !/^(import|future_import|comment)/.test(node.type),
+    );
+    return members(id, own, drafted(steps.steps({ ...tree.root, children: loose })), usesIn);
+  }
+  const box = around.symbols.find((s) => s.id === id);
+  const node = box && definitionAt(tree.root, tree.lines.offset(box.nameRange.start));
+  if (!box || !node) return [];
+  const body = field(node, 'body');
+  if (node.type === 'class_definition') {
+    const fields = (body?.children ?? []).flatMap((child) => {
+      const assign = child.type === 'expression_statement' ? child.children[0] : undefined;
+      if (assign?.type !== 'assignment') return [];
+      const left = field(assign, 'left');
+      const names = left ? steps.names(left) : [];
+      return names.length > 0
+        ? [
+            {
+              kind: 'state' as const,
+              label: `Remember ${listed(names.map(words))}`,
+              range: steps.range(child),
+            },
+          ]
+        : [];
+    });
+    return members(id, own, fields, usesIn);
+  }
+  const names = steps.params(node, box.kind === 'method');
+  const list = field(node, 'parameters');
+  return buildParts(
+    id,
+    {
+      kind: 'function',
+      name: box.name,
+      params: names.length > 0 && list ? { names, range: steps.range(list) } : null,
+      body:
+        node.type === 'lambda' && body
+          ? [{ s: 'return', what: steps.say(body), range: steps.range(body), gap: false }]
+          : steps.steps(body),
+    },
+    usesIn,
+  );
+}
+function definitionAt(node: PyNode, nameStart: number): PyNode | undefined {
+  for (const child of node.children) {
+    if (nameStart < child.start || nameStart >= child.end) continue;
+    if (/^(function|class)_definition$/.test(child.type) && field(child, 'name')?.start === nameStart)
+      return child;
+    if (child.type === 'assignment' && field(child, 'left')?.start === nameStart) {
+      const right = field(child, 'right');
+      return right?.type === 'lambda' ? right : undefined;
+    }
+    return definitionAt(child, nameStart);
+  }
+  return undefined;
+}
