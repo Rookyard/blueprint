@@ -114,7 +114,7 @@ const View = memo(function View({ id, paneId, side, shown, front }: ViewProps) {
   return (
     <section
       className={css.view}
-      aria-label={title}
+      aria-label={side === 'only' ? title : `${title}, ${side} side`}
       hidden={!shown}
       data-view={id}
       data-side={side}

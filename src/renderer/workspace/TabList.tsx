@@ -1,6 +1,6 @@
 /** The tab manager: every open tab as a row, grouped by side when there are two. */
 import { X } from '@phosphor-icons/react';
-import { type KeyboardEvent, memo, useEffect, useMemo, useRef } from 'react';
+import { type KeyboardEvent, type LiHTMLAttributes, memo, useEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { api } from '../api';
 import { closeTabsSafely } from '../app/closing';
@@ -99,33 +99,30 @@ interface RowProps {
   /** In front on the side that has the keyboard. */
   front: boolean;
 }
-const TabRow = memo(function TabRow({ tab, paneId, hint, shown, front }: RowProps) {
+const TabRow = memo(function TabRow(props: RowProps) {
+  const path = pathOfTab(props.tab);
+  // The card about a file stands beside the whole row, so it never covers the close button.
+  return path ? (
+    <About target={{ path }} side="right">
+      <Row {...props} />
+    </About>
+  ) : (
+    <Row {...props} />
+  );
+});
+
+/** Passes on what it's given to the list item: `About` listens through these. */
+function Row({ tab, paneId, hint, shown, front, ...rest }: RowProps & LiHTMLAttributes<HTMLLIElement>) {
   const { id } = tab;
   const title = titleOf(tab);
   const path = pathOfTab(tab);
   const dragged = useDrag((s) => s.id === id);
   const { onPointerDown, wasDrag } = useTabDrag(id);
   const close = () => void closeTabsSafely([id]);
-
-  const main = (
-    <button
-      type="button"
-      data-main
-      className={css.main}
-      aria-current={front ? 'page' : undefined}
-      tabIndex={front ? 0 : -1}
-      onClick={() => !wasDrag() && showTab(id)}
-      onDoubleClick={() => patchTab(id, { preview: false })}
-    >
-      <TabIcon tab={tab} />
-      <span className={css.title}>{title}</span>
-      {hint && <span className={css.hint}>{hint}</span>}
-      {tab.dirty && <span className="visually-hidden">, not saved</span>}
-    </button>
-  );
   return (
     <RightClickMenu items={() => menuFor(tab, paneId)}>
       <li
+        {...rest}
         className={cx(css.tab, dragged && css.dragged)}
         data-tab={id}
         data-pane={paneId}
@@ -133,17 +130,27 @@ const TabRow = memo(function TabRow({ tab, paneId, hint, shown, front }: RowProp
         data-shown={shown}
         data-preview={tab.preview}
         data-dirty={tab.dirty}
-        onPointerDown={onPointerDown}
+        onPointerDown={(e) => {
+          rest.onPointerDown?.(e);
+          onPointerDown(e);
+        }}
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => e.button === 1 && close()}
       >
-        {path ? (
-          <About target={{ path }} side="right">
-            {main}
-          </About>
-        ) : (
-          main
-        )}
+        <button
+          type="button"
+          data-main
+          className={css.main}
+          aria-current={front ? 'page' : undefined}
+          tabIndex={front ? 0 : -1}
+          onClick={() => !wasDrag() && showTab(id)}
+          onDoubleClick={() => patchTab(id, { preview: false })}
+        >
+          <TabIcon tab={tab} />
+          <span className={css.title}>{title}</span>
+          {hint && <span className={css.hint}>{hint}</span>}
+          {tab.dirty && <span className="visually-hidden">, not saved</span>}
+        </button>
         {path && <EditedBy path={path} />}
         <Tooltip
           text={tab.dirty ? 'Not saved yet. Close tab' : 'Close tab'}
@@ -164,7 +171,7 @@ const TabRow = memo(function TabRow({ tab, paneId, hint, shown, front }: RowProp
       </li>
     </RightClickMenu>
   );
-});
+}
 
 /** A square in the color of each agent that's changing this file right now. */
 function EditedBy({ path }: { path: string }) {

@@ -109,6 +109,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.search kbd,
+.leave kbd {
+  opacity: 1;
+}
 .right {
   gap: 2px;
   justify-content: flex-end;

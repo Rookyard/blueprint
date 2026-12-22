@@ -162,7 +162,7 @@
   padding: 0 12px 0 6px;
   border-top: 1px solid var(--line);
   background: var(--panel-2);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-s);
 }
 .footer button {
@@ -183,6 +183,10 @@
 }
 .fill {
   flex: 1;
+}
+.tip kbd,
+.row kbd {
+  opacity: 1;
 }
 .tip {
   display: inline-flex;
