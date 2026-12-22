@@ -106,7 +106,7 @@ test('the timeline shows the edit, and going back takes it out again', async () 
 });
 
 test('the practice agent does a turn, asks first, and changes real files', async () => {
-  const before = await app.call<{ items: unknown[] }>('history', 'list', {});
+  const before = await app.call<{ moments: unknown[] }>('history', 'list', {});
   const chat = screens.chat(app.page);
   if (!(await chat.message.isVisible())) await screens.workspace(app.page).panel(/^chat/i).click();
   await chat.suggestions.first().click();
@@ -117,8 +117,8 @@ test('the practice agent does a turn, asks first, and changes real files', async
   await chat.question.getByRole('button').first().click();
   await expect(chat.done).toBeVisible({ timeout: 40_000 });
   await app.shot('10-agent-done');
-  const after = await app.call<{ items: unknown[] }>('history', 'list', {});
-  expect(after.items.length).toBeGreaterThan(before.items.length);
+  const after = await app.call<{ moments: unknown[] }>('history', 'list', {});
+  expect(after.moments.length).toBeGreaterThan(before.moments.length);
 });
 
 test('nothing went wrong in the window on the way', () => {
