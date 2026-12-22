@@ -85,6 +85,7 @@ const MOST_DOTS = 430_000;
 const RIPPLE = 950;
 const SUN_DRESSES = 500;
 const POLE = 22;
+const SPARK = 420;
 const brightness = (color: Ink) => (color & 0xff) * 3 + ((color >>> 8) & 0xff) * 6 + ((color >>> 16) & 0xff);
 const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 const settle = (t: number) => 1 - (1 - clamp(t)) ** 3;
@@ -734,21 +735,44 @@ export class Field {
     if (!sky) return;
     const ground = this.groundAt();
     const dark = sky.star !== null || sky.sunHeight < 0.3;
-    let lit = dark ? 0.42 : 0.14;
+    const usual = dark ? 0.42 : 0.14;
+    let lit = usual;
+    let first: Building | null = null;
+    let litFirst = 0;
+    let spark: number | null = null;
     if (this.town.state === 'growing') {
-      // One window comes on first. Then the others follow.
+      // A spark runs along the wire to one house, its windows come on, and then the others follow.
       const since = this.time - this.town.at - this.town.ms;
-      const first = Math.min(1, ...this.buildings.flatMap((b) => b.windows.map((w) => w.lit)));
-      lit = since < 0 ? 0 : Math.min(lit, first + 0.0001 + lit * clamp((since - 380) / 900));
-      if (since > 1400) this.town.state = 'up';
+      first = this.firstHouse();
+      if (first && since > -SPARK && since < 0) {
+        const to = first.x + first.width / 2;
+        const start = to < dots.width / 2 ? dots.width : 0;
+        spark = start + (to - start) * (1 - (-since / SPARK) ** 1.6);
+      }
+      litFirst = since < 0 ? 0 : Math.max(usual, 0.55);
+      lit = usual * clamp((since - 420) / 900);
+      if (since > 1400) {
+        this.town.state = 'up';
+        litFirst = usual;
+      }
     }
-    this.drawWires(inks, ground, time);
+    this.drawWires(inks, ground, time, spark);
     for (const b of this.buildings) {
       const rise = this.grown(b.x + b.width / 2);
       const hovered = this.hovered !== null && b.project?.id === this.hovered;
-      drawBuilding(dots, b, ground, inks, time, rise, hovered, lit);
+      drawBuilding(dots, b, ground, inks, time, rise, hovered, b === first ? litFirst : lit);
       if (rise === 1) this.drawSmoke(b, inks, ground, time);
     }
+  }
+  /** The project the person used last, or a tall house near the middle. */
+  private firstHouse(): Building | null {
+    const last = this.projects[0]?.id;
+    const own = last && this.buildings.find((b) => b.project?.id === last);
+    if (own) return own;
+    const middle = this.dots.width / 2;
+    const score = (b: Building) => b.height * 1.5 - Math.abs(b.x + b.width / 2 - middle) * 0.6;
+    const houses = this.buildings.filter((b) => b.windows.length > 1);
+    return houses.reduce<Building | null>((best, b) => (!best || score(b) > score(best) ? b : best), null);
   }
   private drawSmoke(b: Building, inks: SkyInks, ground: number, time: number) {
     if (this.calm || !b.chimney) return;
@@ -770,7 +794,7 @@ export class Field {
     }
   }
   /** Poles stand between the buildings and carry one wire through the whole town. */
-  private drawWires(inks: SkyInks, ground: number, time: number) {
+  private drawWires(inks: SkyInks, ground: number, time: number, spark: number | null) {
     const { dots } = this;
     const poles: Array<{ x: number; y: number }> = [];
     let end = -40;
@@ -805,6 +829,10 @@ export class Field {
         // Fill the steps, so a steep wire has no holes.
         dots.rect(a.x + step, Math.min(y, was + 1), 1, Math.max(1, Math.abs(y - was)), inks.town);
         was = y;
+      }
+      if (spark !== null && spark >= a.x && spark < b.x) {
+        const y = yAt((spark - a.x) / span);
+        dots.rect(spark - 1, y - 1, 3, 3, inks.window);
       }
       if (this.calm || this.town.state !== 'up') continue;
       // Now and then something travels along the wire.
