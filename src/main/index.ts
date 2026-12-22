@@ -5,7 +5,7 @@ import { agentParts } from '../bridge/desktop';
 import { AgentsService } from '../core/agents/service';
 import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
-import { PRODUCT } from '../shared';
+import { isMac, PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
 import { commandRunner } from './agents/runner';
 import { diskCopies } from './copies';
@@ -13,6 +13,7 @@ import { CrashLog } from './crash-log';
 import { createDebugService } from './debug/service';
 import { createGitService } from './git/service';
 import { closeLocks, prepareLocks } from './locks';
+import { createMenu } from './menu';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -24,6 +25,8 @@ import { createWindow } from './window';
 
 let window: BrowserWindow | null = null;
 let mayClose = false;
+/** The whole app was asked to stop. On a Mac, closing the window alone doesn't do that. */
+let quitting = false;
 let current: Project | null = null;
 
 // Tests run several copies side by side, each with its own data folder.
@@ -32,8 +35,18 @@ if (process.env.BLUEPRINT_DOCUMENTS) app.setPath('documents', process.env.BLUEPR
 
 app.setName(PRODUCT.name);
 app.setAppUserModelId(PRODUCT.appId);
-Menu.setApplicationMenu(null);
+if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 prepareLocks();
+
+/** Folders dropped on the app's icon. The first one can come before the app is ready for it. */
+const dropped: string[] = [];
+let openDropped = (at: string) => void dropped.push(at);
+app.on('open-file', (event, at) => {
+  event.preventDefault();
+  openDropped(at);
+});
+/** Shows the window, wherever it went. A Mac app may not have one. */
+let reveal = () => {};
 
 const crashes = new CrashLog({
   folder: path.join(app.getPath('userData'), 'crashes'),
@@ -60,8 +73,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (window?.isMinimized()) window.restore();
-    window?.focus();
+    reveal();
   });
   void app.whenReady().then(start);
 }
@@ -80,9 +92,11 @@ async function start() {
   };
   emitter.on('projects:opened', (project) => {
     current = project;
+    menu?.show({ inProject: true });
   });
   emitter.on('projects:closed', () => {
     current = null;
+    menu?.show({ inProject: false });
   });
 
   const settings = new SettingsService(data, emitter);
@@ -98,6 +112,34 @@ async function start() {
     () => projects.active(),
     diskCopies,
   );
+
+  /** On a Mac: for the window, once it listens. It's opened when there isn't one. */
+  const waiting: Array<() => void> = [];
+  let listening = false;
+  const tellWindow = (tell: () => void) => {
+    reveal();
+    if (listening) tell();
+    else waiting.push(tell);
+  };
+  const openFolder = async (at: string) => {
+    const file = await fs.stat(at).then(
+      (stat) => stat.isFile(),
+      () => false,
+    );
+    tellWindow(() => emitter.emit('app:open-folder', { root: file ? path.dirname(at) : at }));
+  };
+  const menu = isMac
+    ? createMenu({
+        run: (id) => tellWindow(() => emitter.emit('app:command', { id })),
+        openFolder: (at) => void openFolder(at),
+      })
+    : null;
+  if (menu) {
+    const showRecent = (list: Awaited<ReturnType<typeof projects.recent>>) =>
+      menu.show({ recent: list.filter((one) => one.exists) });
+    emitter.on('projects:recent-changed', showRecent);
+    void projects.recent().then(showRecent);
+  }
 
   const root = () => current?.root ?? null;
   const git = createGitService({ emitter, project: () => projects.active(), root });
@@ -140,7 +182,13 @@ async function start() {
         () => {
           mayClose = true;
           if (closing) return closing(true);
+          quitting = leaving;
           window?.close();
+        },
+        (input) => {
+          menu?.fill(input);
+          listening = true;
+          for (const tell of waiting.splice(0)) tell();
         },
       ),
       settings,
@@ -158,41 +206,83 @@ async function start() {
     () => window?.webContents ?? null,
   );
 
-  window = createWindow();
-  followScale(window.webContents, emitter, () => settings.now());
-  const report = () => {
-    if (!window) return;
-    emitter.emit('app:window-state', {
-      maximized: window.isMaximized(),
-      fullscreen: window.isFullScreen(),
-      focused: window.isFocused(),
+  /** What the question about unsaved work is for: closing the window, or stopping altogether. */
+  let leaving = false;
+  const openWindow = () => {
+    const opened = createWindow();
+    window = opened;
+    mayClose = false;
+    followScale(opened.webContents, emitter, () => settings.now());
+    const report = () => {
+      if (opened.isDestroyed()) return;
+      emitter.emit('app:window-state', {
+        maximized: opened.isMaximized(),
+        fullscreen: opened.isFullScreen(),
+        focused: opened.isFocused(),
+      });
+    };
+    for (const event of [
+      'maximize',
+      'unmaximize',
+      'focus',
+      'blur',
+      'enter-full-screen',
+      'leave-full-screen',
+    ] as const) {
+      opened.on(event as 'focus', report);
+    }
+    opened.on('close', (event) => {
+      if (mayClose || opened.webContents.isCrashed()) return;
+      event.preventDefault();
+      // Asked for each time: someone who stayed after "quit" may only want the window gone later.
+      leaving = quitting;
+      quitting = false;
+      emitter.emit('app:before-close', { reason: leaving ? 'quit' : 'window' });
+    });
+    opened.on('closed', () => {
+      window = null;
+      listening = false;
+      menu?.show({ open: false });
+    });
+    menu?.show({ open: true });
+  };
+  reveal = () => {
+    if (!window) return openWindow();
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  };
+  openWindow();
+  openDropped = (at) => void openFolder(at);
+  for (const at of dropped.splice(0)) openDropped(at);
+  // A click on the Dock icon.
+  app.on('activate', () => {
+    if (!window) openWindow();
+  });
+  app.on('before-quit', () => {
+    quitting = true;
+  });
+
+  let putAway = false;
+  const finish = () => {
+    void projects.close().finally(() => {
+      putAway = true;
+      app.quit();
     });
   };
-  for (const event of [
-    'maximize',
-    'unmaximize',
-    'focus',
-    'blur',
-    'enter-full-screen',
-    'leave-full-screen',
-  ] as const) {
-    window.on(event as 'focus', report);
-  }
-  window.on('close', (event) => {
-    if (mayClose || window?.webContents.isCrashed()) return;
-    event.preventDefault();
-    emitter.emit('app:before-close', { reason: 'window' });
-  });
-  window.on('closed', () => {
-    window = null;
-  });
-  app.on('will-quit', () => {
+  app.on('will-quit', (event) => {
+    // On a Mac, the app can be stopped long after its window was closed, with the project still open.
+    if (!putAway && projects.active()) {
+      event.preventDefault();
+      return finish();
+    }
     terminal.closeAll();
     void debug.stopAll();
     void git.stop();
   });
   updates.begin();
   app.on('window-all-closed', () => {
-    void projects.close().finally(() => app.quit());
+    // A Mac app goes on without a window: agents keep working, and the Dock icon brings it back.
+    if (!isMac || quitting) finish();
   });
 }
