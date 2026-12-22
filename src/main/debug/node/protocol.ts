@@ -104,6 +104,7 @@ export namespace Protocol {
         silent?: boolean;
         awaitPromise?: boolean;
         includeCommandLineAPI?: boolean;
+        timeout?: number;
         contextId?: number;
       };
       result: Evaluated;
@@ -175,6 +176,7 @@ export namespace Protocol {
         throwOnSideEffect?: boolean;
         silent?: boolean;
         includeCommandLineAPI?: boolean;
+        timeout?: number;
       };
       result: Evaluated;
     };
