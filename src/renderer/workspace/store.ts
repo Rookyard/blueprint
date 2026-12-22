@@ -26,6 +26,8 @@ export interface Reveal {
   range: Range;
   /** What is there. With changes that aren't saved yet it may have moved, and the editor knows where to. */
   symbolId?: SymbolId;
+  /** The range is a place in the file as it was saved. */
+  saved?: boolean;
   /** Goes up each time, so asking for the same place twice works. */
   count: number;
   /** Put the cursor there, or only show it. */
@@ -432,17 +434,18 @@ export function retrace(by: 1 | -1) {
   set({ trail: { places: here && left ? places.with(at, { ...here, range: left }) : places, at: at + by } });
 }
 
-function reveal(tab: string, range: Range, select: boolean, symbolId?: SymbolId) {
+function reveal(tab: string, range: Range, select: boolean, about: Pick<Reveal, 'symbolId' | 'saved'> = {}) {
   if (select) cursors.set(tab, range);
   set((s) => ({
-    reveals: { ...s.reveals, [tab]: { range, symbolId, select, count: (s.reveals[tab]?.count ?? 0) + 1 } },
+    reveals: { ...s.reveals, [tab]: { ...about, range, select, count: (s.reveals[tab]?.count ?? 0) + 1 } },
   }));
 }
 
 /** "Click something, it takes you there." The one way to jump anywhere in the app. */
 export type Target =
   | { symbolId: SymbolId }
-  | { path: ProjectPath; range?: Range }
+  /** `saved` when the range comes from the file as it was saved, like everything the project knows. */
+  | { path: ProjectPath; range?: Range; saved?: boolean }
   | { momentId: string }
   | { noteId: string }
   | { blueprint: SymbolId | ProjectPath | null };
@@ -471,5 +474,6 @@ export function goTo(target: Target, options: OpenOptions = {}): void {
     range = target.range;
   }
   const tab = open('editor', { path }, options, range);
-  if (tab && range) reveal(tab, range, !options.quietly, 'symbolId' in target ? target.symbolId : undefined);
+  const about = 'symbolId' in target ? { symbolId: target.symbolId } : { saved: target.saved };
+  if (tab && range) reveal(tab, range, !options.quietly, about);
 }

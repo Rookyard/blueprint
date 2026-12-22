@@ -195,6 +195,17 @@ it('goes to where a function is now, also with unsaved lines above it', async ()
   });
 });
 
+it("goes to where a wire's place in the saved file is now", async () => {
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: '\n\n\n' }, userEvent: 'input.type' }));
+  const [site] = useGraph.getState().graph.wires.w?.sites ?? [];
+  act(() => goTo({ path, range: site, saved: true }));
+  await waitFor(() => {
+    const { from } = view.state.selection.main;
+    expect(view.state.sliceDoc(from, from + 7)).toBe('pour(2)');
+  });
+});
+
 it('says what a function connects to, and lists its uses', async () => {
   const user = userEvent.setup();
   const { view } = await openTab();

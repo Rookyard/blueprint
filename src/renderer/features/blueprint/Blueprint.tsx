@@ -251,7 +251,7 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
     const only = wire.links.length === 1 ? wire.links[0] : undefined;
     const site = only?.sites[0];
     const from = only && now.current.atlas.box(only.from);
-    if (from && site) goTo({ path: from.path, range: site.range });
+    if (from && site) goTo({ path: from.path, range: site.range, saved: true });
     else setDrawer({ kind: 'wire', wire });
   }, []);
   const tools = useCallback(

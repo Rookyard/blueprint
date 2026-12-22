@@ -26,7 +26,7 @@ import { Peek } from './parts/Peek';
 import { showEarlierChanges } from './view/changes';
 import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
-import { forgetReveal, reveal } from './view/jump';
+import { forgetReveal, reveal, sinceSaved } from './view/jump';
 import { margins } from './view/margins';
 import { positionOf } from './view/position';
 import { Session } from './view/session';
@@ -123,7 +123,9 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
       const now = wanted.symbolId && symbolsIn(view.state).find((p) => p.node.id === wanted.symbolId);
       const range = now
         ? { start: positionOf(doc, now.nameFrom), end: positionOf(doc, now.nameTo) }
-        : wanted.range;
+        : wanted.saved
+          ? sinceSaved(session.buffer, wanted.range)
+          : wanted.range;
       reveal(view, range, wanted.select);
     });
     return () => cancelAnimationFrame(frame);
