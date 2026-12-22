@@ -54,11 +54,20 @@ export function parseStoredPath(output: string): string {
   return /^\s+Path\s+REG_(?:EXPAND_)?SZ\s+(.*?)\s*$/im.exec(output)?.[1] ?? '';
 }
 
+let stored: { at: number; paths: Promise<string[]> } | null = null;
+
 export const thisComputer: Computer = {
   platform: process.platform,
   env: process.env,
   home: os.homedir(),
-  storedPaths: async () => (process.platform === 'win32' ? Promise.all(PATH_KEYS.map(readStoredPath)) : []),
+  storedPaths: async () => {
+    if (process.platform !== 'win32') return [];
+    // Starting an agent and looking for others often happen together. Once is enough for both.
+    if (!stored || Date.now() - stored.at > 5000) {
+      stored = { at: Date.now(), paths: Promise.all(PATH_KEYS.map(readStoredPath)) };
+    }
+    return stored.paths;
+  },
   exists: async (file) => {
     try {
       // `lstat`, because Windows won't follow the links it makes for Store apps.
