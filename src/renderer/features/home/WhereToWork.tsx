@@ -12,7 +12,7 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
     {
       icon: Toolbox,
       title: 'The practice project',
-      text: 'A small tea timer to try things on. You get your own copy, so nothing can go wrong.',
+      text: 'A small tea timer to try things on. You get your own copy, so change anything you like.',
       run: () => void openPractice(arrival),
     },
     {
@@ -33,7 +33,7 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
       open
       onClose={closeDialog}
       title="Where should your agents work?"
-      text="They work inside one project at a time, and only with what's in its folder."
+      text="They need a project: one folder with everything that belongs together."
     >
       <ul className={css.ways}>
         {ways

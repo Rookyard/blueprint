@@ -24,7 +24,7 @@ import { openSettings } from '../settings/public';
 import css from './Home.module.css';
 import './host';
 import { chatWithAgents, lastProject, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
-import { ShuffleText, sizeFor } from './ShuffleText';
+import { ShuffleText, sizeFor, type WordsSize } from './ShuffleText';
 import { Town } from './Town';
 import { useGreeting } from './useGreeting';
 
@@ -77,9 +77,9 @@ export function Home() {
       exit={{ opacity: 0, transition: { duration: 0.14 } }}
       onClick={ripple}
     >
-      <Corner />
       <Welcome />
       <Town />
+      <Corner />
     </motion.main>
   );
 }
@@ -147,28 +147,36 @@ function Greeting() {
   const { calm, liveArt } = useMotion();
   const opening = useOpeningWords();
   const [held, setHeld] = useState({ pointer: false, focus: false });
+  const [size, setSize] = useState<WordsSize>({ width: 1, height: 1 });
   const { greeting, first, another } = useGreeting(held.pointer || held.focus || opening !== null);
   return (
     <div className={css.greeting}>
       <h1 className="visually-hidden">{first}</h1>
-      <Tooltip text={greeting.about ?? 'Click for another one'} side="top">
-        <button
-          type="button"
-          className={cx('voice', css.words)}
-          aria-label="Say something else"
-          onClick={another}
-          onPointerEnter={() => setHeld((h) => ({ ...h, pointer: true }))}
-          onPointerLeave={() => setHeld((h) => ({ ...h, pointer: false }))}
-          onFocus={(e) => {
-            // A click also lands here. Only the keyboard stays to read.
-            const stays = e.currentTarget.matches(':focus-visible');
-            setHeld((h) => ({ ...h, focus: stays }));
-          }}
-          onBlur={() => setHeld((h) => ({ ...h, focus: false }))}
-        >
-          <ShuffleText className={css.lines} text={opening ?? greeting.text} calm={calm || !liveArt} />
-        </button>
-      </Tooltip>
+      <div className={cx('voice', css.words)}>
+        <ShuffleText
+          className={css.lines}
+          text={opening ?? greeting.text}
+          calm={calm || !liveArt}
+          onSize={setSize}
+        />
+        <Tooltip text={greeting.about ?? 'Click for another one'} side="top">
+          <button
+            type="button"
+            className={css.another}
+            style={{ width: `${size.width * 100}%`, height: `${size.height * 100}%` }}
+            aria-label="Say something else"
+            onClick={another}
+            onPointerEnter={() => setHeld((h) => ({ ...h, pointer: true }))}
+            onPointerLeave={() => setHeld((h) => ({ ...h, pointer: false }))}
+            onFocus={(e) => {
+              // A click also lands here. Only the keyboard stays to read.
+              const stays = e.currentTarget.matches(':focus-visible');
+              setHeld((h) => ({ ...h, focus: stays }));
+            }}
+            onBlur={() => setHeld((h) => ({ ...h, focus: false }))}
+          />
+        </Tooltip>
+      </div>
       {opening && (
         <p role="status" className="visually-hidden">
           {opening}

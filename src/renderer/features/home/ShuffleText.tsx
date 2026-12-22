@@ -23,44 +23,92 @@ const SEPARATE =
   /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]+$/u;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-export function lettersOf(text: string): Letter[][] {
+interface Word {
+  letters: Letter[];
+  /** False for the first half of "Anna-Maria": a line may break there, but there is no gap. */
+  space: boolean;
+}
+export function wordsOf(text: string): Word[] {
   let order = 0;
-  return text
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => {
-      const parts = SEPARATE.test(word) ? [...graphemes.segment(word)].map((g) => g.segment) : [word];
-      return parts.map((part) => ({ text: part, order: order++ }));
-    });
+  const words: Word[] = [];
+  let joined: string[] = [];
+  const add = (parts: string[], space: boolean) =>
+    words.push({ letters: parts.map((part) => ({ text: part, order: order++ })), space });
+  const addJoined = () => {
+    // Side by side, so that a name written from right to left keeps its order.
+    if (joined.length > 0) add([joined.join(' ')], true);
+    joined = [];
+  };
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (!SEPARATE.test(word)) {
+      joined.push(word);
+      continue;
+    }
+    addJoined();
+    const halves = word.split(/(?<=\p{L}-)(?=\p{L})/u);
+    for (const [i, half] of halves.entries())
+      add(
+        [...graphemes.segment(half)].map((g) => g.segment),
+        i === halves.length - 1,
+      );
+  }
+  addJoined();
+  return words;
 }
 
+/** "Morning, Sam." and "What are we building?" each stay whole when the line has to break. */
+const sentencesOf = (text: string) => text.split(/(?<=[.?!])\s+/);
+
 const Words = memo(function Words({ text }: { text: string }) {
-  return lettersOf(text).map((word, index) => (
+  let before = 0;
+  return sentencesOf(text).map((sentence, index) => {
+    const from = before;
+    const words = wordsOf(sentence);
+    before += words.reduce((sum, word) => sum + word.letters.length, 0);
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the sentences of one line never change places
+      <span key={index}>
+        <span className={css.sentence}>
+          <Sentence words={words} from={from} />
+        </span>{' '}
+      </span>
+    );
+  });
+});
+function Sentence({ words, from }: { words: Word[]; from: number }) {
+  return words.map(({ letters, space }, index) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: the words of one line never change places
     <span key={index}>
-      <span className={word.length > 14 ? css.longWord : css.word}>
-        {word.map((letter) => (
-          <span key={letter.order} className={css.letter} data-order={letter.order}>
+      <span data-word className={letters.length > 14 ? css.longWord : css.word}>
+        {letters.map((letter) => (
+          <span key={letter.order} className={css.letter} data-order={from + letter.order}>
             <span className={css.real}>{letter.text}</span>
             <span className={css.mark} />
           </span>
         ))}
-      </span>{' '}
+      </span>
+      {space && ' '}
     </span>
   ));
-});
+}
 
 /** Long lines are set smaller, so they take the room that two lines of big words would. */
 export const sizeFor = (text: string): 'big' | 'middle' | 'small' =>
   text.length <= 27 ? 'big' : text.length <= 46 ? 'middle' : 'small';
 
+/** The room the words really take, in shares of the box around them. They stand at its bottom left. */
+export interface WordsSize {
+  width: number;
+  height: number;
+}
 interface Props {
   text: string;
   /** Fade instead of shuffling. */
   calm: boolean;
   className?: string;
+  onSize?: (size: WordsSize) => void;
 }
-export function ShuffleText({ text, calm, className }: Props) {
+export function ShuffleText({ text, calm, className, onSize }: Props) {
   const host = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState<{ now: string; before: string | null; turn: number }>({
     now: text,
@@ -78,6 +126,26 @@ export function ShuffleText({ text, calm, className }: Props) {
     const stop = (calm ? fade : shuffle)(arriving, leaving, done);
     return stop;
   }, [turn, calm]);
+
+  useLayoutEffect(() => {
+    const element = host.current;
+    if (!element || !onSize) return;
+    const measure = () => {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0) return;
+      let [right, top] = [box.left, box.bottom];
+      for (const word of element.querySelectorAll(`[data-turn="${turn}"] [data-word]`)) {
+        const at = word.getBoundingClientRect();
+        right = Math.max(right, at.right);
+        top = Math.min(top, at.top);
+      }
+      onSize({ width: (right - box.left) / box.width, height: (box.bottom - top) / box.height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [turn, onSize]);
 
   return (
     <span ref={host} className={className} aria-hidden="true">
