@@ -90,7 +90,8 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
     setOpened(true);
     if (!withKeyboard) return;
     requestAnimationFrame(() => {
-      const first = root.current?.querySelector<HTMLElement>('article nav button, article header button');
+      const find = (selector: string) => root.current?.querySelector<HTMLElement>(selector);
+      const first = find('article nav button') ?? find('article header button');
       first?.focus();
     });
   }, []);

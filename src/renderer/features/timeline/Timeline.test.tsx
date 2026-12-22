@@ -134,7 +134,7 @@ test('moves with the keyboard, and compares two points with Shift', async () => 
   await userEvent.keyboard('{End}');
   expect(picked()[0]?.getAttribute('aria-label')).toMatch(/^Opened/);
   // Enter goes into the change, Escape comes back.
-  await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+  await userEvent.keyboard('{ArrowUp}{Enter}');
   await waitFor(() => expect(document.activeElement?.closest('article')).toBeTruthy());
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(list));
