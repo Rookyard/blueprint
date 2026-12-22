@@ -377,10 +377,7 @@ function setLetters(stage: HTMLElement, name: string): Letter[] {
 
 /** The big word's type, from the app's own files, so it's a moment at most. */
 async function whenTypeIsReady(name: string) {
-  const load = Promise.all([
-    document.fonts.load("700 40px 'Recursive Variable'", name),
-    new Promise((resolve) => setTimeout(resolve, 60)),
-  ]);
+  const load = document.fonts?.load("700 40px 'Recursive Variable'", name);
   await Promise.race([load, new Promise((resolve) => setTimeout(resolve, 1200))]).catch(() => {});
 }
 
