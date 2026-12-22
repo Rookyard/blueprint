@@ -3,6 +3,7 @@
   "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["node"] },
   "include": [
     "src/main",
+    "src/bridge",
     "src/preload",
     "src/core",
     "src/shared",
