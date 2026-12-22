@@ -56,7 +56,13 @@ export function About() {
         help="Files, notes and the timeline are kept on this computer. Code goes only to the agents you connect."
         keywords="privacy data"
       />
-      <Dialog open={text !== null} onClose={() => setText(null)} title="Licenses" className={css.licenses}>
+      <Dialog
+        open={text !== null}
+        onClose={() => setText(null)}
+        title="Licenses"
+        className={css.licenses}
+        actions={<Button onClick={() => setText(null)}>Close</Button>}
+      >
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long text needs the keyboard to scroll */}
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
         <pre className="selectable" tabIndex={0} role="group" aria-label="The licenses">

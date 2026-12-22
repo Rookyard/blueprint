@@ -6,6 +6,7 @@
   padding: var(--space-3) var(--space-4) var(--space-2);
   border-radius: var(--radius-l);
   background: var(--panel);
+  box-shadow: var(--edge);
   color: var(--ink);
   text-align: left;
 }
