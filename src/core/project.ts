@@ -77,6 +77,7 @@ export class OpenProject {
       attribution: this.attribution,
       settings: options.history,
       entries: (folder) => this.files.list(folder),
+      shut: () => this.files.shut,
       symbols: (path, text) => this.graph.parseText(path, text),
       // Saving waits for the timeline, so it can't wait forever for a reader that got stuck.
       touched: (path, before, after) =>

@@ -7,7 +7,7 @@ import { AppError, folderOf, isInside, joinPath, PRODUCT } from '../../shared';
 import { type Folder, sha256 } from '../platform';
 import { each, encodeLines, readLines } from './codec';
 import type { Contents } from './contents';
-import { type Change, isBig, type Journal } from './journal';
+import { type Change, isBig, type Journal, UNREAD } from './journal';
 
 interface Seen {
   size: number;
@@ -118,7 +118,8 @@ export class Looker {
         }
       }
       this.seen.delete(path);
-      return before === null ? null : [path, before, null];
+      const wasThere = before !== null && (before !== UNREAD || this.journal().tree.has(path));
+      return wasThere ? [path, before, null] : null;
     } catch {
       // Locked or not allowed. Not knowing is not the same as gone.
       this.unread.add(path);

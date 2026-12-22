@@ -75,6 +75,11 @@ export class Journal {
   readonly base = new Map<ProjectPath, string>();
   /** The files as they are now. */
   readonly tree = new Map<ProjectPath, string>();
+  /**
+   * Folders nobody could look into on the first day, with a `/` at the end. Whatever turns up in there
+   * may have been there all along, so it never counts as new, and going back leaves it alone.
+   */
+  private shut: string[] = [];
   readonly steps: Step[] = [];
   readonly entries: Entry[] = [];
   private byId = new Map<string, Entry>();
@@ -88,13 +93,17 @@ export class Journal {
     return this.byPath.get(path)?.at(-1);
   }
   now(path: ProjectPath): Key {
-    return this.tree.get(path) ?? null;
+    return this.tree.get(path) ?? (this.byPath.has(path) ? null : this.first(path));
+  }
+  /** One file on the first day. */
+  private first(path: ProjectPath): Key {
+    return this.base.get(path) ?? (this.shut.some((folder) => path.startsWith(folder)) ? UNREAD : null);
   }
 
   /** One file at a position in the list of steps. */
   at(path: ProjectPath, position: number): Key {
     const steps = this.byPath.get(path);
-    if (!steps) return this.base.get(path) ?? null;
+    if (!steps) return this.first(path);
     let low = 0;
     let high = steps.length;
     while (low < high) {
@@ -102,7 +111,7 @@ export class Journal {
       if ((steps[middle] as Step).n < position) low = middle + 1;
       else high = middle;
     }
-    return low === 0 ? (this.base.get(path) ?? null) : (steps[low - 1] as Step).after;
+    return low === 0 ? this.first(path) : (steps[low - 1] as Step).after;
   }
   treeAt(position: number): Map<ProjectPath, string> {
     const tree = new Map(this.base);
@@ -167,6 +176,7 @@ export class Journal {
   private start(event: Extract<Event, { e: 'start' }>) {
     if (!this.started && this.steps.length === 0) {
       for (const [path, key] of Object.entries(event.tree)) {
+        if (this.isShut(path)) continue;
         this.base.set(path, key);
         this.tree.set(path, key);
       }
@@ -175,7 +185,8 @@ export class Journal {
       return;
     }
     // Two copies of the app opened a new project at the same time. The first one's day counts.
-    const paths = new Set([...Object.keys(event.tree), ...this.tree.keys()]);
+    const files = Object.keys(event.tree).filter((path) => !this.isShut(path));
+    const paths = new Set([...files, ...this.tree.keys()]);
     this.step(
       undefined,
       null,
@@ -231,6 +242,15 @@ export class Journal {
     if (step.after === null) this.tree.delete(step.path);
     else this.tree.set(step.path, step.after);
   }
+  /** The first day, as it's written down. */
+  firstTree(): Record<ProjectPath, string> {
+    return Object.fromEntries([...this.base, ...this.shut.map((folder) => [folder, UNREAD] as const)]);
+  }
+  private isShut(path: string): boolean {
+    if (!path.endsWith('/')) return false;
+    if (!this.shut.includes(path)) this.shut.push(path);
+    return true;
+  }
   setFiles(entry: Entry, files: FileEdit[], gone: ProjectPath[], title?: string) {
     if (files.length === 0 && gone.length === 0 && title === undefined) return;
     const list = new Map(entry.moment.files.map((f) => [f.path, f]));
@@ -242,7 +262,7 @@ export class Journal {
   /** Files that were there all along, for a log that lost its first day. */
   adopt(tree: ReadonlyMap<ProjectPath, string>): void {
     for (const [path, key] of tree) {
-      if (this.byPath.has(path) || this.base.has(path)) continue;
+      if (this.isShut(path) || this.byPath.has(path) || this.base.has(path)) continue;
       this.base.set(path, key);
       this.tree.set(path, key);
     }
@@ -339,7 +359,7 @@ export class Journal {
         const at = tick(Date.parse(moment.at) || 0);
         open = null;
         if (moment.kind === 'start') {
-          events.push({ e: 'start', at, moment: saved, tree: Object.fromEntries(this.base) });
+          events.push({ e: 'start', at, moment: saved, tree: this.firstTree() });
         } else {
           const event: Event = { e: 'moment', at, moment: saved, steps: [], files };
           if (stillOpen) event.open = true;

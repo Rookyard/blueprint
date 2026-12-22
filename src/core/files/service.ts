@@ -95,6 +95,10 @@ export class FilesService implements FilesApi {
   all(): Promise<ProjectPath[]> {
     return this.walker.files();
   }
+  /** Folders that couldn't be opened when everything was last listed. */
+  get shut(): ProjectPath[] {
+    return [...this.walker.shut];
+  }
   /**
    * Removes what a write that never finished left in the project, for example when the power went out.
    * Call it when nobody writes yet. What's still there unchanged after a while isn't being written.

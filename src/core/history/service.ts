@@ -56,6 +56,8 @@ export interface HistoryOptions {
   settings?: () => Settings['history'];
   /** One folder's entries, to know which new files are ignored. Without it only `.git` is. */
   entries?: (folder: ProjectPath) => Promise<FileEntry[]>;
+  /** Folders that couldn't be opened when the files were last listed. */
+  shut?: () => ProjectPath[];
   /** Functions in a piece of code, for going back with one function only. */
   symbols?: ReadSymbols;
   /** Which functions a change touched. Without it, this thread reads the code itself. */
@@ -228,6 +230,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     for (const [path, , after] of found) if (after !== null) tree.set(path, after);
     // Leaving these out would make them new files later, and going back would take them away.
     for (const path of this.looker.unread) tree.set(path, UNREAD);
+    for (const folder of this.options.shut?.() ?? []) tree.set(`${folder}/`, UNREAD);
     const oldest = this.journal.entries[0]?.moment.at;
     const moment: SavedMoment = {
       ...this.blank('start', app, 'Opened the project'),
@@ -253,7 +256,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       e: 'start',
       at: 0,
       moment,
-      tree: Object.fromEntries(this.journal.base),
+      tree: this.journal.firstTree(),
     };
     const events = [start, ...this.journal.without(new Set())];
     this.journal = Journal.from(events);
