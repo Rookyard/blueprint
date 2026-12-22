@@ -1,0 +1,269 @@
+/*
+ * Everything is set on the picture itself. Sizes come from the window (container units), not the
+ * screen, so the interface scale and a small window both work.
+ */
+.setup {
+  /* The same margin as home, so the last words stand where its greeting will. */
+  --side: clamp(44px, 8cqw, 220px);
+  /* Big words stay left of the sun, where light letters would get lost. */
+  --words: 61cqw;
+  --ground: max(52px, 14%);
+  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 66px);
+  --big: clamp(44px, min(6.6cqw, 13cqh), 120px);
+
+  position: fixed;
+  inset: 0;
+  color: var(--frame-ink);
+  /* A new sky takes a moment to print over the old one, and the words change along with it. */
+  transition: color 500ms;
+  container: setup / size;
+}
+.drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--title-bar);
+  -webkit-app-region: drag;
+}
+/* Ends at the horizon: what doesn't fit scrolls down behind the ground. */
+.sky {
+  position: absolute;
+  /* Dots are whole, so the ground can start a little below where the numbers say. */
+  inset: var(--title-bar) 0 calc(var(--ground) - 2px);
+  overflow: hidden auto;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 4cqh var(--side) 16px;
+}
+.setup[data-place='name'] .page {
+  padding-top: calc(24cqh - var(--title-bar));
+}
+.setup[data-place='done'] .page {
+  justify-content: flex-end;
+  height: calc(42cqh - var(--title-bar));
+  min-height: 0;
+  padding-block: 0;
+}
+.question {
+  --casl: 1;
+  max-width: var(--words);
+  font-size: var(--ask);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.question:focus-visible {
+  outline: none;
+}
+.question[data-long='true'] {
+  font-size: calc(var(--ask) * 0.8);
+}
+.setup[data-place='done'] .question {
+  max-width: 12.4em;
+  font-size: var(--text-hero);
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+}
+.setup[data-place='done'] .question[data-long='true'] {
+  max-width: var(--words);
+  font-size: calc(var(--text-hero) * 0.72);
+}
+
+/* What's under the question arrives just behind it, from top to bottom. */
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.body[hidden] {
+  display: none;
+}
+.body > * {
+  animation: arrive 300ms var(--ease-out) backwards;
+  animation-delay: 140ms;
+  transition: opacity 120ms;
+}
+.body > :nth-child(2) {
+  animation-delay: 190ms;
+}
+.body > :nth-child(3) {
+  animation-delay: 240ms;
+}
+.body > :nth-child(n + 4) {
+  animation-delay: 290ms;
+}
+.setup[data-away='true'] .body {
+  pointer-events: none;
+}
+.setup[data-away='true'] .body > * {
+  opacity: 0;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+:global([data-motion='calm']) .body > * {
+  animation: appear 240ms backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The line to write on. */
+.line {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: var(--words);
+  height: calc(var(--big) * 1.42);
+  margin-top: 1.5cqh;
+  font-size: calc(var(--big) * var(--fit));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  --casl: 1;
+}
+.hi {
+  flex: none;
+  padding-bottom: 9px;
+  margin-right: 0.26em;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 1.2em;
+  padding: 0;
+  margin-bottom: 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  caret-color: var(--accent);
+  letter-spacing: inherit;
+  /* Right after the greeting, also for names that are written from right to left. */
+  text-align: left;
+  user-select: text;
+}
+.input:focus-visible {
+  outline: none;
+}
+.input::selection {
+  background: var(--frame-ink);
+  color: var(--frame);
+}
+.copy {
+  position: absolute;
+  visibility: hidden;
+  font-size: var(--big);
+  white-space: pre;
+  pointer-events: none;
+}
+.wire {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 9px;
+  fill: var(--frame-ink);
+  shape-rendering: crispEdges;
+}
+.written {
+  width: var(--written);
+  transition: width 160ms var(--ease-out);
+}
+/* Continuing draws the rest of the line. */
+.setup[data-away='true'] .written {
+  width: 100%;
+}
+
+/* Small words get a flat strip behind them, like captions in a printed comic. */
+.caption {
+  max-width: 78ch;
+  margin-top: var(--space-3);
+  font-size: var(--text-m);
+  line-height: 1.75;
+  text-wrap: balance;
+}
+/* Stays in the page while empty, so what appears in it is read aloud. */
+.caption:empty {
+  margin: 0;
+}
+.caption > span {
+  padding: 3px 8px;
+  background: var(--frame);
+  color: var(--frame-ink);
+  box-decoration-break: clone;
+}
+/*
+ * Always in reach: when the answers are longer than the window, the buttons stay at the horizon on a
+ * strip of their own.
+ */
+.actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 1;
+  align-self: stretch;
+  margin-top: 13px;
+  container-type: scroll-state;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 0;
+}
+@container scroll-state(stuck: bottom) {
+  .buttons {
+    background: var(--frame);
+    /* Out to both edges of the window. */
+    box-shadow:
+      calc(-1 * var(--side)) 0 0 var(--frame),
+      var(--side) 0 0 var(--frame);
+  }
+}
+.quiet {
+  background: var(--frame);
+  color: var(--frame-ink);
+}
+.quiet:hover:not(:disabled) {
+  background: var(--frame-hover);
+}
+.setup .actions :focus-visible,
+.setup .calm :focus-visible {
+  outline-color: var(--frame-ink);
+}
+.picker,
+.agents {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.picker {
+  margin-top: var(--space-5);
+}
+.agents {
+  max-width: 720px;
+}
+.picker:empty,
+.agents:empty {
+  display: none;
+}
+.calm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px 0 9px;
+  border-radius: var(--radius-m);
+  background: var(--frame);
+  color: var(--frame-ink);
+}

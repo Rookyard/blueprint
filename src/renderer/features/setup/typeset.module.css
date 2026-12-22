@@ -1,0 +1,29 @@
+.words {
+  position: relative;
+  display: block;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cell {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+/* The terminal's own cursor, one letter wide. */
+.block::before {
+  position: absolute;
+  inset: 17% 4% 19%;
+  background: currentColor;
+  content: '';
+}
+.trying {
+  --mono: 1;
+  --casl: 0;
+}
+.settled {
+  justify-content: flex-start;
+}
