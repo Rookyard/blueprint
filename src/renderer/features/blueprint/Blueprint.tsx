@@ -311,8 +311,14 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
           onPointerDownCapture={() => {
             byHand.current = true;
           }}
-          onKeyDownCapture={() => {
+          onKeyDownCapture={(e) => {
             byHand.current = false;
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
+              // The code beside the picture has its own search.
+              if ((e.target as HTMLElement).closest('aside')) return;
+              e.preventDefault();
+              find.current?.focus();
+            }
           }}
         >
           <Toolbar

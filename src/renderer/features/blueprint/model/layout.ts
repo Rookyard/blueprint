@@ -215,7 +215,7 @@ function straighten(columns: Slot[][], ties: Tie[]) {
 }
 
 function gapBetween(above: Slot, below: Slot): number {
-  if (above.look === 'lane' && below.look === 'lane') return 2;
+  if (above.look === 'lane' && below.look === 'lane') return 6;
   if (above.look === 'lane' || below.look === 'lane') return above.look === 'box' ? 20 : 10;
   return above.look === 'short' ? 20 : GAP_Y;
 }

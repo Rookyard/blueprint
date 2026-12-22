@@ -75,7 +75,9 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
           </header>
           <div className={css.where}>
             <span>{box.where}</span>
-            {box.look === 'full' && <Notes id={box.id} />}
+            {(box.look === 'full' || box.look === 'short') && box.id.includes('#') && (
+              <Notes id={box.id} short={box.look === 'short'} />
+            )}
           </div>
           {box.look === 'full' && <Pins box={box} />}
           {(box.look === 'file' || box.look === 'group') && box.rows.length > 0 && (
@@ -233,7 +235,7 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
   );
 }
 
-function Notes({ id }: { id: string }) {
+function Notes({ id, short }: { id: string; short: boolean }) {
   const open = useNotesFor({ symbolId: id }).filter((n) => !n.done);
   const first = open[0];
   if (!first) return null;
@@ -249,7 +251,7 @@ function Notes({ id }: { id: string }) {
       }}
     >
       <NotePencil size={12} aria-hidden="true" />
-      {open.length === 1 ? 'note' : `${open.length} notes`}
+      {short ? open.length > 1 && open.length : open.length === 1 ? 'note' : `${open.length} notes`}
     </button>
   );
 }

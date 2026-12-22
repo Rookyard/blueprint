@@ -426,7 +426,7 @@ export function Canvas(props: CanvasProps) {
         <div
           className={css.says}
           style={{ left: hover.x, top: hover.y }}
-          data-side={hover.x < 170 ? 'right' : hover.x > pane.current.width - 170 ? 'left' : undefined}
+          data-side={hover.x > pane.current.width - 260 ? 'left' : 'right'}
           aria-hidden="true"
         >
           {sayWire(hover.wire, names, atlas)}
@@ -453,7 +453,9 @@ export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<str
     const via = layout.via.get(wire.id) ?? [];
     const back = end.x - start.x < 24;
     const top = Math.min(at.y, to.y) - (wire.from === wire.to ? 18 : 28);
-    const mid = via[Math.floor(via.length / 2)] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+    // On the level part of a long wire, where the count is easy to read.
+    const [a1, a2] = via.length > 1 ? via : [start, end];
+    const mid = { x: ((a1?.x ?? 0) + (a2?.x ?? 0)) / 2, y: ((a1?.y ?? 0) + (a2?.y ?? 0)) / 2 };
     return [
       {
         wire,

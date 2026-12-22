@@ -4,6 +4,7 @@ import { useViewport, ViewportPortal } from '@xyflow/react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { newId } from '../../../shared';
+import { cx } from '../../ui';
 import css from './Frames.module.css';
 import type { Layout, Point } from './model/layout';
 
@@ -105,7 +106,8 @@ function FrameView({ frame, place, layout, onMove }: Props & { frame: Frame }) {
       style={{ transform: `translate(${left}px, ${top}px)`, width: right - left, height: bottom - top }}
     >
       <div
-        className={css.title}
+        // `nopan` keeps the paper still while the frame moves.
+        className={cx(css.title, 'nopan')}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('input, button')) return;
           e.currentTarget.setPointerCapture(e.pointerId);
