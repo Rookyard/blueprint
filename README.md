@@ -109,14 +109,14 @@ like it still, there's a calm version of everything that moves.
 <summary><b>What each language gets</b></summary>
 <br>
 
-| Language | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger |
-| --- | --- | --- | --- | --- |
-| TypeScript, JavaScript | Yes | Yes | Yes | Yes |
-| Python | Yes | Yes | Only errors in how it's written | Yes, with debugpy |
-| Go | Yes | Yes | Only errors in how it's written | Yes, with Delve |
-| Java, Swift | Yes | Yes | Only errors in how it's written | No |
-| Vue, Svelte | The script in each file | Yes | No | No |
-| More than a hundred others | No | No | Colors | No |
+| Language                   | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger          |
+| -------------------------- | ----------------------------------------- | ---------------------------------------- | ----------------------------------------- | ----------------- |
+| TypeScript, JavaScript     | Yes                                       | Yes                                      | Yes                                       | Yes               |
+| Python                     | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with debugpy |
+| Go                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with Delve   |
+| Java, Swift                | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
+| Vue, Svelte                | The script in each file                   | Yes                                      | No                                        | No                |
+| More than a hundred others | No                                        | No                                       | Colors                                    | No                |
 
 The timeline, notes on files, Git, search, agents and terminals work with every file.
 
@@ -126,11 +126,11 @@ The timeline, notes on files, Git, search, agents and terminals work with every 
 
 **1. Get the newest version** from the [Releases page](https://github.com/Rookyard/blueprint/releases/latest).
 
-| Your computer | The file |
-| --- | --- |
-| Windows 10 or 11 | `Blueprint-Setup-...-x64.exe`, or the zip to run it without installing |
-| Mac with Apple silicon (M1 and later) | `Blueprint-...-arm64.dmg` |
-| Mac with an Intel processor | `Blueprint-...-x64.dmg` |
+| Your computer                         | The file                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| Windows 10 or 11                      | `Blueprint-Setup-...-x64.exe`, or the zip to run it without installing |
+| Mac with Apple silicon (M1 and later) | `Blueprint-...-arm64.dmg`                                              |
+| Mac with an Intel processor           | `Blueprint-...-x64.dmg`                                                |
 
 **2. Open it.** We don't have signing certificates yet, so your system warns you the first time:
 
@@ -205,14 +205,14 @@ The longer version, with why it's built on Electron, is in [docs/ARCHITECTURE.md
 We built each one from its maker's documentation, and trying them all takes accounts we don't have. So this
 is what was really tried:
 
-| Agent | With the real program | With a real account |
-| --- | --- | --- |
-| Claude Code, Codex | Yes: talking, edits, questions, commands, notes, stopping, going on later | Not yet |
-| Gemini CLI, OpenCode | Yes: talking, edits, questions, commands | Not yet |
-| GitHub Copilot CLI | Only that it starts | Not yet |
-| Antigravity CLI, Grok Build, goose | No, with a stand-in made from the protocol | Not yet |
-| An API key for Anthropic, OpenAI, Google or OpenRouter | With a stand-in for the service | Not yet |
-| A model on your own computer | With a stand-in for the server | It needs none |
+| Agent                                                  | With the real program                                                     | With a real account |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------- |
+| Claude Code, Codex                                     | Yes: talking, edits, questions, commands, notes, stopping, going on later | Not yet             |
+| Gemini CLI, OpenCode                                   | Yes: talking, edits, questions, commands                                  | Not yet             |
+| GitHub Copilot CLI                                     | Only that it starts                                                       | Not yet             |
+| Antigravity CLI, Grok Build, goose                     | No, with a stand-in made from the protocol                                | Not yet             |
+| An API key for Anthropic, OpenAI, Google or OpenRouter | With a stand-in for the service                                           | Not yet             |
+| A model on your own computer                           | With a stand-in for the server                                            | It needs none       |
 
 If one doesn't work for you, or if it does,
 [tell us](https://github.com/Rookyard/blueprint/issues/new?template=agent.yml). Right now, nothing helps more.
@@ -225,10 +225,10 @@ sign-in. None of the companies named here made or endorse Blueprint.
 
 Settings, the timeline's copies of your files, notes and conversations stay on your computer:
 
-| | Windows | macOS |
-| --- | --- | --- |
-| Blueprint's folder | `%APPDATA%\Blueprint` | `~/Library/Application Support/Blueprint` |
-| API keys | Encrypted by Windows for your account | Encrypted, with the key to them in your keychain |
+|                    | Windows                               | macOS                                            |
+| ------------------ | ------------------------------------- | ------------------------------------------------ |
+| Blueprint's folder | `%APPDATA%\Blueprint`                 | `~/Library/Application Support/Blueprint`        |
+| API keys           | Encrypted by Windows for your account | Encrypted, with the key to them in your keychain |
 
 This is what leaves it, and all of it is up to you:
 

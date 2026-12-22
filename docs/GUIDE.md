@@ -78,15 +78,15 @@ the code doesn't say for sure.
 The button at the top right turns the drawing into a list with the same boxes, which is quicker to read for some
 people and works well with a screen reader.
 
-| On the drawing | |
-| --- | --- |
-| `Arrow keys` | To the next box in that direction, along the wires where there are any |
-| `Enter` | Go in, or to the code |
-| `Space` | The code beside the drawing |
-| `F` | Focus on this box |
-| `C` | Put a frame around the box, or around all you picked |
-| `+` `-` `0` | Closer, further, fit to the screen |
-| `Escape` | Go out |
+| On the drawing |                                                                        |
+| -------------- | ---------------------------------------------------------------------- |
+| `Arrow keys`   | To the next box in that direction, along the wires where there are any |
+| `Enter`        | Go in, or to the code                                                  |
+| `Space`        | The code beside the drawing                                            |
+| `F`            | Focus on this box                                                      |
+| `C`            | Put a frame around the box, or around all you picked                   |
+| `+` `-` `0`    | Closer, further, fit to the screen                                     |
+| `Escape`       | Go out                                                                 |
 
 It reads TypeScript, JavaScript, Python, Go, Java and Swift, and the scripts in Vue and Svelte files. Projects
 without any of those have no boxes, and everything else works as usual.
@@ -220,13 +220,13 @@ runs until you've seen them and said yes.
    that, `F5` does the same thing again.
 3. When it stops, you see values beside the code, and the blueprint lights up the way the program came.
 
-| While it's paused | |
-| --- | --- |
-| `F5` | Go on |
-| `F10` | Step over: run this line and stop at the next |
-| `F11` | Step into the function that's called here |
-| `Shift+F11` | Step out: run until this function is done |
-| `Shift+F5` | Stop the program |
+| While it's paused |                                               |
+| ----------------- | --------------------------------------------- |
+| `F5`              | Go on                                         |
+| `F10`             | Step over: run this line and stop at the next |
+| `F11`             | Step into the function that's called here     |
+| `Shift+F11`       | Step out: run until this function is done     |
+| `Shift+F5`        | Stop the program                              |
 
 - **A breakpoint can wait for something.** Right-click it to stop only when a condition is true, only from a certain time
   on, or to write a line down instead of stopping.
@@ -247,13 +247,13 @@ Only programs you start are followed, and only on this computer. Pages in a brow
 The list in the sidebar shows folders. Its title switches to "By what they are" or "Recently changed". Dots
 show who changed a file lately. Start typing in the list to find a file. Drag to move, hold `Ctrl` while you drop to copy.
 
-| In the list | |
-| --- | --- |
-| `Enter` | Open it. `Ctrl+Enter` opens it beside |
-| `Space` | Have a look and stay in the list |
-| `F2` | Rename |
-| `Ctrl+D` | Duplicate |
-| `Delete` | Move to the Recycle Bin, or the Trash on a Mac |
+| In the list |                                                |
+| ----------- | ---------------------------------------------- |
+| `Enter`     | Open it. `Ctrl+Enter` opens it beside          |
+| `Space`     | Have a look and stay in the list               |
+| `F2`        | Rename                                         |
+| `Ctrl+D`    | Duplicate                                      |
+| `Delete`    | Move to the Recycle Bin, or the Trash on a Mac |
 
 `Ctrl+Shift+F` searches in all files. Whole words, capitals and patterns are the buttons in the field, and replacing goes
 on the timeline as one change you can take back. `F4` goes to the next result from anywhere.
@@ -322,156 +322,166 @@ give them one.
 
 ### Agents
 
-| | Windows | Mac |
-| --- | --- | --- |
+|                                | Windows        | Mac   |
+| ------------------------------ | -------------- | ----- |
 | New conversation with an agent | `Ctrl+Shift+N` | `⇧⌘N` |
-| Watch your agent build | `Alt+W` | `⌥W` |
+| Watch your agent build         | `Alt+W`        | `⌥W`  |
 
 ### App
 
-| | Windows | Mac |
-| --- | --- | --- |
+|          | Windows  | Mac  |
+| -------- | -------- | ---- |
 | Settings | `Ctrl+,` | `⌘,` |
 
 ### Blueprint
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Find a box | `Ctrl+F` | `⌘F` |
-| Show the blueprint | `Alt+1` | `⌥1` |
+|                    | Windows  | Mac  |
+| ------------------ | -------- | ---- |
+| Find a box         | `Ctrl+F` | `⌘F` |
+| Show the blueprint | `Alt+1`  | `⌥1` |
 
 ### Code
 
-| | Windows | Mac |
-| --- | --- | --- |
+|                          | Windows | Mac  |
+| ------------------------ | ------- | ---- |
 | Take this function apart | `Alt+A` | `⌥A` |
 
 ### Edit
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Copy lines down | `Alt+Shift+Down` | `⌥⇧↓` |
-| Copy lines up | `Alt+Shift+Up` | `⌥⇧↑` |
-| Delete lines | `Ctrl+Shift+K` | `⇧⌘K` |
-| Find in this file | `Ctrl+F` | `⌘F` |
-| Match before this one | `Shift+F3` | `⇧F3` |
-| Move lines down | `Alt+Down` | `⌥↓` |
-| Move lines in | `Ctrl+]` | `⌘]` |
-| Move lines out | `Ctrl+[` | `⌘[` |
-| Move lines up | `Alt+Up` | `⌥↑` |
-| New line below | `Ctrl+Enter` | `⌘↩` |
-| Next match | `F3` | `F3` |
-| Replace in this file | `Ctrl+H` | `⌘H` |
-| Turn lines into a comment or back | `Ctrl+/` | `⌘/` |
-| Wrap in a comment | `Alt+Shift+A` | `⌥⇧A` |
+|                                   | Windows          | Mac   |
+| --------------------------------- | ---------------- | ----- |
+| Copy lines down                   | `Alt+Shift+Down` | `⌥⇧↓` |
+| Copy lines up                     | `Alt+Shift+Up`   | `⌥⇧↑` |
+| Delete lines                      | `Ctrl+Shift+K`   | `⇧⌘K` |
+| Find in this file                 | `Ctrl+F`         | `⌘F`  |
+| Match before this one             | `Shift+F3`       | `⇧F3` |
+| Move lines down                   | `Alt+Down`       | `⌥↓`  |
+| Move lines in                     | `Ctrl+]`         | `⌘]`  |
+| Move lines out                    | `Ctrl+[`         | `⌘[`  |
+| Move lines up                     | `Alt+Up`         | `⌥↑`  |
+| New line below                    | `Ctrl+Enter`     | `⌘↩`  |
+| Next match                        | `F3`             | `F3`  |
+| Replace in this file              | `Ctrl+H`         | `⌘H`  |
+| Turn lines into a comment or back | `Ctrl+/`         | `⌘/`  |
+| Wrap in a comment                 | `Alt+Shift+A`    | `⌥⇧A` |
 
 ### File
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Save | `Ctrl+S` | `⌘S` |
+|                | Windows        | Mac   |
+| -------------- | -------------- | ----- |
+| Save           | `Ctrl+S`       | `⌘S`  |
 | Save all files | `Ctrl+Shift+S` | `⇧⌘S` |
 
 ### Files
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Go to the file list | `Ctrl+Shift+E` | `⇧⌘E` |
-| New file | `Ctrl+N` | `⌘N` |
-| Next search result | `F4` | `F4` |
-| Previous search result | `Shift+F4` | `⇧F4` |
-| Search in files | `Ctrl+Shift+F` | `⇧⌘F` |
+|                        | Windows        | Mac   |
+| ---------------------- | -------------- | ----- |
+| Go to the file list    | `Ctrl+Shift+E` | `⇧⌘E` |
+| New file               | `Ctrl+N`       | `⌘N`  |
+| Next search result     | `F4`           | `F4`  |
+| Previous search result | `Shift+F4`     | `⇧F4` |
+| Search in files        | `Ctrl+Shift+F` | `⇧⌘F` |
+
+### Git
+
+|                                              | Windows        | Mac    |
+| -------------------------------------------- | -------------- | ------ |
+| Change before this one since the last commit | `Alt+Shift+F5` | `⌥⇧F5` |
+| Next change since the last commit            | `Alt+F5`       | `⌥F5`  |
+| See what changed in Git                      | `Ctrl+Shift+G` | `⇧⌘G`  |
+| Switch to another branch                     | `Ctrl+Shift+B` | `⇧⌘B`  |
 
 ### Go
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Back to where you were | `Alt+Left` | `⌥←` |
-| Forward again | `Alt+Right` | `⌥→` |
-| Go to a file or function | `Ctrl+P` | `⌘P` |
-| Go to a function in this file | `Ctrl+Shift+O` | `⇧⌘O` |
-| Go to a line | `Ctrl+G` | `⌘G` |
-| Go to where this is made | `F12` | `F12` |
-| Next problem | `F8` | `F8` |
-| Problem before this one | `Shift+F8` | `⇧F8` |
-| Run a command | `Ctrl+Shift+P` | `⇧⌘P` |
-| Show this in the blueprint | `Alt+B` | `⌥B` |
-| Show what this is | `Alt+Enter` | `⌥↩` |
-| Show what uses this | `Shift+F12` | `⇧F12` |
+|                               | Windows        | Mac    |
+| ----------------------------- | -------------- | ------ |
+| Back to where you were        | `Alt+Left`     | `⌥←`   |
+| Forward again                 | `Alt+Right`    | `⌥→`   |
+| Go to a file or function      | `Ctrl+P`       | `⌘P`   |
+| Go to a function in this file | `Ctrl+Shift+O` | `⇧⌘O`  |
+| Go to a line                  | `Ctrl+G`       | `⌘G`   |
+| Go to where this is made      | `F12`          | `F12`  |
+| Next problem                  | `F8`           | `F8`   |
+| Problem before this one       | `Shift+F8`     | `⇧F8`  |
+| Run a command                 | `Ctrl+Shift+P` | `⇧⌘P`  |
+| Show this in the blueprint    | `Alt+B`        | `⌥B`   |
+| Show what this is             | `Alt+Enter`    | `⌥↩`   |
+| Show what uses this           | `Shift+F12`    | `⇧F12` |
 
 ### Notes
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Show all notes | `Alt+3` | `⌥3` |
+|                            | Windows     | Mac  |
+| -------------------------- | ----------- | ---- |
+| Show all notes             | `Alt+3`     | `⌥3` |
 | Show what this connects to | `Alt+Enter` | `⌥↩` |
-| Write a note | `Alt+N` | `⌥N` |
+| Write a note               | `Alt+N`     | `⌥N` |
 
 ### Project
 
-| | Windows | Mac |
-| --- | --- | --- |
+|                           | Windows        | Mac   |
+| ------------------------- | -------------- | ----- |
 | Close project and go home | `Ctrl+Shift+W` | `⇧⌘W` |
-| Open another folder | `Ctrl+O` | `⌘O` |
+| Open another folder       | `Ctrl+O`       | `⌘O`  |
 
 ### Selection
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Also select the next one like this | `Ctrl+D` | `⌘D` |
-| Another cursor above | `Ctrl+Alt+Up` | `⌥⌘↑` |
-| Another cursor below | `Ctrl+Alt+Down` | `⌥⌘↓` |
-| Select every one like this | `Ctrl+Shift+L` | `⇧⌘L` |
-| Select the line | `Ctrl+L` | `⌘L` |
+|                                    | Windows         | Mac   |
+| ---------------------------------- | --------------- | ----- |
+| Also select the next one like this | `Ctrl+D`        | `⌘D`  |
+| Another cursor above               | `Ctrl+Alt+Up`   | `⌥⌘↑` |
+| Another cursor below               | `Ctrl+Alt+Down` | `⌥⌘↓` |
+| Select every one like this         | `Ctrl+Shift+L`  | `⇧⌘L` |
+| Select the line                    | `Ctrl+L`        | `⌘L`  |
 
 ### Tabs
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Close tab | `Ctrl+W` | `⌘W` |
-| Move tab down | `Ctrl+Shift+Page Down` | `⇧⌘Page Down` |
-| Move tab up | `Ctrl+Shift+Page Up` | `⇧⌘Page Up` |
-| Next tab | `Ctrl+Page Down` | `⌘Page Down` |
-| Open the last closed tab again | `Ctrl+Shift+T` | `⇧⌘T` |
-| Previous tab | `Ctrl+Page Up` | `⌘Page Up` |
-| Switch tabs the other way | `Ctrl+Shift+Tab` | `⇧⌘⇥` |
-| Switch to the last used tab | `Ctrl+Tab` | `⌘⇥` |
+|                                | Windows                | Mac           |
+| ------------------------------ | ---------------------- | ------------- |
+| Close tab                      | `Ctrl+W`               | `⌘W`          |
+| Move tab down                  | `Ctrl+Shift+Page Down` | `⇧⌘Page Down` |
+| Move tab up                    | `Ctrl+Shift+Page Up`   | `⇧⌘Page Up`   |
+| Next tab                       | `Ctrl+Page Down`       | `⌘Page Down`  |
+| Open the last closed tab again | `Ctrl+Shift+T`         | `⇧⌘T`         |
+| Previous tab                   | `Ctrl+Page Up`         | `⌘Page Up`    |
+| Switch tabs the other way      | `Ctrl+Shift+Tab`       | `⇧⌘⇥`         |
+| Switch to the last used tab    | `Ctrl+Tab`             | `⌘⇥`          |
 
 ### Terminal
 
-| | Windows | Mac |
-| --- | --- | --- |
-| New terminal | `` Ctrl+Shift+` `` | `` ⇧⌘` `` |
-| Show or hide the terminal | `` Ctrl+` `` | `` ⌘` `` |
+|                           | Windows            | Mac       |
+| ------------------------- | ------------------ | --------- |
+| New terminal              | `` Ctrl+Shift+` `` | `` ⇧⌘` `` |
+| Show or hide the terminal | `` Ctrl+` ``       | `` ⌘` ``  |
 
 ### Timeline
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Open the timeline | `Alt+2` | `⌥2` |
+|                                 | Windows | Mac  |
+| ------------------------------- | ------- | ---- |
+| Open the timeline               | `Alt+2` | `⌥2` |
 | Save this point on the timeline | `Alt+S` | `⌥S` |
 
 ### View
 
-| | Windows | Mac |
-| --- | --- | --- |
-| Chat with your agents | `Ctrl+Shift+J` | `⇧⌘J` |
-| Focus mode: only the tab in front | `Shift+F11` | `⇧F11` |
-| Fold this part | `Ctrl+Shift+[` | `⇧⌘[` |
-| Full screen | `F11` | `F11` |
-| Go to Agents | `Alt+5` | `⌥5` |
-| Go to Search in files | `Alt+4` | `⌥4` |
-| Go to the left side | `Ctrl+1` | `⌘1` |
-| Go to the right side | `Ctrl+2` | `⌘2` |
-| Next part of the window | `F6` | `F6` |
-| Normal zoom | `Ctrl+0` | `⌘0` |
-| Open side by side | `Ctrl+\` | `⌘\` |
-| Previous part of the window | `Shift+F6` | `⇧F6` |
-| Show or hide the right panel | `Ctrl+J` | `⌘J` |
-| Show or hide the sidebar | `Ctrl+B` | `⌘B` |
-| Unfold this part | `Ctrl+Shift+]` | `⇧⌘]` |
-| Wrap long lines, or stop wrapping | `Alt+Z` | `⌥Z` |
-| Zoom in | `Ctrl+=` | `⌘=` |
-| Zoom out | `Ctrl+-` | `⌘-` |
+|                                   | Windows        | Mac    |
+| --------------------------------- | -------------- | ------ |
+| Chat with your agents             | `Ctrl+Shift+J` | `⇧⌘J`  |
+| Focus mode: only the tab in front | `Shift+F11`    | `⇧F11` |
+| Fold this part                    | `Ctrl+Shift+[` | `⇧⌘[`  |
+| Full screen                       | `F11`          | `F11`  |
+| Go to Agents                      | `Alt+6`        | `⌥6`   |
+| Go to Git                         | `Alt+5`        | `⌥5`   |
+| Go to Search in files             | `Alt+4`        | `⌥4`   |
+| Go to the left side               | `Ctrl+1`       | `⌘1`   |
+| Go to the right side              | `Ctrl+2`       | `⌘2`   |
+| Next part of the window           | `F6`           | `F6`   |
+| Normal zoom                       | `Ctrl+0`       | `⌘0`   |
+| Open side by side                 | `Ctrl+\`       | `⌘\`   |
+| Previous part of the window       | `Shift+F6`     | `⇧F6`  |
+| Show or hide the right panel      | `Ctrl+J`       | `⌘J`   |
+| Show or hide the sidebar          | `Ctrl+B`       | `⌘B`   |
+| Unfold this part                  | `Ctrl+Shift+]` | `⇧⌘]`  |
+| Wrap long lines, or stop wrapping | `Alt+Z`        | `⌥Z`   |
+| Zoom in                           | `Ctrl+=`       | `⌘=`   |
+| Zoom out                          | `Ctrl+-`       | `⌘-`   |
 
 <!-- end of shortcuts -->

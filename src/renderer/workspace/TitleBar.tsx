@@ -17,8 +17,10 @@ import { system } from '../../shared';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
+import { BranchButton } from '../features/git/public';
 import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
+import { UpdateMark } from '../features/updates/public';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
 import { IconButton, Keys, Menu, type MenuItem, Tooltip, toastError } from '../ui';
@@ -72,6 +74,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
             </button>
           </Tooltip>
           <ProjectMenu name={project?.name ?? ''} />
+          <BranchButton />
           {!focusMode && (
             <IconButton
               icon={SidebarSimple}
@@ -112,6 +115,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
           </button>
         ) : (
           <>
+            <UpdateMark />
             {panels.map((panel) => (
               <PanelButton key={panel.id} panel={panel} />
             ))}
@@ -201,6 +205,7 @@ function PanelButton({ panel }: { panel: PanelType }) {
         keys={keys}
         onFrame
         pressed={pressed}
+        data-tour={`panel-${id}`}
         onClick={() => togglePanel(side, id)}
       />
       {count > 0 && (

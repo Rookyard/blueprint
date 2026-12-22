@@ -15,11 +15,16 @@ export function createMenu(acts: MenuActs) {
   const draw = () => {
     const template = menuTemplate(state, acts);
     // Setting it closes a menu that's open, so only when something is different.
-    const now = JSON.stringify(template);
+    const now = JSON.stringify([template, state.recent.map(({ root }) => root)]);
     if (now === last) return;
     last = now;
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-    app.dock?.setMenu(Menu.buildFromTemplate(recentItems(state.recent, acts)));
+    const [bar, dock] = [template, recentItems(state.recent, acts)].map((items) =>
+      Menu.buildFromTemplate(items),
+    );
+    // Pretending to be a Mac, for a picture or a test, shouldn't put a menu in the window.
+    if (process.platform !== 'darwin' || !bar || !dock) return;
+    Menu.setApplicationMenu(bar);
+    app.dock?.setMenu(dock);
   };
   draw();
   return {
