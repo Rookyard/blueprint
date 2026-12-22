@@ -1,6 +1,6 @@
 import { ipcMain, type WebContents } from 'electron';
 import type { Api, ApiEvents, Domain, EventName, RpcReply } from '../shared';
-import { AppError } from '../shared';
+import { AppError, crossesAsText } from '../shared';
 
 export type Handlers = { [D in Domain]: Api[D] };
 
@@ -20,7 +20,9 @@ export function serveApi(handlers: Handlers, trusted: () => WebContents | null) 
       if (typeof fn !== 'function' || method.startsWith('_') || method in Object.prototype) {
         throw new AppError('no-method', `There's no ${domain}.${method}.`);
       }
-      return { ok: true, value: await (fn as (...a: unknown[]) => unknown).apply(target, args) };
+      const value = await (fn as (...a: unknown[]) => unknown).apply(target, args);
+      if (!crossesAsText.has(`${domain}.${method}`)) return { ok: true, value };
+      return { ok: true, value: undefined, text: JSON.stringify(value) };
     } catch (error) {
       if (error instanceof AppError) {
         return { ok: false, error: { code: error.code, message: error.message, hint: error.hint } };
@@ -35,6 +37,7 @@ export function serveApi(handlers: Handlers, trusted: () => WebContents | null) 
 export function sender(target: () => WebContents | null) {
   return <E extends EventName>(event: E, payload: ApiEvents[E]) => {
     const contents = target();
-    if (contents && !contents.isDestroyed()) contents.send('event', event, payload);
+    if (!contents || contents.isDestroyed()) return;
+    contents.send('event', event, crossesAsText.has(event) ? JSON.stringify(payload) : payload);
   };
 }
