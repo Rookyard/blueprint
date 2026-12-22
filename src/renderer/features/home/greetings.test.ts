@@ -164,6 +164,18 @@ test('coming back is only mentioned on arrival', () => {
   expect(said(false)).toBe(0);
 });
 
+test('there is always a next time to come back', () => {
+  const now = at(14);
+  let memory = returningToday(now);
+  const roll = dice(5);
+  const said = Array.from({ length: 200 }, () => {
+    const next = nextGreeting(now, true, { ...memory, visitsToday: 1 }, around, roll);
+    memory = { ...next.memory, lastOn: now.getTime() - 60_000 };
+    return next.greeting.text;
+  });
+  expect(said.slice(150).some((text) => /quick|Forget|already/.test(text))).toBe(true);
+});
+
 test('no line repeats until all that fit have had their turn', () => {
   const now = at(23, 15);
   const roll = dice(7);

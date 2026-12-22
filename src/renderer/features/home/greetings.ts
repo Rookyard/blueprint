@@ -393,9 +393,16 @@ export function nextGreeting(
     if (one) return done(one, memory.seen);
   }
   if (arriving) {
-    const fresh = matching(returning).filter((one) => !memory.seen.includes(one.text));
-    const one = pick(fresh);
-    if (one && dice() < 0.6) return done(one, memory.seen);
+    const back = matching(returning);
+    const fresh = back.filter((one) => !memory.seen.includes(one.text));
+    const one = pick(fresh.length > 0 ? fresh : back);
+    if (one && dice() < 0.6) {
+      const others = fresh.length > 0 ? [] : back.map((l) => l.text);
+      return done(
+        one,
+        memory.seen.filter((id) => !others.includes(id)),
+      );
+    }
   }
 
   let { seen } = memory;
