@@ -110,7 +110,7 @@ export function AboutLayer() {
         else closeCard();
       }}
     >
-      <AboutBody key={id} target={target} onLeave={() => closeCard()} />
+      <AboutBody key={id} target={target} notes={open.anchor.notes} onLeave={() => closeCard()} />
     </div>
   );
 }

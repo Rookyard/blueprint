@@ -111,7 +111,7 @@ function Heading({ heading }: { heading: Section['heading'] }) {
   const { path } = heading;
   const Icon = fileIcon(path);
   return (
-    <About target={{ path }} side="bottom">
+    <About target={{ path }} side="bottom" notes={false}>
       <button type="button" className={css.file} onClick={() => goTo({ path })}>
         <Icon size={15} aria-hidden="true" />
         {baseName(path)}
@@ -152,7 +152,7 @@ function Subject({ row, withFile }: { row: Row; withFile: boolean }) {
     : `${kindWord[kind]}${withFile ? ` in ${baseName(path)}` : symbol ? `, line ${symbol.nameRange.start.line}` : ''}`;
   return (
     <div className={css.subject}>
-      <About target={symbolId ? { symbolId } : { path }} side="bottom">
+      <About target={symbolId ? { symbolId } : { path }} side="bottom" notes={false}>
         <button type="button" onClick={() => goTo(symbolId ? { symbolId } : { path })}>
           <span className="code">
             {symbolId ? nameOfSymbol(symbolId).replace(/~\d+$/, '') : baseName(path)}

@@ -21,24 +21,29 @@ const NOTES = 2;
 
 export interface AboutBodyProps {
   target: AboutTarget;
+  notes?: boolean;
   /** The person went somewhere from here. */
   onLeave?: () => void;
 }
-export function AboutBody({ target, onLeave = () => {} }: AboutBodyProps) {
+export function AboutBody({ target, notes = true, onLeave = () => {} }: AboutBodyProps) {
   return (
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
       <article className={css.body}>
         {'symbolId' in target && target.symbolId.includes('#') ? (
-          <AboutSymbol id={target.symbolId} onLeave={onLeave} />
+          <AboutSymbol id={target.symbolId} notes={notes} onLeave={onLeave} />
         ) : (
-          <AboutFile path={'symbolId' in target ? target.symbolId : target.path} onLeave={onLeave} />
+          <AboutFile
+            path={'symbolId' in target ? target.symbolId : target.path}
+            notes={notes}
+            onLeave={onLeave}
+          />
         )}
       </article>
     </Tooltip.Provider>
   );
 }
 
-function AboutSymbol({ id, onLeave }: { id: SymbolId; onLeave: () => void }) {
+function AboutSymbol({ id, notes, onLeave }: { id: SymbolId; notes: boolean; onLeave: () => void }) {
   const graph = useGraph((s) => s.graph);
   const into = useGraph((s) => s.into.get(id));
   const out = useGraph((s) => s.out.get(id));
@@ -86,13 +91,13 @@ function AboutSymbol({ id, onLeave }: { id: SymbolId; onLeave: () => void }) {
       {!(isType && usedBy.length + uses.length === 0) && (
         <Wiring name={name} kind={symbol.kind} usedBy={usedBy} uses={uses} onGo={onLeave} />
       )}
-      <Notes target={{ symbolId: id }} onLeave={onLeave} />
+      {notes && <Notes target={{ symbolId: id }} onLeave={onLeave} />}
       <LastChange path={path} symbolId={id} onLeave={onLeave} />
     </>
   );
 }
 
-function AboutFile({ path, onLeave }: { path: ProjectPath; onLeave: () => void }) {
+function AboutFile({ path, notes, onLeave }: { path: ProjectPath; notes: boolean; onLeave: () => void }) {
   const graph = useGraph((s) => s.graph);
   const file = graph.files[path];
   const folder = folderOf(path);
@@ -133,7 +138,7 @@ function AboutFile({ path, onLeave }: { path: ProjectPath; onLeave: () => void }
           onGo={onLeave}
         />
       )}
-      <Notes target={{ path }} onLeave={onLeave} />
+      {notes && <Notes target={{ path }} onLeave={onLeave} />}
       <LastChange path={path} onLeave={onLeave} />
     </>
   );
