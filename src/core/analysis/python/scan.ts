@@ -17,12 +17,12 @@ export interface ScannedBox {
 
 const DEF = /^(?:async[ \t]+)?def[ \t]+([\p{L}_][\p{L}\p{N}_]*)/u;
 const CLASS = /^class[ \t]+([\p{L}_][\p{L}\p{N}_]*)/u;
-const VALUE = /^([\p{L}_][\p{L}\p{N}_]*)[ \t]*(?::[^=\n]+)?=(?!=)/u;
+const VALUE = /^([\p{L}_][\p{L}\p{N}_]*)[ \t]*(?::[^=]+)?=(?!=)/u;
 
 export function scanPython(text: string): ScannedBox[] {
   const boxes: ScannedBox[] = [];
   const names = new Names();
-  const values = new Set<string>();
+  const tops = new Set<string>();
   const open: Array<{ indent: number; box: ScannedBox }> = [];
   let decorated = -1;
   let lastEnd = 0;
@@ -63,11 +63,12 @@ export function scanPython(text: string): ScannedBox[] {
           parent,
         };
         boxes.push(box);
+        if (!parent) tops.add(name);
         open.push({ indent, box });
       } else if (indent === 0) {
         const value = VALUE.exec(line)?.[1];
-        if (value && !values.has(value) && !/^__\w+__$/.test(value)) {
-          values.add(value);
+        if (value && !tops.has(value) && !/^__\w+__$/.test(value)) {
+          tops.add(value);
           const isFunction = /^[^=]*=\s*lambda\b/.test(line);
           boxes.push({
             own: names.take(value),

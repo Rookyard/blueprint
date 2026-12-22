@@ -79,7 +79,8 @@ export function readPython(path: ProjectPath, tree: PyTree): PyModule {
 class Reader {
   private module: PyModule;
   private names = new Names();
-  private values = new Set<string>();
+  /** Names of boxes at the top of the file. A second value for one of them isn't another box. */
+  private tops = new Set<string>();
   private text: string;
   private listed: Set<string> | undefined;
 
@@ -251,6 +252,7 @@ class Reader {
       bodyHash: this.hash(whole, name),
     };
     this.module.symbols.push(symbol);
+    if (!owner) this.tops.add(name);
     return symbol;
   }
 
@@ -282,7 +284,8 @@ class Reader {
       .replace(/("""|'''|"|')$/, '');
     return firstSentence(said.replace(/\n\s*(:param|:return|Args:|Returns:|Parameters\s*\n)[\s\S]*/, ''));
   }
-  private commentAbove(node: PyNode): string | undefined {
+  private commentAbove(input: PyNode): string | undefined {
+    const node = input.parent?.type === 'expression_statement' ? input.parent : input;
     const siblings = node.parent?.children ?? [];
     let line = this.tree.lines.at(node.start).line;
     const said: string[] = [];
@@ -409,7 +412,7 @@ class Reader {
   private param(node: PyNode): Param {
     const type = field(node, 'type');
     const nameNode =
-      node.type === 'identifier'
+      node.type === 'identifier' || node.type.endsWith('_splat_pattern')
         ? node
         : (field(node, 'name') ?? node.children.find((child) => child !== type) ?? node);
     const stars = nameNode.type === 'identifier' ? '' : (/^\*+/.exec(this.say(nameNode))?.[0] ?? '');
@@ -438,8 +441,7 @@ class Reader {
         scope.kind === 'module' &&
         statement?.type === 'expression_statement' &&
         statement.parent?.type === 'module';
-      if (isTop && right && !this.values.has(name) && !/^__\w+__$/.test(name) && !scope.names.has(name)) {
-        this.values.add(name);
+      if (isTop && right && !this.tops.has(name) && !/^__\w+__$/.test(name)) {
         const lambda = right.type === 'lambda' ? right : undefined;
         const inside = lambda && field(lambda, 'parameters');
         const box = this.add({
@@ -454,7 +456,9 @@ class Reader {
               ? `${name}: ${this.flat(type)}`
               : name,
         });
-        scope.names.set(name, { k: 'box', id: box.id, value: type ? undefined : this.ref(right) });
+        if (scope.names.get(name)?.k !== 'box') {
+          scope.names.set(name, { k: 'box', id: box.id, value: type ? undefined : this.ref(right) });
+        }
       } else this.bind(scope, name, bind);
       if (scope.kind === 'class' && scope.id) this.attribute(scope.id, name, bind, scope);
     } else if (left.type === 'attribute') {

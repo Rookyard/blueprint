@@ -161,6 +161,8 @@ export class PythonProject {
         const module = this.findModule(path, bind.module);
         if (module?.k !== 'module') return bind.module.startsWith('.') ? undefined : { k: 'elsewhere' };
         if (bind.name === undefined) return module;
+        // `from . import money` in the package's own __init__.py means the file next to it.
+        if (module.file === path) return this.under(module, bind.name);
         return this.member(module, bind.name, depth + 1);
       }
       case 'value':
