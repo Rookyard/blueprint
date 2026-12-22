@@ -1,5 +1,6 @@
 /** Chat with your agents. Owned by the `chat` area. */
 import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react';
+import type { AgentSession } from '../../../shared';
 import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
@@ -93,14 +94,20 @@ async function stopAll() {
   await Promise.all(working().map((s) => api.agents.stop(s.id)));
 }
 
+/** Watch and the Agents view name everyone who's waiting, with the question or a way to it. */
+function inSight(session: AgentSession): boolean {
+  const { right, panes, tabs } = useWorkspace.getState();
+  const { open, listing } = useChat.getState();
+  if (right.open && right.panel === 'chat' && open === session.id && !listing) return true;
+  if (right.open && right.panel === 'watch') return true;
+  return panes.some((p) => p.active && ['watch', 'swarm'].includes(tabs[p.active]?.type ?? ''));
+}
 /** An agent that waits for an answer shouldn't wait unseen. */
 useAgents.subscribe((now, before) => {
   if (now.sessions === before.sessions) return;
   for (const session of Object.values(now.sessions)) {
     if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
-    const { right } = useWorkspace.getState();
-    const { open, listing } = useChat.getState();
-    if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
+    if (inSight(session)) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
       action: {

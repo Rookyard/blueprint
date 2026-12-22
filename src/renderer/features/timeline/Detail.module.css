@@ -406,7 +406,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .files {
-    max-height: 148px;
+    max-height: min(232px, 26vh);
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }

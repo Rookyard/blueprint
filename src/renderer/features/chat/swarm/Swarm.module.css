@@ -429,6 +429,7 @@
   font-size: var(--text-s);
 }
 .empty {
+  display: grid;
   flex: 1;
   padding-bottom: var(--space-7);
 }

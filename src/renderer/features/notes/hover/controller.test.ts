@@ -8,6 +8,7 @@ import {
   DELAY,
   forget,
   openByKeyboard,
+  PATIENT,
   pointerEnter,
   pointerLeave,
   pointerPress,
@@ -49,6 +50,13 @@ test('opens after a short rest and closes when the pointer leaves', () => {
   pointerLeave(one.element, at(0, 300));
   vi.advanceTimersByTime(400);
   expect(shown()).toBeNull();
+});
+test('something that already says the main points gets its card later', () => {
+  pointerEnter({ ...one, patient: true }, at(10, 10));
+  vi.advanceTimersByTime(PATIENT - 1);
+  expect(shown()).toBeNull();
+  vi.advanceTimersByTime(1);
+  expect(shown()).toBe('one');
 });
 test('passing over something does not open it', () => {
   pointerEnter(one, at());

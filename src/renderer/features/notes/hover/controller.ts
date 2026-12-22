@@ -14,6 +14,8 @@ export interface Anchor {
   side?: Side;
   /** False where the notes are already on the screen. */
   notes?: boolean;
+  /** For things that say the main points themselves: a card comes only to someone who really stays. */
+  patient?: boolean;
 }
 interface OpenCard {
   anchor: Anchor;
@@ -27,6 +29,7 @@ export const useOpenCard = create<{ open: OpenCard | null }>(() => ({ open: null
 const now = () => useOpenCard.getState().open;
 
 export const DELAY = 350;
+export const PATIENT = 750;
 /** Long enough that sweeping the pointer down a list doesn't draw a card for every row. */
 const SWIFT = 50;
 const LEAVE = 180;
@@ -105,7 +108,7 @@ function settle() {
   if (open && isHeading()) return later(HEADING, settle);
   if (want) {
     const swift = Boolean(open) || performance.now() - closedAt < RECENT;
-    return later(swift ? SWIFT : DELAY, () => show(want, 'pointer', swift));
+    return later(swift ? SWIFT : want.patient ? PATIENT : DELAY, () => show(want, 'pointer', swift));
   }
   if (open) later(LEAVE, () => (isHeading() ? settle() : closeCard()));
   else clearTimeout(timer);
