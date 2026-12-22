@@ -11,7 +11,7 @@ import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:chil
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { AppError } from '../../shared';
+import { AppError, isMac, system } from '../../shared';
 import {
   type Computer,
   cmdProgram,
@@ -321,8 +321,10 @@ function couldNotStart(file: string, error: NodeJS.ErrnoException): AppError {
   if (error.code === 'EACCES' || error.code === 'EPERM') {
     return new AppError(
       'blocked',
-      `Windows didn't let ${name} start.`,
-      'Check whether your antivirus blocked it.',
+      `${system.name} didn't let ${name} start.`,
+      isMac
+        ? 'Privacy & Security in System Settings says so when macOS blocked it.'
+        : 'Check whether your antivirus blocked it.',
     );
   }
   return new AppError('did-not-start', `${name} didn't start (${error.code ?? 'unknown reason'}).`);

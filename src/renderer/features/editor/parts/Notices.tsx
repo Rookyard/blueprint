@@ -1,4 +1,4 @@
-import { baseName } from '../../../../shared';
+import { baseName, system } from '../../../../shared';
 import { api } from '../../../api';
 import { Button, sayWhen, toastError, useActor } from '../../../ui';
 import { closeTab, goTo } from '../../../workspace/store';
@@ -78,9 +78,9 @@ export function Notices({ session, info }: { session: Session; info: BufferInfo 
   }
   if (info.readonly) {
     return (
-      <Notice text={`${name} can only be read.`} more="Windows says it's write-protected.">
+      <Notice text={`${name} can only be read.`} more={`${system.name} says it's write-protected.`}>
         <Button look="quiet" onClick={() => void api.app.revealInFolder(path).catch(toastError)}>
-          Show in Explorer
+          {system.showInFolders}
         </Button>
       </Notice>
     );

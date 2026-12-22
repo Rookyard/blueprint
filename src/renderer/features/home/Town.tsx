@@ -2,6 +2,7 @@
 import { Folder, FolderOpen, PushPin, PushPinSlash, Trash } from '@phosphor-icons/react';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RecentProject } from '../../../shared';
+import { system } from '../../../shared';
 import { useBackdrop } from '../../app/Backdrop';
 import type { Field, TownProject } from '../../field';
 import { pictureInks } from '../../field/inks';
@@ -37,7 +38,7 @@ export function menuFor(project: RecentProject): MenuItem[] {
       run: () => void setPinned(project, !project.pinned),
     },
     ...(project.exists
-      ? [{ label: 'Show in Explorer', icon: Folder, run: () => void showInExplorer(project) }]
+      ? [{ label: system.showInFolders, icon: Folder, run: () => void showInExplorer(project) }]
       : []),
     'divider',
     { label: 'Take it off the list', icon: Trash, run: () => void takeOff(project) },
