@@ -15,7 +15,8 @@ often, so check the source before changing a line in `src/core/agents/catalog` o
    "am I signed in" command, where it has one.
 4. **We never ship their programs,** or a package that carries a copy of one.
 5. **A second account is for work and personal.** Agents never switch accounts by themselves, also not
-   when one reaches a limit.
+   when one reaches a limit. A new swarm starts with one account of each program, and the person picks
+   another one by hand.
 6. **Names in plain text only.** No logos, and nothing that suggests a maker built or endorses this.
 
 ## For the owner to decide

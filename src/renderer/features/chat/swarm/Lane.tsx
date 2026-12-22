@@ -52,6 +52,9 @@ export function Lane({
   const busy = session ? isBusy(session) : member?.state === 'working';
   const state = busy ? 'working' : (member?.state ?? 'done');
   const asking = session?.status === 'asking';
+  let words = asking ? 'Needs your answer' : stateWords[state];
+  if (state === 'done' && isIn(member)) words = 'Brought in';
+  if (state === 'done' && member?.conflicts?.length) words = 'Needs a decision';
   return (
     <article
       className={`${css.box} ${css.lane}`}
@@ -62,9 +65,7 @@ export function Lane({
     >
       <header className={css.head}>
         <strong>{agentName(agent)}</strong>
-        <span className={css.state}>
-          {asking ? 'Needs your answer' : state === 'done' && isIn(member) ? 'Brought in' : stateWords[state]}
-        </span>
+        <span className={css.state}>{words}</span>
       </header>
       <div className={css.body}>
         <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
