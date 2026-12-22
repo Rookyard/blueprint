@@ -141,20 +141,22 @@ function Bar() {
   };
   return (
     <div className={css.bar}>
-      <div className={css.tabs} role="tablist" aria-label="Terminals" onKeyDown={onKeyDown}>
-        {list.map((info) =>
-          renaming === info.id ? (
-            <Rename key={info.id} info={info} onDone={() => setRenaming(null)} />
-          ) : (
-            <Tab
-              key={info.id}
-              info={info}
-              active={info.id === active}
-              alone={list.length === 1}
-              onRename={() => setRenaming(info.id)}
-            />
-          ),
-        )}
+      <div className={css.tabs}>
+        <div className={css.list} role="tablist" aria-label="Terminals" onKeyDown={onKeyDown}>
+          {list.map((info) =>
+            renaming === info.id ? (
+              <Rename key={info.id} info={info} onDone={() => setRenaming(null)} />
+            ) : (
+              <Tab
+                key={info.id}
+                info={info}
+                active={info.id === active}
+                alone={list.length === 1}
+                onRename={() => setRenaming(info.id)}
+              />
+            ),
+          )}
+        </div>
         <span className={css.new}>
           <IconButton
             icon={Plus}
@@ -217,6 +219,7 @@ function Tab({
             id={`tab-${info.id}`}
             aria-selected={active}
             aria-controls="terminal-screen"
+            aria-keyshortcuts="Delete F2"
             tabIndex={active ? 0 : -1}
             onClick={() => {
               showOne(info.id);
@@ -229,11 +232,12 @@ function Tab({
             {!info.running && <small>ended</small>}
           </button>
         </Tooltip>
+        {/* Only for the mouse. The keyboard has Delete and the menu, and a list of tabs may only hold tabs. */}
         <button
           type="button"
           className={css.close}
           tabIndex={-1}
-          aria-label={`Close ${name}`}
+          aria-hidden="true"
           onClick={() => void closeTerminal(info.id)}
         >
           <X size={11} aria-hidden="true" />
