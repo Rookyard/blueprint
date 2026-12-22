@@ -7,6 +7,8 @@ import { isDevice, problemWithName, temporaryName } from '../../core/files/names
 import type { FileStat, Folder } from '../../core/platform';
 import { AppError, baseName, PRODUCT, toProjectPath } from '../../shared';
 
+/** `\\server\share`, also in the long spelling. `\\?\C:\` is this computer. */
+const isFar = (place: string) => /^[\\/]{2}(?![?.][\\/](?!UNC[\\/]))/i.test(place);
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code ?? '';
 const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
 const isLocked = (error: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes(codeOf(error));
@@ -50,7 +52,8 @@ export class DiskFolder implements Folder {
     try {
       const link = await fs.lstat(full);
       const isLink = link.isSymbolicLink();
-      const stat = isLink ? await fs.stat(full).catch(() => link) : link;
+      const follow = isLink && !(await this.leadsFar(full));
+      const stat = follow ? await fs.stat(full).catch(() => link) : link;
       const kind = stat.isDirectory() ? 'folder' : 'file';
       const readonly = kind === 'file' && (stat.mode & 0o200) === 0;
       return {
@@ -74,11 +77,13 @@ export class DiskFolder implements Folder {
         items.map(async (item) => {
           const isLink = item.isSymbolicLink();
           // Windows calls a linked folder a link, so what it leads to has to be looked up.
+          const at = path.join(full, item.name);
           const isFolder = isLink
-            ? await fs.stat(path.join(full, item.name)).then(
+            ? !(await this.leadsFar(at)) &&
+              (await fs.stat(at).then(
                 (stat) => stat.isDirectory(),
                 () => false,
-              )
+              ))
             : item.isDirectory();
           return { name: item.name, kind: isFolder ? ('folder' as const) : ('file' as const), isLink };
         }),
@@ -96,7 +101,10 @@ export class DiskFolder implements Folder {
     try {
       await this.mayRead(path.dirname(full), relative);
       const stat = await quickStat(full);
-      if (stat.isSymbolicLink()) await this.mayRead(full, relative);
+      if (stat.isSymbolicLink()) {
+        if (await this.leadsFar(full)) throw this.leadsOut(relative);
+        await this.mayRead(full, relative);
+      }
       if (most !== undefined && stat.size > most) return null;
       return await this.patiently(() => quickRead(full));
     } catch (error) {
@@ -253,6 +261,14 @@ export class DiskFolder implements Folder {
     const root = await realPath(this.root);
     const [a, b] = this.windows ? [real.toLowerCase(), root.toLowerCase()] : [real, root];
     return a === b || a.startsWith(b.endsWith(path.sep) ? b : b + path.sep);
+  }
+  /**
+   * A link to another computer. Even asking what's there makes Windows offer the person's sign-in to
+   * it, so a link in someone else's project isn't followed that far.
+   */
+  private async leadsFar(link: string): Promise<boolean> {
+    if (!this.windows || isFar(this.root)) return false;
+    return isFar(await fs.readlink(link).catch(() => ''));
   }
   /** `notes.txt:hidden` and `con.txt` don't mean files on Windows. */
   private checkNames(relative: string): void {
