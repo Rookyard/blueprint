@@ -172,6 +172,8 @@ const pendingFolder = (updater: AppUpdater) => async () => {
 export function windowsKind(updater: NsisUpdater): Kind {
   // `service.ts` decides, because a restart has to start the app again and an ordinary close doesn't.
   updater.autoInstallOnAppQuit = false;
+  // Our installers have no block maps (`differentialPackage`), so it doesn't ask for them either.
+  updater.disableDifferentialDownload = true;
   return {
     updater,
     downloads: pendingFolder(updater),

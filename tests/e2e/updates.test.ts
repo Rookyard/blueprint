@@ -89,7 +89,6 @@ test('switched on, it gets the new version and tells nobody who it is for', asyn
   await expect.poll(() => app.call('updates', 'state')).toMatchObject({ kind: 'ready', version: '9.0.0' });
   expect(asked.map((a) => a.url?.replace(/\?.*/, ''))).toEqual([
     expect.stringMatching(/^\/latest/),
-    `/${FILE}.blockmap`,
     `/${FILE}`,
   ]);
   expect(elsewhere).toEqual([]);

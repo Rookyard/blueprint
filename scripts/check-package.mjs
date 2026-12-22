@@ -14,6 +14,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
 const app = path.join(release, arch === 'x64' ? 'win-unpacked' : `win-${arch}-unpacked`);
 const own = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (process.env.BLUEPRINT_VERSION) own.version = process.env.BLUEPRINT_VERSION;
 const problems = [];
 const need = (ok, problem) => ok || problems.push(problem);
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1).padStart(7)} MB`;
@@ -101,7 +102,13 @@ for (const file of [
   need(existsSync(path.join(app, file)), `${file} is missing.`);
 }
 
-// 5. How big it is.
+// 5. Where it looks for new versions. A key in here would be everybody's.
+const feed = path.join(app, 'resources/app-update.yml');
+const source = existsSync(feed) ? readFileSync(feed, 'utf8') : '';
+need(/^provider: github$/m.test(source), "It doesn't know where new versions come from.");
+need(!/token|private|secret/i.test(source), 'app-update.yml holds something secret.');
+
+// 6. How big it is.
 const sizeOf = (target) =>
   statSync(target).isDirectory()
     ? readdirSync(target).reduce((sum, name) => sum + sizeOf(path.join(target, name)), 0)
