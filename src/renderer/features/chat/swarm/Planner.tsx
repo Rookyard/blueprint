@@ -1,9 +1,11 @@
 import { CaretDown, Plus, UsersThree, X } from '@phosphor-icons/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { suggestions } from '../../../../core/agents/drivers/practice';
 import type { CopyPlan } from '../../../../shared';
 import { api } from '../../../api';
 import { useAgents } from '../../../state/agents';
 import { useGraph } from '../../../state/graph';
+import { useProject } from '../../../state/project';
 import { useSettings } from '../../../state/settings';
 import { Button, Choice, IconButton, Menu, toastError, Working } from '../../../ui';
 import { agentName, whoColor } from '../Rows';
@@ -18,6 +20,7 @@ import {
   removeLane,
   takeSuggestion,
   usePlan,
+  whoJoins,
 } from './plan';
 import css from './Swarm.module.css';
 import { Wires } from './wires';
@@ -27,6 +30,7 @@ export function Planner() {
   const plan = usePlan();
   const connected = useAgents((s) => s.connected);
   const settings = useSettings((s) => s.agents);
+  const { defaultAgentId: defaultId } = settings;
   const board = useRef<HTMLDivElement>(null);
   const goalBox = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
@@ -176,8 +180,10 @@ export function Planner() {
           data-lane="add"
           onClick={() => {
             const used = plan.members.map((m) => m.agentId);
-            const next = connected.find((a) => !used.includes(a.id)) ?? connected[0];
-            if (next) addLane(next.id);
+            const all = whoJoins(connected, defaultId);
+            const again = used.findLast((id) => connected.some((a) => a.id === id));
+            const next = all.find((id) => !used.includes(id)) ?? again ?? all[0];
+            if (next) addLane(next);
           }}
         >
           <Plus size={14} aria-hidden="true" />
@@ -206,6 +212,10 @@ function PlannedLane({ member, last }: { member: PlannedMember; last: boolean })
     return [...found].sort();
   }, [files]);
   const name = agentName(agent);
+  const isSample = useProject((s) => s.current?.isSample ?? false);
+  const taken = usePlan((s) => s.members.map((m) => m.brief).join('\n'));
+  // It follows a script, so it says which parts it knows. In any other project it knows none.
+  const knows = agent?.kind === 'practice' && member.brief === '' && isSample ? suggestions() : [];
   return (
     <article className={`${css.box} ${css.lane}`} data-lane={member.id} style={whoColor(agent)}>
       <header className={css.head}>
@@ -239,6 +249,20 @@ function PlannedLane({ member, last }: { member: PlannedMember; last: boolean })
           value={member.brief}
           onChange={(e) => editLane(member.id, { brief: e.target.value })}
         />
+        {agent?.kind === 'practice' && !isSample && (
+          <p className={css.about}>It follows a script and only knows the practice project.</p>
+        )}
+        {knows.length > 0 && (
+          <div className={css.knows}>
+            {knows
+              .filter((part) => !taken.includes(part))
+              .map((part) => (
+                <button key={part} type="button" onClick={() => editLane(member.id, { brief: part })}>
+                  {part}
+                </button>
+              ))}
+          </div>
+        )}
         <label className={css.stay}>
           Stays in
           <input

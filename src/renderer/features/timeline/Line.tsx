@@ -34,6 +34,7 @@ import {
   sayMoment,
   totals,
 } from './rows';
+import { StillOpen } from './StillOpen';
 import { compareWith, loadMore, lookAt, pick } from './store';
 
 type StopRow = Extract<Row, { type: 'stop' }>;
@@ -409,7 +410,7 @@ function Stop({
           <p className={css.meta}>
             {kind !== 'start' && <Who actor={moment.actor} />}
             {moment.open ? (
-              <Working kind="write" label="Working" color={color} quiet />
+              <StillOpen moment={moment} label="Working" color={color} />
             ) : (
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}

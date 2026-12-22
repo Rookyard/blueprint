@@ -1,6 +1,6 @@
 /** "Watch your agent build": the exact thing an agent is on, not the whole project. */
 import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, ToolKind } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -31,7 +31,7 @@ import {
 import { openAsk, type Step } from './steps';
 import { sayStep, Trail } from './Trail';
 import css from './Watch.module.css';
-import { type Saying, sayDone, sayNow, sentence } from './words';
+import { count, type Saying, sayDone, sayNow, sentence } from './words';
 
 const mark = (doing: ToolKind): 'write' | 'read' | 'run' | 'think' => {
   if (doing === 'edit' || doing === 'note' || doing === 'move' || doing === 'delete') return 'write';
@@ -51,6 +51,7 @@ export function Watch({ visible, big = false }: { visible: boolean; big?: boolea
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape goes back to now from anywhere inside
     <div className={cx(css.watch, big && css.big)} data-watch tabIndex={-1} onKeyDown={onKeyDown}>
       <Agents shown={session?.id ?? null} />
+      <Asks shown={session?.id ?? null} />
       {session && turn && (turn.steps.length > 0 || isBusy(session)) ? (
         <Following key={session.id} session={session} visible={visible} big={big} />
       ) : (
@@ -124,7 +125,6 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
           </Button>
         </div>
       )}
-      <Ask session={session} name={agent.name} />
       <div className={css.body}>{body}</div>
       <Trail
         steps={ended ? steps : past}
@@ -351,13 +351,90 @@ function Held({ name, now }: { name: string; now: string }) {
   );
 }
 
-/** Questions belong where the person is looking, so they never have to hunt for the chat. */
-function Ask({ session, name }: { session: AgentSession; name: string }) {
-  const items = useItems(session.id);
-  const ask = session.status === 'asking' ? openAsk(items) : null;
+/** Everyone who waits for an answer. Whoever has waited longest comes first. */
+function useAsking(): string[] {
+  const ids = useAgents((s) =>
+    Object.values(s.sessions)
+      .flatMap(({ id, status }) => {
+        const ask = status === 'asking' ? openAsk(s.items[id] ?? []) : null;
+        return ask ? [{ id, at: ask.at }] : [];
+      })
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map(({ id }) => id)
+      .join(' '),
+  );
+  return useMemo(() => (ids === '' ? [] : ids.split(' ')), [ids]);
+}
+
+/** A second press that was meant for the question before must not answer the next one. */
+const SECOND_PRESS = 500;
+
+/**
+ * Questions belong where the person is looking, so they never have to hunt for the chat. That goes for
+ * every agent's question, also while the view follows somebody else.
+ */
+function Asks({ shown }: { shown: string | null }) {
+  const asking = useAsking();
+  const sessions = useAgents((s) => s.sessions);
+  const busy = Object.values(sessions).filter(isBusy).length;
+  const follow = useWatch((s) => s.follow);
+  const [open, setOpen] = useState<string | null>(null);
+  const answeredAt = useRef(Number.NEGATIVE_INFINITY);
+  // It stays until it's answered, also when the view goes on to another agent in the meantime.
+  const current = [open, shown].find((id) => id !== null && asking.includes(id)) ?? asking[0] ?? null;
+  useEffect(() => setOpen(current), [current]);
+  // Picking an agent also picks its question.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the person picks one
+  useEffect(() => {
+    if (asking.includes(follow)) setOpen(follow);
+  }, [follow]);
+  const session = current === null ? undefined : sessions[current];
+  if (!session) return null;
+  return (
+    <Ask
+      session={session}
+      asking={asking.flatMap((id) => sessions[id] ?? [])}
+      named={busy > 1}
+      onStage={session.id === shown}
+      onPick={setOpen}
+      answeredAt={answeredAt}
+    />
+  );
+}
+
+function Ask({
+  session,
+  asking,
+  named,
+  onStage,
+  onPick,
+  answeredAt,
+}: {
+  session: AgentSession;
+  asking: AgentSession[];
+  /** There are more agents than this one, so it has to say whose question it is. */
+  named: boolean;
+  /** The view is on this agent already. */
+  onStage: boolean;
+  onPick: (sessionId: string) => void;
+  answeredAt: RefObject<number>;
+}) {
+  const { name } = useAgent(session.agentId);
+  const ask = openAsk(useItems(session.id));
+  const hasCode = useWatch((s) => Boolean(s.at[session.id]?.place));
   const [sent, setSent] = useState<string | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const askId = ask?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each question
+  useEffect(() => {
+    // Right after an answer the keyboard is on the panel, and goes on with the next question.
+    const next = performance.now() - answeredAt.current < 2000;
+    if (next && document.activeElement?.matches('[data-watch]')) card.current?.focus({ preventScroll: true });
+  }, [askId]);
   if (!ask) return null;
   const answer = (optionId: string, button: HTMLElement) => {
+    if (performance.now() - answeredAt.current < SECOND_PRESS) return;
+    answeredAt.current = performance.now();
     setSent(ask.id);
     // This is about to go, and the keyboard shouldn't go with it.
     button.closest<HTMLElement>('[data-watch]')?.focus({ preventScroll: true });
@@ -369,31 +446,81 @@ function Ask({ session, name }: { session: AgentSession; name: string }) {
   const first = ask.options.find((o) => o.meaning === 'allow') ?? ask.options[0];
   const { warnings, always } = beforeAnswering(ask, name);
   return (
-    <section className={css.ask} aria-label={`${name} is asking`}>
-      <p>{ask.title}</p>
-      {ask.detail &&
-        (ask.always !== undefined ? (
-          <pre className="selectable">{ask.detail}</pre>
-        ) : (
-          <p className="selectable">{ask.detail}</p>
+    <section ref={card} className={css.ask} aria-label={`${name} is asking`} tabIndex={-1}>
+      {named && (
+        <header className={css.askers}>
+          {asking.length > 1 ? (
+            <fieldset aria-label={`${count(asking.length, 'question')} for you`}>
+              {asking.map((one) => (
+                <button
+                  key={one.id}
+                  type="button"
+                  aria-pressed={one.id === session.id}
+                  title={one.title}
+                  onClick={() => onPick(one.id)}
+                >
+                  <AgentName session={one} short />
+                </button>
+              ))}
+            </fieldset>
+          ) : (
+            <span>
+              <AgentName session={session} /> has a question
+            </span>
+          )}
+          {!onStage && hasCode && (
+            <Button look="quiet" onClick={() => followWho(session.id)}>
+              See its code
+            </Button>
+          )}
+        </header>
+      )}
+      <div className={css.question}>
+        <p>{ask.title}</p>
+        {ask.detail &&
+          (ask.always !== undefined ? (
+            <pre className="selectable">{ask.detail}</pre>
+          ) : (
+            <p className="selectable">{ask.detail}</p>
+          ))}
+        {warnings.map((words) => (
+          <small key={words}>{words}</small>
         ))}
-      {warnings.map((words) => (
-        <small key={words}>{words}</small>
-      ))}
-      <div className={css.actions}>
-        {ask.options.map((o) => (
-          <Button
-            key={o.id}
-            look={o === first && ask.risk === 'low' ? 'primary' : o.meaning === 'deny' ? 'quiet' : 'plain'}
-            disabled={sent === ask.id}
-            onClick={(e) => answer(o.id, e.currentTarget)}
-          >
-            {o.label}
-          </Button>
-        ))}
+        <div className={css.actions}>
+          {ask.options.map((o) => (
+            <Button
+              key={o.id}
+              look={o === first && ask.risk === 'low' ? 'primary' : o.meaning === 'deny' ? 'quiet' : 'plain'}
+              disabled={sent === ask.id}
+              onClick={(e) => answer(o.id, e.currentTarget)}
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+        {always && <small>{always}</small>}
       </div>
-      {always && <small>{always}</small>}
     </section>
+  );
+}
+/** `short`: when the name alone won't do, only the part, because there's no room for both. */
+function AgentName({ session, short = false }: { session: AgentSession; short?: boolean }) {
+  const { name, color } = useAgent(session.agentId);
+  // One agent can have two parts of a job. Then its name alone doesn't say which of them this is.
+  const twice = useAgents((s) =>
+    Object.values(s.sessions).some(
+      (o) =>
+        o.id !== session.id &&
+        o.agentId === session.agentId &&
+        (isBusy(o) || (o.swarmId !== undefined && o.swarmId === session.swarmId)),
+    ),
+  );
+  return (
+    <span className={css.agentName}>
+      <span className={css.dot} style={{ background: color }} />
+      {twice && short ? session.title : name}
+      {twice && !short && <small>{session.title}</small>}
+    </span>
   );
 }
 
@@ -440,12 +567,17 @@ function Tools({ big }: { big: boolean }) {
 function Agents({ shown }: { shown: string | null }) {
   const sessions = useAgents((s) => s.sessions);
   const follow = useWatch((s) => s.follow);
+  const swarms = useAgents((s) => s.swarms);
   const busy = Object.values(sessions).filter(isBusy);
+  // A swarm keeps the order it has in the Agents view, whoever got going first.
+  const since = (s: AgentSession) => swarms[s.swarmId ?? '']?.startedAt ?? s.startedAt;
+  const place = (s: AgentSession) =>
+    swarms[s.swarmId ?? '']?.members.findIndex((m) => m.sessionId === s.id) ?? 0;
   const list = Object.values(sessions)
     .filter(
       (s) => isBusy(s) || s.id === shown || (busy.length > 0 && s.swarmId && s.swarmId === busy[0]?.swarmId),
     )
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    .sort((a, b) => since(a).localeCompare(since(b)) || place(a) - place(b));
   if (list.length < 2) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a scrolling strip
@@ -467,20 +599,34 @@ function Agents({ shown }: { shown: string | null }) {
 function AgentTile({ session, shown, chosen }: { session: AgentSession; shown: boolean; chosen: boolean }) {
   const agent = useAgent(session.agentId);
   const doing = useDoing(session);
+  const end = useAgents((s) => {
+    const swarm = s.swarms[session.swarmId ?? ''];
+    const last = s.items[session.id]?.at(-1);
+    const said = last?.type === 'turn-end' ? last.reason : undefined;
+    return swarm?.members.find((m) => m.sessionId === session.id)?.state ?? said;
+  });
+  const asking = session.status === 'asking';
+  const ended = isBusy(session) ? undefined : ENDED[end ?? ''];
   return (
     <button
       type="button"
       className={css.agent}
       aria-pressed={chosen}
       data-shown={shown}
+      data-asking={asking || undefined}
+      title={session.title}
       style={{ '--agent': agent.color } as React.CSSProperties}
       onClick={() => followWho(session.id)}
     >
-      <span className={css.agentName}>
-        <span className={css.dot} style={{ background: agent.color }} />
-        {agent.name}
-      </span>
-      <span className={css.agentDoing}>{doing === WAITING ? 'Has a question' : doing}</span>
+      <AgentName session={session} />
+      <span className={css.agentDoing}>{asking ? 'Has a question' : (ended ?? doing)}</span>
     </button>
   );
 }
+const ENDED: Record<string, string | undefined> = {
+  done: 'Done',
+  stopped: 'Stopped',
+  limit: 'Reached a limit',
+  refused: 'Chose not to do this',
+  failed: 'Ran into a problem',
+};

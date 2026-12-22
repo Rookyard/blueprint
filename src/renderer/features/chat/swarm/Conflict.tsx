@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hasMarks } from '../../../../core/agents/swarm/marks';
 import type { Conflict, Swarm, SwarmMember } from '../../../../shared';
 import { baseName } from '../../../../shared';
 import { api } from '../../../api';
@@ -36,6 +37,8 @@ export function ConflictDialog({
       .finally(() => setBusy(false));
   };
   const canAsk = both?.project != null && both.agent != null;
+  // It was asked to put them together, and stopped before it was done.
+  const halfway = hasMarks(both?.agent);
   return (
     <Dialog
       open
@@ -47,7 +50,9 @@ export function ConflictDialog({
           ? `The project doesn't have this file as text anymore. ${name} changed it.`
           : both && both.agent === null
             ? `${name} removed this file, and it changed in the project since.`
-            : `The project and ${name} both changed the same lines. If you use ${name}'s, the timeline still has the project's version.`
+            : halfway
+              ? `${name} was putting both versions together and didn't finish. The places that clash are still marked.`
+              : `The project and ${name} both changed the same lines. The timeline keeps the project's version, also when you use the agent's.`
       }
       actions={
         <>
@@ -57,9 +62,11 @@ export function ConflictDialog({
           <Button disabled={busy} onClick={() => settle('project')}>
             Keep the project's
           </Button>
-          <Button disabled={busy} onClick={() => settle('agent')}>
-            {both?.agent === null ? 'Remove it' : "Use the agent's"}
-          </Button>
+          {!halfway && (
+            <Button disabled={busy} onClick={() => settle('agent')}>
+              {both?.agent === null ? 'Remove it' : "Use the agent's"}
+            </Button>
+          )}
           {canAsk && (
             <Button look="primary" disabled={busy} onClick={() => settle('ask')}>
               Ask {name} to join them
@@ -70,7 +77,7 @@ export function ConflictDialog({
     >
       <div className={css.sides} aria-hidden="true">
         <span>In the project</span>
-        <span>{name}'s</span>
+        <span>By {name}</span>
       </div>
       <div className={css.compare}>
         {both && <DiffView path={path} before={both.project} after={both.agent} layout="side-by-side" fold />}

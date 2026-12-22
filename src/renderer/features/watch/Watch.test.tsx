@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Tooltip } from 'radix-ui';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -238,4 +238,83 @@ test('several agents get a tile each, and picking one follows it', async () => {
   expect(useWatch.getState().follow).toBe('b');
   await userEvent.click(screen.getByRole('button', { name: 'Whoever moved last' }));
   expect(useWatch.getState().follow).toBe('latest');
+});
+
+const question = (id: string, title: string, minute: string): ChatItem => ({
+  id,
+  at: `2026-12-22T06:${minute}:00.000Z`,
+  type: 'ask',
+  title,
+  risk: 'low',
+  options: [
+    { id: 'go', label: `Yes to ${id}`, meaning: 'allow' },
+    { id: 'no', label: 'Not now', meaning: 'deny' },
+  ],
+});
+
+test('two agents ask at once: both questions are there, and one press never answers both', async () => {
+  useAgents.setState({
+    connected: [agent('agent_a', 'Claude Code'), agent('agent_b', 'Codex'), agent('agent_c', 'Gemini CLI')],
+    sessions: { a: session('a', 'working'), b: session('b', 'asking'), c: session('c', 'asking') },
+    items: {
+      a: [you, edit],
+      b: [you, question('qb', 'Run the tests?', '05')],
+      c: [you, question('qc', 'Install a package?', '03')],
+    },
+  });
+  show();
+  // The view is on Claude Code. The questions of the others still show, the oldest one first.
+  expect(await screen.findByText('Install a package?')).toBeTruthy();
+  expect(screen.queryByText('Run the tests?')).toBeNull();
+  const both = screen.getByRole('group', { name: '2 questions for you' });
+  const user = userEvent.setup();
+  await user.click(within(both).getByRole('button', { name: 'Codex' }));
+  expect(screen.getByText('Run the tests?')).toBeTruthy();
+  // An open question stays open when the view goes on to somebody else.
+  act(() => useAgents.setState((s) => ({ focus: { ...s.focus } })));
+  expect(screen.getByText('Run the tests?')).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Yes to qb' }));
+  expect(answer).toHaveBeenCalledWith('b', 'qb', 'go');
+  act(() =>
+    useAgents.setState((s) => ({
+      sessions: { ...s.sessions, b: session('b', 'working') },
+      items: {
+        ...s.items,
+        b: [you, { ...question('qb', 'Run the tests?', '05'), answer: 'go' } as ChatItem],
+      },
+    })),
+  );
+  const next = screen.getByRole('region', { name: 'Gemini CLI is asking' });
+  expect(document.activeElement).toBe(next);
+  // The second half of a double click lands on the next question.
+  await user.click(screen.getByRole('button', { name: 'Yes to qc' }));
+  expect(answer).toHaveBeenCalledTimes(1);
+  await new Promise((r) => setTimeout(r, 550));
+  await user.click(screen.getByRole('button', { name: 'Yes to qc' }));
+  expect(answer).toHaveBeenCalledWith('c', 'qc', 'go');
+});
+
+test('the line of an agent says how it ended, and which part is whose when one agent has two', async () => {
+  const over = (reason: string) => ({ id: 't', at, type: 'turn-end', reason }) as ChatItem;
+  const inSwarm = (id: string, status: AgentSession['status'], agentId = `agent_${id}`): AgentSession => ({
+    ...session(id, status),
+    agentId,
+    swarmId: 'w',
+  });
+  useAgents.setState({
+    connected: [agent('agent_a', 'Claude Code'), agent('agent_b', 'Codex')],
+    sessions: {
+      a: inSwarm('a', 'working'),
+      b: inSwarm('b', 'failed'),
+      c: { ...inSwarm('c', 'ready', 'agent_a'), title: 'The shelf' },
+    },
+    items: { b: [you, over('failed')], c: [you, over('stopped')] },
+  });
+  show();
+  const agents = await screen.findByRole('group', { name: 'Which agent to follow' });
+  expect(within(agents).getByRole('button', { name: /^Codex/ }).textContent).toContain('Ran into a problem');
+  const shelf = within(agents).getByRole('button', { name: /The shelf/ });
+  expect(shelf.textContent).toContain('Stopped');
+  expect(shelf.textContent).toContain('Claude Code');
 });

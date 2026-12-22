@@ -29,6 +29,15 @@ export function memberBrief(swarm: Swarm, member: SwarmMember, nameOf: (m: Swarm
   return lines.join('\n');
 }
 
+/** From everything a member was told, only what it should do itself. The rest is about the others. */
+export const ownPart = (told: string): string =>
+  /^Your part: ([\s\S]+?)(?=\nStay in: |\n\nWhat the others are doing|\n\nEveryone works |\n\nYou have your own )/m.exec(
+    told,
+  )?.[1] ?? told;
+
+const OVERLAP = 'While you were working, someone else changed the same thing as you:';
+export const isOverlapMessage = (text: string): boolean => text.startsWith(OVERLAP);
+
 export interface OverlapNews {
   path: ProjectPath;
   /** The function both changed. Missing when it's about the whole file. */
@@ -40,7 +49,7 @@ export function overlapMessage(news: OverlapNews[]): string {
     (n) => `- ${n.name ? `${n.name} in ${n.path}` : n.path}, also changed by ${n.who.join(' and ')}`,
   );
   return [
-    'While you were working, someone else changed the same thing as you:',
+    OVERLAP,
     ...lines,
     '',
     'Read it as it is now and check that both changes still work together. Fix what got lost or no longer fits, without undoing their part. If everything is fine, say so in one line.',

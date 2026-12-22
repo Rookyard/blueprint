@@ -120,7 +120,11 @@ export class Swarms {
       const cut = swarm.members.some((m) => !resting(m));
       const members: SwarmMember[] = [];
       for (const member of swarm.members) {
-        let next = resting(member) ? member : { ...member, state: 'stopped' as const };
+        let next = member;
+        if (!resting(member)) {
+          next = { ...member, state: 'stopped' };
+          if (member.sessionId) next.problem = 'The app was closed while this was going on.';
+        }
         if (swarm.workspace === 'own-copy' && member.sessionId) {
           const copy = this.copyOf(member.sessionId);
           if (await copy.load()) {
@@ -250,9 +254,14 @@ export class Swarms {
   turnBegan(sessionId: string) {
     const found = this.of(sessionId);
     if (!found || found.member.state === 'working') return;
-    const { id, status } = found.swarm;
+    const { id, status, workspace, momentId } = found.swarm;
+    // Going on after the app was closed: from here on its files are watched again.
+    if (workspace === 'shared' && momentId && !this.watches.has(id)) {
+      this.watches.set(id, this.watchFor(momentId));
+    }
     this.updateMember(id, (m) => m.sessionId === sessionId, { state: 'working', problem: undefined });
-    if (status === 'done' || status === 'merging') this.update(id, { status: 'working' });
+    // Also one that was stopped: going on with one agent doesn't start those who never began.
+    if (status !== 'working') this.update(id, { status: 'working' });
   }
 
   async turnEnded(talk: Talk, result: TurnResult, momentId?: string): Promise<void> {

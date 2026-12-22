@@ -343,6 +343,15 @@ function acted(event: Event) {
   holdStill();
 }
 
+/** Its turn is over. Held still for that one, the view would never find its way to those still at work. */
+function finished(sessionId: string) {
+  follower.idle(sessionId);
+  const { held, scene } = useWatch.getState();
+  if (!held || scene?.sessionId !== sessionId) return;
+  useWatch.setState({ held: false });
+  follower.release();
+}
+
 function clearAll() {
   for (const eye of eyes.values()) eye.stop();
   eyes.clear();
@@ -373,7 +382,7 @@ export function startWatching(): () => void {
         for (const id of Object.keys(old.sessions)) {
           const ended = isBusy(old.sessions[id]) && !isBusy(now.sessions[id]);
           // A last edit may still be on its way to the screen.
-          if (ended) setTimeout(() => !isWorking(id) && follower.idle(id), 600);
+          if (ended) setTimeout(() => !isWorking(id) && finished(id), 600);
           if (now.sessions[id]) continue;
           eyes.delete(id);
           follower.idle(id);

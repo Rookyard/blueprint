@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Actor, ApiClient, Moment } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
+import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { useSettings } from '../../state/settings';
@@ -127,6 +128,27 @@ test('asks again when an agent is working', async () => {
   expect(await screen.findByText(/Ada is still working/)).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Wait' }));
   expect((await client.files.read(steep)).text).toContain('1.4');
+});
+
+test('an agent that waits for an answer is not said to be working', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  const session = (status: 'working' | 'asking') =>
+    ({ s1: { id: 's1', agentId: 'a1', title: 'A stronger brew', status } }) as never;
+  act(() => useAgents.setState({ sessions: session('working') }));
+  show();
+  await reload();
+  act(() =>
+    useTimeline.setState((s) => ({
+      moments: s.moments.map((m, i) => (i === 0 ? { ...m, kind: 'agent-turn', actor: ada, open: true } : m)),
+    })),
+  );
+  const [turn] = stops();
+  if (!turn) throw new Error('no row');
+  expect(turn.textContent).toContain('Working');
+  act(() => useAgents.setState({ sessions: session('asking') }));
+  expect(turn.textContent).toContain('Waiting for your answer');
+  expect(turn.textContent).not.toContain('Working');
+  act(() => useAgents.setState({ sessions: {} }));
 });
 
 test('says why one change cannot be taken out', async () => {

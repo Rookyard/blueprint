@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient, ChatItem, ConnectedAgent } from '../../../shared';
+import type { ApiClient, ChatItem, ConnectedAgent, Swarm } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
 import { settleEverything } from '../../app/closing';
@@ -20,8 +20,8 @@ import { askAgent, draftMessage, showSession } from './public';
 import { RowView } from './Rows';
 import { toRows } from './row-list';
 import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
-import { clearPlan } from './swarm/plan';
-import { SwarmView } from './swarm/SwarmView';
+import { clearPlan, whoJoins } from './swarm/plan';
+import { SwarmView, statusOf } from './swarm/SwarmView';
 
 const agent = (id: string, name: string, color: number): ConnectedAgent => ({
   id,
@@ -223,6 +223,8 @@ describe('the panel', () => {
 
   it('takes a draft from elsewhere without sending or losing anything', async () => {
     await begin([agent('a', 'Ada', 0)]);
+    const start = vi.spyOn(api.agents, 'start');
+    const send = vi.spyOn(api.agents, 'send');
     useWorkspace.setState((s) => ({ right: { ...s.right, open: false, panel: 'watch' } }));
     show();
     await userEvent.type(writingBox(), 'My words');
@@ -233,7 +235,8 @@ describe('the panel', () => {
     await waitFor(() => expect(writingBox().value).toBe('My words\n\nExplain this'));
     expect(screen.getByText('steepSeconds')).toBeTruthy();
     expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
-    expect(Object.keys(useAgents.getState().sessions)).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('keeps a draft within its project', () => {
@@ -423,6 +426,97 @@ describe('the agents view', () => {
     const parts = screen.getAllByLabelText("Ada's part") as HTMLTextAreaElement[];
     expect(parts.map((p) => p.value)).toEqual(['First', 'Second', 'Third']);
     expect(useAgents.getState().swarms).toEqual({});
+  });
+
+  it('counts everyone, shows what they ask, and lets one that failed try again', async () => {
+    await begin([agent('a', 'Ada', 0), agent('b', 'Bo', 1)]);
+    const session = (id: string, status: 'asking' | 'failed') => ({
+      id: `s${id}`,
+      agentId: id,
+      title: id,
+      status,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'own-copy' as const,
+      swarmId: 's',
+    });
+    const member = (id: string, state: string, more = {}) =>
+      ({ agentId: id, brief: `Part ${id}`, area: [], sessionId: `s${id}`, state, ...more }) as never;
+    const swarm = (id: string, more = {}): Swarm => ({
+      id,
+      goal: `Goal ${id}`,
+      workspace: 'own-copy',
+      startedAt: at,
+      status: 'working',
+      overlaps: [],
+      members: [member('a', 'working'), member('b', 'failed', { problem: 'The line went dead.' })],
+      ...more,
+    });
+    const ask = { id: 'q', at, type: 'ask', title: 'Install a package?', risk: 'low', options: [] } as never;
+    act(() =>
+      useAgents.setState({
+        sessions: { sa: session('a', 'asking'), sb: session('b', 'failed') },
+        items: { sa: [ask] },
+        swarms: {
+          s: swarm('s', { startedAt: '2030-01-01T00:00:00.000Z' }),
+          // From before the app was closed. Its work would be easy to forget in a list of old ones.
+          old: swarm('old', { status: 'stopped', members: [member('c', 'done', { changed: ['x.ts'] })] }),
+        },
+      }),
+    );
+    view();
+    expect(screen.getByText('1 needs an answer, 1 ran into a problem')).toBeTruthy();
+    expect(screen.getByText('Install a package?')).toBeTruthy();
+    expect(screen.getByText('Stopped. Bring in what you want to keep.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bring in 1 file' })).toBeTruthy();
+    const retry = vi.spyOn(api.agents, 'retry').mockResolvedValue();
+    const bo = within(screen.getByRole('article', { name: 'Bo' }));
+    await userEvent.click(bo.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledWith('sb');
+  });
+
+  it('starts with one account of each program, and leaves the other to be picked', () => {
+    const [mine, work] = [agent('a', 'Codex', 0), { ...agent('b', 'Codex, work', 1), profileFolder: '/b' }];
+    const other = { ...agent('c', 'Goose', 2), kind: 'goose' };
+    expect(whoJoins([mine, work, other], null)).toEqual(['a', 'c']);
+    // At work, someone has the other one set to be used first.
+    expect(whoJoins([mine, work, other], 'b')).toEqual(['b', 'c']);
+    // Two of one kind without a sign-in of their own, such as two API keys, are two agents.
+    expect(whoJoins([mine, agent('b', 'Bo', 1)], null)).toEqual(['a', 'b']);
+  });
+
+  it('sums up how a swarm ended, with nobody left out', () => {
+    const swarm = (workspace: Swarm['workspace'], members: object[]): Swarm => ({
+      ...{ id: 's', goal: 'Tea', startedAt: at, overlaps: [], workspace },
+      status: 'merging',
+      members: members.map((m) => ({ agentId: 'a', brief: 'x', area: [], state: 'done', ...m })) as never,
+    });
+    expect(statusOf(swarm('shared', [{ changed: ['a', 'b'] }, { changed: ['b'] }, {}]), 0)).toBe(
+      'Finished. 2 files changed.',
+    );
+    expect(statusOf(swarm('shared', [{}, { state: 'failed' }, { state: 'stopped' }]), 0)).toBe(
+      'Finished. 1 ran into a problem, 1 stopped.',
+    );
+    expect(statusOf(swarm('own-copy', [{ merged: ['a'] }, { changed: ['b'], conflicts: ['b'] }]), 0)).toBe(
+      'Finished. 1 file brought in. 1 file needs a decision.',
+    );
+    expect(statusOf(swarm('own-copy', [{ changed: ['a'] }]), 0)).toBe(
+      'Finished. Bring in what you want to keep.',
+    );
+    expect(statusOf(swarm('shared', [{}]), 0)).toBe('Finished');
+  });
+
+  it('offers the parts a practice agent knows', async () => {
+    await begin([agent('practice', 'Pim', 0)]);
+    view();
+    await userEvent.click(screen.getByRole('button', { name: 'Start a swarm' }));
+    const [first] = screen.getAllByRole('button', { name: 'Let me keep a favorite tea' });
+    await userEvent.click(first!);
+    expect((screen.getAllByLabelText("Pim's part")[0] as HTMLTextAreaElement).value).toBe(
+      'Let me keep a favorite tea',
+    );
+    // Taken, so it isn't offered to the other one.
+    expect(screen.queryByRole('button', { name: 'Let me keep a favorite tea' })).toBeNull();
   });
 
   it('says once that an agent needs an answer', async () => {
