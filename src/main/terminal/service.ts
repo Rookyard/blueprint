@@ -71,7 +71,9 @@ export function createTerminalService(
     return { ...terminal.info };
   };
   const freeTitle = (name: string, except?: string) => {
-    const taken = new Set([...terminals.values()].filter((t) => t.info.id !== except).map((t) => t.info.title));
+    const taken = new Set(
+      [...terminals.values()].filter((t) => t.info.id !== except).map((t) => t.info.title),
+    );
     for (let n = 1; ; n++) {
       const title = n === 1 ? name : `${name} ${n}`;
       if (!taken.has(title)) return title;

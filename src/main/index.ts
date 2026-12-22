@@ -6,6 +6,7 @@ import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
 import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
+import { closeLocks, prepareLocks } from './locks';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -25,6 +26,7 @@ if (process.env.BLUEPRINT_DOCUMENTS) app.setPath('documents', process.env.BLUEPR
 app.setName(PRODUCT.name);
 app.setAppUserModelId(PRODUCT.appId);
 Menu.setApplicationMenu(null);
+prepareLocks();
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -37,6 +39,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start() {
+  closeLocks();
   const dataRoot = app.getPath('userData');
   await fs.mkdir(path.join(dataRoot, 'data'), { recursive: true });
   const data = new DiskFolder(path.join(dataRoot, 'data'));
@@ -57,7 +60,9 @@ async function start() {
   const settings = new SettingsService(data, emitter);
   const projects = new ProjectsService(data, path.join(dataRoot, 'data'), emitter, () => settings.now());
   await Promise.all([settings.load(), projects.load()]);
-  const terminal = createTerminalService(emitter, () => current?.root ?? null);
+  const terminal = createTerminalService(emitter, () => current?.root ?? null, {
+    version: app.getVersion(),
+  });
   const agents = new AgentsService(
     createAgentHost(data),
     emitter,

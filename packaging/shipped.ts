@@ -33,6 +33,9 @@ export const shippedPackages: ShippedPackage[] = [
     name: 'typescript-api',
     files: ['package.json', 'LICENSE.txt', 'ThirdPartyNoticeText.txt', 'lib/typescript.js', 'lib/lib*.d.ts'],
   },
-  { name: 'web-tree-sitter', files: ['package.json', 'LICENSE', 'web-tree-sitter.js', 'web-tree-sitter.cjs', 'web-tree-sitter.wasm'] },
+  {
+    name: 'web-tree-sitter',
+    files: ['package.json', 'LICENSE', 'web-tree-sitter.js', 'web-tree-sitter.cjs', 'web-tree-sitter.wasm'],
+  },
   { name: 'tree-sitter-python', files: ['package.json', 'LICENSE', 'tree-sitter-python.wasm'] },
 ];

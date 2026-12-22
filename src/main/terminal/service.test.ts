@@ -75,7 +75,9 @@ describe.runIf(unix)('real terminals', () => {
     const { id } = await service.create({ command: `sleep ${mark} & sleep ${mark}5` });
     const running = () => {
       try {
-        return execFileSync('pgrep', ['-f', `sleep ${mark}`], { encoding: 'utf8' }).trim().split('\n').length;
+        return execFileSync('pgrep', ['-f', `sleep ${mark}`], { encoding: 'utf8' })
+          .trim()
+          .split('\n').length;
       } catch {
         return 0;
       }
