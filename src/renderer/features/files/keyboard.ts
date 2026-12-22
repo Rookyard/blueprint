@@ -7,10 +7,10 @@ import {
   askForFocus,
   find,
   placeForNew,
-  revealInTree,
   selectOnly,
   selectTo,
   startRename,
+  stopFinding,
   toggle,
   useTree,
 } from './tree';
@@ -23,7 +23,7 @@ export function onTreeKey(
 ): void {
   const { key, shiftKey, altKey } = event;
   const ctrl = event.ctrlKey || event.metaKey;
-  const { selected, finding, held, arrange } = useTree.getState();
+  const { selected, finding, held } = useTree.getState();
   const typing = event.target instanceof HTMLInputElement;
   const row = rows[focused];
   const picked = rows.filter((r) => selected.has(r.key) && r.kind !== 'group' && !r.removed);
@@ -77,9 +77,8 @@ export function onTreeKey(
         return true;
       case 'Escape':
         if (finding !== null) {
-          find(null);
-          if (row && arrange === 'folders') void revealInTree(row.path).then(askForFocus);
-          else askForFocus();
+          stopFinding();
+          askForFocus();
         } else if (held) useTree.setState({ held: null });
         else selectOnly(row?.key ?? null);
         return true;

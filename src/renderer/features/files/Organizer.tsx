@@ -4,6 +4,7 @@ import {
   CaretDown,
   ClockCounterClockwise,
   DotsThree,
+  Eye,
   FilePlus,
   FolderPlus,
   MagnifyingGlass,
@@ -37,6 +38,7 @@ import {
   selectOnly,
   selectTo,
   startNew,
+  stopFinding,
   toggleSelected,
   useTree,
 } from './tree';
@@ -290,14 +292,7 @@ function Head({ rows, onKeyDown }: { rows: Row[]; onKeyDown: (event: KeyboardEve
           />
           <output aria-label="Files found">{count}</output>
         </label>
-        <IconButton
-          icon={X}
-          label="Back to all files"
-          keys="Esc"
-          size="s"
-          onFrame
-          onClick={() => find(null)}
-        />
+        <IconButton icon={X} label="Back to all files" keys="Esc" size="s" onFrame onClick={stopFinding} />
       </header>
     );
   }
@@ -346,7 +341,7 @@ function Head({ rows, onKeyDown }: { rows: Row[]; onKeyDown: (event: KeyboardEve
               disabled: !canCollapse,
               run: collapse,
             },
-            { label: 'Show ignored files', checked: showIgnored, run: toggleIgnored },
+            { label: 'Show ignored files', icon: Eye, checked: showIgnored, run: toggleIgnored },
           ]}
         >
           <button type="button" className={css.more} aria-label="More for files">

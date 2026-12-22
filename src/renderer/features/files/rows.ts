@@ -262,11 +262,11 @@ export function findRows(typed: string, files: readonly ProjectPath[]): Row[] {
   // Letters are matched in the name first. A slash means the folders count too.
   const byName = wanted.includes('/')
     ? []
-    : fuzzysort.go(wanted, files, { key: baseName, limit: MOST_FOUND });
+    : fuzzysort.go(wanted, files, { key: baseName, limit: MOST_FOUND, threshold: 0.2 });
   const found = new Map<ProjectPath, readonly number[] | undefined>();
   for (const result of byName) found.set(result.obj, result.indexes);
   if (found.size < MOST_FOUND) {
-    const byPath = fuzzysort.go(wanted, files as ProjectPath[], { limit: MOST_FOUND, threshold: 0.3 });
+    const byPath = fuzzysort.go(wanted, files as ProjectPath[], { limit: MOST_FOUND, threshold: 0.4 });
     for (const result of byPath) {
       if (found.size >= MOST_FOUND) break;
       const start = result.target.length - baseName(result.target).length;

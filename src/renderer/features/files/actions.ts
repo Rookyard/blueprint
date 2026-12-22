@@ -26,7 +26,7 @@ function unsavedIn(paths: readonly ProjectPath[]): ProjectPath[] {
     .filter((path) => paths.some((place) => isInside(path, place)));
 }
 /** Moving a file under an editor with unsaved text could lose that text. */
-function refusesUnsaved(paths: readonly ProjectPath[]): boolean {
+export function refusesUnsaved(paths: readonly ProjectPath[]): boolean {
   const unsaved = unsavedIn(paths);
   if (unsaved.length === 0) return false;
   toast(`Save ${some(unsaved)} first.`, {
@@ -222,6 +222,18 @@ async function contentsOf(paths: readonly ProjectPath[]): Promise<Kept> {
   }
   return kept;
 }
+/** Takes one change to these files back out, and goes back for them when that can't be done neatly. */
+export async function undoMoment(momentId: string, files: ProjectPath[]): Promise<void> {
+  try {
+    const result = await api.history.undoOnly(momentId, files);
+    if (result.ok) return;
+    const scope = { kind: 'files' as const, paths: files };
+    const plan = await api.history.planGoBack({ momentId, side: 'before', scope });
+    await api.history.goBack(plan.id);
+  } catch (error) {
+    toastError(error);
+  }
+}
 /** Undo, from the copies on the timeline. */
 async function bringBack(paths: readonly ProjectPath[], kept: Kept): Promise<void> {
   try {
@@ -233,12 +245,7 @@ async function bringBack(paths: readonly ProjectPath[], kept: Kept): Promise<voi
       const files = gone.files
         .filter((f) => f.change === 'removed' && paths.some((path) => isInside(f.path, path)))
         .map((f) => f.path);
-      const result = await api.history.undoOnly(gone.id, files);
-      if (!result.ok) {
-        const scope = { kind: 'files' as const, paths: files };
-        const plan = await api.history.planGoBack({ momentId: gone.id, side: 'before', scope });
-        await api.history.goBack(plan.id);
-      }
+      await undoMoment(gone.id, files);
     }
     for (const [path, { text, hash, eol }] of kept) {
       const now = await api.files.read(path).catch(() => null);

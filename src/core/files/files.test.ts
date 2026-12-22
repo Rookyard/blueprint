@@ -188,7 +188,11 @@ describe('reading and saving', () => {
     await folder.write('picture.png', Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 1]));
     await folder.write('huge.log', new Uint8Array(6 * 1024 * 1024).fill(65));
     const picture = await files.read('picture.png');
-    expect(picture).toMatchObject({ text: null, reason: 'binary' });
+    expect(picture).toMatchObject({
+      text: null,
+      reason: 'binary',
+      picture: 'data:image/png;base64,iVBORwAB',
+    });
     expect(await files.read('huge.log')).toMatchObject({ text: null, reason: 'too-big', hash: '' });
     expect(await code(files.save({ path: 'picture.png', text: 'x', baseHash: picture.hash }))).toBe(
       'not-text',

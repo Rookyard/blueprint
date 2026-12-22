@@ -110,6 +110,14 @@ function widen(raw: string): Uint8Array | null {
   return bytes;
 }
 
+export function base64(bytes: Uint8Array): string {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 8192) {
+    text += String.fromCharCode(...bytes.subarray(at, at + 8192));
+  }
+  return btoa(text);
+}
+
 /** One kind of line ending, which is what the editor works with. */
 export const withPlainEndings = (raw: string): string =>
   raw.includes('\r') ? raw.replace(/\r\n?/g, '\n') : raw;
