@@ -14,6 +14,9 @@ import { type Bench, bench, needed, until } from './bench';
 import { startFakeResponses } from './fake-responses.mjs';
 
 const file = process.env.REAL_CODEX ?? '';
+/** It may still be busy in there, fetching its own plugins. That isn't what's tested. */
+const tidy = (folder: string) =>
+  rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
 
 describe.skipIf(!file)('the real Codex program', { timeout: 60_000 }, () => {
   let b: Bench;
@@ -84,7 +87,7 @@ enabled = false
     await session?.close();
     api?.close();
     await b?.clean();
-    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+    await tidy(home);
   });
   const step = () => b.items().findLast((i) => i.type === 'tool');
 
@@ -96,7 +99,7 @@ enabled = false
       await expect(driver.start(b.context)).rejects.toMatchObject({ code: 'sign-in' });
     } finally {
       codexHome = home;
-      await rm(empty, { recursive: true, force: true, maxRetries: 5 });
+      await tidy(empty);
     }
   });
   test('knows its models and says hello', async () => {

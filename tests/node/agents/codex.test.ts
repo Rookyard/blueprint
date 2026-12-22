@@ -222,6 +222,20 @@ test.each([
     'Get-ChildItem',
   ],
   ['npm run build', 'npm run build'],
+  // As its newest version writes it on Windows.
+  [`"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe" -Command 'cat src/cart.ts'`, 'cat src/cart.ts'],
+  [
+    `"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe" -Command "Get-Content 'src\\\\my cart.ts'"`,
+    "Get-Content 'src\\my cart.ts'",
+  ],
+  [
+    `powershell.exe -Command '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-ChildItem'`,
+    'Get-ChildItem',
+  ],
+  [`bash -lc 'echo it'"'"'s'`, "echo it's"],
+  // Two things for the shell, so nothing is taken off.
+  [`bash -lc 'cat a' 'b'`, `'cat a' 'b'`],
+  ['"C:\\\\work\\\\kettle\\\\pwsh.exe" -Command ls', '"C:\\\\work\\\\kettle\\\\pwsh.exe" -Command ls'],
   ['"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command npm test', 'npm test'],
   // Not the system's shell, so the person sees all of it.
   ['./bash -lc "npm test"', './bash -lc "npm test"'],
