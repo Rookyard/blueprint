@@ -19,6 +19,7 @@ import { useGraph } from '../../state/graph';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, Who, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
+import { SaidIn } from '../chat/public';
 import { About } from '../notes/public';
 import { goBackTo, openBeside, setPinned, takeOut, undoGoingBack } from './actions';
 import { Change, type ReadSide } from './Change';
@@ -63,7 +64,9 @@ export function Detail({
             <h2 className={kind === 'turn' ? 'voice selectable' : 'selectable'}>{heading}</h2>
             <p className={css.meta}>
               <span>
-                <Who actor={moment.actor} />
+                <SaidIn actor={moment.actor}>
+                  <Who actor={moment.actor} />
+                </SaidIn>
               </span>
               <Tooltip text={sayFull(moment.at)}>
                 <time dateTime={moment.at}>{sayMoment(moment.at)}</time>

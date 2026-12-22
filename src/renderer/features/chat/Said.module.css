@@ -1,0 +1,12 @@
+.said {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+}
+.said:hover {
+  text-decoration-color: currentColor;
+}
