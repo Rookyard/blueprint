@@ -32,7 +32,8 @@ interface Slot {
   height: number;
   column: number;
   y: number;
-  lane: boolean;
+  /** `short` boxes have nothing written under them, so they can sit closer. */
+  look: 'box' | 'short' | 'lane';
 }
 interface Tie {
   from: Slot;
@@ -45,7 +46,9 @@ interface Tie {
 export function arrange(scene: Scene): Layout {
   const sizes = new Map(scene.boxes.map((b) => [b.id, sizeOf(b)] as const));
   const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
-  const wires = scene.wires.filter((w) => w.from !== w.to && boxes.has(w.from) && boxes.has(w.to));
+  const wires = scene.wires.filter(
+    (w) => !w.minor && w.from !== w.to && boxes.has(w.from) && boxes.has(w.to),
+  );
   const tied = new Set(wires.flatMap((w) => [w.from, w.to]));
   const wired = scene.boxes.filter((b) => tied.has(b.id));
   const loose = scene.boxes.filter((b) => !tied.has(b.id));
@@ -65,11 +68,17 @@ function placeColumns(
   via: Map<string, Point[]>,
 ) {
   const graph = new graphlib.Graph({ multigraph: true });
-  graph.setGraph({ rankdir: 'LR', nodesep: GAP_Y, ranksep: GAP_X, ranker: 'network-simplex' });
+  graph.setGraph({
+    rankdir: 'LR',
+    nodesep: GAP_Y,
+    ranksep: GAP_X,
+    ranker: 'network-simplex',
+    acyclicer: 'greedy',
+  });
   graph.setDefaultEdgeLabel(() => ({}));
   for (const b of boxes) graph.setNode(b.id, { ...size(sizes, b.id) });
   for (const w of wires) {
-    if (!graph.hasEdge(w.from, w.to)) graph.setEdge(w.from, w.to, { weight: w.links.length > 3 ? 2 : 1 });
+    if (!graph.hasEdge(w.from, w.to)) graph.setEdge(w.from, w.to, { weight: Math.min(20, w.links.length) });
   }
   dagre(graph);
 
@@ -80,11 +89,17 @@ function placeColumns(
     const node = at(b.id);
     const { width, height } = size(sizes, b.id);
     const column = middles.indexOf(Math.round(node.x));
-    slots.set(b.id, { id: b.id, width, height, column, y: node.y - height / 2, lane: false });
+    slots.set(b.id, {
+      id: b.id,
+      width,
+      height,
+      column,
+      y: node.y - height / 2,
+      look: b.look === 'short' ? 'short' : 'box',
+    });
   }
   const boxOf = new Map(boxes.map((b) => [b.id, b] as const));
-  const columns: Slot[][] = middles.map(() => []);
-  for (const slot of slots.values()) columns[slot.column]?.push(slot);
+  const columns = foldTall(middles.length, [...slots.values()]);
 
   // A wire that skips columns gets a lane in each one it passes.
   const ties: Tie[] = [];
@@ -101,7 +116,7 @@ function placeColumns(
     for (let c = from.column + 1; c < to.column; c++) {
       const share = (c - from.column) / (to.column - from.column);
       const y = (from.y + out) * (1 - share) + (to.y + into) * share;
-      const lane: Slot = { id: `${w.id} ${c}`, width: 0, height: WIRE_LANE, column: c, y, lane: true };
+      const lane: Slot = { id: `${w.id} ${c}`, width: 0, height: WIRE_LANE, column: c, y, look: 'lane' };
       columns[c]?.push(lane);
       lanes.set(w.id, [...(lanes.get(w.id) ?? []), lane]);
       ties.push({ from: last.slot, to: lane, out: last.pin, into: WIRE_LANE / 2 });
@@ -133,6 +148,35 @@ function placeColumns(
     });
     via.set(id, points);
   }
+}
+
+const FOLD_SHORT = 10;
+const TALLEST = 1400;
+/**
+ * A long column becomes two or three, with its boxes dealt out over them. Wires run through the
+ * gaps, and the picture stays a shape that fits a screen.
+ */
+function foldTall(count: number, slots: Slot[]): Slot[][] {
+  const columns: Slot[][] = Array.from({ length: count }, () => []);
+  for (const slot of slots) columns[slot.column]?.push(slot);
+  const folded = columns.flatMap((column, index) => {
+    const ends = count > 1 && (index === 0 || index === count - 1);
+    const tall = column.reduce((sum, s) => sum + s.height + (s.look === 'short' ? 20 : GAP_Y), 0);
+    const short = ends && column.length >= FOLD_SHORT && column.every((s) => s.look === 'short');
+    const parts = Math.min(3, short ? Math.max(2, Math.ceil(tall / TALLEST)) : Math.ceil(tall / TALLEST));
+    if (parts < 2) return [column];
+    const dealt: Slot[][] = Array.from({ length: parts }, () => []);
+    [...column]
+      .sort((a, b) => a.y - b.y)
+      .forEach((slot, i) => {
+        dealt[i % parts]?.push(slot);
+      });
+    return index === 0 && count > 1 ? dealt.reverse() : dealt;
+  });
+  folded.forEach((column, index) => {
+    for (const slot of column) slot.column = index;
+  });
+  return folded;
 }
 
 function straighten(columns: Slot[][], ties: Tie[]) {
@@ -168,6 +212,11 @@ function straighten(columns: Slot[][], ties: Tie[]) {
   for (let c = 1; c < columns.length; c++) settleColumn(columns[c] ?? [], 'both', false);
 }
 
+function gapBetween(above: Slot, below: Slot): number {
+  if (above.look === 'lane' && below.look === 'lane') return 2;
+  if (above.look === 'lane' || below.look === 'lane') return above.look === 'box' ? 20 : 10;
+  return above.look === 'short' ? 20 : GAP_Y;
+}
 /** Puts a sorted column as close to its wishes as it can without overlaps. */
 function spread(column: Slot[], goal: (slot: Slot) => number) {
   const blocks: Array<{ sum: number; count: number }> = [];
@@ -175,8 +224,7 @@ function spread(column: Slot[], goal: (slot: Slot) => number) {
   let offset = 0;
   column.forEach((slot, i) => {
     const before = column[i - 1];
-    if (before)
-      offset += before.height + (before.lane && slot.lane ? 4 : before.lane || slot.lane ? 18 : GAP_Y);
+    if (before) offset += before.height + gapBetween(before, slot);
     starts.push(offset);
     blocks.push({ sum: goal(slot) - offset, count: 1 });
     for (;;) {

@@ -22,6 +22,7 @@ export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
   const { zoom } = useViewport();
   const detailed = scene.boxes.some((b) => b.look === 'full');
   const kinds = detailed ? ORDER.filter((k) => scene.wires.some((w) => w.kind === k)) : [];
+  const minor = scene.wires.filter((w) => w.minor).length;
   const likely = detailed && scene.wires.some((w) => w.likely);
   return (
     <>
@@ -81,7 +82,11 @@ export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
             {title}
           </dd>
           <dd>{count(scene.boxes.length, 'box', 'boxes')}</dd>
-          <dd>{count(scene.wires.length, 'wire')}</dd>
+          <dd title={minor > 0 ? 'Point at a box to see all of its wires' : undefined}>
+            {minor > 0
+              ? `${scene.wires.length - minor} of ${count(scene.wires.length, 'wire')}`
+              : count(scene.wires.length, 'wire')}
+          </dd>
           <dd>
             {scene.hidden > 0 ? (
               <button type="button" onClick={onList} title="See them all in the list">

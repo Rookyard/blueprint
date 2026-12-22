@@ -89,12 +89,28 @@
     display: none;
   }
 }
-@container (max-width: 420px) {
+@container (max-width: 480px) {
+  /* Only the lens until it's used. Then it opens over the bar. */
   .find {
-    width: 92px;
+    width: 30px;
+    padding: 0 7px;
+  }
+  .find input {
+    padding: 0;
+    opacity: 0;
+  }
+  .find:focus-within {
+    position: absolute;
+    right: 8px;
+    left: 8px;
+    z-index: 2;
+    width: auto;
+  }
+  .find:focus-within input {
+    padding: 0 6px;
+    opacity: 1;
   }
   .results {
-    right: -80px;
-    width: 280px;
+    width: 100%;
   }
 }

@@ -114,14 +114,12 @@ export function Canvas(props: CanvasProps) {
   }, []);
 
   const fitted = useCallback((value: typeof next, all = false) => {
-    const { places, sizes } = value.layout;
-    const middle = value.scene.center && places.get(value.scene.center);
-    const size = value.scene.center && sizes.get(value.scene.center);
+    const start = value.scene.center ?? firstBox(value.scene, value.layout) ?? null;
     return fitCamera(
       frameOf(value.scene, value.layout),
       pane.current,
       all,
-      middle && size ? { ...middle, ...size } : undefined,
+      rect(value.layout, start) ?? undefined,
     );
   }, []);
 

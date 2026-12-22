@@ -46,6 +46,7 @@ const WireLine = memo(function WireLine({
   onPick,
 }: Omit<WiresProps, 'wires'> & { drawn: DrawnWire }) {
   const lit = useLit(wire);
+  if (wire.minor && lit !== 'yes') return null;
   const strength = counted ? thickness(wire.links.length) : 1.5;
   const style = { '--kind': color, '--width': strength } as CSSProperties;
   const hover = (e: PointerEvent) => onHover?.(wire, { x: e.clientX, y: e.clientY });
@@ -80,7 +81,7 @@ const WireLine = memo(function WireLine({
 function Count({ drawn: { wire, middle, color } }: { drawn: DrawnWire }) {
   const lit = useLit(wire);
   const text = String(wire.links.length);
-  if (wire.links.length < 2) return null;
+  if (wire.links.length < 2 || (wire.minor && lit !== 'yes')) return null;
   const width = 11 + text.length * 7;
   return (
     <g className={css.count} data-lit={lit} style={{ '--kind': color } as CSSProperties}>
@@ -91,7 +92,7 @@ function Count({ drawn: { wire, middle, color } }: { drawn: DrawnWire }) {
     </g>
   );
 }
-export const thickness = (connections: number) => Math.min(6, 1.5 + Math.log2(connections) * 0.95);
+export const thickness = (connections: number) => Math.min(6, 1.5 + Math.log2(connections) * 0.65);
 
 /** What each kind of line looks like, for the key under the picture. */
 export function WireSample({ kind }: { kind: SceneWire['kind'] }) {

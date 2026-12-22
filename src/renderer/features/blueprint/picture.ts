@@ -49,7 +49,7 @@ export function pictureOf(
       `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" class="${code ? 'c' : 'p'}" ${extra}>${safe(value)}</text>`,
     );
 
-  for (const w of drawWires(scene, layout, new Set())) {
+  for (const w of drawWires(scene, layout, new Set()).filter((d) => !d.wire.minor)) {
     const dash = counted ? '' : (DASH[w.wire.kind] ?? '');
     const thick = counted ? thickness(w.wire.links.length) : 1.5;
     parts.push(

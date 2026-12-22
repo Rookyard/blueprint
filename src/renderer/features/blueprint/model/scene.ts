@@ -84,6 +84,8 @@ export interface SceneWire {
   kind: LinkKind;
   likely: boolean;
   links: Link[];
+  /** One of too many. It shows when someone points at a box it belongs to. */
+  minor?: boolean;
 }
 export interface Scene {
   key: string;
@@ -206,7 +208,7 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
     const only = group.files[0];
     const box =
       group.files.length === 1 && only
-        ? fileBox(atlas, only, folder)
+        ? fileBox(atlas, only, folder, shown.length > 14 ? 5 : MOST_ROWS)
         : groupBox(
             atlas,
             `folder:${group.folder}`,
@@ -305,14 +307,14 @@ export function groupFiles(files: ProjectPath[], folder: string): FileGroup[] {
   }));
 }
 
-function fileBox(atlas: Atlas, path: ProjectPath, folder: string): SceneBox {
+function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number): SceneBox {
   const tops = atlas.inFile(path).filter((s) => !s.parentId);
   const reach = (s: SymbolNode) => {
     const links = [...atlas.usedIn(s.id).map((l) => l.to), ...atlas.usersOf(s.id).map((l) => l.from)];
     const far = links.filter((id) => pathOfSymbol(id) !== path).length;
     return (quiet(s) ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
   };
-  const best = keepBest(tops, MOST_ROWS, reach);
+  const best = keepBest(tops, most, reach);
   const rows: Row[] = best.map((s) => ({ id: s.id, name: s.name, kind: s.kind }));
   if (tops.length > best.length) {
     rows.push({ id: `${path}…`, name: '', kind: 'file', more: tops.length - best.length });
@@ -652,12 +654,43 @@ class WireSet {
 }
 function finish(boxes: SceneBox[], set: WireSet, hidden: number): Sheet {
   const wires = set.list();
+  setAside(boxes, wires);
   const reached = new Set(wires.filter((w) => w.toPin === null).map((w) => w.to));
   return {
     boxes: boxes.map((b) => ({ ...b, wiredIn: reached.has(b.id) })),
     wires,
     hidden: Math.max(0, hidden),
   };
+}
+
+/**
+ * Everything connects to everything in a big project. The drawing shows the wires that carry most,
+ * and every box keeps its strongest one, so nothing looks alone that isn't.
+ */
+function setAside(boxes: SceneBox[], wires: SceneWire[]) {
+  const places = !boxes.some((b) => b.look === 'full');
+  const most = places ? Math.max(14, Math.round(boxes.length * 1.5)) : 64;
+  if (wires.length <= most) return;
+  const byWeight = [...wires].sort((a, b) => b.links.length - a.links.length);
+  const pairs = new Set<string>();
+  const keep = new Set<SceneWire>();
+  const seen = new Set<string>();
+  for (const w of byWeight) {
+    // Two areas that use each other get one wire, the way it's used most.
+    if (places && pairs.has(`${w.to}>${w.from}`)) continue;
+    if (seen.has(w.from) && seen.has(w.to)) continue;
+    keep.add(w);
+    pairs.add(`${w.from}>${w.to}`);
+    seen.add(w.from);
+    seen.add(w.to);
+  }
+  for (const w of byWeight) {
+    if (keep.size >= most) break;
+    if (places && pairs.has(`${w.to}>${w.from}`)) continue;
+    keep.add(w);
+    pairs.add(`${w.from}>${w.to}`);
+  }
+  for (const w of wires) if (!keep.has(w)) w.minor = true;
 }
 
 function everyLink(atlas: Atlas, files: ProjectPath[]): Link[] {

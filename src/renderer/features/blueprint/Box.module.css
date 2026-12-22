@@ -376,6 +376,7 @@
 .stub span {
   padding: 1px 4px;
   border-radius: var(--radius-s);
+  background: var(--paper);
 }
 .stub:hover span {
   background: var(--panel-3);
