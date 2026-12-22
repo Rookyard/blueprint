@@ -61,9 +61,15 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const [peeking, peek] = usePeek(aside, !sidebarOpen);
   const bottomOpen = bottom.open && !focusMode;
   const rightSide = useRef<HTMLDivElement>(null);
+  const settled = useRef(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: whenever something came, went or changed
   useLayoutEffect(() => {
+    // At the start nothing was left behind yet.
+    if (!settled.current) {
+      settled.current = true;
+      return;
+    }
     const onTop = rightOpen && rightFloats ? rightSide : sidebarOpen && sidebarFloats ? aside : null;
     focusSettles(onTop?.current ?? null);
   }, [sidebarOpen, rightOpen, bottomOpen, right.panel, bottom.panel]);

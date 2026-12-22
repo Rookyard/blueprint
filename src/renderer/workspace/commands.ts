@@ -36,9 +36,9 @@ import { openFolder } from '../features/home/public';
 import { zoomInterface } from '../features/settings/public';
 import { toast } from '../ui';
 import { useCommandBox } from './box-state';
-import { focusNextPart, focusSide } from './focus';
+import { focusFront, focusNextPart, focusPanel, focusSide } from './focus';
 import { normalKeys, ownCommandFor, STAND_IN } from './keys';
-import { allCommands, allPanels, allTiles, type Command, registerCommands } from './registry';
+import { allCommands, allPanels, allTiles, type Command, registerCommands, viewType } from './registry';
 import { switchTab } from './Switcher';
 import {
   activeTab,
@@ -430,7 +430,10 @@ export function commandsForAreas(): Command[] {
       keys: index < 9 ? `Alt+${index + 1}` : undefined,
       icon: view.icon,
       when: inProject,
-      run: () => void openView(view.type, view.tile?.params),
+      run: () => {
+        openView(view.type, view.tile?.params);
+        focusFront();
+      },
     }),
   );
   const panels = [...allPanels('right'), ...allPanels('bottom')].map(
@@ -442,7 +445,10 @@ export function commandsForAreas(): Command[] {
       icon: panel.icon,
       anywhere: panel.id in PANEL_KEYS,
       when: inProject,
-      run: () => togglePanel(panel.side, panel.id),
+      run: () => {
+        togglePanel(panel.side, panel.id);
+        focusPanel(panel.side);
+      },
     }),
   );
   return [...views, ...panels];
@@ -470,6 +476,14 @@ export function withoutDoubles(ours: Command[]): Command[] {
     if (own) {
       own.keys ??= command.keys;
       own.anywhere ??= command.anywhere;
+      // Whoever asks for a view by name goes there, keyboard and all.
+      const { run } = own;
+      if (viewType(command.id.slice(STAND_IN.length))?.tile) {
+        own.run = async () => {
+          await run();
+          focusFront();
+        };
+      }
       return false;
     }
     if (titles.has(command.title.toLowerCase())) return false;
