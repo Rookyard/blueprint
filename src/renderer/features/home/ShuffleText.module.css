@@ -3,6 +3,7 @@
   bottom: 0;
   left: 0;
   width: 100%;
+  isolation: isolate;
   text-wrap: balance;
 }
 .layer[data-size='middle'] {
@@ -25,6 +26,17 @@
   position: relative;
   display: inline-block;
   font-kerning: none;
+}
+/* The sky's own ink around each letter, under all of them, keeps clouds and stars out of the words. */
+.real::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  color: var(--edge);
+  content: attr(data-text);
+  -webkit-text-stroke: 0.12em var(--edge);
+  stroke-linejoin: round;
 }
 .mark {
   --mono: 1;

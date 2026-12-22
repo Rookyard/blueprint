@@ -65,6 +65,11 @@
   left: var(--left);
   /* Up to the sun and not over it. */
   width: calc(74% - 8.5vmin - var(--left));
+  /* The sky between the words is still the sky. */
+  pointer-events: none;
+}
+.welcome button {
+  pointer-events: auto;
 }
 .greeting {
   position: absolute;
