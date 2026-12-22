@@ -17,6 +17,8 @@ export interface Pretend {
   /** Web pages and folders the app asked the system to open. Always empty on Windows. */
   opened: string;
 }
+/** What `pretendComputer` puts on the PATH as `claude`, for stories that need it somewhere else. */
+export const PROGRAM = `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`;
 export async function pretendComputer(home: Home): Promise<Pretend> {
   const bin = path.join(home.folder, 'bin');
   const user = path.join(home.folder, 'user');
@@ -31,7 +33,7 @@ export async function pretendComputer(home: Home): Promise<Pretend> {
     await program('claude.cmd', `@"${process.execPath}" "${script}" %*\r\n`);
     return { env: { ...process.env, ...extra, PATH: `${bin};${process.env.PATH}` }, opened };
   }
-  await program('claude', `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+  await program('claude', PROGRAM);
   await program('xdg-open', `#!/bin/sh\necho "$1" >> "${opened}"\n`);
   await writeFile(opened, '');
   const PATH = `${bin}:/usr/bin:/bin`;
