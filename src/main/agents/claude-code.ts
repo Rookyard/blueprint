@@ -27,7 +27,7 @@ import {
   PermissionDesk,
   type PermissionQuestion,
 } from './desk';
-import { HELLO, listModels, sayHello } from './hello';
+import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
 import { readPartialTexts } from './partial-json';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
@@ -274,7 +274,8 @@ class ClaudeSession implements DriverSession {
       await writeFile(words, guide, { mode: 0o600 });
       args.push('--append-system-prompt-file', words);
     }
-    if (context.sessionId.startsWith(HELLO)) args.push('--no-session-persistence');
+    // Saying hello or suggesting parts for a swarm isn't a conversation to find back later.
+    if (/^(hello|plan)_/.test(context.sessionId)) args.push('--no-session-persistence');
     if (this.id) args.push('--resume', this.id);
 
     const program = await launch({

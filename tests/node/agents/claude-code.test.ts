@@ -246,6 +246,12 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     expect((await flags(all)).args.join(' ')).toContain(`--resume ${id}`);
     expect(kept).toEqual([id]);
   });
+  test('suggesting parts for a swarm leaves nothing in the list of conversations', async () => {
+    const all = await begin();
+    expect((await flags(all)).args).not.toContain('--no-session-persistence');
+    const plan = await begin({ extra: { sessionId: 'plan_1' } });
+    expect((await flags(plan)).args).toContain('--no-session-persistence');
+  });
   test('and starts fresh when it does not, or when the id is not one', async () => {
     const id = '5e0c0000-0000-4000-8000-000000000009';
     const gone = await begin({ mode: 'forgets', extra: { resume: id } });
