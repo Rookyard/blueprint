@@ -51,7 +51,7 @@ async function open(
     const bytes = await folder.read(path);
     return bytes && toText(bytes);
   };
-  return { folder, data, clock, history, reopen: start, write, read, events, graph };
+  return { folder, data, clock, history, reopen: start, write, read, events, graph, emitter };
 }
 type Opened = Awaited<ReturnType<typeof open>>;
 
@@ -863,4 +863,24 @@ test('knows after which points the project was like it is now', async () => {
   const start = (await all(t.history)).at(-1) as Moment;
   await goBack(t.history, start.id);
   expect(await like()).toEqual(['Went back to "Opened the project"', 'Opened the project']);
+});
+
+test('says how far going back is, and always that it is over', async () => {
+  const files = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`f${i}.txt`, 'one\n']));
+  let now = Date.now();
+  const t = await open(files, { now: () => (now += 20) });
+  for (const path of Object.keys(files)) await t.write(path, 'two\n');
+  await t.history.record(Object.keys(files), { kind: 'outside' });
+  const heard: Array<{ done: number; total: number } | null> = [];
+  t.emitter.on('history:going', (going) => heard.push(going));
+  const start = (await all(t.history)).at(-1) as Moment;
+  await goBack(t.history, start.id);
+  expect(heard.at(-1)).toBeNull();
+  const counts = heard.flatMap((going) => (going ? [going.done] : []));
+  expect(counts.length).toBeGreaterThan(3);
+  expect(counts).toEqual([...counts].sort((a, b) => a - b));
+  expect(counts.at(-1)).toBeLessThanOrEqual(40);
+  heard.length = 0;
+  await expect(t.history.goBack('no such plan')).rejects.toMatchObject({ code: 'plan-outdated' });
+  expect(heard).toEqual([null]);
 });

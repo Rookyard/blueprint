@@ -12,6 +12,10 @@ interface Toast {
   hint?: string;
   tone: 'plain' | 'problem';
   action?: { label: string; run: () => void };
+  /** A message with the same key takes the place of the one before, without coming in again. */
+  key?: string;
+  /** How far something is, from 0 to 1. */
+  progress?: number;
   /** Until the person answers or it's taken away, for things nobody should miss. */
   stays?: boolean;
   /** Watches for the moment it's no longer true, and takes it away then. */
@@ -19,13 +23,16 @@ interface Toast {
 }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 export function toast(text: string, options: Partial<Omit<Toast, 'id' | 'text'>> = {}) {
-  const next: Toast = { id: newId('t'), text, tone: 'plain', ...options };
-  useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), next].slice(-3) }));
+  const { toasts } = useToasts.getState();
+  const old = options.key === undefined ? undefined : toasts.find((t) => t.key === options.key);
+  const next: Toast = { id: old?.id ?? newId('t'), text, tone: 'plain', ...options };
+  if (old) useToasts.setState({ toasts: toasts.map((t) => (t === old ? next : t)) });
+  else useToasts.setState({ toasts: [...toasts.filter((t) => t.text !== text), next].slice(-3) });
   next.until?.(() => dismiss(next.id));
 }
-/** For a message that isn't true anymore. */
-export const takeToastAway = (text: string) =>
-  useToasts.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== text) }));
+/** For a message that isn't true anymore, by its words or its key. */
+export const takeToastAway = (which: string) =>
+  useToasts.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== which && t.key !== which) }));
 /** Says what went wrong in the error's own words. */
 export function toastError(error: unknown) {
   const known = error instanceof AppError;
@@ -77,6 +84,9 @@ function ToastCard({ toast: t }: { toast: Toast }) {
       <p>
         {t.text}
         {t.hint && <small>{t.hint}</small>}
+        {t.progress !== undefined && (
+          <progress className={css.progress} value={t.progress} max={1} aria-label={t.text} />
+        )}
       </p>
       {t.action && (
         <Button

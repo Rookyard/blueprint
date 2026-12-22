@@ -35,8 +35,9 @@ export class Writer {
   ) {}
 
   /** Changes nothing in the project. After this, whatever is overwritten can be brought back. */
-  async secure(ops: Op[]): Promise<void> {
+  async secure(ops: Op[], ready = () => {}): Promise<void> {
     await each(ops, AT_ONCE, async (op) => {
+      ready();
       const disk = await this.check(op);
       if (disk && op.now) await this.contents.secure(op.now, disk);
       if (op.goal === null) return;
@@ -53,7 +54,7 @@ export class Writer {
     await this.contents.settle();
   }
 
-  async write(ops: Op[]): Promise<void> {
+  async write(ops: Op[], ready = () => {}): Promise<void> {
     const done: Op[] = [];
     try {
       for (const group of inSafeOrder(ops)) {
@@ -61,6 +62,7 @@ export class Writer {
           const disk = await this.check(op);
           done.push(op);
           await this.put(op.path, op.goal, disk);
+          ready();
         });
       }
       await this.leaveNoShells(ops);

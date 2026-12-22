@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Toasts, toast } from './Toasts';
+import { Toasts, takeToastAway, toast } from './Toasts';
 import { UiProvider } from './UiProvider';
 
 beforeEach(() => {
@@ -40,4 +40,17 @@ it('a message waits under the pointer, and goes by itself after that', () => {
   fireEvent.pointerLeave(text.closest('div') as Element);
   pass(4100);
   expect(screen.queryByText('Saved')).toBeNull();
+});
+
+it('a message with a key keeps its place while it counts', () => {
+  const say = (progress: number) =>
+    act(() => toast('Putting files back', { key: 'going', stays: true, progress }));
+  say(0.2);
+  const card = screen.getByText('Putting files back');
+  say(0.6);
+  expect(screen.getByText('Putting files back')).toBe(card);
+  expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0.6');
+  pass(60_000);
+  act(() => takeToastAway('going'));
+  expect(screen.queryByText('Putting files back')).toBeNull();
 });
