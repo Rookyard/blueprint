@@ -105,6 +105,7 @@ export class ProjectsService implements ProjectsApi {
         folder,
         data: new DiskFolder(await this.dataFolder(id)),
         hide: () => this.settings().files.hide,
+        history: () => this.settings().history,
         trash: async (paths) => {
           for (const p of paths) await shell.trashItem(path.join(root, ...p.split('/')));
         },
