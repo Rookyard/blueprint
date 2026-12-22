@@ -2,9 +2,10 @@
  * Looks inside what was just packaged and stops when something is missing, unwanted or unlocked.
  *   node scripts/check-package.mjs [x64|arm64]
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { extractFile, listPackage } from '@electron/asar';
+import { extractFile, getRawHeader, listPackage } from '@electron/asar';
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { NtExecutable, NtExecutableResource, Resource } from 'resedit';
 
@@ -45,6 +46,12 @@ const locks = {
 for (const [name, wanted] of Object.entries(locks)) {
   need(on(FuseV1Options[name]) === wanted, `The ${name} lock is ${wanted ? 'off' : 'on'}.`);
 }
+
+// The program only starts when its code is the code it was packaged with.
+const seal = resources.entries.find((e) => e.type === 'INTEGRITY' && e.id === 'ELECTRONASAR');
+const { headerString } = getRawHeader(path.join(app, 'resources/app.asar'));
+const sum = createHash('sha256').update(headerString).digest('hex');
+need(seal && Buffer.from(seal.bin).toString().includes(sum), "The program wouldn't recognize its own code.");
 
 // 3. What's in the archive, and what must not be.
 const archive = path.join(app, 'resources/app.asar');
