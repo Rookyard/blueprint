@@ -3,15 +3,15 @@
  * other, then each strip folds up under its name. Played backwards, it closes again.
  * Only transforms and opacity move.
  */
-import { animate } from 'motion/react';
 import { useLayoutEffect, useRef } from 'react';
 import type { Part } from '../../../shared';
+import { useGraph } from '../../state/graph';
 import { CodeBox } from '../editor/public';
-import { looks } from './kinds';
+import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { type Slice, type Subject, slicesOf, wholeLines } from './slices';
+import { ownBox, type Slice, type Subject, slicesOf, wholeLines } from './slices';
 
-const BOTH = [0.65, 0, 0.25, 1] as const;
+const BOTH = 'cubic-bezier(0.65, 0, 0.25, 1)';
 /** Where every piece's name is on screen, by part. */
 export type Spots = Map<string, number>;
 export function spotsIn(root: HTMLElement | null): Spots {
@@ -23,6 +23,7 @@ export function spotsIn(root: HTMLElement | null): Spots {
   return spots;
 }
 
+const timing = (duration: number) => ({ duration, easing: BOTH, fill: 'both' as const });
 const shift = (n: number) => `translateY(${n}px)`;
 /** Pieces that are far away come from just outside the window, not from a mile below. */
 const near = (n: number) => Math.max(-innerHeight, Math.min(innerHeight, n));
@@ -51,66 +52,58 @@ export function Slices({
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
-    const strips = [...box.querySelectorAll<HTMLElement>('[data-strip]')];
-    const names = strips.map((s) => s.querySelector<HTMLElement>('[data-name]'));
-    const codes = strips.map((s) => s.querySelector<HTMLElement>('[data-code]'));
-    // How far each strip is from where it sits when the code is in one piece.
-    let edge = 0;
-    const gaps = codes.map((code, i) => {
-      if (!code) return 0;
-      const first = code.querySelector<HTMLElement>('[data-line]') ?? code;
-      const rows = code.querySelectorAll<HTMLElement>('[data-line]');
-      const last = rows[rows.length - 1] ?? code;
+    const strips = [...box.querySelectorAll<HTMLElement>('[data-strip]')].map((strip) => ({
+      strip,
+      name: strip.querySelector<HTMLElement>('[data-name]'),
+      code: strip.querySelector<HTMLElement>('[data-code]'),
+      /** How far it is from where it sits when the code is in one piece. */
+      gap: 0,
+    }));
+    let edge: number | null = null;
+    for (const s of strips) {
+      const rows = s.code?.querySelectorAll<HTMLElement>('[data-line]');
+      const first = rows?.[0] ?? s.code;
+      const last = rows?.[rows.length - 1] ?? s.code;
+      if (!s.code || !first || !last) continue;
       const top = first.getBoundingClientRect().top;
-      const bottom = last.getBoundingClientRect().bottom;
-      if (i === 0) edge = top;
-      const gap = edge - top;
-      edge += bottom - top;
-      return gap;
-    });
-    let stopped = false;
-    const running: Array<{ stop: () => void }> = [];
-    const play = (...args: Parameters<typeof animate>) => {
-      const one = animate(...args);
-      running.push(one);
-      return one;
-    };
+      // In one piece, the first line starts at the very top, where the names are now.
+      edge ??= box.getBoundingClientRect().top + top - s.code.getBoundingClientRect().top;
+      s.gap = edge - top;
+      edge += last.getBoundingClientRect().bottom - top;
+    }
+    // The browser's own animations all start in the same frame, so the strips never cross.
+    const running: Animation[] = [];
+    const move = (el: HTMLElement | null, from: number, to: number, duration: number) =>
+      el &&
+      running.push(el.animate([{ transform: shift(from) }, { transform: shift(to) }], timing(duration)));
+    const fade = (el: HTMLElement | null, to: 0 | 1, duration: number, delay = 0) =>
+      el && running.push(el.animate([{ opacity: 1 - to }, { opacity: to }], { ...timing(duration), delay }));
+    const rest = () => Promise.all(running.map((a) => a.finished));
     const run = async () => {
       if (way === 'apart') {
-        strips.forEach((s, i) => {
-          s.style.transform = shift(gaps[i] ?? 0);
-        });
-        for (const n of names) if (n) n.style.opacity = '0';
-        const slide = { duration: 0.42, ease: BOTH };
-        await Promise.all([
-          ...strips.map((s, i) => play(s, { transform: [shift(gaps[i] ?? 0), shift(0)] } as never, slide)),
-          ...names.map((n) => n && play(n, { opacity: [0, 1] } as never, { duration: 0.2, delay: 0.22 })),
-        ]);
+        for (const s of strips) {
+          move(s.strip, s.gap, 0, 420);
+          fade(s.name, 1, 200, 220);
+        }
       } else {
-        for (const c of codes) if (c) c.style.opacity = '0';
-        const back = { duration: 0.24, ease: BOTH };
-        await Promise.all([
-          ...strips.map((s) => {
-            const id = s.dataset.piece ?? '';
-            const was = from?.get(id);
-            const start = was === undefined ? 0 : near(was - s.getBoundingClientRect().top);
-            return play(s, { transform: [shift(start), shift(0)] } as never, back);
-          }),
-          ...codes.map((c) => c && play(c, { opacity: [0, 1] } as never, { duration: 0.2, delay: 0.08 })),
-        ]);
-        if (stopped) return;
-        const close = { duration: 0.36, ease: BOTH };
-        await Promise.all([
-          ...strips.map((s, i) => play(s, { transform: [shift(0), shift(gaps[i] ?? 0)] } as never, close)),
-          ...names.map((n) => n && play(n, { opacity: 0 } as never, { duration: 0.11 })),
-        ]);
+        for (const s of strips) {
+          const was = from?.get(s.strip.dataset.piece ?? '');
+          move(s.strip, was === undefined ? 0 : near(was - s.strip.getBoundingClientRect().top), 0, 240);
+          fade(s.code, 1, 200, 60);
+        }
+        await rest();
+        for (const s of strips) {
+          move(s.strip, 0, s.gap, 380);
+          fade(s.name, 0, 110);
+        }
       }
-      if (!stopped) done.current(spotsIn(box));
+      await rest();
+      done.current(spotsIn(box));
     };
-    void run();
+    // Cancelled when the view closes halfway.
+    run().catch(() => {});
     return () => {
-      stopped = true;
-      for (const one of running) one.stop();
+      for (const one of running) one.cancel();
     };
   }, []);
   return (
@@ -124,7 +117,8 @@ export function Slices({
 
 function Strip({ slice, subject, text }: { slice: Slice; subject: Subject; text: string }) {
   const { part, from, to } = slice;
-  const look = part && looks[part.kind];
+  const symbols = useGraph((s) => s.graph.symbols);
+  const look = part && lookOf(part.kind, ownBox(part, symbols, subject.path)?.kind);
   const range = wholeLines({ start: { line: from, column: 0 }, end: { line: to, column: 0 } });
   return (
     <div className={css.strip} data-strip data-piece={part?.id}>

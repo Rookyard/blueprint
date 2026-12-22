@@ -1,5 +1,5 @@
 /** Plain helpers for taking code apart. No screen needed. */
-import type { Part, PartKind, ProjectGraph, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
+import type { Part, ProjectGraph, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
 import { baseName, pathOfSymbol } from '../../../shared';
 
 /** What gets taken apart: a box, or a whole file. */
@@ -18,7 +18,15 @@ export function subjectOf(graph: ProjectGraph, id: SymbolId): Subject | null {
   if (symbol && symbol.kind !== 'file') {
     const { start, end } = symbol.range;
     const version = `${symbol.bodyHash}:${start.line}:${end.line}`;
-    return { id, path: symbol.path, name: symbol.name, kind: symbol.kind, range: symbol.range, version, symbol };
+    return {
+      id,
+      path: symbol.path,
+      name: symbol.name,
+      kind: symbol.kind,
+      range: symbol.range,
+      version,
+      symbol,
+    };
   }
   const path = pathOfSymbol(id);
   const file = graph.files[path];
@@ -78,8 +86,7 @@ export function ownBox(part: Part, symbols: Record<SymbolId, SymbolNode>, path: 
   for (const id of [part.id, ...part.uses]) {
     const box = symbols[id];
     if (!box || box.path !== path) continue;
-    const inside =
-      box.range.start.line >= part.range.start.line && box.range.end.line <= part.range.end.line;
+    const inside = box.range.start.line >= part.range.start.line && box.range.end.line <= part.range.end.line;
     if (inside && (!best || box.lines > best.lines)) best = box;
   }
   return best;
@@ -91,39 +98,39 @@ export function usesOf(
   symbols: Record<SymbolId, SymbolNode>,
   path: string,
   self: SymbolId,
+  /** The parts inside are showing and name their own, so only what's left is said here. */
+  open = false,
 ): SymbolNode[] {
   const own = ownBox(part, symbols, path);
   const uses = new Set(part.uses);
+  if (open) for (const id of deepUses(part.children)) uses.delete(id);
   return [...uses]
     .filter((id) => id !== self && id !== own?.id && id !== part.id)
     .map((id) => symbols[id])
     .filter((box) => box !== undefined);
 }
 
+const deepUses = (parts: Part[]): SymbolId[] => parts.flatMap((p) => [...p.uses, ...deepUses(p.children)]);
+
 export const canGoDeeper = (box: SymbolNode, chain: SymbolId[]): boolean =>
   !chain.includes(box.id) && chain.length < 4 && box.kind !== 'type' && box.kind !== 'value' && box.lines > 1;
 
 /** Parts that show what's inside them from the start: decisions and loops are the shape of the code. */
-export function openAtFirst(parts: Part[], depth = 0): string[] {
-  return parts.flatMap((part) => {
-    const shape: PartKind[] = ['choice', 'loop', 'check'];
-    const open = part.children.length > 0 && (shape.includes(part.kind) || part.kind === 'markup') && depth < 3;
-    return open ? [part.id, ...openAtFirst(part.children, depth + 1)] : [];
-  });
+export function opensAtFirst(part: Part, depth: number): boolean {
+  if (part.children.length === 0 || depth > 2) return false;
+  return part.kind === 'choice' || part.kind === 'loop' || showsMarkup(part);
 }
-export const allIds = (parts: Part[]): string[] => parts.flatMap((p) => [p.id, ...allIds(p.children)]);
-export const findPart = (parts: Part[], id: string): Part | null => {
-  for (const part of parts) {
-    const found = part.id === id ? part : findPart(part.children, id);
-    if (found) return found;
-  }
-  return null;
-};
+/** What a component shows is drawn as a small tree instead of as pieces. */
+export const showsMarkup = (part: Part): boolean =>
+  part.children.length > 0 && (part.kind === 'markup' || part.children.every((c) => c.kind === 'markup'));
 
 export const linesOf = (range: Range): string =>
   range.start.line === range.end.line
     ? `line ${range.start.line}`
     : `lines ${range.start.line} to ${range.end.line}`;
+/** The same for the margin of a drawing: "9", or "11 to 13". */
+export const shortLines = (range: Range): string =>
+  range.start.line === range.end.line ? String(range.start.line) : `${range.start.line} to ${range.end.line}`;
 export const wholeLines = (range: Range): Range => ({
   start: { line: range.start.line, column: 0 },
   end: { line: range.end.line, column: 10_000 },
