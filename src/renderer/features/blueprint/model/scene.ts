@@ -220,7 +220,7 @@ function groupBox(
     name,
     // "0 boxes" would be wrong about files there was no room to read.
     where:
-      boxCount === 0 && files.every((f) => atlas.graph.files[f]?.problem)
+      boxCount === 0 && files.some((f) => atlas.graph.files[f]?.problem)
         ? `${count(files.length, 'file')}, only listed`
         : `${count(files.length, 'file')}, ${count(boxCount, 'box', 'boxes')}`,
     rows,

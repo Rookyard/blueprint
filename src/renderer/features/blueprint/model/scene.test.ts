@@ -131,6 +131,14 @@ describe('an area', () => {
       true,
     );
   });
+  it('says when a folder was only listed', () => {
+    const graph = makeGraph({ 'src/a/x.ts': 'one', 'src/b/y.ts': '', 'src/b/z.ts': '' });
+    const where = () => box(sceneOf({ ...graph }, { at: 'project' }), 'area:src/b').where;
+    expect(where()).toBe('2 files, 0 boxes');
+    const file = graph.files['src/b/z.ts'];
+    if (file) file.problem = 'This project is very big, so this file is only listed.';
+    expect(where()).toBe('2 files, only listed');
+  });
   it('shows what a class can do when the file is about that class', () => {
     const methods = ['open', 'pour', 'close'].map((m) => `Kettle.${m}:method`).join(' ');
     const many = Array.from({ length: 12 }, (_, i) => `Shelf.put${i}:method`).join(' ');
