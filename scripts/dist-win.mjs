@@ -26,7 +26,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const env = { ...process.env };
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
 try {
-  if (process.platform === 'win32') await useCompilerDirectly();
+  if (process.platform === 'win32') await startCompilerDirectly();
   else pretendWine();
   // First, because the app shows these in its settings.
   run('scripts/notices.mjs');
@@ -57,7 +57,7 @@ function run(script, ...args) {
  * On Windows, electron-builder starts this version of the installer's compiler through a batch file,
  * and that one breaks arguments with quotes in them. The program itself is right next to it.
  */
-async function useCompilerDirectly() {
+async function startCompilerDirectly() {
   const file = path.join(root, 'node_modules/app-builder-lib/out/toolsets/windows.js');
   const { getMakeNsisPath } = createRequire(import.meta.url)(file);
   const folder = path.dirname((await getMakeNsisPath('1.2.1')).path);
