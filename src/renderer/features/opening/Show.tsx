@@ -66,7 +66,7 @@ export function Show({ field, onSky, onDone, onGone }: Props) {
       skippedWith = '';
     };
     const press = (event: PointerEvent) => {
-      if (!gone) playing.skip({ x: event.clientX, y: event.clientY });
+      if (!gone) playing.skip(field.pointFrom(event.clientX, event.clientY));
     };
     const letGo = () => {
       window.removeEventListener('keydown', key, true);

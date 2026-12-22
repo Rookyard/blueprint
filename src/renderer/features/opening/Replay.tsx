@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { PRODUCT } from '../../../shared';
 import { type Field, FieldView, type TownProject } from '../../field';
@@ -24,7 +24,8 @@ function Curtain() {
     useProject.getState().recent.map((p) => ({ id: p.id, name: p.name, files: p.fileCount })),
   );
   // A modal dialog keeps the keyboard out of the room underneath and gives focus back afterwards.
-  useEffect(() => {
+  // It has to close before it leaves the page, or focus is lost.
+  useLayoutEffect(() => {
     const el = dialog.current;
     el?.showModal();
     return () => el?.close();
