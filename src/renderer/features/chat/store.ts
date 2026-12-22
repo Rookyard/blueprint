@@ -112,6 +112,13 @@ export function isInFront(sessionId: string): boolean {
   const { open, listing } = useChat.getState();
   return right.open && !focusMode && right.panel === 'chat' && open === sessionId && !listing;
 }
+/** A question of this one doesn't go unseen: Watch and the Agents view name everyone who's waiting. */
+export function isInSight(sessionId: string): boolean {
+  if (isInFront(sessionId)) return true;
+  const { right, focusMode, panes, tabs } = useWorkspace.getState();
+  if (right.open && !focusMode && right.panel === 'watch') return true;
+  return panes.some((p) => p.active && ['watch', 'swarm'].includes(tabs[p.active]?.type ?? ''));
+}
 
 export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;
 export const setDraft = (key: string, patch: Partial<Draft>) =>

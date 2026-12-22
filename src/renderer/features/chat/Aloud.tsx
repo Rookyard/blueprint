@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { AgentSession } from '../../../shared';
 import { useAgents } from '../../state/agents';
-import { isInFront } from './store';
+import { isInSight } from './store';
 import { agentName } from './words';
 
 /** The few things worth hearing. Not every step, and never the words as they stream. */
 function news(now: AgentSession, was: AgentSession | undefined, name: string): string | null {
   if (!was || now.status === was.status) return null;
   // Out of sight, a question gets a message with a button of its own, and that's read out too.
-  if (now.status === 'asking') return isInFront(now.id) ? `${name} has a question.` : null;
+  if (now.status === 'asking') return isInSight(now.id) ? `${name} has a question.` : null;
   if (now.status === 'failed') return `${name} ran into a problem. ${now.problem?.message ?? ''}`.trim();
   if (now.status === 'ready' && was.status === 'working') return `${name} is done: ${now.title}`;
   return null;

@@ -41,12 +41,18 @@ describe('what is read out about agents', () => {
     expect(said()).toEqual(['Nib is done: Job 1', 'Nib is done: Job 1']);
   });
   it("is a question in the conversation in front. For others there's a message on screen", () => {
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, panel: 'terminal' } })));
     now(session('1', 'working'), session('2', 'working'));
     now(session('1', 'asking'), session('2', 'working'));
     expect(said()).toEqual([]);
     act(() => useWorkspace.setState((s) => ({ right: { ...s.right, panel: 'chat' } })));
     now(session('1', 'working'), session('2', 'working'));
     now(session('1', 'asking'), session('2', 'asking'));
+    expect(said()).toEqual(['Nib has a question.']);
+  });
+  it('is a question while someone watches, because no message comes on screen then', () => {
+    now(session('2', 'working'));
+    now(session('2', 'asking'));
     expect(said()).toEqual(['Nib has a question.']);
   });
   it('is what went wrong', () => {
