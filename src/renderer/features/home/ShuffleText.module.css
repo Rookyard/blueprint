@@ -11,6 +11,9 @@
 .layer[data-size='small'] {
   font-size: 0.66em;
 }
+.sentence {
+  display: inline-block;
+}
 .word {
   display: inline-block;
   white-space: nowrap;

@@ -60,9 +60,11 @@
 .welcome {
   position: absolute;
   z-index: 1;
+  --left: clamp(44px, 8%, 220px);
   top: 42%;
-  left: clamp(44px, 8%, 220px);
-  width: min(calc(100% - 88px), 60em);
+  left: var(--left);
+  /* Up to the sun and not over it. */
+  width: calc(74% - 8.5vmin - var(--left));
 }
 .greeting {
   position: absolute;
@@ -75,9 +77,6 @@
 .still {
   display: block;
   width: min(100%, 12.4em);
-  padding: 0;
-  border: 0;
-  background: none;
   font-weight: 700;
   line-height: 1.04;
   letter-spacing: -0.018em;
@@ -91,11 +90,21 @@
   font-size: 0.8em;
 }
 .words {
+  position: relative;
   height: 2.08em;
 }
-.words:focus-visible {
-  border-radius: var(--radius-m);
-  outline-offset: 10px;
+/* The words are drawn. This is what the pointer and the keyboard hold on to. */
+.another {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+}
+.another:focus-visible {
+  outline-offset: 7px;
 }
 .lines {
   position: relative;

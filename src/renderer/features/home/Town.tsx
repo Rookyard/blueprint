@@ -86,7 +86,7 @@ function placesFrom(boxes: Box[], width: number): Place[] {
       top: box.y,
       width: box.width,
       ground: box.y + box.height,
-      room: Math.min(190, Math.min(left, right) - 8),
+      room: Math.min(190, Math.min(left, right) - 6),
     };
   });
 }
@@ -190,7 +190,7 @@ export function Town() {
                 left: x(at.left + at.width / 2 - wide / 2),
                 width: x(wide),
                 top: y(at.top),
-                height: `calc(${y(at.ground - at.top)} + 46px)`,
+                height: `calc(${y(at.ground - at.top)} + 41px)`,
               }}
               aria-label={
                 project

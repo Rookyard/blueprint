@@ -29,8 +29,8 @@
 /* A board in front of the building, like a street sign. */
 .sign {
   max-width: 100%;
-  margin-bottom: 6px;
-  padding: 0 9px;
+  margin-bottom: 4px;
+  padding: 0 8px;
 }
 .plot[data-near] .sign {
   background: var(--sign-ink);
@@ -67,7 +67,7 @@
 .all {
   position: absolute;
   right: var(--space-4);
-  bottom: var(--space-3);
+  bottom: clamp(7px, 1.6vh, 16px);
   padding: 0 10px;
   border: 0;
   pointer-events: auto;
