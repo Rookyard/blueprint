@@ -1,7 +1,14 @@
-/** v0. Owned by the `chat` area. */
-import { ChatCircle } from '@phosphor-icons/react';
-import { Empty } from '../../ui';
-import { registerPanel } from '../../workspace/registry';
+/** Chat with your agents. Owned by the `chat` area. */
+import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react';
+import { api } from '../../api';
+import { beforeClosing } from '../../app/closing';
+import { useAgents } from '../../state/agents';
+import { askPerson, toastError } from '../../ui';
+import { registerCommands, registerPanel } from '../../workspace/registry';
+import { openView, togglePanel } from '../../workspace/store';
+import { ChatPanel } from './ChatPanel';
+import { newConversation, useChat } from './store';
+import { count, isBusy } from './words';
 
 registerPanel({
   id: 'chat',
@@ -9,5 +16,70 @@ registerPanel({
   title: 'Chat with your agents',
   icon: ChatCircle,
   order: 1,
-  component: () => <Empty title="Chat with your agents" text="This is being built." />,
+  component: ChatPanel,
+  useBadge: () => useAgents((s) => Object.values(s.sessions).filter((x) => x.status === 'asking').length),
+});
+
+const working = () => Object.values(useAgents.getState().sessions).filter(isBusy);
+registerCommands(
+  {
+    id: 'chat.new',
+    title: 'New conversation with an agent',
+    group: 'Agents',
+    keys: 'Ctrl+Alt+N',
+    icon: ChatCircle,
+    run: () => {
+      newConversation();
+      togglePanel('right', 'chat', true);
+    },
+  },
+  {
+    id: 'chat.list',
+    title: 'Show all conversations',
+    group: 'Agents',
+    icon: ListBullets,
+    run: () => {
+      useChat.setState({ listing: true });
+      togglePanel('right', 'chat', true);
+    },
+  },
+  {
+    id: 'chat.agents',
+    title: 'See all agents at work',
+    group: 'Agents',
+    icon: UsersThree,
+    run: () => void openView('swarm', {}),
+  },
+  {
+    id: 'chat.stop',
+    title: 'Stop every agent',
+    group: 'Agents',
+    icon: Stop,
+    when: () => working().length > 0,
+    run: () => stopAll().catch(toastError),
+  },
+);
+async function stopAll() {
+  const { swarms } = useAgents.getState();
+  // Swarms first, so nobody who was waiting starts in the meantime.
+  await Promise.all(
+    Object.values(swarms)
+      .filter((s) => s.status === 'working')
+      .map((s) => api.agents.stopSwarm(s.id)),
+  );
+  await Promise.all(working().map((s) => api.agents.stop(s.id)));
+}
+
+beforeClosing(async () => {
+  const busy = working();
+  if (busy.length === 0) return true;
+  const answer = await askPerson({
+    title: busy.length === 1 ? 'An agent is still working' : `${count(busy.length, 'agent')} are still working`,
+    text: 'What they changed so far stays in the project and on the timeline. You can go on with them later.',
+    yes: busy.length === 1 ? 'Stop it and close' : 'Stop them and close',
+    no: 'Keep working',
+  });
+  if (answer !== 'yes') return false;
+  await stopAll().catch(toastError);
+  return true;
 });

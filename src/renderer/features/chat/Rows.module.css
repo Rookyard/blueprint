@@ -1,0 +1,358 @@
+/* A turn is drawn like a small circuit: the request, a wire in the agent's color, and what came out. */
+.onWire {
+  --wire: color-mix(in srgb, var(--who) 50%, var(--panel));
+  position: relative;
+  min-height: 24px;
+  padding: 3px 0 5px 24px;
+}
+.onWire::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 1.5px;
+  background: var(--wire);
+  content: '';
+}
+.onWire::after {
+  position: absolute;
+  top: 11px;
+  left: 4px;
+  width: 7.5px;
+  height: 7.5px;
+  border: 1.5px solid var(--who);
+  border-radius: 2px;
+  background: var(--panel);
+  content: '';
+}
+.onWire[data-mark='none']::after {
+  display: none;
+}
+.onWire[data-mark='start']::before {
+  top: 14px;
+}
+.onWire[data-mark='start']::after {
+  top: 10px;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  background: var(--who);
+}
+.onWire[data-mark='busy']::after {
+  background: var(--who);
+}
+.onWire[data-mark='failed']::after {
+  border-color: var(--removed);
+  background: var(--removed);
+}
+.onWire[data-tail]::before {
+  bottom: auto;
+  height: 14px;
+}
+.onWire[data-tail][data-mark='none']::before {
+  bottom: 8px;
+  height: auto;
+}
+
+.who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.who strong {
+  overflow: hidden;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.when {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.you {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 14px 0 10px;
+  padding: 8px 11px 10px;
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+}
+.youText {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.fromApp {
+  margin: 6px 0;
+}
+.told {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 24px;
+  margin: 0 0 0 -5px;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+  text-align: left;
+}
+button.line:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label code {
+  font-size: var(--text-s);
+}
+.busy {
+  color: var(--ink);
+}
+.verb {
+  color: var(--ink-3);
+}
+.busy .verb {
+  color: inherit;
+}
+.caret {
+  flex: none;
+  color: var(--ink-3);
+  opacity: 0;
+  transition:
+    transform var(--fast),
+    opacity var(--fast);
+}
+.line:hover .caret,
+.line:focus-visible .caret,
+.line[aria-expanded='true'] .caret {
+  opacity: 1;
+}
+.line[aria-expanded='true'] .caret {
+  transform: rotate(90deg);
+}
+.inside {
+  padding: 4px 0 6px;
+}
+.thought {
+  color: var(--ink-2);
+}
+.nested {
+  --who: var(--ink-3);
+}
+.plus {
+  color: var(--added);
+  font-variant-numeric: tabular-nums;
+}
+.minus {
+  color: var(--removed);
+  font-variant-numeric: tabular-nums;
+}
+.counts {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  font-size: var(--text-s);
+}
+.more {
+  margin-top: 4px;
+}
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.diff + .diff {
+  margin-top: 6px;
+}
+.diff > .file {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.diff pre {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  font-size: var(--text-s);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+  padding-right: 10px;
+}
+.file button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.file button:hover span {
+  text-decoration: underline;
+}
+.file button:focus-visible {
+  outline-offset: -2px;
+}
+.file svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.file small {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+.file em {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-style: normal;
+}
+
+.plan p {
+  min-height: 22px;
+  color: var(--ink-2);
+}
+.plan p span {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.plan li {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+}
+.plan li[data-status='done'] {
+  color: var(--ink-3);
+}
+.plan li[data-status='doing'] {
+  font-weight: 560;
+}
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 3px;
+  color: var(--panel);
+}
+li[data-status='done'] .box {
+  border-color: var(--ink-3);
+  background: var(--ink-3);
+}
+li[data-status='doing'] .box {
+  border-color: var(--who);
+  background: var(--who);
+  box-shadow: inset 0 0 0 2px var(--panel);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 11px;
+  border: 1px solid var(--changed);
+  border-radius: var(--radius-m);
+  background: var(--changed-soft);
+}
+.askTitle {
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.askDetail {
+  max-height: 180px;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.askNote {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.askButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 2px 0 4px;
+  color: var(--ink-2);
+}
+.problem[data-problem] > p:first-child {
+  color: var(--removed);
+  font-weight: 560;
+}
+.card {
+  margin-top: 3px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+}
+.card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+  font-weight: 560;
+}
+.card ul {
+  padding: 4px 0;
+}
+.card li.askNote {
+  padding: 2px 10px 4px;
+}
+.card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-top: 1px solid var(--line);
+}
+.card footer button {
+  height: 26px;
+  padding: 0 8px;
+  font-size: var(--text-s);
+}
