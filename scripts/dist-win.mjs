@@ -1,0 +1,58 @@
+/**
+ * Makes the Windows installer and the portable zip, on Windows or on Linux.
+ *
+ *   npm run dist:win                 installer and zip in release/
+ *   npm run dist:win -- --folder     only the app's folder, quicker while working on it
+ *   npm run dist:win -- --quick      less squeezing: bigger files, much faster
+ *   npm run dist:win -- --arm64      for Windows on Arm
+ */
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+
+const { values } = parseArgs({
+  options: {
+    folder: { type: 'boolean', default: false },
+    quick: { type: 'boolean', default: false },
+    arm64: { type: 'boolean', default: false },
+  },
+});
+const root = path.resolve(import.meta.dirname, '..');
+const env = { ...process.env };
+const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
+try {
+  if (process.platform !== 'win32') pretendWine();
+  run('node_modules/electron-vite/bin/electron-vite.js', 'build');
+  run('scripts/notices.mjs');
+  run('scripts/stand-in-icon.mjs');
+  rmSync(path.join(root, 'release'), { recursive: true, force: true });
+  run(
+    'node_modules/electron-builder/cli.js',
+    ...['--win', values.arm64 ? '--arm64' : '--x64'],
+    ...['--config', 'electron-builder.config.ts', '--publish', 'never'],
+    ...(values.folder ? ['--dir'] : []),
+    ...(values.quick ? ['-c.compression=store'] : []),
+  );
+  run('scripts/check-package.mjs', values.arm64 ? 'arm64' : 'x64');
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}
+
+function run(script, ...args) {
+  const { status } = spawnSync(process.execPath, [path.join(root, script), ...args], {
+    cwd: root,
+    env,
+    stdio: 'inherit',
+  });
+  if (status !== 0) process.exit(status ?? 1);
+}
+/** See packaging/no-wine.mjs. electron-builder expects a folder that looks like a Wine install. */
+function pretendWine() {
+  for (const folder of ['bin', 'lib', 'wine-home']) mkdirSync(path.join(scratch, folder));
+  const wine = path.join(scratch, 'bin/wine');
+  writeFileSync(wine, `#!/bin/sh\nexec "${process.execPath}" "${root}/packaging/no-wine.mjs" "$@"\n`);
+  chmodSync(wine, 0o755);
+  env.ELECTRON_BUILDER_WINE_TOOLSET_DIR = scratch;
+}

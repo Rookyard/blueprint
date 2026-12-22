@@ -25,8 +25,6 @@ export const shippedPackages: ShippedPackage[] = [
       // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder fills this in
       'prebuilds/win32-${arch}/**',
       '!**/*.pdb',
-      '!**/winpty*',
-      '!**/pty.node',
     ],
   },
   {
