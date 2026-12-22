@@ -169,6 +169,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       },
       quit: async () => {},
       confirmClose: async () => {},
+      menuBar: async () => {},
     },
     settings: {
       get: async () => settings,

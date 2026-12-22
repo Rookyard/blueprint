@@ -26,6 +26,14 @@ export interface TitleBarColors {
   seeThrough?: boolean;
 }
 
+/** What the menu at the top of a Mac's screen has to know about the window. */
+export interface MenuBarInput {
+  /** Every command there is, with its keys. Null when it has none. */
+  keys: Record<string, string | null>;
+  /** The views and panels, by the command that opens each one. */
+  views: Array<{ command: string; label: string }>;
+}
+
 export interface AppApi {
   info(): Promise<AppInfo>;
   windowState(): Promise<WindowState>;
@@ -41,10 +49,19 @@ export interface AppApi {
   quit(): Promise<void>;
   /** The renderer answers `app:before-close` with this once it's safe to close. */
   confirmClose(): Promise<void>;
+  /**
+   * Only on a Mac: fills the menu at the top of the screen, and says that the window listens to
+   * `app:command` and `app:open-folder` from now on. Call it again when commands or keys change.
+   */
+  menuBar(input: MenuBarInput): Promise<void>;
 }
 
 export interface AppEvents {
   'app:window-state': WindowState;
   /** The person pressed the close button. Save or ask, then call `app.confirmClose()`. */
   'app:before-close': { reason: 'window' | 'quit' | 'update' };
+  /** Someone picked this command in the menu at the top of a Mac's screen. */
+  'app:command': { id: string };
+  /** A folder was dropped on the app's icon, or picked from its recent ones. */
+  'app:open-folder': { root: string };
 }
