@@ -103,6 +103,13 @@ useAgents.subscribe((now, before) => {
     if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
+      until: (gone) => {
+        const stop = useAgents.subscribe((s) => {
+          if (s.sessions[session.id]?.status === 'asking') return;
+          stop();
+          gone();
+        });
+      },
       action: {
         label: 'Answer',
         run: () => {
