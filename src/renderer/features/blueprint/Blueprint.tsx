@@ -7,8 +7,10 @@ import { useGraph } from '../../state/graph';
 import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
 import { Button, Empty, RightClickMenu, toast, Working } from '../../ui';
+import { useFileList } from '../../workspace/file-list';
 import type { ViewProps } from '../../workspace/registry';
 import { goTo } from '../../workspace/store';
+import { askAgent } from '../chat/public';
 import { isUntidy, tidy } from './arrangements';
 import css from './Blueprint.module.css';
 import { BoxTools } from './BoxTools';
@@ -305,13 +307,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
 
   if (!everReady) return <Reading />;
   if (Object.keys(graph.files).length === 0) {
-    return (
-      <Empty
-        art={ART}
-        title="Nothing to draw yet"
-        text="This project has no TypeScript, JavaScript or Python files. As soon as there's a function, it shows up here."
-      />
-    );
+    return <NothingToDraw />;
   }
 
   return (
@@ -436,6 +432,25 @@ function Reading() {
         </p>
       )}
     </div>
+  );
+}
+/** No code it can read. An empty folder and a project in another language need different words. */
+function NothingToDraw() {
+  const hasFiles = useFileList((s) => s.paths.length > 0);
+  return hasFiles ? (
+    <Empty
+      art={ART}
+      title="No code to draw here"
+      text="The blueprint reads TypeScript, JavaScript, Python, Go and Java, and this project has none of those yet. Its files, timeline, notes and agents all work without it."
+    />
+  ) : (
+    <Empty
+      art={ART}
+      title="Nothing to draw yet"
+      text="Every function becomes a box here, with wires to what it uses. Make a first file, or ask an agent to start something."
+    >
+      <Button onClick={() => askAgent()}>Ask an agent</Button>
+    </Empty>
   );
 }
 function NothingHere({ scope, onProject }: { scope: Scope; onProject: () => void }) {

@@ -10,7 +10,7 @@ import { useProject } from '../../../state/project';
 import { useSettings } from '../../../state/settings';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, useActor } from '../../../ui';
 import type { ViewProps } from '../../../workspace/registry';
-import { togglePanel } from '../../../workspace/store';
+import { askAgent } from '../../chat/public';
 import { noteKinds } from '../sheet/kinds';
 import { writeNote } from '../write/open';
 import {
@@ -257,7 +257,7 @@ function NothingYet() {
         <Button look="primary" onClick={() => writeNote(null)}>
           Write the first one
         </Button>
-        <Button onClick={() => togglePanel('right', 'chat', true)}>Chat with your agents</Button>
+        <Button onClick={() => askAgent()}>Chat with your agents</Button>
       </div>
     </section>
   );

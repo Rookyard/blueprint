@@ -1,11 +1,12 @@
 /** Nothing open: a box waiting for the next one to be drawn, and the three quickest ways on. */
 import { useEffect, useMemo, useState } from 'react';
 import { useMotion } from '../app/motion';
+import { askAgent } from '../features/chat/public';
 import { Keys } from '../ui';
 import { useCommandBox } from './box-state';
 import css from './EmptyPane.module.css';
 import { useKeysOf, useKeysTo } from './keys';
-import { openView, togglePanel } from './store';
+import { openView } from './store';
 
 /** Plain keyboard characters, because the app's typeface has no line-drawing ones. */
 const DONE = [
@@ -57,11 +58,7 @@ export function EmptyPane() {
           keys={useKeysTo('blueprint')}
           run={() => openView('blueprint', { focus: null })}
         />
-        <Way
-          text="Chat with your agents"
-          keys={useKeysTo('chat')}
-          run={() => togglePanel('right', 'chat', true)}
-        />
+        <Way text="Chat with your agents" keys={useKeysTo('chat')} run={() => askAgent()} />
       </ul>
     </div>
   );

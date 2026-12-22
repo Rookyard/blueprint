@@ -19,7 +19,7 @@ import { useMotion } from '../../app/motion';
 import { useGraph } from '../../state/graph';
 import { cx, Menu, type MenuItem, RightClickMenu, Tooltip, toast, toastError, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent as askInChat } from '../chat/public';
 import { CodeBox } from '../editor/public';
 import { About } from '../notes/public';
 import { boxColor, kindWord, lookOf, looks } from './kinds';
@@ -356,7 +356,7 @@ function pieceMenu(part: Part, subject: Subject, codeOpen: boolean, toggleCode: 
 export async function askAgent(part: Part, subject: Subject): Promise<void> {
   const range = wholeLines(part.range);
   const { text } = await api.files.read(subject.path);
-  draftMessage({
+  askInChat({
     text: askToSplit(part, subject),
     attach: [{ kind: 'selection', path: subject.path, range, text: codeOf(text ?? '', range) }],
   });

@@ -25,7 +25,7 @@ import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { type MenuItem, toastError } from '../../ui';
 import { goTo, openView } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import { writeNote } from '../notes/public';
 import { takeApart } from '../parts/public';
 import { copyPath, duplicate, hold, paste, trash } from './actions';
@@ -89,9 +89,7 @@ export function menuFor(
             {
               label: `Ask an agent about ${files.length === 1 ? files[0]?.names[0] : `these ${files.length} files`}`,
               icon: ChatCircle,
-              run: afterMenu(() =>
-                draftMessage({ attach: files.map((f) => ({ kind: 'file', path: f.path })) }),
-              ),
+              run: afterMenu(() => askAgent({ attach: files.map((f) => ({ kind: 'file', path: f.path })) })),
             },
             'divider',
           ]
@@ -162,7 +160,7 @@ export function menuFor(
     {
       label: 'Ask an agent about it',
       icon: ChatCircle,
-      run: afterMenu(() => draftMessage({ attach: [{ kind: 'file', path }] })),
+      run: afterMenu(() => askAgent({ attach: [{ kind: 'file', path }] })),
     },
     'divider',
     ...handling,

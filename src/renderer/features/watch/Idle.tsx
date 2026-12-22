@@ -7,7 +7,7 @@ import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { Button, toastError } from '../../ui';
 import { connectAgent } from '../agents/public';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import { craneFrame, STILL } from './crane';
 import css from './Watch.module.css';
 
@@ -51,7 +51,7 @@ export function Idle({ visible }: { visible: boolean }) {
           Connect an agent
         </Button>
       ) : (
-        <Button icon={ChatCircle} onClick={() => draftMessage({})}>
+        <Button icon={ChatCircle} onClick={() => askAgent()}>
           Ask an agent for something
         </Button>
       )}
