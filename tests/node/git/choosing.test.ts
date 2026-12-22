@@ -214,7 +214,11 @@ it('works in a project that is one folder of a bigger repository', async () => {
   w.write('a.txt', 'b\n');
   writeFileSync(path.join(top, 'outside.txt'), 'y\n');
   await w.git.drop(['a.txt']);
-  await expect(w.git.shelve('x')).rejects.toMatchObject({ code: 'nothing-open' });
+  expect(await codeOf(w.git.shelve('x'))).toBe('nothing-open');
+  w.write('a.txt', 'c\n');
+  w.write('new.txt', 'n\n');
+  await w.git.shelve('Only mine');
+  expect(await w.marks()).toEqual({});
   expect(readFileSync(path.join(top, 'outside.txt'), 'utf8')).toBe('y\n');
   expect((await w.git.log({ path: 'a.txt' })).commits).toHaveLength(1);
 });

@@ -1129,10 +1129,19 @@ class Service implements GitService {
   // The shelf
 
   private async putOnShelf(look: Look, title: string) {
-    const here = look.place.prefix ? ['--', look.place.prefix] : [];
-    await look.git.must(['stash', 'push', '--quiet', '--include-untracked', '-m', title, ...here], {
-      acts: true,
-    });
+    const { prefix } = look.place;
+    await look.git.must(
+      [
+        'stash',
+        'push',
+        '--quiet',
+        '--include-untracked',
+        '-m',
+        title,
+        ...(prefix ? ['--', `:(top,literal)${prefix}`] : []),
+      ],
+      { acts: true, env: { GIT_LITERAL_PATHSPECS: '0' } },
+    );
   }
   shelve(title?: string): Promise<void> {
     return this.act('other', async () => {
