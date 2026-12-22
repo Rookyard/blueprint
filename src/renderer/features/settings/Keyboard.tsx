@@ -3,8 +3,9 @@ import { use, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
 import { useSettings } from '../../state/settings';
 import { Button, Dialog, IconButton, Keys, toast, toastError } from '../../ui';
+import { heldKeys, keysOf } from '../../workspace/keys';
 import { allCommands, type Command } from '../../workspace/registry';
-import { findClashes, heldKeys, isChanged, keysOf, type OwnKeys, whyNot } from './keys';
+import { findClashes, isChanged, type OwnKeys, whyNot } from './keys';
 import { matches, SearchWords, save } from './Row';
 import css from './Settings.module.css';
 

@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import { extensionOf } from '../../../../shared';
 import { IconButton, Tooltip } from '../../../ui';
+import { useKeysOf } from '../../../workspace/keys';
 import { saveFile, useBufferInfo } from '../buffers';
 import { reveal } from '../view/jump';
 import type { Session } from '../view/session';
@@ -12,6 +13,7 @@ import css from './Editor.module.css';
 import { signOf } from './HoverCard';
 
 export function Header({ session }: { session: Session }) {
+  const saveKeys = useKeysOf('editor.save');
   const inside = useStore(session.ui, (s) => s.inside);
   const elsewhere = useStore(session.ui, (s) => s.elsewhere);
   const reading = useStore(session.ui, (s) => s.reading);
@@ -24,7 +26,7 @@ export function Header({ session }: { session: Session }) {
     <header className={css.header}>
       <Crumbs session={session} inside={inside} />
       {info.dirty && (
-        <Tooltip text="Not saved yet. Save it" keys="Ctrl+S">
+        <Tooltip text="Not saved yet. Save it" keys={saveKeys}>
           <button
             type="button"
             className={css.unsaved}
@@ -71,7 +73,7 @@ export function Header({ session }: { session: Session }) {
 function Where({ session }: { session: Session }) {
   const cursor = useStore(session.ui, (s) => s.cursor);
   return (
-    <Tooltip text="Go to a line" keys="Ctrl+G">
+    <Tooltip text="Go to a line" keys={useKeysOf('editor.goToLine')}>
       <button type="button" className={`${css.chip} ${css.where}`} onClick={() => session.openBar('line')}>
         {cursor.carets > 1
           ? `${cursor.carets} cursors`

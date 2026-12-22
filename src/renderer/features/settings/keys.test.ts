@@ -1,45 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findClashes, heldKeys, isChanged, keysOf, tidyKeys, whyNot } from './keys';
-
-const press = (key: string, code: string, held = '') => ({
-  key,
-  code,
-  ctrlKey: held.includes('c'),
-  altKey: held.includes('a'),
-  shiftKey: held.includes('s'),
-  metaKey: false,
-});
-
-describe('tidyKeys', () => {
-  it.each([
-    ['ctrl + shift+p', 'Ctrl+Shift+P'],
-    ['Shift+Ctrl+P', 'Ctrl+Shift+P'],
-    ['Alt+ArrowLeft', 'Alt+Left'],
-    ['Ctrl++', 'Ctrl+='],
-    ['Ctrl+,', 'Ctrl+,'],
-    ['ctrl+`', 'Ctrl+`'],
-    ['f11', 'F11'],
-    ['Ctrl+pageup', 'Ctrl+PageUp'],
-  ])('%s is %s', (from, to) => expect(tidyKeys(from)).toBe(to));
-});
-
-describe('heldKeys', () => {
-  it('waits for a key that is not only held', () => {
-    expect(heldKeys(press('Control', 'ControlLeft', 'c'))).toEqual({ keys: 'Ctrl', complete: false });
-    expect(heldKeys(press('Shift', 'ShiftLeft', 'cs'))).toEqual({ keys: 'Ctrl+Shift', complete: false });
-  });
-  it('writes keys the way commands do', () => {
-    expect(heldKeys(press('P', 'KeyP', 'cs')).keys).toBe('Ctrl+Shift+P');
-    expect(heldKeys(press('<', 'Comma', 'cs')).keys).toBe('Ctrl+Shift+,');
-    expect(heldKeys(press('!', 'Digit1', 'cs')).keys).toBe('Ctrl+Shift+1');
-    expect(heldKeys(press('ArrowLeft', 'ArrowLeft', 'a')).keys).toBe('Alt+Left');
-    expect(heldKeys(press('+', 'Equal', 'cs')).keys).toBe('Ctrl+Shift+=');
-    expect(heldKeys(press('F6', 'F6')).keys).toBe('F6');
-  });
-  it('follows the letter on the key, not its place', () => {
-    expect(heldKeys(press('a', 'KeyQ', 'c')).keys).toBe('Ctrl+A');
-  });
-});
+import { findClashes, isChanged, whyNot } from './keys';
 
 it('refuses keys people need for typing or Windows needs for itself', () => {
   expect(whyNot('P')).toMatch(/Ctrl or Alt/);
@@ -53,12 +13,6 @@ describe('own keys', () => {
   const save = { id: 'save', keys: 'Ctrl+S' };
   const close = { id: 'close', keys: 'Ctrl+W' };
   const plain = { id: 'plain' };
-  it('takes the own choice first, and null turns a shortcut off', () => {
-    expect(keysOf(save, {})).toBe('Ctrl+S');
-    expect(keysOf(save, { save: 'Alt+S' })).toBe('Alt+S');
-    expect(keysOf(save, { save: null })).toBeNull();
-    expect(keysOf(plain, {})).toBeNull();
-  });
   it('knows what was really changed', () => {
     expect(isChanged(save, {})).toBe(false);
     expect(isChanged(save, { save: 'ctrl+s' })).toBe(false);
