@@ -183,7 +183,7 @@ export class GraphService implements GraphReader {
     this.sayAllRead();
     this.say('reading', { done: total >> 1, total });
     if (this.stopped) return;
-    if (this.scripts.files.size > 0) this.scripts.useLibraries(await libraries);
+    if (this.scripts.files.size > 0) this.scripts.setLibraries(await libraries);
     this.first = 0;
     await this.link('reading');
   }
