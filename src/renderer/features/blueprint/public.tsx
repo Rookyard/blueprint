@@ -4,6 +4,7 @@ import type { SymbolId } from '../../../shared';
 import { nameOfSymbol } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { cx } from '../../ui';
+import { About } from '../notes/public';
 import { kindIcon } from './kindIcon';
 import css from './Mini.module.css';
 import { atlasOf } from './model/atlas';
@@ -70,34 +71,34 @@ export function MiniBlueprint({ center, reach = 1, marks, onPick }: MiniBlueprin
             const mark = marks?.[at.id];
             const says = box ? `${name}, ${kindWord(kind)}, ${sayConnections(at.id, atlas)}` : `${name}, new`;
             return (
-              <button
-                key={at.id}
-                type="button"
-                className={css.box}
-                data-center={at.step === 0 || undefined}
-                data-new={!box || undefined}
-                data-marked={mark ? true : undefined}
-                aria-label={says}
-                title={name}
-                disabled={!onPick}
-                style={
-                  {
-                    left: at.x,
-                    top: at.y,
-                    width: at.width,
-                    '--kind': kindColor(kind),
-                    '--mark': mark,
-                  } as CSSProperties
-                }
-                onClick={() => onPick?.(at.id)}
-              >
-                {at.step === 0 ? (
-                  <Glyph size={13} aria-hidden="true" />
-                ) : (
-                  <span className={css.tile} aria-hidden="true" />
-                )}
-                <span className={cx('code', css.name)}>{name}</span>
-              </button>
+              <About key={at.id} target={{ symbolId: at.id }}>
+                <button
+                  type="button"
+                  className={css.box}
+                  data-center={at.step === 0 || undefined}
+                  data-new={!box || undefined}
+                  data-marked={mark ? true : undefined}
+                  aria-label={says}
+                  disabled={!onPick}
+                  style={
+                    {
+                      left: at.x,
+                      top: at.y,
+                      width: at.width,
+                      '--kind': kindColor(kind),
+                      '--mark': mark,
+                    } as CSSProperties
+                  }
+                  onClick={() => onPick?.(at.id)}
+                >
+                  {at.step === 0 ? (
+                    <Glyph size={13} aria-hidden="true" />
+                  ) : (
+                    <span className={css.tile} aria-hidden="true" />
+                  )}
+                  <span className={cx('code', css.name)}>{name}</span>
+                </button>
+              </About>
             );
           })}
           {mini.more.map((m) => (

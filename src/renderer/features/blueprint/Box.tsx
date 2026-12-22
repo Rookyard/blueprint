@@ -207,29 +207,36 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
       </li>
     );
   }
+  const button = (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="nodrag"
+      onClick={(e) => {
+        e.stopPropagation();
+        actions.enter(row.id);
+      }}
+    >
+      {box.look === 'file' && <span className={css.tile} />}
+      <span className={cx('code', css.rowName)}>{row.name}</span>
+      {row.tiles && (
+        <span className={css.tiles}>
+          {row.tiles.map((t) => (
+            <span key={t.id} className={css.tile} style={{ background: kindColor(t.kind) }} />
+          ))}
+          {row.extra ? <small>+{row.extra}</small> : null}
+        </span>
+      )}
+    </button>
+  );
   return (
     <li className={css.row} style={style} data-live={live ? true : undefined}>
       {row.wiredIn && <span className={css.rowIn} />}
-      <button
-        type="button"
-        tabIndex={-1}
-        className="nodrag"
-        onClick={(e) => {
-          e.stopPropagation();
-          actions.enter(row.id);
-        }}
-      >
-        {box.look === 'file' && <span className={css.tile} />}
-        <span className={cx('code', css.rowName)}>{row.name}</span>
-        {row.tiles && (
-          <span className={css.tiles}>
-            {row.tiles.map((t) => (
-              <span key={t.id} className={css.tile} style={{ background: kindColor(t.kind) }} />
-            ))}
-            {row.extra ? <small>+{row.extra}</small> : null}
-          </span>
-        )}
-      </button>
+      {isPlace(box.kind) && /^(area|folder):/.test(row.id) ? (
+        button
+      ) : (
+        <About target={row.id.includes('#') ? { symbolId: row.id } : { path: row.id }}>{button}</About>
+      )}
       {row.wiredOut && <span className={css.rowOut} />}
     </li>
   );

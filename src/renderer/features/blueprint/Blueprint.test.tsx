@@ -309,6 +309,32 @@ describe('while an agent works', () => {
   });
 });
 
+describe('hovering a name shows what it connects to', () => {
+  const canHover = (names: string[]) =>
+    Object.fromEntries(
+      names.map((name) => [name, screen.getAllByText(name).some((e) => e.closest('[data-about]'))]),
+    );
+  const all = { addBrew: true, loadBrews: true, writeStore: true };
+  it('in the small blueprint', () => {
+    render(<MiniBlueprint center="src/lib/brews.ts#addBrew" onPick={() => {}} />);
+    expect(canHover(Object.keys(all))).toEqual(all);
+  });
+  it('in the list', async () => {
+    show('src/lib/brews.ts');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show as a list' }));
+    await within(screen.getByRole('tree')).findAllByRole('treeitem');
+    expect(canHover(['addBrew', 'loadBrews'])).toEqual({ addBrew: true, loadBrews: true });
+  });
+  it('for the files inside an area and the connections beside the picture', () => {
+    show();
+    expect(canHover(['store.ts', 'App.ts'])).toEqual({ 'store.ts': true, 'App.ts': true });
+    cleanup();
+    show('src/lib/brews.ts#addBrew');
+    fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: ' ' });
+    const beside = within(screen.getByRole('complementary'));
+    expect(beside.getByRole('button', { name: /writeStore/ }).closest('[data-about]')).toBeTruthy();
+  });
+});
 describe('the small blueprint', () => {
   it('shows what is around a box and says which one was picked', async () => {
     const picked: string[] = [];

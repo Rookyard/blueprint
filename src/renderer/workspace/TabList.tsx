@@ -102,9 +102,17 @@ interface RowProps {
 }
 const TabRow = memo(function TabRow(props: RowProps) {
   const path = pathOfTab(props.tab);
+  const { symbolId } = (props.tab.params ?? {}) as { symbolId?: unknown };
+  const target = path
+    ? { path }
+    : props.tab.type === 'parts' && typeof symbolId === 'string'
+      ? symbolId.includes('#')
+        ? { symbolId }
+        : { path: symbolId }
+      : null;
   // The card about a file stands beside the whole row, so it never covers the close button.
-  return path ? (
-    <About target={{ path }} side="right">
+  return target ? (
+    <About target={target} side="right">
       <Row {...props} />
     </About>
   ) : (
