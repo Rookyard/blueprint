@@ -18,6 +18,8 @@ export function Backdrop({ showing, children }: { showing: boolean; children: Re
   const [field, setField] = useState<Field | null>(null);
   const [projects, setProjects] = useState<TownProject[]>([]);
   const value = useMemo(() => ({ field, setProjects }), [field]);
+  // For scripts/look.mjs, which stops the clock to take pictures of exact moments.
+  if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { blueprintField: field });
   return (
     <Context value={value}>
       {showing && <FieldView className={css.sky} projects={projects} wipe="spread" onReady={setField} />}

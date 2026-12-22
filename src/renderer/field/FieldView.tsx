@@ -4,11 +4,13 @@ import { useTheme } from '../styles/ThemeProvider';
 import { Field, type FieldOptions, type Wipe } from './Field';
 import type { TownProject } from './town';
 
-interface Props extends FieldOptions {
+interface Props extends Omit<FieldOptions, 'frame'> {
   projects?: TownProject[];
   wipe?: Wipe;
+  /** Styles the box the picture fills. */
   className?: string;
-  onReady?: (field: Field) => void;
+  /** Gets the live picture, and null when it goes away. */
+  onReady?: (field: Field | null) => void;
 }
 
 const none: TownProject[] = [];
@@ -23,35 +25,37 @@ export function FieldView({
   horizon,
   town,
 }: Props) {
+  const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const field = useRef<Field | null>(null);
-  const ready = useRef(onReady);
   const { theme } = useTheme();
-  const { calm, liveArt } = useMotion();
+  const motion = useMotion();
+  const calm = motion.calm || !motion.liveArt;
 
-  const latest = useRef({ theme, projects, calm: calm || !liveArt });
-  latest.current = { theme, projects, calm: calm || !liveArt };
+  const latest = useRef({ theme, projects, calm, onReady });
+  latest.current = { theme, projects, calm, onReady };
+  const shown = useRef(theme);
 
   useEffect(() => {
-    if (!canvas.current) return;
-    const made = new Field(canvas.current, { dot, horizon, town });
+    if (!canvas.current || !box.current) return;
     const now = latest.current;
-    made.setCalm(now.calm);
+    const made = new Field(canvas.current, { dot, horizon, town, calm: now.calm, frame: box.current });
     made.setProjects(now.projects);
     made.setSky(now.theme.sky);
+    shown.current = now.theme;
     field.current = made;
-    ready.current?.(made);
+    latest.current.onReady?.(made);
     made.start();
     return () => {
       field.current = null;
+      latest.current.onReady?.(null);
       made.destroy();
     };
   }, [dot, horizon, town]);
 
   useEffect(() => {
-    field.current?.setCalm(calm || !liveArt);
-  }, [calm, liveArt]);
-  const shown = useRef(theme);
+    field.current?.setCalm(calm);
+  }, [calm]);
   useEffect(() => {
     if (shown.current === theme) return;
     shown.current = theme;
@@ -61,5 +65,9 @@ export function FieldView({
     field.current?.setProjects(projects);
   }, [projects]);
 
-  return <canvas ref={canvas} className={className} aria-hidden="true" />;
+  return (
+    <div ref={box} className={className} aria-hidden="true" style={{ overflow: 'hidden' }}>
+      <canvas ref={canvas} style={{ display: 'block' }} />
+    </div>
+  );
 }
