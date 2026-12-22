@@ -34,8 +34,14 @@ const theme = EditorView.theme({
   },
   '.cm-activeLine': { background: 'transparent' },
   '&.cm-focused .cm-activeLine': { background: 'var(--code-active-line)' },
-  '.cm-selectionMatch': { background: 'var(--panel-3)', borderRadius: '2px' },
+  '.cm-selectionMatch': {
+    background: 'var(--panel-3)',
+    borderRadius: '2px',
+    '--code-comment': 'var(--ink-2)',
+  },
   '.cm-searchMatch': { background: 'var(--code-match)', borderRadius: '2px' },
+  // Not every code color is clear on a match, so what was found is plain ink.
+  '.cm-searchMatch, .cm-searchMatch *': { color: 'var(--ink) !important' },
   '.cm-searchMatch-selected': {
     background: 'var(--code-match)',
     outline: '2px solid var(--accent)',

@@ -143,7 +143,9 @@
 }
 .foot button,
 .older button {
-  padding: 0;
+  /* Taller to press than it looks. */
+  margin-block: -3px;
+  padding: 3px 0;
   border: 0;
   background: none;
   color: var(--accent-text);

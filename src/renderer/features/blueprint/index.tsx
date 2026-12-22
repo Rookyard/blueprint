@@ -26,7 +26,6 @@ registerCommands(
     id: 'blueprint.show',
     title: 'Show the blueprint',
     group: 'Blueprint',
-    keys: 'Ctrl+Shift+B',
     icon: TreeStructure,
     run: () => void openView('blueprint', { focus: null }),
   },

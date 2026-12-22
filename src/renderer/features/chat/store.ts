@@ -1,6 +1,7 @@
 /** What the chat panel is showing, and what the person is in the middle of writing. */
 import { create } from 'zustand';
 import type { Picture, PromptInput } from '../../../shared';
+import { useWorkspace } from '../../workspace/store';
 
 export type Attachment = NonNullable<PromptInput['attach']>[number];
 export interface Draft {
@@ -103,6 +104,13 @@ useChat.subscribe((now, before) => {
 });
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => keepDrafts(useChat.getState()));
+}
+
+/** The person has this conversation on screen. */
+export function isInFront(sessionId: string): boolean {
+  const { right, focusMode } = useWorkspace.getState();
+  const { open, listing } = useChat.getState();
+  return right.open && !focusMode && right.panel === 'chat' && open === sessionId && !listing;
 }
 
 export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;

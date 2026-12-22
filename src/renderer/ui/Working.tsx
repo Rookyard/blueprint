@@ -36,7 +36,16 @@ type Kind = 'think' | 'write' | 'read' | 'run' | 'wire';
 /** For people who asked for calm: the frame that says the most on its own. */
 const STILL: Record<Kind, number> = { think: 2, write: 3, read: 1, run: 1, wire: 1 };
 
-export function Working({ kind = 'think', label }: { kind?: Kind; label?: string }) {
+interface Props {
+  kind?: Kind;
+  label?: string;
+  /**
+   * For what an agent is on. A screen reader finds it when it comes by, but isn't told at every step:
+   * `AgentsAloud` and the watch panel say what's worth hearing.
+   */
+  quiet?: boolean;
+}
+export function Working({ kind = 'think', label, quiet = false }: Props) {
   const { calm } = useMotion();
   const { width, frames } = REELS[kind];
   const [step, setStep] = useState(0);
@@ -46,7 +55,7 @@ export function Working({ kind = 'think', label }: { kind?: Kind; label?: string
     return () => clearInterval(timer);
   }, [calm]);
   return (
-    <span className={css.working} role="status">
+    <span className={css.working} role={label && !quiet ? 'status' : undefined}>
       <svg
         className={css.mark}
         viewBox={`0 0 ${width} 16`}

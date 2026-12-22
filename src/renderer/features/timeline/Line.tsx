@@ -403,7 +403,7 @@ function Stop({
           <p className={css.meta}>
             {kind !== 'start' && <Who actor={moment.actor} />}
             {moment.open ? (
-              <Working kind="write" label="Working" />
+              <Working kind="write" label="Working" quiet />
             ) : (
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}

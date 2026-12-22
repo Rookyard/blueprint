@@ -25,27 +25,10 @@ interface ProjectsState {
 }
 export const useProjects = create<ProjectsState>(() => ({ opening: null, dialog: null, over: false }));
 
-/** Where the keyboard was before a dialog opened, so it can go back there. */
-let cameFrom: HTMLElement | null = null;
-function whereKeyboardIs(): HTMLElement | null {
-  const now = document.activeElement as HTMLElement | null;
-  // A menu is gone by the time the dialog closes. The button that opened it isn't.
-  const opener = now?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
-  return opener ? document.getElementById(opener) : now;
-}
-export function showDialog(show: 'list' | 'new' | 'where', arrival: Arrival = {}) {
-  if (!useProjects.getState().dialog) cameFrom = whereKeyboardIs();
+export const showDialog = (show: 'list' | 'new' | 'where', arrival: Arrival = {}) =>
   useProjects.setState({ dialog: { show, arrival } });
-}
 export function closeDialog() {
-  if (!useProjects.getState().dialog) return;
-  useProjects.setState({ dialog: null });
-  const back = cameFrom;
-  cameFrom = null;
-  setTimeout(() => {
-    const nowhere = !document.activeElement || document.activeElement === document.body;
-    if (nowhere && back?.isConnected) back.focus({ preventScroll: true });
-  }, 30);
+  if (useProjects.getState().dialog) useProjects.setState({ dialog: null });
 }
 
 export const lastPartOf = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;

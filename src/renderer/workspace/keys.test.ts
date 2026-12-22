@@ -51,6 +51,13 @@ describe('reading a key press on any keyboard', () => {
     expect(pressedKeys(press('e', 'KeyE', 'm'))).toEqual([]);
     expect(pressedKeys(press('Control', 'ControlLeft', 'c'))).toEqual([]);
   });
+  it('lets Windows write characters by number, like Alt and 0233 for é', () => {
+    expect(pressedKeys(press('2', 'Numpad2', 'a'))).toEqual([]);
+    // Without number lock the same keys are arrows, and Alt+Left would go back.
+    expect(pressedKeys(press('ArrowLeft', 'Numpad4', 'a'))).toEqual([]);
+    expect(pressedKeys(press('2', 'Digit2', 'a'))).toEqual(['Alt+2']);
+    expect(pressedKeys(press('0', 'Numpad0', 'c'))).toEqual(['Ctrl+0']);
+  });
 });
 
 describe('choosing new keys', () => {

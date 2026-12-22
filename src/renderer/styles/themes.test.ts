@@ -21,7 +21,7 @@ function textPairs({ colors: c, code }: Theme): Pair[] {
   on(['accentText'], ['panel', 'panel2', 'accentSoft']);
   on(['boxInk'], ['boxFunction', 'boxComponent', 'boxHook', 'boxClass', 'boxValue', 'boxFile']);
   for (const tone of ['added', 'changed', 'removed']) on([tone], [`${tone}Soft`, 'panel']);
-  on(['ink'], ['addedSoft', 'changedSoft', 'removedSoft']);
+  on(['ink', 'ink2'], ['addedSoft', 'changedSoft', 'removedSoft']);
   const { selection, activeLine, match, ...inks } = code;
   for (const [name, color] of Object.entries(inks)) {
     pairs.push([`code ${name} on panel`, color, c.panel]);
@@ -68,6 +68,12 @@ describe.each(THEME_IDS)('%s', (id) => {
     });
     expect(close).toEqual([]);
   });
+  it('has an ink for words on each agent color', () => {
+    const vars = themeVariables(theme);
+    theme.agents.forEach((color, index) => {
+      expect(contrast(vars[`--agent-${index}-ink`] ?? '', color)).toBeGreaterThanOrEqual(4.5);
+    });
+  });
   it('has marks that are clear on the frame too', () => {
     const { colors: c } = theme;
     const vars = Object.entries(themeVariables(theme)).filter(([name]) => /[a-z0-9]-frame$/.test(name));
@@ -98,4 +104,12 @@ describe.each(THEME_IDS)('%s', (id) => {
 it('covers every variable when Windows brings its own colors', () => {
   const names = Object.keys(themeVariables(themes.day)).sort();
   expect(Object.keys(windowsContrast()).sort()).toEqual(names);
+});
+it('keeps words, boxes and the paper apart when Windows brings its own colors', () => {
+  const vars = windowsContrast();
+  for (const name of ['box-function', 'box-file', 'agent-0', 'agent-7']) {
+    expect(vars[`--${name}`], name).not.toBe(vars['--panel']);
+    expect(vars[`--${name}`], name).not.toMatch(/^Button/);
+    expect(vars[name.startsWith('box') ? '--box-ink' : `--${name}-ink`], name).toBe(vars['--panel']);
+  }
 });

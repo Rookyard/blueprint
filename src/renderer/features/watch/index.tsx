@@ -36,7 +36,7 @@ registerCommands(
     id: 'watch.show',
     title: TITLE,
     group: 'Agents',
-    keys: 'Ctrl+Alt+W',
+    keys: 'Alt+W',
     icon: Binoculars,
     run: () => togglePanel('right', 'watch', true),
     when: inProject,

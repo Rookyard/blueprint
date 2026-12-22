@@ -2,6 +2,7 @@
 import { NotePencil } from '@phosphor-icons/react';
 import { type CSSProperties, memo } from 'react';
 import type { Moment } from '../../../shared';
+import { inkOn } from '../../state/agents';
 import { useHistory } from '../../state/history';
 import { useNotesFor } from '../../state/notes';
 import { cx, sayWhen, useActor, Working } from '../../ui';
@@ -307,7 +308,7 @@ function AgentTag({ marks }: { marks: LiveMark[] }) {
   return (
     <div className={css.tags}>
       {shown.map((m) => (
-        <span key={m.sessionId} className={css.tag} style={{ background: m.color }}>
+        <span key={m.sessionId} className={css.tag} style={{ background: m.color, color: inkOn(m.color) }}>
           {m.name}
           <Working kind={DOING[m.doing] ?? 'think'} />
         </span>

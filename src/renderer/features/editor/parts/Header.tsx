@@ -71,9 +71,10 @@ export function Header({ session }: { session: Session }) {
   );
 }
 function Where({ session }: { session: Session }) {
+  const keys = useKeysOf('editor.goToLine');
   const cursor = useStore(session.ui, (s) => s.cursor);
   return (
-    <Tooltip text="Go to a line" keys={useKeysOf('editor.goToLine')}>
+    <Tooltip text="Go to a line" keys={keys}>
       <button type="button" className={`${css.chip} ${css.where}`} onClick={() => session.openBar('line')}>
         {cursor.carets > 1
           ? `${cursor.carets} cursors`

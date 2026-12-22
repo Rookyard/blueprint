@@ -1,8 +1,9 @@
 import { X } from '@phosphor-icons/react';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { AppError, newId } from '../../shared';
 import { Button, IconButton } from './Button';
+import { rememberFocus } from './focus-back';
 import css from './Surface.module.css';
 
 interface Toast {
@@ -39,7 +40,7 @@ const dismiss = (id: string) => useToasts.setState((s) => ({ toasts: s.toasts.fi
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts);
   return (
-    <div className={css.toasts} role="status">
+    <div className={css.toasts} role="status" aria-live="polite" data-part="messages">
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} />
       ))}
@@ -47,13 +48,32 @@ export function Toasts() {
   );
 }
 function ToastCard({ toast: t }: { toast: Toast }) {
+  // Someone who's reading it or on their way to its button gets all the time they need.
+  const [held, setHeld] = useState(false);
+  const back = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (t.stays) return;
+    if (t.stays || held) return;
     const timer = setTimeout(() => dismiss(t.id), t.tone === 'problem' || t.action ? 9000 : 4000);
     return () => clearTimeout(timer);
-  }, [t]);
+  }, [t, held]);
+  useEffect(() => () => void setTimeout(() => back.current?.()), []);
   return (
-    <div className={css.toast} data-tone={t.tone}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: only waits while someone is on it
+    <div
+      className={css.toast}
+      data-tone={t.tone}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={(e) => {
+        setHeld(true);
+        if (!e.currentTarget.contains(e.relatedTarget)) back.current = rememberFocus(e.relatedTarget);
+      }}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setHeld(false);
+        back.current = null;
+      }}
+    >
       <p>
         {t.text}
         {t.hint && <small>{t.hint}</small>}

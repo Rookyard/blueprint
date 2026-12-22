@@ -44,7 +44,7 @@ registerCommands(
     id: 'timeline.save',
     title: 'Save this point on the timeline',
     group: 'Timeline',
-    keys: 'Ctrl+Alt+S',
+    keys: 'Alt+S',
     icon: FloppyDisk,
     when: hasProject,
     run: () =>

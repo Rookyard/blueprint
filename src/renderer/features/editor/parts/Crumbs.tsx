@@ -24,13 +24,21 @@ export const Crumbs = memo(function Crumbs({ session, inside }: { session: Sessi
   const { path } = session;
   const folders = folderOf(path).split('/').filter(Boolean);
   const Icon = fileIcon(path);
+  // A long way down, the middle folds into one: it leads to all of them.
+  const deep = folders.length > 4;
   return (
     <nav className={css.crumbs} aria-label="Where this file is">
       {folders.map((name, index) => {
         const folder = folders.slice(0, index + 1).join('/');
+        const folded = deep && index === 1;
+        if (deep && index > 1 && index < folders.length - 1) return null;
         return (
           <Fragment key={folder}>
-            <Crumb part="folder" label={name}>
+            <Crumb
+              part="folder"
+              label={folded ? '…' : name}
+              about={folded ? `${folders.slice(1, -1).join(', ')}` : undefined}
+            >
               <FolderList start={folder} here={path} />
             </Crumb>
             <Slash part="folder" />
@@ -52,24 +60,27 @@ export const Crumbs = memo(function Crumbs({ session, inside }: { session: Sessi
   );
 });
 const Slash = ({ part }: { part: string }) => (
-  <span className={css.slash} data-part={part} aria-hidden="true">
+  <span className={css.slash} data-crumb={part} aria-hidden="true">
     /
   </span>
 );
 function Crumb({
   part,
   label,
+  about,
   icon,
   children,
 }: {
   part: 'folder' | 'file' | 'function';
   label: string;
+  /** Said instead of a label that's no word. */
+  about?: string;
   icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className={css.crumb} data-part={part}>
+      <DropdownMenu.Trigger className={css.crumb} data-crumb={part} aria-label={about} title={about}>
         {icon}
         <span>{label}</span>
       </DropdownMenu.Trigger>

@@ -60,6 +60,7 @@ interface Props {
   onGo: (scope: Scope, select?: string | null) => void;
 }
 export function Find({ atlas, inputRef, onGo }: Props) {
+  const keys = useKeysOf('blueprint.find');
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -84,7 +85,6 @@ export function Find({ atlas, inputRef, onGo }: Props) {
     else if (found.kind === 'file' || !found.id.includes('#')) onGo({ at: 'file', path: found.id });
     else onGo({ at: 'box', id: found.id });
   };
-  const keys = useKeysOf('blueprint.find');
   const showing = open && text.trim().length > 0;
   return (
     <div className={css.find} ref={box}>

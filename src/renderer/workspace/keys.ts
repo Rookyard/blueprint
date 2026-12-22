@@ -91,6 +91,8 @@ export function pressedKeys(event: KeyEvent): string[] {
   if (!key || ['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Process'].includes(key)) return [];
   // AltGr writes characters. Windows reports it as Ctrl and Alt held together.
   if (event.getModifierState?.('AltGraph')) return [];
+  // So does Alt with the number pad: Alt and 0233 is how Windows writes an é.
+  if (event.altKey && !event.ctrlKey && /^Numpad\d$/.test(code)) return [];
   const has = { ctrl: mac ? event.metaKey : event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
   // The Windows key, and Control on a Mac, belong to the system.
   if (mac ? event.ctrlKey && key !== 'Tab' : event.metaKey) return [];
