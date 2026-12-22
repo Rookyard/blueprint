@@ -146,6 +146,8 @@ export interface Diagnostic {
 
 export interface GraphApi {
   get(): Promise<ProjectGraph>;
+  /** Waits like `get`, but only says which version it is. Whoever followed every update has it already. */
+  version(): Promise<number>;
   rebuild(): Promise<void>;
   parts(id: SymbolId): Promise<Part[]>;
   /** The innermost box around a position. */
