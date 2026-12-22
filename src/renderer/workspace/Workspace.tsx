@@ -1,9 +1,10 @@
 /** The IDE around the work: the window's frame, the sidebar on it, and cards for everything else. */
 import { motion, type Variants } from 'motion/react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { AgentsAloud } from '../features/chat/public';
 import { Splitter } from '../ui';
+import { focusSettles } from './focus';
 import { Panels } from './Panels';
 import { useRoom } from './room';
 import { Safe } from './Safe';
@@ -59,6 +60,13 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const aside = useRef<HTMLElement>(null);
   const [peeking, peek] = usePeek(aside, !sidebarOpen);
   const bottomOpen = bottom.open && !focusMode;
+  const rightSide = useRef<HTMLDivElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: whenever something came, went or changed
+  useLayoutEffect(() => {
+    const onTop = rightOpen && rightFloats ? rightSide : sidebarOpen && sidebarFloats ? aside : null;
+    focusSettles(onTop?.current ?? null);
+  }, [sidebarOpen, rightOpen, bottomOpen, right.panel, bottom.panel]);
 
   // The two buttons at the side of a mouse, as in a browser.
   useEffect(() => {
@@ -143,6 +151,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           />
         )}
         <motion.div
+          ref={rightSide}
           className={css.right}
           style={{ width: right.width }}
           variants={calm ? undefined : card}
@@ -220,14 +229,20 @@ function useDrawn(): boolean {
 }
 
 /**
- * A floating panel goes away on Escape, when the person goes back to the work beside it, and when
- * something they clicked in it opened there.
+ * A floating panel goes away on Escape, when the person goes back to the work under it, by mouse or
+ * by keyboard, and when something they clicked in it or asked for with a shortcut opened there.
  */
 function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () => void }) {
   const away = useRef(onAway);
   away.current = onAway;
   useEffect(() => {
     let pressed = 0;
+    const since = performance.now();
+    const focus = (e: FocusEvent) => {
+      // A menu that opened this panel gives the keyboard back to the work first. That's not going back.
+      if (performance.now() - since < 400) return;
+      if (e.target instanceof Element && e.target.closest('[data-stage]')) away.current();
+    };
     const press = (e: PointerEvent) => {
       const target = e.target as Element;
       if (target.closest(`.${CSS.escape(inside ?? '')}`)) pressed = e.timeStamp;
@@ -237,8 +252,13 @@ function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () =>
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) away.current();
     };
+    const shortcut = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) pressed = e.timeStamp;
+    };
     addEventListener('pointerdown', press);
     addEventListener('keydown', key);
+    addEventListener('keydown', shortcut, { capture: true });
+    addEventListener('focusin', focus);
     const stop = useWorkspace.subscribe((s, before) => {
       const moved = activeTab(s)?.id !== activeTab(before)?.id || s.reveals !== before.reveals;
       if (moved && performance.now() - pressed < 600) away.current();
@@ -246,6 +266,8 @@ function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () =>
     return () => {
       removeEventListener('pointerdown', press);
       removeEventListener('keydown', key);
+      removeEventListener('keydown', shortcut, { capture: true });
+      removeEventListener('focusin', focus);
       stop();
     };
   }, [inside]);
