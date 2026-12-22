@@ -20,11 +20,13 @@ export function AgentStep({ hidden, onFinish }: { hidden: boolean; onFinish: () 
       await onFinish();
     } catch (error) {
       toastError(error);
-    } finally {
       setBusy(false);
     }
   };
-  const names = connected.map((a) => a.name);
+  // On the way out nothing changes any more, so the buttons don't jump under the pointer.
+  const before = useRef<string[]>([]);
+  if (!busy) before.current = connected.map((a) => a.name);
+  const names = before.current;
   return (
     <div className={css.body} hidden={hidden}>
       <p id="setup-practice" className={css.caption}>

@@ -93,11 +93,12 @@ function Welcome() {
   const greetings = useSettings((s) => s.home.greetings);
   const opening = useProjects((s) => s.opening);
   const last = useProject((s) => lastProject(s.recent));
+  const split = useRef<HTMLDivElement>(null);
   return (
     <section className={cx(css.welcome, 'on-frame')}>
       {greetings ? <Greeting /> : <Still text="What are we working on?" />}
       <div className={css.ways}>
-        <div className={css.split}>
+        <div ref={split} className={css.split}>
           <Button
             look="primary"
             size="l"
@@ -109,10 +110,11 @@ function Welcome() {
           </Button>
           <Menu
             items={() => [
-              { label: 'Make a new project', icon: Plus, run: () => showDialog('new') },
-              { label: 'Open the practice project', icon: Toolbox, run: () => void openPractice() },
+              { label: 'New project', icon: Plus, run: () => showDialog('new') },
+              { label: 'Practice project', icon: Toolbox, run: () => void openPractice() },
             ]}
             align="end"
+            under={split}
           >
             <button
               type="button"
