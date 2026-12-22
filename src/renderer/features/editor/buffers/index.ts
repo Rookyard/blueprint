@@ -1,13 +1,13 @@
 /** Every file that's open right now, by path. */
-import type { ProjectPath } from '../../../../shared';
-import { baseName } from '../../../../shared';
+import { baseName, folderOf, type ProjectPath } from '../../../../shared';
 import { api } from '../../../api';
-import { beforeClosing } from '../../../app/closing';
+import { beforeClosing, type WorkKeeper } from '../../../app/closing';
 import { settingsNow } from '../../../state/settings';
-import { askPerson, toast, toastError } from '../../../ui';
+import { toast, toastError } from '../../../ui';
+import { useWorkspace } from '../../../workspace/store';
 import { Buffer, currentProjectId, type SaveOutcome } from './buffer';
 
-export { Buffer, changedByOther, fromBuffer, useBufferInfo, useBuffers } from './buffer';
+export { Buffer, type BufferInfo, changedByOther, fromBuffer, useBufferInfo, useBuffers } from './buffer';
 
 const open = new Map<ProjectPath, { buffer: Buffer; users: number }>();
 let listening = false;
@@ -16,6 +16,10 @@ function listen() {
   if (listening) return;
   listening = true;
   api.on('files:changed', (changes) => {
+    for (const change of changes) {
+      // The new name first, so unsaved text is waiting there before anyone opens it.
+      if (change.from) open.get(change.from)?.buffer.moveTo(change.path);
+    }
     for (const change of changes) {
       if (change.kind === 'file') void open.get(change.path)?.buffer.refresh(change.actor).catch(toastError);
     }
@@ -55,7 +59,7 @@ export function release(path: ProjectPath, buffer: Buffer): void {
   setTimeout(() => {
     if (entry.users > 0 || open.get(path) !== entry) return;
     open.delete(path);
-    if (buffer.dirty && buffer.info.status === 'ready') {
+    if (buffer.dirty && buffer.info.status === 'ready' && !buffer.info.movedTo) {
       toast(`${baseName(path)} has changes that aren't saved.`, {
         hint: "They'll be here when you open it again.",
         action: { label: 'Save them', run: () => void saveLater(path) },
@@ -72,7 +76,9 @@ async function saveLater(path: ProjectPath) {
 }
 export const bufferAt = (path: ProjectPath): Buffer | undefined => open.get(path)?.buffer;
 export const unsaved = (): Buffer[] =>
-  [...open.values()].map((e) => e.buffer).filter((b) => b.dirty && b.info.status === 'ready');
+  [...open.values()]
+    .map((e) => e.buffer)
+    .filter((b) => b.dirty && b.info.status === 'ready' && !b.info.movedTo);
 
 /** True when the text is on disk. Otherwise the person has been told why not. */
 export async function saveFile(path: ProjectPath): Promise<boolean> {
@@ -104,30 +110,28 @@ export async function saveAll(how: 'asked' | 'auto' = 'asked'): Promise<boolean>
   return all;
 }
 
-/** Before the window closes: save, leave it, or stay. Text that's left is still kept as a draft. */
-async function settleBeforeClosing(): Promise<boolean> {
-  if (settingsNow().editor.autosave) await saveAll('auto');
-  const waiting = unsaved();
-  if (waiting.length === 0) return true;
-  const one = waiting[0];
-  const names = waiting.map((b) => baseName(b.path));
-  const answer = await askPerson({
-    title:
-      waiting.length === 1 && one
-        ? `Save your changes to ${baseName(one.path)}?`
-        : `Save your changes to ${waiting.length} files?`,
-    text:
-      waiting.length === 1
-        ? "They aren't on disk yet."
-        : `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}`,
-    yes: waiting.length === 1 ? 'Save' : 'Save all',
-    no: 'Stay here',
-    other: "Don't save",
-  });
-  if (answer === 'yes') return saveAll();
-  if (answer === 'no') return false;
-  for (const buffer of waiting) buffer.discard();
-  await Promise.all(waiting.map((b) => b.keepDraft()));
-  return true;
-}
-beforeClosing(settleBeforeClosing);
+/** The files' part of "you have unsaved work", for closing a tab, a project or the window. */
+export const unsavedWork: WorkKeeper = {
+  unsaved: () =>
+    unsaved().map(({ path }) => ({
+      id: path,
+      name: baseName(path),
+      where: folderOf(path),
+      tabs: Object.values(useWorkspace.getState().tabs)
+        .filter((tab) => tab.type === 'editor' && (tab.params as { path?: ProjectPath }).path === path)
+        .map((tab) => tab.id),
+    })),
+  save: async (ids) => {
+    let all = true;
+    for (const path of ids) all = (await saveFile(path)) && all;
+    return all;
+  },
+  discard: async (ids) => {
+    for (const path of ids) {
+      const buffer = bufferAt(path);
+      buffer?.discard();
+      await buffer?.keepDraft();
+    }
+  },
+};
+beforeClosing(unsavedWork);

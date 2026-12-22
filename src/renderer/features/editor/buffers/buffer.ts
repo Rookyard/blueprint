@@ -22,12 +22,14 @@ import { AppError } from '../../../../shared';
 import { api } from '../../../api';
 import { useProject } from '../../../state/project';
 import { settingsNow } from '../../../state/settings';
+import { toastError } from '../../../ui';
 import { type Draft, drafts } from './drafts';
 import { type Edit, editsBetween, type Merge, mergeThree } from './merge';
 
 export interface BufferInfo {
   status: 'reading' | 'ready' | 'not-text' | 'missing' | 'failed';
   reason?: 'binary' | 'too-big';
+  picture?: string;
   problem?: string;
   size: number;
   readonly: boolean;
@@ -38,6 +40,8 @@ export interface BufferInfo {
   clash: { theirs: string; hash: string; actor: Actor; at: string } | null;
   /** The file was removed from the project while it was open here. */
   gone: Actor | null;
+  /** It has another name now. Unsaved text went along. */
+  movedTo: ProjectPath | null;
   /** Unsaved text from an earlier time was put back. */
   restored: { at: string } | null;
 }
@@ -50,6 +54,7 @@ const fresh: BufferInfo = {
   saving: false,
   clash: null,
   gone: null,
+  movedTo: null,
   restored: null,
 };
 export const useBuffers = create<Record<ProjectPath, BufferInfo>>(() => ({}));
@@ -136,7 +141,7 @@ export class Buffer {
       return;
     }
     if (file.text === null) {
-      this.tell({ status: 'not-text', reason: file.reason, size: file.size });
+      this.tell({ status: 'not-text', reason: file.reason, size: file.size, picture: file.picture });
       return;
     }
     this.start(file.text, file);
@@ -155,6 +160,7 @@ export class Buffer {
       eol: file.eol,
       reason: undefined,
       problem: undefined,
+      picture: undefined,
       dirty: false,
       gone: null,
       clash: null,
@@ -288,6 +294,7 @@ export class Buffer {
     }
     const { dirty } = this;
     this.tell({ dirty, ...(dirty ? {} : { restored: null }) });
+    if (this.info.clash) this.later('clash', 400, () => this.tryAgain());
     this.later('draft', DRAFT_AFTER, () => void this.keepDraft());
     this.later('helpers', TELL_HELPERS_AFTER, () => void this.tellHelpers());
     if (dirty && settingsNow().editor.autosave) this.later('autosave', AUTOSAVE_AFTER, () => this.autosave());
@@ -307,7 +314,7 @@ export class Buffer {
 
   /** Writes unsaved text down now, without waiting for a pause in the typing. */
   async keepDraft(): Promise<void> {
-    if (this.info.status !== 'ready') return;
+    if (this.info.status !== 'ready' || this.info.movedTo) return;
     try {
       if (!this.dirty && !this.info.clash) await drafts.store.remove(this.projectId, this.path);
       else {
@@ -324,6 +331,18 @@ export class Buffer {
       console.error("Couldn't keep a copy of unsaved text", error);
     }
   }
+  /** The file has another name. What isn't saved goes with it and is there when it's opened. */
+  moveTo(path: ProjectPath) {
+    if (this.info.movedTo) return;
+    if (this.dirty && this.info.status === 'ready') {
+      const draft = { projectId: this.projectId, path, text: this.text, at: new Date().toISOString() };
+      void drafts.store
+        .write({ ...draft, baseText: this.savedText, baseHash: this.savedHash })
+        .then(() => drafts.store.remove(this.projectId, this.path))
+        .catch(() => {});
+    }
+    this.tell({ movedTo: path });
+  }
   /** Lets hover, completions and problems see the text as it is right now. */
   async tellHelpers(): Promise<void> {
     clearTimeout(this.timers.get('helpers'));
@@ -337,13 +356,14 @@ export class Buffer {
 
   private autosave() {
     const { clash, gone, readonly } = this.info;
-    if (!clash && !gone && !readonly && this.dirty) void this.save('auto');
+    if (!clash && !gone && !readonly && this.dirty) void this.save('auto').catch(toastError);
   }
   save(how: 'asked' | 'auto' = 'asked'): Promise<SaveOutcome> {
     return this.inTurn(() => this.write(how));
   }
   private async write(how: 'asked' | 'auto'): Promise<SaveOutcome> {
     if (this.info.status !== 'ready') return 'failed';
+    this.tryAgain();
     if (this.info.clash) return 'clash';
     if (!this.dirty && !this.info.gone) return 'saved';
     this.tell({ saving: true });
@@ -422,7 +442,9 @@ export class Buffer {
     this.tell({ gone: null });
     if (file.text === null) {
       if (this.dirty) this.tell({ gone: actor });
-      else this.tell({ status: 'not-text', reason: file.reason, size: file.size });
+      else {
+        this.tell({ status: 'not-text', reason: file.reason, size: file.size, picture: file.picture });
+      }
       return;
     }
     const theirs = file.text;
@@ -439,6 +461,11 @@ export class Buffer {
     this.changed();
   }
 
+  /** The person may have settled it by hand, by typing. Then both go together after all. */
+  private tryAgain() {
+    const merge = this.compare();
+    if (merge?.text != null) this.settle(merge.text);
+  }
   /** Both versions, piece by piece, for the person to choose from. */
   compare(): Merge | null {
     const { clash } = this.info;

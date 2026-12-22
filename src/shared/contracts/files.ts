@@ -21,6 +21,8 @@ export interface FileContent {
   size: number;
   eol: 'lf' | 'crlf';
   readonly: boolean;
+  /** A `data:` address, for pictures the app can show. Their text is null. */
+  picture?: string;
 }
 
 export type SaveResult =
@@ -33,6 +35,10 @@ export interface FileChange {
   type: 'added' | 'changed' | 'removed';
   kind: 'file' | 'folder';
   actor: Actor;
+  /** With `added`: where it was before, when it was moved or renamed. */
+  from?: ProjectPath;
+  /** Left out by .gitignore or the hide list: not for the timeline or the blueprint. */
+  ignored?: boolean;
 }
 
 export interface SearchQuery {
