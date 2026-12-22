@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import type { ProjectGraph, SymbolId } from '../../../shared';
 import { baseName } from '../../../shared';
 import { api } from '../../api';
+import { realPlace, wordsOf } from '../../app/links';
 import { useGraph } from '../../state/graph';
 import { IconButton, toastError } from '../../ui';
 import { goTo } from '../../workspace/store';
@@ -65,6 +66,7 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
     );
   }
   if (!href || !/^https?:\/\//.test(href)) return <span>{children}</span>;
+  const place = realPlace(href, wordsOf(children));
   return (
     <a
       href={href}
@@ -75,6 +77,7 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
       }}
     >
       {children}
+      {place && ` (${place})`}
     </a>
   );
 }
