@@ -148,8 +148,11 @@ export const statusOf = (swarm: Swarm, asking: number): string => {
     const sum = (list: 'changed' | 'conflicts') =>
       swarm.members.reduce((all, m) => all + (m[list]?.length ?? 0), 0);
     const [toBringIn, toDecide] = [sum('changed'), sum('conflicts')];
+    const own = swarm.workspace === 'own-copy';
+    const files = new Set(swarm.members.flatMap((m) => (own ? m.merged : m.changed) ?? [])).size;
     const over = [
       swarm.status === 'stopped' ? 'Stopped' : 'Finished',
+      files > 0 && `${count(files, 'file')} ${own ? 'brought in' : 'changed'}`,
       list([...trouble, swarm.status !== 'stopped' && n('stopped') > 0 && `${n('stopped')} stopped`]),
       isWaiting(swarm) &&
         (toDecide === toBringIn

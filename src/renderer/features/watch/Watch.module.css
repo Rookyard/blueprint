@@ -238,6 +238,7 @@
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 .sheet,
 .replay {
@@ -926,5 +927,14 @@
   }
   .trail {
     height: 91px;
+  }
+}
+/* With several agents and a question in a short window, the question and the code get the room. */
+@container watch (max-height: 720px) {
+  .agents:has(~ .ask) {
+    max-height: 92px;
+  }
+  .agents ~ .ask ~ .trail {
+    display: none;
   }
 }

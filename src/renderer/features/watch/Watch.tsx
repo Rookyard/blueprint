@@ -459,7 +459,7 @@ function Ask({
                   title={one.title}
                   onClick={() => onPick(one.id)}
                 >
-                  <AgentName session={one} />
+                  <AgentName session={one} short />
                 </button>
               ))}
             </fieldset>
@@ -503,7 +503,8 @@ function Ask({
     </section>
   );
 }
-function AgentName({ session }: { session: AgentSession }) {
+/** `short`: when the name alone won't do, only the part, because there's no room for both. */
+function AgentName({ session, short = false }: { session: AgentSession; short?: boolean }) {
   const { name, color } = useAgent(session.agentId);
   // One agent can have two parts of a job. Then its name alone doesn't say which of them this is.
   const twice = useAgents((s) =>
@@ -517,8 +518,8 @@ function AgentName({ session }: { session: AgentSession }) {
   return (
     <span className={css.agentName}>
       <span className={css.dot} style={{ background: color }} />
-      {name}
-      {twice && <small>{session.title}</small>}
+      {twice && short ? session.title : name}
+      {twice && !short && <small>{session.title}</small>}
     </span>
   );
 }
