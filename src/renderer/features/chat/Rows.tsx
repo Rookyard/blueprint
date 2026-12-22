@@ -326,7 +326,7 @@ function AskRow({
         <p className={css.line}>
           <span className={css.label}>
             <span className={css.verb}>{words}: </span>
-            {item.title}
+            {item.always ?? item.title}
           </span>
         </p>
       </OnWire>

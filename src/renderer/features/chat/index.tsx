@@ -4,10 +4,12 @@ import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
 import { askPerson, toastError } from '../../ui';
-import { registerCommands, registerPanel } from '../../workspace/registry';
+import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
 import { openView, togglePanel } from '../../workspace/store';
 import { ChatPanel } from './ChatPanel';
 import { newConversation, useChat } from './store';
+import { startPlanning } from './swarm/plan';
+import { SwarmView } from './swarm/SwarmView';
 import { count, isBusy } from './words';
 
 registerPanel({
@@ -18,6 +20,15 @@ registerPanel({
   order: 1,
   component: ChatPanel,
   useBadge: () => useAgents((s) => Object.values(s.sessions).filter((x) => x.status === 'asking').length),
+});
+
+registerView<unknown>({
+  type: 'swarm',
+  icon: UsersThree,
+  title: () => 'Agents',
+  key: () => 'swarm',
+  component: SwarmView,
+  tile: { order: 5, params: {}, label: 'Agents' },
 });
 
 const working = () => Object.values(useAgents.getState().sessions).filter(isBusy);
@@ -49,6 +60,17 @@ registerCommands(
     group: 'Agents',
     icon: UsersThree,
     run: () => void openView('swarm', {}),
+  },
+  {
+    id: 'chat.swarm',
+    title: 'Start a swarm',
+    group: 'Agents',
+    icon: UsersThree,
+    when: () => useAgents.getState().connected.length > 0,
+    run: () => {
+      startPlanning(useAgents.getState().connected.map((a) => a.id));
+      openView('swarm', {});
+    },
   },
   {
     id: 'chat.stop',

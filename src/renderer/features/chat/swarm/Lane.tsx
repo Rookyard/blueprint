@@ -1,0 +1,222 @@
+/** One agent at work: its part, what it's on right now, its files, and what came of it. */
+import { ArrowsMerge, ChatCircle, ClockCounterClockwise, Stop } from '@phosphor-icons/react';
+import { useState } from 'react';
+import type { AgentSession, Swarm, SwarmMember } from '../../../../shared';
+import { baseName } from '../../../../shared';
+import { api } from '../../../api';
+import { useAgents } from '../../../state/agents';
+import { Button, toast, toastError, Working } from '../../../ui';
+import { goTo, togglePanel } from '../../../workspace/store';
+import { fileIcon } from '../../files/public';
+import { About } from '../../notes/public';
+import { agentName, whoColor } from '../Rows';
+import { openSession } from '../store';
+import { count, focusWords, isBusy, markFor } from '../words';
+import { ConflictDialog } from './Conflict';
+import css from './Swarm.module.css';
+
+const stateWords: Record<NonNullable<SwarmMember['state']>, string> = {
+  waiting: 'Waiting for a free place',
+  working: 'Working',
+  done: 'Done',
+  limit: 'Reached a limit',
+  failed: 'Ran into a problem',
+  stopped: 'Stopped',
+};
+const openChat = (id: string) => {
+  openSession(id, { focus: true });
+  togglePanel('right', 'chat', true);
+};
+
+export function Lane({
+  id,
+  swarm,
+  member,
+  session,
+}: {
+  id: string;
+  swarm?: Swarm;
+  member?: SwarmMember;
+  session?: AgentSession;
+}) {
+  const agentId = member?.agentId ?? session?.agentId;
+  const agent = useAgents((s) => s.connected.find((a) => a.id === agentId));
+  const busy = session ? isBusy(session) : member?.state === 'working';
+  const state = busy ? 'working' : (member?.state ?? 'done');
+  const asking = session?.status === 'asking';
+  return (
+    <article
+      className={`${css.box} ${css.lane}`}
+      data-lane={id}
+      data-state={state}
+      style={whoColor(agent)}
+      aria-label={agentName(agent)}
+    >
+      <header className={css.head}>
+        <strong>{agentName(agent)}</strong>
+        <span className={css.state}>{asking ? 'Needs your answer' : stateWords[state]}</span>
+      </header>
+      <div className={css.body}>
+        <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
+        {busy && session && <NowLine session={session} />}
+        {busy && !session && (
+          <p className={css.now}>
+            <Working
+              kind="wire"
+              label={swarm?.workspace === 'own-copy' ? 'Making its own copy of the project' : 'Starting'}
+            />
+          </p>
+        )}
+        {member?.problem && (
+          <div className={css.trouble} data-bad={state === 'failed' || undefined}>
+            <p>{member.problem}</p>
+          </div>
+        )}
+        <Files swarm={swarm} member={member} />
+        {swarm && member && !busy && <OwnWork swarm={swarm} member={member} />}
+        <footer className={css.foot}>
+          {session && (
+            <Button
+              look={asking ? 'primary' : 'quiet'}
+              icon={ChatCircle}
+              onClick={() => openChat(session.id)}
+            >
+              {asking ? 'Answer' : 'Conversation'}
+            </Button>
+          )}
+          {member?.momentId && !busy && (
+            <Button
+              look="quiet"
+              icon={ClockCounterClockwise}
+              onClick={() => member.momentId && goTo({ momentId: member.momentId })}
+            >
+              Timeline
+            </Button>
+          )}
+          {busy && session && (
+            <Button look="quiet" icon={Stop} onClick={() => api.agents.stop(session.id).catch(toastError)}>
+              Stop
+            </Button>
+          )}
+        </footer>
+      </div>
+    </article>
+  );
+}
+
+function NowLine({ session }: { session: AgentSession }) {
+  const focus = useAgents((s) => s.focus[session.id]);
+  const words = focusWords(focus, session.status);
+  return (
+    <p className={css.now}>
+      <Working kind={focus ? markFor(focus.doing) : 'think'} label={focus?.path ? undefined : words} />
+      {focus?.path && (
+        <button
+          type="button"
+          onClick={() => {
+            const { path, symbolId, range } = focus;
+            if (symbolId) goTo({ symbolId }, { preview: true });
+            else if (path) goTo({ path, range }, { preview: true });
+          }}
+        >
+          {words}
+        </button>
+      )}
+    </p>
+  );
+}
+
+function Files({ swarm, member }: { swarm?: Swarm; member?: SwarmMember }) {
+  const files = [...new Set([...(member?.merged ?? []), ...(member?.changed ?? [])])];
+  if (files.length === 0) return null;
+  const clash = new Set(
+    swarm?.overlaps
+      .filter((o) => !o.settled && o.sessionIds.includes(member?.sessionId ?? ''))
+      .map((o) => o.path),
+  );
+  const shown = files.slice(0, 6);
+  return (
+    <div className={css.files}>
+      {shown.map((path) => {
+        const Icon = fileIcon(path);
+        return (
+          <About key={path} target={{ path }}>
+            <button
+              type="button"
+              data-shared={clash.has(path) || undefined}
+              onClick={() => goTo({ path }, { preview: true })}
+            >
+              <Icon size={13} aria-hidden="true" />
+              <span>{baseName(path)}</span>
+            </button>
+          </About>
+        );
+      })}
+      {files.length > shown.length && <small>and {files.length - shown.length} more</small>}
+    </div>
+  );
+}
+
+/** Work in a copy of the project waits here until the person brings it in. */
+function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
+  const [busy, setBusy] = useState(false);
+  const [compare, setCompare] = useState<string | null>(null);
+  if (swarm.workspace !== 'own-copy' || !member.sessionId) return null;
+  const { sessionId } = member;
+  const conflicts = member.conflicts ?? [];
+  const waiting = (member.changed ?? []).filter((path) => !conflicts.includes(path));
+  return (
+    <>
+      {waiting.length > 0 && (
+        <div>
+          <Button
+            look="primary"
+            icon={ArrowsMerge}
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              bringIn(swarm.id, sessionId).finally(() => setBusy(false));
+            }}
+          >
+            {busy ? 'Bringing it in' : `Bring in ${count(waiting.length, 'file')}`}
+          </Button>
+        </div>
+      )}
+      {conflicts.length > 0 && (
+        <div className={css.trouble}>
+          <p>
+            {conflicts.length === 1
+              ? "One file changed in the project too, in the same place. Nothing was overwritten."
+              : `${conflicts.length} files changed in the project too, in the same places. Nothing was overwritten.`}
+          </p>
+          <div className={css.files} style={{ marginTop: 6 }}>
+            {conflicts.map((path) => (
+              <button key={path} type="button" onClick={() => setCompare(path)}>
+                <span>Compare {baseName(path)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {compare && (
+        <ConflictDialog swarm={swarm} member={member} path={compare} onClose={() => setCompare(null)} />
+      )}
+    </>
+  );
+}
+export async function bringIn(swarmId: string, sessionId: string): Promise<void> {
+  try {
+    const { merged, conflicts } = await api.agents.mergeMember(swarmId, sessionId);
+    if (merged.length > 0) {
+      toast(`Brought in ${count(merged.length, 'file')}.`, {
+        hint: conflicts.length > 0 ? `${count(conflicts.length, 'file')} still needs a decision.` : undefined,
+      });
+    } else if (conflicts.length > 0) {
+      toast(`${count(conflicts.length, 'file')} changed on both sides.`, {
+        hint: 'Compare them and pick, or let the agent put them together.',
+      });
+    }
+  } catch (error) {
+    toastError(error);
+  }
+}

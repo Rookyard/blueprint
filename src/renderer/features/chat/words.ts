@@ -71,6 +71,7 @@ export function stepWords(tool: Tool): StepWords {
   }
   if (tool.kind === 'run') return { verb, what: plainCommand(tool.title), code: true };
   if (tool.kind === 'other' || tool.kind === 'think') return { verb, what: tool.title, code: false };
+  if (tool.kind === 'note') return { verb: names ? `${verb} in` : verb, what: names, code: false };
   if (names && tool.kind !== 'search') return { verb, what: names, code: false };
   // Without a file, the program's own words are the best there is.
   return { verb: '', what: tool.title || verb, code: false };
