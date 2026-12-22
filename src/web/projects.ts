@@ -1,5 +1,5 @@
 /** A recent list for pictures and tests: `?projects=6`. Opening any of them opens the practice project. */
-import type { RecentProject } from '../shared';
+import { isMac, type RecentProject } from '../shared';
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -25,13 +25,21 @@ const list: Array<
   ['parser', 'C:\\code\\parser', 75, 400 * day],
 ];
 
+/** The same folders, where they'd be on a Mac. */
+const onMac = (root: string) =>
+  root
+    .replace(/^C:\\code/, '/Users/you/Projects')
+    .replace(/^C:\\Users\\you/, '/Users/you')
+    .replace(/^\\\\|^[A-Z]:\\/, '/Volumes/')
+    .replaceAll('\\', '/');
+
 export function madeUpProjects(count: number, now = Date.now()): RecentProject[] {
   return list
     .slice(0, Math.max(0, count))
     .map(([name, root, fileCount, ago, extra], index) => ({
       id: `made-up-${index}`,
       name,
-      root,
+      root: isMac ? onMac(root) : root,
       fileCount,
       lastOpenedAt: new Date(now - ago).toISOString(),
       isSample: false,

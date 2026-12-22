@@ -2,6 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { givenEnvironment, loginShell } from '../login-shell';
 
 export interface Shell {
   id: string;
@@ -22,7 +23,9 @@ export interface Computer {
 
 export const thisComputer: Computer = {
   platform: process.platform,
-  env: process.env,
+  // On a Mac our own environment gets what the person's shell sets up. A shell in a terminal reads
+  // those files itself, and starting from the result would put its folders in another order.
+  env: process.platform === 'darwin' ? { ...givenEnvironment, SHELL: loginShell() } : process.env,
   exists: (file) =>
     fs.lstat(file).then(
       (s) => !s.isDirectory(),
@@ -140,7 +143,13 @@ async function findLinux(computer: Computer, system: string): Promise<Shell[]> {
 }
 
 async function findOnUnix(computer: Computer): Promise<Shell[]> {
-  const wanted = [computer.env.SHELL, '/bin/zsh', '/bin/bash', '/usr/bin/fish', '/bin/sh'];
+  const wanted = [
+    computer.env.SHELL,
+    '/bin/zsh',
+    '/bin/bash',
+    ...['/opt/homebrew/bin/fish', '/usr/local/bin/fish', '/usr/bin/fish'],
+    '/bin/sh',
+  ];
   const shells: Shell[] = [];
   for (const file of wanted) {
     if (!file || !path.posix.isAbsolute(file)) continue;

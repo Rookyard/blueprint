@@ -1,0 +1,30 @@
+name: An idea
+description: Something Blueprint should do, or do differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: What were you doing when you missed it?
+      description: The situation helps us more than the solution. There may be a second way to get you there.
+      placeholder: Three agents had worked on the same page, and I wanted to know which of them broke the total.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Words are enough. A sketch on paper is great.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage today?
+      description: In Blueprint, or with another tool.
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I'd like to build this myself, once we agree on what it should be
