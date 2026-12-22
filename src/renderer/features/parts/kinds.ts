@@ -1,5 +1,7 @@
 /** How each kind of part looks and what it's called. */
 import {
+  Anchor,
+  AppWindow,
   ArrowElbowDownRight,
   ArrowLineDown,
   ArrowLineUp,
@@ -9,9 +11,12 @@ import {
   Cube,
   CursorClick,
   Diamond,
+  Equals,
+  Function as FunctionIcon,
   type Icon,
   Pulse,
   Repeat,
+  Shapes,
   Warning,
 } from '@phosphor-icons/react';
 import type { PartKind, SymbolKind } from '../../../shared';
@@ -28,8 +33,8 @@ export const looks: Record<PartKind, Look> = {
   state: { icon: CircleHalf, word: 'Remembers', color: 'var(--box-hook)' },
   effect: { icon: Pulse, word: 'Reacts', color: 'var(--box-hook)' },
   handler: { icon: CursorClick, word: 'Answers', color: 'var(--box-hook)' },
-  check: { icon: Diamond, word: 'Check', color: 'var(--box-class)' },
-  choice: { icon: ArrowsSplit, word: 'Choice', color: 'var(--box-class)' },
+  check: { icon: Diamond, word: 'Can stop here', color: 'var(--box-class)' },
+  choice: { icon: ArrowsSplit, word: 'One way or the other', color: 'var(--box-class)' },
   loop: { icon: Repeat, word: 'Repeats', color: 'var(--box-class)' },
   step: { icon: ArrowElbowDownRight, word: 'Step', color: 'var(--box-function)' },
   markup: { icon: Code, word: 'Shows', color: 'var(--box-component)' },
@@ -55,3 +60,19 @@ export const kindWord: Record<SymbolKind, string> = {
   value: 'value',
   file: 'file',
 };
+const kindIcons: Record<SymbolKind, Icon> = {
+  function: FunctionIcon,
+  method: FunctionIcon,
+  component: AppWindow,
+  hook: Anchor,
+  class: Cube,
+  type: Shapes,
+  value: Equals,
+  file: Cube,
+};
+/** A member looks like what it is: a function, a type, a value. */
+export function lookOf(kind: PartKind, own: SymbolKind | undefined): Look {
+  if (kind !== 'member' || !own) return looks[kind];
+  const word = kindWord[own];
+  return { icon: kindIcons[own], word: word.charAt(0).toUpperCase() + word.slice(1), color: boxColor(own) };
+}

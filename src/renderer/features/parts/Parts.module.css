@@ -64,7 +64,7 @@
   gap: 6px;
 }
 .choice {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
 }
@@ -157,7 +157,8 @@
   outline-offset: 2px;
 }
 /* The wire goes on beside anything that opens up under a piece. */
-.item:not(:last-child)::after {
+.item:not(:last-child)::after,
+.sequence[data-root='true'][data-ordered='true'] > .item::after {
   position: absolute;
   z-index: 0;
   top: calc(var(--gap) + 30px);
@@ -174,8 +175,9 @@
   align-items: flex-start;
 }
 .box {
+  container: piece / inline-size;
   flex: 0 1 620px;
-  min-width: 0;
+  min-width: 170px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-m);
   background: var(--panel);
@@ -218,14 +220,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.inside {
+.inside,
+.lines {
   flex: none;
   color: var(--ink-3);
   font-size: var(--text-s);
 }
+.lines {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
 .caret {
   flex: none;
-  margin-left: auto;
   color: var(--ink-3);
   transition: transform var(--normal) var(--ease-out);
 }
@@ -260,13 +266,23 @@
 .loop {
   padding: 0 12px 14px 12px;
 }
-/* A check can end things right there: the wire has a way out. */
-.item[data-kind='check'] > .pieceRow > .box::after {
+/* A check can end things right there: the wire has a way out to the side. */
+.item[data-kind='check'] > .pieceRow::before,
+.item[data-kind='check'] > .pieceRow::after {
   position: absolute;
-  top: 9px;
-  left: 0;
-  display: none;
+  left: -8px;
+  background: var(--box-class);
   content: '';
+}
+.item[data-kind='check'] > .pieceRow::before {
+  top: 17px;
+  width: 8px;
+  height: 2px;
+}
+.item[data-kind='check'] > .pieceRow::after {
+  top: 12px;
+  width: 2px;
+  height: 12px;
 }
 
 /* Loops go back to their own start. */
@@ -302,27 +318,108 @@
   line-height: 18px;
 }
 
-/* One way or the other. */
+/* One way or the other: the wire splits above the branches and comes back together below. */
 .branches {
+  --between: 14px;
   position: relative;
   display: grid;
-  gap: 0 14px;
-  padding: 12px 12px 26px;
+  gap: 0 var(--between);
+  padding: 12px 12px 14px;
 }
+.branches::before,
+.branches::after {
+  position: absolute;
+  left: 29px;
+  width: 2px;
+  background: var(--line-2);
+  content: '';
+}
+.branches::before {
+  top: 0;
+  height: 14px;
+}
+.branches::after {
+  bottom: 0;
+  height: 14px;
+}
+.branches[data-count='1'],
 .branches[data-count='2'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .branches[data-count='3'] {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .branches > .item {
   --gap: 18px;
+  padding-bottom: 18px;
+}
+.branches > .item::after {
+  display: none;
+}
+.split,
+.join {
+  position: absolute;
+  right: calc(-17px - var(--between));
+  left: 17px;
+  border: 0 solid var(--line-2);
+  border-left-width: 2px;
+  pointer-events: none;
+}
+.split {
+  top: 0;
+  height: 18px;
+  border-top-width: 2px;
+}
+.join {
+  top: 50px;
+  bottom: 0;
+  border-bottom-width: 2px;
+}
+.branches > .item:last-child > .split,
+.branches > .item:last-child > .join {
+  right: auto;
+}
+.bypass {
+  position: relative;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.bypass::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 17px;
+  width: 2px;
+  background: var(--line-2);
+  content: '';
+}
+.bypass span {
+  position: absolute;
+  top: 26px;
+  left: 30px;
+}
+.branches .pieceRow {
+  flex-direction: column;
+}
+.branches .box {
+  flex: none;
+  width: 100%;
+}
+/* More than three: one under the other on the same wire. */
+.branches[data-count='many'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.branches[data-count='many'] .split,
+.branches[data-count='many'] .join {
+  right: auto;
+  border-width: 0 0 0 2px;
 }
 
 /* What it reaches for, on leader lines. */
 .uses {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
+  max-width: 250px;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
@@ -353,12 +450,15 @@
   background: var(--ink-3);
   content: '';
 }
+/* The next ones hang off the first line. */
 .use:not(:first-child)::before {
+  top: -16px;
   left: 14px;
   width: 16px;
-}
-.use:not(:last-child) > .leader {
-  display: none;
+  height: 30px;
+  border-bottom: 1px solid var(--ink-3);
+  border-left: 1px solid var(--ink-3);
+  background: none;
 }
 .useName {
   display: flex;
@@ -404,6 +504,21 @@
 }
 .useOpen[aria-pressed='true'] {
   color: var(--accent-text);
+}
+
+/* In tight places they go under the piece, without lines. */
+.branches .uses {
+  flex-flow: row wrap;
+  max-width: none;
+  padding-left: 28px;
+}
+.branches .use {
+  padding-left: 10px;
+}
+.branches .use::before,
+.branches .use:not(:first-child)::before,
+.branches .use::after {
+  display: none;
 }
 
 /* Another function, taken apart where it's used. */
@@ -511,17 +626,19 @@
 .markRow .uses {
   flex-flow: row wrap;
   gap: 0;
+  max-width: none;
   padding: 0;
 }
 .markRow .use {
-  padding-left: 22px;
+  padding-left: 4px;
 }
-.markRow .use::before {
-  left: 2px;
-  width: 16px;
-}
+.markRow .use::before,
+.markRow .use:not(:first-child)::before,
 .markRow .use::after {
-  left: 16px;
+  display: none;
+}
+.markRow .useName {
+  color: var(--ink-2);
 }
 .markCode {
   margin: 2px 0 6px 7px;
@@ -620,6 +737,21 @@
   font-size: var(--text-xs);
 }
 
+/* A small piece keeps its name before its numbers. */
+@container piece (max-width: 380px) {
+  .lines {
+    display: none;
+  }
+  .caret {
+    margin-left: auto;
+  }
+}
+@container piece (max-width: 260px) {
+  .inside {
+    display: none;
+  }
+}
+
 /* Narrow: what a piece uses goes under it, and branches stack. */
 @container apart (max-width: 720px) {
   .sheet {
@@ -634,6 +766,7 @@
   }
   .pieceRow > .uses {
     flex-flow: row wrap;
+    max-width: none;
     padding-left: 32px;
   }
   .use,
@@ -641,6 +774,7 @@
     padding-left: 10px;
   }
   .use::before,
+  .use:not(:first-child)::before,
   .use::after {
     display: none;
   }
@@ -648,5 +782,16 @@
 @container apart (max-width: 520px) {
   .branches[data-count] {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .branches[data-count] .split,
+  .branches[data-count] .join {
+    right: auto;
+    border-width: 0 0 0 2px;
+  }
+  .bypass {
+    height: 40px;
+  }
+  .bypass span {
+    top: 11px;
   }
 }

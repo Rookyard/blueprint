@@ -1,5 +1,10 @@
 /** "Take it apart": long code as an exploded drawing you can put back together. */
-import { ArrowsInLineVertical, ArrowsOutLineVertical, ChatCircle, TreeStructure } from '@phosphor-icons/react';
+import {
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
+  ChatCircle,
+  TreeStructure,
+} from '@phosphor-icons/react';
 import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SymbolId } from '../../../shared';
 import { api } from '../../api';
@@ -141,7 +146,9 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
         <div ref={body} className={css.sheet} data-mode={mode}>
           {!ready ? (
             state === 'failed' ? (
-              <p className={css.none}>This file couldn’t be read, so it can’t be taken apart. Here it is whole.</p>
+              <p className={css.none}>
+                This file couldn’t be read, so it can’t be taken apart. Here it is whole.
+              </p>
             ) : (
               <Working kind="read" label="Finding the parts" />
             )
@@ -172,7 +179,7 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
                 </button>
               </About>
               {symbol?.doc && <p className={cx('voice', css.doc)}>{symbol.doc}</p>}
-              <PieceTree key={round} subject={subject} parts={parts} openAll={folding} />
+              <PieceTree key={round} subject={subject} parts={parts} openAll={folding === 'all'} />
               {ordered && <span className={css.finish} aria-hidden="true" />}
             </>
           ) : null}

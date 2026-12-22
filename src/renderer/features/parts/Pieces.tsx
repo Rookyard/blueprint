@@ -1,5 +1,6 @@
 /** The pieces themselves: a tree you can read top to bottom, open, and go deeper into. */
 import {
+  ArrowRight,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   BracketsCurly,
@@ -10,8 +11,8 @@ import {
   FileCode,
 } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { create } from 'zustand';
 import { createContext, type KeyboardEvent, type ReactNode, use, useMemo, useState } from 'react';
+import { create } from 'zustand';
 import type { Part, SymbolId, SymbolNode } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -21,7 +22,7 @@ import { goTo } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
 import { CodeBox } from '../editor/public';
 import { About } from '../notes/public';
-import { boxColor, kindWord, looks } from './kinds';
+import { boxColor, kindWord, lookOf, looks } from './kinds';
 import css from './Parts.module.css';
 import {
   askToSplit,
@@ -29,9 +30,11 @@ import {
   codeOf,
   inOrder,
   linesOf,
-  openAtFirst,
+  opensAtFirst,
   ownBox,
   type Subject,
+  shortLines,
+  showsMarkup,
   usesOf,
   wholeLines,
 } from './slices';
@@ -43,13 +46,14 @@ export const useDragged = create<{ part: Part; subject: Subject } | { part: null
   subject: null,
 }));
 
+type What = 'open' | 'code' | 'deeper';
 /** What's open, by the piece's place in the tree, so the same function can be open in two spots. */
 interface TreeState {
-  open: ReadonlySet<string>;
-  code: ReadonlySet<string>;
-  deeper: ReadonlySet<string>;
+  /** Only what the person changed is kept, so new parts that arrive open the way they should. */
+  is: (what: What, key: string, atFirst?: boolean) => boolean;
+  set: (what: What, key: string, on: boolean) => void;
+  openAll: boolean;
   focus: string | null;
-  toggle: (what: 'open' | 'code' | 'deeper', key: string, on?: boolean) => void;
   setFocus: (key: string) => void;
 }
 const Tree = createContext<TreeState | null>(null);
@@ -63,6 +67,8 @@ interface Around {
   /** Every box this one was reached through, to stop at circles. */
   chain: SymbolId[];
   level: number;
+  /** How far inside its own function a piece is. */
+  depth: number;
   /** Starts the keys of everything inside. */
   prefix: string;
 }
@@ -71,51 +77,34 @@ export function PieceTree({
   subject,
   parts,
   openAll,
-  children,
 }: {
   subject: Subject;
   parts: Part[];
-  /** Keys to open from the start. */
-  openAll?: 'all' | 'shape';
-  children?: ReactNode;
+  openAll: boolean;
 }) {
-  const start = useMemo(() => new Set(openAtFirst(parts).map((id) => `/${id}`)), [parts]);
-  // Only what the person changed is kept, so new parts that arrive open the way they should.
   const [changed, setChanged] = useState<Record<string, boolean>>({});
   const [focus, setFocus] = useState<string | null>(null);
-  const state = useMemo<TreeState>(() => {
-    const open = new Set(openAll === 'all' ? keysOf(parts, '') : start);
-    const code = new Set<string>();
-    const deeper = new Set<string>();
-    for (const [key, on] of Object.entries(changed)) {
-      const [what = '', ...rest] = key.split('|');
-      const set = what === 'open' ? open : what === 'code' ? code : deeper;
-      if (on) set.add(rest.join('|'));
-      else set.delete(rest.join('|'));
-    }
-    const sets = { open, code, deeper };
-    return {
-      ...sets,
+  const state = useMemo<TreeState>(
+    () => ({
+      is: (what, key, atFirst = false) => changed[`${what}|${key}`] ?? atFirst,
+      set: (what, key, on) => setChanged((c) => ({ ...c, [`${what}|${key}`]: on })),
+      openAll,
       focus,
       setFocus,
-      toggle: (what, key, on) =>
-        setChanged((c) => ({ ...c, [`${what}|${key}`]: on ?? !sets[what].has(key) })),
-    };
-  }, [changed, focus, start, parts, openAll]);
+    }),
+    [changed, focus, openAll],
+  );
   return (
     <Tree value={state}>
       <Sequence
         parts={parts}
-        around={{ subject, chain: [subject.id], level: 1, prefix: '' }}
+        around={{ subject, chain: [subject.id], level: 1, depth: 0, prefix: '' }}
         label={`${subject.name}, taken apart`}
         root
       />
-      {children}
     </Tree>
   );
 }
-const keysOf = (parts: Part[], prefix: string): string[] =>
-  parts.flatMap((p) => [`${prefix}/${p.id}`, ...keysOf(p.children, `${prefix}/${p.id}`)]);
 
 /** Pieces one after the other, joined by the wire of what happens next. */
 function Sequence({
@@ -136,6 +125,7 @@ function Sequence({
       aria-label={label}
       className={css.sequence}
       data-ordered={ordered}
+      data-root={root}
       onKeyDown={root ? onTreeKey : undefined}
     >
       {parts.map((part, index) => (
@@ -161,24 +151,25 @@ function Piece({
   const tree = useTree();
   const { calm } = useMotion();
   const symbols = useGraph((s) => s.graph.symbols);
-  const { subject, chain, level, prefix } = around;
+  const { subject, chain, level, depth, prefix } = around;
   const key = `${prefix}/${part.id}`;
-  const look = looks[part.kind];
   const own = ownBox(part, symbols, subject.path);
-  const uses = usesOf(part, symbols, subject.path, subject.id);
+  const look = lookOf(part.kind, own?.kind);
   const inner = part.children.length > 0;
   // A member that is a function of its own opens into that function's parts.
   const ownDeeper = !inner && own && own.id !== subject.id && canGoDeeper(own, chain) ? own : null;
   const opens = inner || Boolean(ownDeeper);
-  const open = tree.open.has(key);
-  const codeOpen = tree.code.has(key);
+  const open = tree.is('open', key, inner && (tree.openAll || opensAtFirst(part, depth)));
+  const uses = ownDeeper && open ? [] : usesOf(part, symbols, subject.path, subject.id, inner && open);
+  const codeOpen = tree.is('code', key);
   const first = tree.focus === null && level === 1 && index === 0;
   const current = tree.focus === key || first;
-  const inside: Around = { subject, chain, level: level + 1, prefix: key };
-  const toggleMain = () => (opens ? tree.toggle('open', key) : tree.toggle('code', key));
+  const inside: Around = { subject, chain, level: level + 1, depth: depth + 1, prefix: key };
+  const toggleCode = () => tree.set('code', key, !codeOpen);
+  const toggleMain = () => (opens ? tree.set('open', key, !open) : toggleCode());
 
   const move = calm ? {} : { layout: 'position' as const, transition: { duration: 0.2 } };
-  const items = (): MenuItem[] => pieceMenu(part, subject, codeOpen, () => tree.toggle('code', key));
+  const items = (): MenuItem[] => pieceMenu(part, subject, codeOpen, toggleCode);
   return (
     <motion.li
       {...move}
@@ -200,7 +191,7 @@ function Piece({
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') toggleMain();
-        else if (e.key === 'c' && !e.ctrlKey && !e.metaKey) tree.toggle('code', key);
+        else if (e.key === 'c' && !e.ctrlKey && !e.metaKey) tree.set('code', key, !codeOpen);
         else if (e.key === 'ArrowRight' && !(opens ? open : codeOpen)) toggleMain();
         else if (e.key === 'ArrowLeft' && (opens ? open : codeOpen)) toggleMain();
         else return;
@@ -208,9 +199,12 @@ function Piece({
         e.stopPropagation();
       }}
     >
+      {branch && <span className={css.split} aria-hidden="true" />}
+      {branch && <span className={css.join} aria-hidden="true" />}
       <div className={css.pieceRow}>
         <div className={css.box}>
           <RightClickMenu items={items}>
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: dragging has the same request in the menu */}
             <div
               className={css.boxHead}
               draggable
@@ -237,13 +231,12 @@ function Piece({
                   </span>
                 </Tooltip>
                 <span className={css.label}>{part.label}</span>
-                {opens && !open && (
+                {inner && !open && (
                   <span className={css.inside}>
-                    {inner
-                      ? `${part.children.length} ${part.children.length === 1 ? 'part' : 'parts'}`
-                      : 'opens up'}
+                    {part.children.length} {part.children.length === 1 ? 'part' : 'parts'}
                   </span>
                 )}
+                <span className={css.lines}>{shortLines(part.range)}</span>
                 <CaretRight
                   size={13}
                   className={css.caret}
@@ -258,13 +251,18 @@ function Piece({
                   className={css.tool}
                   aria-label={codeOpen ? 'Hide the code' : 'Show the code'}
                   aria-pressed={codeOpen}
-                  onClick={() => tree.toggle('code', key)}
+                  onClick={toggleCode}
                 >
                   <BracketsCurly size={14} aria-hidden="true" />
                 </button>
               </Tooltip>
               <Menu items={items} align="end">
-                <button type="button" tabIndex={current ? 0 : -1} className={css.tool} aria-label="More for this part">
+                <button
+                  type="button"
+                  tabIndex={current ? 0 : -1}
+                  className={css.tool}
+                  aria-label="More for this part"
+                >
                   <DotsThree size={15} weight="bold" aria-hidden="true" />
                 </button>
               </Menu>
@@ -284,10 +282,14 @@ function Piece({
           {opens && (
             <Fold open={open}>
               {ownDeeper ? (
-                <Deeper box={ownDeeper} around={{ ...around, level: level + 1, prefix: key }} bare />
+                <Deeper
+                  box={ownDeeper}
+                  around={{ ...around, level: level + 1, depth: depth + 1, prefix: key }}
+                  bare
+                />
               ) : part.kind === 'choice' ? (
                 <Branches part={part} around={inside} />
-              ) : part.kind === 'markup' ? (
+              ) : showsMarkup(part) ? (
                 <Markup parts={part.children} around={inside} />
               ) : (
                 <div className={part.kind === 'loop' ? css.loop : css.nest}>
@@ -298,18 +300,16 @@ function Piece({
             </Fold>
           )}
         </div>
-        {uses.length > 0 && (
-          <Uses uses={uses} around={around} pieceKey={key} current={current} />
-        )}
+        {uses.length > 0 && <Uses uses={uses} around={around} pieceKey={key} current={current} />}
       </div>
       {uses.map(
         (box) =>
-          tree.deeper.has(`${key}>${box.id}`) && (
+          tree.is('deeper', `${key}>${box.id}`) && (
             <Fold key={box.id} open>
               <Deeper
                 box={box}
                 around={{ ...around, level: level + 1, prefix: `${key}>` }}
-                onClose={() => tree.toggle('deeper', `${key}>${box.id}`, false)}
+                onClose={() => tree.set('deeper', `${key}>${box.id}`, false)}
               />
             </Fold>
           ),
@@ -338,7 +338,11 @@ function pieceMenu(part: Part, subject: Subject, codeOpen: boolean, toggleCode: 
       },
     },
     'divider',
-    { label: 'Ask an agent to make it its own function', icon: ChatCircle, run: () => void askAgent(part, subject) },
+    {
+      label: 'Ask an agent to make it its own function',
+      icon: ChatCircle,
+      run: () => void askAgent(part, subject),
+    },
   ];
 }
 export async function askAgent(part: Part, subject: Subject): Promise<void> {
@@ -356,11 +360,14 @@ function Uses({
   around,
   pieceKey,
   current,
+  said = '',
 }: {
   uses: SymbolNode[];
   around: Around;
   pieceKey: string;
   current: boolean;
+  /** Words that are already there. A name in them isn't said twice. */
+  said?: string;
 }) {
   const tree = useTree();
   const [all, setAll] = useState(false);
@@ -369,7 +376,7 @@ function Uses({
     <ul className={css.uses} aria-label="Uses">
       {shown.map((box) => {
         const deeperKey = `${pieceKey}>${box.id}`;
-        const open = tree.deeper.has(deeperKey);
+        const open = tree.is('deeper', deeperKey);
         return (
           <li key={box.id} className={css.use}>
             <About target={{ symbolId: box.id }} side="top">
@@ -380,8 +387,14 @@ function Uses({
                 aria-label={`Go to ${box.name}, ${kindWord[box.kind]}`}
                 onClick={() => goTo({ symbolId: box.id })}
               >
-                <span className={css.useKind} style={{ background: boxColor(box.kind) }} />
-                <span className="code">{box.name}</span>
+                {said.split(/[^\w$]+/).includes(box.name) ? (
+                  <ArrowRight size={13} aria-hidden="true" />
+                ) : (
+                  <>
+                    <span className={css.useKind} style={{ background: boxColor(box.kind) }} />
+                    <span className="code">{box.name}</span>
+                  </>
+                )}
               </button>
             </About>
             {canGoDeeper(box, around.chain) && (
@@ -392,7 +405,7 @@ function Uses({
                   tabIndex={current ? 0 : -1}
                   aria-label={open ? `Put ${box.name} back` : `Take ${box.name} apart here`}
                   aria-pressed={open}
-                  onClick={() => tree.toggle('deeper', deeperKey)}
+                  onClick={() => tree.set('deeper', deeperKey, !open)}
                 >
                   {open ? (
                     <ArrowsInLineVertical size={13} aria-hidden="true" />
@@ -407,7 +420,12 @@ function Uses({
       })}
       {shown.length < uses.length && (
         <li className={css.use}>
-          <button type="button" className={css.useName} tabIndex={current ? 0 : -1} onClick={() => setAll(true)}>
+          <button
+            type="button"
+            className={css.useName}
+            tabIndex={current ? 0 : -1}
+            onClick={() => setAll(true)}
+          >
             {uses.length - shown.length} more
           </button>
         </li>
@@ -420,12 +438,8 @@ function Uses({
 function Branches({ part, around }: { part: Part; around: Around }) {
   const { children } = part;
   return (
-    <ul
-      role="group"
-      className={css.branches}
-      data-count={Math.min(3, children.length)}
-      data-single={children.length === 1}
-    >
+    // biome-ignore lint/a11y/useSemanticElements: the inside of a tree item is a group, not a form
+    <ul role="group" className={css.branches} data-count={children.length > 3 ? 'many' : children.length}>
       {children.map((child, index) => (
         <Piece key={child.id} part={child} around={around} index={index} count={children.length} branch />
       ))}
@@ -441,6 +455,7 @@ function Branches({ part, around }: { part: Part; around: Around }) {
 /** What a component shows, as a small tree of its markup. */
 function Markup({ parts, around }: { parts: Part[]; around: Around }) {
   return (
+    // biome-ignore lint/a11y/useSemanticElements: the inside of a tree item is a group, not a form
     <ul role="group" className={css.markup}>
       {parts.map((part, index) => (
         <MarkupRow key={part.id} part={part} around={around} index={index} count={parts.length} />
@@ -461,15 +476,15 @@ function MarkupRow({
 }) {
   const tree = useTree();
   const symbols = useGraph((s) => s.graph.symbols);
-  const { subject, level, prefix } = around;
+  const { subject, level, depth, prefix } = around;
   const key = `${prefix}/${part.id}`;
   const look = looks[part.kind];
-  const uses = usesOf(part, symbols, subject.path, subject.id);
   const inner = part.children.length > 0;
-  const open = tree.open.has(key);
-  const codeOpen = tree.code.has(key);
+  const open = tree.is('open', key, inner && (tree.openAll || opensAtFirst(part, depth)));
+  const uses = usesOf(part, symbols, subject.path, subject.id, inner && open);
+  const codeOpen = tree.is('code', key);
   const current = tree.focus === key;
-  const toggle = () => tree.toggle(inner ? 'open' : 'code', key);
+  const toggle = () => (inner ? tree.set('open', key, !open) : tree.set('code', key, !codeOpen));
   return (
     <li
       role="treeitem"
@@ -491,7 +506,7 @@ function MarkupRow({
           (e.key === 'ArrowRight' && !isOpen) ||
           (e.key === 'ArrowLeft' && isOpen);
         if (flips) toggle();
-        else if (e.key === 'c' && !e.ctrlKey && !e.metaKey) tree.toggle('code', key);
+        else if (e.key === 'c' && !e.ctrlKey && !e.metaKey) tree.set('code', key, !codeOpen);
         else return;
         e.preventDefault();
         e.stopPropagation();
@@ -509,9 +524,16 @@ function MarkupRow({
         >
           <look.icon size={13} color={look.color} aria-hidden="true" />
           <span className={css.label}>{part.label}</span>
-          <CaretRight size={11} className={css.caret} data-open={inner ? open : codeOpen} aria-hidden="true" />
+          <CaretRight
+            size={11}
+            className={css.caret}
+            data-open={inner ? open : codeOpen}
+            aria-hidden="true"
+          />
         </button>
-        {uses.length > 0 && <Uses uses={uses} around={around} pieceKey={key} current={current} />}
+        {uses.length > 0 && (
+          <Uses uses={uses} around={around} pieceKey={key} current={current} said={part.label} />
+        )}
       </div>
       <Fold open={codeOpen}>
         <div className={cx(css.code, css.markCode)}>
@@ -520,17 +542,20 @@ function MarkupRow({
       </Fold>
       {inner && (
         <Fold open={open}>
-          <Markup parts={part.children} around={{ ...around, level: level + 1, prefix: key }} />
+          <Markup
+            parts={part.children}
+            around={{ ...around, level: level + 1, depth: depth + 1, prefix: key }}
+          />
         </Fold>
       )}
       {uses.map(
         (box) =>
-          tree.deeper.has(`${key}>${box.id}`) && (
+          tree.is('deeper', `${key}>${box.id}`) && (
             <Deeper
               key={box.id}
               box={box}
               around={{ ...around, level: level + 1, prefix: `${key}>` }}
-              onClose={() => tree.toggle('deeper', `${key}>${box.id}`, false)}
+              onClose={() => tree.set('deeper', `${key}>${box.id}`, false)}
             />
           ),
       )}
@@ -557,6 +582,7 @@ function Deeper({
     subject,
     chain: [...around.chain, box.id],
     level: around.level,
+    depth: 0,
     prefix: `${around.prefix}${box.id}`,
   };
   const body =
