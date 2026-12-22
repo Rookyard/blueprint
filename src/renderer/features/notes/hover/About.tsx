@@ -1,0 +1,76 @@
+import { Slot } from 'radix-ui';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
+import { settingsNow } from '../../../state/settings';
+import './AboutLayer';
+import {
+  type AboutTarget,
+  forget,
+  noteFocus,
+  openByKeyboard,
+  pointerEnter,
+  pointerLeave,
+  pointerPress,
+} from './controller';
+import type { Side } from './place';
+
+export const ABOUT_COMMAND = 'notes.about';
+/** The same keys Windows uses for "what is this": Alt+Enter on a file shows its properties. */
+export const ABOUT_KEYS = 'Alt+Enter';
+
+export interface AboutProps {
+  /** A box in the blueprint, or a whole file. */
+  target: AboutTarget;
+  /** One element that passes on its handlers: a plain tag, or a component that spreads its props. */
+  children: ReactElement;
+  side?: Side;
+}
+export const targetId = (target: AboutTarget): string =>
+  'symbolId' in target ? target.symbolId : target.path;
+
+export function About({ target, children, side }: AboutProps) {
+  const latest = useRef({ target, side });
+  const element = useRef<Element | null>(null);
+  const id = targetId(target);
+  useEffect(() => {
+    latest.current = { target, side };
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a card about something else has to close
+  useEffect(
+    () => () => {
+      if (element.current) forget(element.current);
+    },
+    [id],
+  );
+  const handlers = useMemo(() => {
+    const anchor = (event: { currentTarget: Element }) => {
+      element.current = event.currentTarget;
+      return { element: event.currentTarget, ...latest.current };
+    };
+    return {
+      onPointerEnter: (e: React.PointerEvent) => pointerEnter(anchor(e), e),
+      onPointerLeave: (e: React.PointerEvent) => pointerLeave(e.currentTarget, e),
+      onPointerDown: pointerPress,
+      onFocus: (e: React.FocusEvent) => noteFocus(anchor(e), e.nativeEvent),
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.defaultPrevented || !isAboutKey(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openByKeyboard(anchor(e));
+      },
+    };
+  }, []);
+  return <Slot.Root {...handlers}>{children}</Slot.Root>;
+}
+
+function isAboutKey(e: React.KeyboardEvent): boolean {
+  const changed = settingsNow().keys[ABOUT_COMMAND];
+  const keys = changed === undefined ? ABOUT_KEYS : changed;
+  if (!keys) return false;
+  const parts = keys.toLowerCase().split('+');
+  return (
+    e.key.toLowerCase() === parts.at(-1) &&
+    e.altKey === parts.includes('alt') &&
+    e.shiftKey === parts.includes('shift') &&
+    (e.ctrlKey || e.metaKey) === parts.includes('ctrl')
+  );
+}
