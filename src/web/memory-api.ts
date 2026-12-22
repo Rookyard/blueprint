@@ -1,0 +1,213 @@
+/**
+ * The whole app without a desktop: real core services over files in memory.
+ * Used by the browser preview, by UI tests and while building screens.
+ */
+
+import { practiceDriver } from '../core/agents/drivers/practice';
+import { AgentsService } from '../core/agents/service';
+import { Emitter } from '../core/emitter';
+import { MemoryFolder } from '../core/platform/memory';
+import { OpenProject } from '../core/project';
+import {
+  type ApiClient,
+  AppError,
+  type ConnectedAgent,
+  defaultSettings,
+  type Project,
+  type RecentProject,
+  type Settings,
+  type SettingsPatch,
+  settingsSchema,
+} from '../shared';
+
+const raw = import.meta.glob('../../resources/sample/kettle/**/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+export function sampleFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const [path, text] of Object.entries(raw)) {
+    const name = path.replace('../../resources/sample/kettle/', '');
+    files[name === 'gitignore.txt' ? '.gitignore' : name] = text;
+  }
+  return files;
+}
+
+export function merge<T>(base: T, patch: unknown): T {
+  if (typeof base !== 'object' || base === null || Array.isArray(base)) return patch as T;
+  const next = { ...base } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    const old = next[key];
+    next[key] = old && typeof old === 'object' && value !== null ? merge(old, value) : value;
+  }
+  return next as T;
+}
+
+export interface MemoryApiOptions {
+  settings?: SettingsPatch;
+  agents?: ConnectedAgent[];
+  recent?: RecentProject[];
+  suggestedName?: string | null;
+}
+
+export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
+  const emitter = new Emitter();
+  let settings: Settings = settingsSchema.parse(merge(defaultSettings(), options.settings ?? {}));
+  let agents = options.agents ?? [];
+  let recent: RecentProject[] = options.recent ?? [];
+  let open: { info: Project; project: OpenProject } | null = null;
+  const disk = new MemoryFolder('Kettle', sampleFiles());
+
+  const service = new AgentsService(
+    {
+      drivers: [practiceDriver],
+      detect: async (kind) =>
+        ['claude-code', 'codex', 'gemini-cli']
+          .filter((k) => !kind || k === kind)
+          .map((k) => ({ kind: k, found: false, signedIn: 'unknown' as const })),
+      load: async () => agents,
+      save: async (next) => {
+        agents = next;
+      },
+      setKey: async () => {},
+      key: async () => null,
+      makeProfile: async () => undefined,
+      signIn: async () => {
+        throw new AppError('preview', "The preview can't open programs on your computer.");
+      },
+    },
+    emitter,
+    () => settings,
+    () => open?.project ?? null,
+  );
+  const need = () => {
+    if (!open) throw new AppError('no-project', 'Open a project first.');
+    return open.project;
+  };
+  const openSample = async (): Promise<Project> => {
+    if (open) return open.info;
+    const project = new OpenProject(
+      {
+        id: 'sample',
+        root: null,
+        isSample: true,
+        folder: disk,
+        data: new MemoryFolder('data'),
+        hide: () => settings.files.hide,
+        trash: async (paths) => {
+          for (const path of paths) await disk.remove(path);
+        },
+      },
+      emitter,
+    );
+    await project.start();
+    const now = new Date().toISOString();
+    const info: Project = {
+      id: 'sample',
+      name: 'Kettle',
+      root: 'C:\\Users\\you\\Documents\\Kettle',
+      openedAt: now,
+      fileCount: disk.paths().length,
+      isSample: true,
+    };
+    open = { info, project };
+    recent = [
+      { ...info, lastOpenedAt: now, exists: true, pinned: false },
+      ...recent.filter((r) => r.id !== 'sample'),
+    ];
+    emitter.emit('projects:recent-changed', recent);
+    emitter.emit('projects:opened', info);
+    return info;
+  };
+  /** Calls whatever project is open at that moment. */
+  const lazy = <T extends object>(pick: (project: OpenProject) => T): T =>
+    new Proxy({} as T, {
+      get:
+        (_, method) =>
+        async (...args: unknown[]) => {
+          const target = pick(need()) as Record<PropertyKey, (...a: unknown[]) => unknown>;
+          return target[method]?.(...args);
+        },
+    });
+
+  return {
+    on: emitter.on,
+    app: {
+      info: async () => ({
+        version: 'preview',
+        platform: 'web',
+        isPreview: true,
+        suggestedName: options.suggestedName ?? null,
+      }),
+      windowState: async () => ({ maximized: false, fullscreen: false, focused: true }),
+      setTitleBar: async () => {},
+      toggleFullscreen: async () => {},
+      zoom: async () => 1,
+      openExternal: async (url) => {
+        if (url.startsWith('https://')) window.open(url, '_blank', 'noopener');
+      },
+      revealInFolder: async () => {
+        throw new AppError('preview', "The preview keeps files in memory, so there's no folder to show.");
+      },
+      quit: async () => {},
+      confirmClose: async () => {},
+    },
+    settings: {
+      get: async () => settings,
+      update: async (patch) => {
+        settings = settingsSchema.parse(merge(settings, patch));
+        emitter.emit('settings:changed', settings);
+        return settings;
+      },
+      reset: async (section) => {
+        const fresh = defaultSettings();
+        settings = section
+          ? { ...settings, [section]: fresh[section] }
+          : { ...fresh, setupDone: true, name: settings.name };
+        emitter.emit('settings:changed', settings);
+        return settings;
+      },
+    },
+    projects: {
+      current: async () => open?.info ?? null,
+      recent: async () => recent,
+      pickFolder: async () => null,
+      open: async () => openSample(),
+      create: async () => openSample(),
+      openSample,
+      close: async () => {
+        const id = open?.info.id;
+        await open?.project.stop();
+        open = null;
+        if (id) emitter.emit('projects:closed', { id });
+      },
+      forget: async (id) => {
+        recent = recent.filter((r) => r.id !== id);
+        emitter.emit('projects:recent-changed', recent);
+      },
+      pin: async (id, pinned) => {
+        recent = recent.map((r) => (r.id === id ? { ...r, pinned } : r));
+        emitter.emit('projects:recent-changed', recent);
+      },
+    },
+    files: lazy((p) => p.files),
+    graph: lazy((p) => p.graph),
+    history: lazy((p) => p.history),
+    notes: lazy((p) => p.notes),
+    agents: service,
+    terminal: {
+      shells: async () => [],
+      list: async () => [],
+      create: async () => {
+        throw new AppError('preview', 'The terminal works in the installed app, not in this preview.');
+      },
+      history: async () => '',
+      write: async () => {},
+      resize: async () => {},
+      close: async () => {},
+    },
+  };
+}

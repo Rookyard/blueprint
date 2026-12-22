@@ -1,0 +1,36 @@
+.x,
+.y {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  touch-action: none;
+}
+.x {
+  width: 8px;
+  cursor: col-resize;
+}
+.y {
+  height: 8px;
+  cursor: row-resize;
+}
+.x::after,
+.y::after {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--frame-ink);
+  opacity: 0;
+  transition: opacity var(--fast);
+  content: '';
+}
+.x::after {
+  inset: 40% 3px;
+}
+.y::after {
+  inset: 3px 46%;
+}
+.x:hover::after,
+.y:hover::after,
+.x:focus-visible::after,
+.y:focus-visible::after {
+  opacity: 0.6;
+}

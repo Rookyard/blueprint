@@ -1,0 +1,107 @@
+import type { Icon } from '@phosphor-icons/react';
+import { ContextMenu, DropdownMenu } from 'radix-ui';
+import type { ReactElement } from 'react';
+import { cx } from './cx';
+import { Keys } from './Keys';
+import css from './Surface.module.css';
+
+export type MenuItem =
+  | {
+      label: string;
+      icon?: Icon;
+      keys?: string;
+      danger?: boolean;
+      disabled?: boolean;
+      checked?: boolean;
+      run: () => void;
+    }
+  | 'divider'
+  | { heading: string };
+
+type Kit = typeof DropdownMenu | typeof ContextMenu;
+function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
+  return items.map((item, index) => {
+    // biome-ignore lint/suspicious/noArrayIndexKey: menus don't reorder while open
+    if (item === 'divider') return <kit.Separator key={index} className={css.divider} />;
+    if ('heading' in item) {
+      return (
+        <kit.Label key={item.heading} className={css.menuLabel}>
+          {item.heading}
+        </kit.Label>
+      );
+    }
+    const Glyph = item.icon;
+    const inside = (
+      <>
+        {Glyph && <Glyph size={15} aria-hidden="true" />}
+        <span>{item.label}</span>
+        {item.keys && <Keys keys={item.keys} />}
+        {item.checked && <span aria-hidden="true">✓</span>}
+      </>
+    );
+    const className = cx(css.item, item.danger && css.danger);
+    return item.checked === undefined ? (
+      <kit.Item key={item.label} className={className} disabled={item.disabled} onSelect={item.run}>
+        {inside}
+      </kit.Item>
+    ) : (
+      <kit.CheckboxItem
+        key={item.label}
+        className={className}
+        disabled={item.disabled}
+        checked={item.checked}
+        onSelect={item.run}
+      >
+        {inside}
+      </kit.CheckboxItem>
+    );
+  });
+}
+
+export function Menu({
+  items,
+  children,
+  align = 'start',
+  side,
+}: {
+  items: MenuItem[] | (() => MenuItem[]);
+  children: ReactElement;
+  align?: 'start' | 'center' | 'end';
+  side?: 'top' | 'bottom' | 'left' | 'right';
+}) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className={css.menu}
+          align={align}
+          side={side}
+          sideOffset={5}
+          collisionPadding={8}
+        >
+          <Items kit={DropdownMenu} items={typeof items === 'function' ? items() : items} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+/** The menu under the right mouse button. Also opens with the keyboard's menu key. */
+export function RightClickMenu({
+  items,
+  children,
+}: {
+  items: MenuItem[] | (() => MenuItem[]);
+  children: ReactElement;
+}) {
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content className={css.menu} collisionPadding={8}>
+          <Items kit={ContextMenu} items={typeof items === 'function' ? items() : items} />
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}

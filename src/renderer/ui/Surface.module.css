@@ -1,0 +1,155 @@
+.tooltip {
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 320px;
+  padding: 5px 9px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--panel);
+  font-size: var(--text-s);
+  animation: arrive var(--fast) var(--ease-out);
+}
+.menu {
+  z-index: 50;
+  min-width: 190px;
+  max-height: min(70vh, var(--radix-popper-available-height, 70vh));
+  padding: 5px;
+  overflow-y: auto;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  animation: arrive var(--fast) var(--ease-out);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-s);
+  outline: none;
+}
+.item[data-highlighted] {
+  background: var(--accent-soft);
+}
+.item[data-disabled] {
+  color: var(--ink-3);
+}
+.item > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+.item svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.danger {
+  color: var(--removed);
+}
+.divider {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--line);
+}
+.menuLabel {
+  padding: 4px var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.shade {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  animation: fade var(--normal);
+}
+:root[data-theme='night'] .shade,
+:root[data-theme='sunset'] .shade,
+:root[data-theme='carbon'] .shade,
+:root[data-theme='cyanotype'] .shade,
+:root[data-theme='contrast'] .shade {
+  background: rgb(0 0 0 / 55%);
+}
+.dialog {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(460px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  padding: var(--space-5);
+  overflow: auto;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  transform: translate(-50%, -50%);
+  animation: rise var(--normal) var(--ease-out);
+}
+.dialog h2 {
+  font-size: var(--text-xl);
+  font-weight: 620;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.dialogText {
+  color: var(--ink-2);
+}
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.toasts {
+  position: fixed;
+  z-index: 70;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 340px;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  animation: rise var(--normal) var(--ease-out);
+}
+.toast p {
+  flex: 1;
+}
+.toast small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.toast[data-tone='problem'] {
+  border-left: 4px solid var(--removed);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

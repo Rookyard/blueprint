@@ -1,0 +1,20 @@
+.files {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.files button {
+  display: block;
+  width: 100%;
+  height: var(--row);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files button:hover {
+  background: var(--frame-hover);
+}

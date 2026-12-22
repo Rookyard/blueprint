@@ -1,0 +1,79 @@
+# Design
+
+## The idea
+
+Blueprint is a small town you can see from your desk. The sky outside is the real time of day, every
+project is a building, and wires tie things together: on the horizon, in the logo, and between the
+functions in your code. The outside (opening, setup, home) is a printed picture: flat inks, chunky
+dots, big friendly words. The inside (the IDE) is a calm, precise drafting table. The outside may be
+fun. The inside must be fast, quiet and exact, with small moments of the outside in empty screens and
+progress marks.
+
+The owner's words: creative, modern, fun, a great opening animation in the spirit of the Arc and Dia
+browsers, terminal-style character animation, and it "shouldn't scream AI: no glow elements".
+
+Things that make software look generic or AI-made, and that this app never does:
+
+- gradients, glow, blur, glass, soft drop shadows, neon on black, purple-to-blue anything
+- sparkle, star, robot, brain or magic wand icons. No "AI-powered", no "magic"
+- a centered card with an icon in a tinted circle above a heading; three equal feature cards
+- a small all-caps label above every heading; numbered eyebrows; pills around everything
+- every corner the same large radius; every group in its own bordered box
+- hover effects that lift and grow
+
+## Type: one family, Recursive
+
+`--mono` 0 or 1 and `--casl` 0 or 1 choose the voice. The base stylesheet applies them to everything.
+
+- **Tools** (labels, menus, buttons): plain, 13px, weight 400 to 560.
+- **Code** (`.code`, `code`, `pre`): `--mono: 1`.
+- **Voices** (`.voice`): `--casl: 1`. Greetings, and words a person or an agent wrote: notes and
+  messages. It looks a little handwritten, so notes read as notes at a glance.
+- Big words use weight 700 and slightly tight spacing. Sizes come from the `--text-*` variables.
+- Sentence case everywhere. Numbers that change use `font-variant-numeric: tabular-nums`.
+
+## Color
+
+Eight themes in `src/renderer/styles/themes.ts`. The window frame carries the theme's strong color and
+holds the title bar and sidebar. Panels sit on it, inset by 8px, and stay close to neutral so code is
+easy to read. One accent per theme, used for the one main action, focus and the current thing.
+Kinds of code have their own box colors. Agents have their own colors, always shown with their name.
+Color is never the only sign: added, changed and removed also differ by mark or word.
+
+## Shape and space
+
+- Radius 4 for small things, 7 for controls, 11 for panels. Boxes in the blueprint use 7.
+- Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
+- Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
+- Things that float (menus, dialogs) use `--lift`: a hard edge, never a soft shadow.
+- Icons: Phosphor, regular weight, 14 to 20px. Filled when pressed. Every icon button has a label.
+
+## Motion
+
+- 110ms for feedback, 200ms for things arriving, 420ms for big moves. Leaving is faster than arriving.
+  Nothing bounces. Only `opacity` and `transform` animate in the IDE.
+- The outside may take its time: the opening is about 3.5 seconds, and any key or click skips it.
+- Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
+- Character marks (`<Working kind="write" />`) show that something is busy. They're drawn from text,
+  like in a terminal. Never spin a circle.
+- `useMotion().calm` turns movement off. The app must be just as good without it.
+
+## Words
+
+Written like a friend who's good at this: short, plain, and never cute when something went wrong.
+
+- Buttons say what happens: "Go back to here", "Move to Recycle Bin". Never "OK" or "Submit".
+- Errors say what happened and what to do next. Never "Oops".
+- Say box, wire, blueprint, timeline, moment, notes, agent, swarm, "go back". Don't say node, edge,
+  graph, snapshot, checkpoint hash, revert, instance, entity.
+- No exclamation marks outside greetings. No dashes as punctuation. No emoji.
+- The person has a name (`settings.name`). Agents are called by the name the person gave them.
+- Never promise what isn't built. The practice agent always says it follows a script.
+
+## Reach
+
+- Everything works with the keyboard, in a sensible order, with a visible focus ring.
+- Text reaches 4.5:1 contrast on its background. `themes.test.ts` checks the pairs.
+- Screen readers get names, roles and live updates. Decorative art is hidden from them.
+- Works from 860x560 up to 4K, at 100% to 200% Windows scaling, and with the interface scale setting.
+- Mouse targets are at least 24px.

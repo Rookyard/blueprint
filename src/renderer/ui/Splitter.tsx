@@ -1,0 +1,62 @@
+import { type KeyboardEvent, type PointerEvent, useRef } from 'react';
+import css from './Splitter.module.css';
+
+/** The edge between two panels. Drag it, or focus it and use the arrow keys. */
+export function Splitter({
+  axis,
+  size,
+  min,
+  max,
+  grows,
+  onResize,
+  label,
+}: {
+  /** `x` moves left and right. */
+  axis: 'x' | 'y';
+  size: number;
+  min: number;
+  max: number;
+  /** Which way makes the panel bigger. */
+  grows: 'forward' | 'backward';
+  onResize: (size: number) => void;
+  label: string;
+}) {
+  const start = useRef<{ at: number; size: number } | null>(null);
+  const sign = grows === 'forward' ? 1 : -1;
+  const clamp = (n: number) => Math.round(Math.max(min, Math.min(max, n)));
+  const point = (e: PointerEvent) => (axis === 'x' ? e.clientX : e.clientY);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    onResize(clamp(size + step * sign));
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an hr can't be dragged or hold a value
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-label={label}
+      aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'}
+      aria-valuenow={size}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      className={css[axis]}
+      onKeyDown={onKeyDown}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { at: point(e), size };
+      }}
+      onPointerMove={(e) => {
+        if (start.current) onResize(clamp(start.current.size + (point(e) - start.current.at) * sign));
+      }}
+      onPointerUp={() => {
+        start.current = null;
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+    />
+  );
+}
