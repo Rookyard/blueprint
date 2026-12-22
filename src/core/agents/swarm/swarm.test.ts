@@ -257,6 +257,35 @@ describe('a swarm in one folder', () => {
     expect(world.started.c).toBeUndefined();
   });
 
+  it('works again when the person goes on with one that was stopped, without waking the others', async () => {
+    const started: string[] = [];
+    const work: Script = async ({ context, stopped }) => {
+      const first = started.push(context.agent.id) === 1;
+      while (first && !stopped()) await sleep(5);
+    };
+    const world = await agentWorld({
+      scripts: { a: work, b: work },
+      settings: (s) => {
+        s.agents.maxAtOnce = 1;
+      },
+    });
+    const { id } = await world.service.startSwarm({
+      goal: 'Go',
+      workspace: 'shared',
+      members: [member('a'), member('b')],
+    });
+    await until(() => started.length === 1, 'the first one');
+    await world.service.stopSwarm(id);
+    await until(async () => (await now(world, id)).members[0]?.state === 'stopped', 'the stop');
+    const { members } = await now(world, id);
+    await world.service.retry(members[0]?.sessionId ?? '');
+    expect((await now(world, id)).status).toBe('working');
+    const done = await over(world, id);
+    expect(done.status).toBe('done');
+    expect(done.members.map((m) => m.state)).toEqual(['done', 'stopped']);
+    expect(started).toEqual(['a', 'a']);
+  });
+
   it('is listed after a restart, and nothing in it still claims to work', async () => {
     const world = await agentWorld({
       scripts: {
@@ -270,16 +299,29 @@ describe('a swarm in one folder', () => {
       workspace: 'shared',
       members: [member('a')],
     });
-    await sleep(20);
+    // What's on the disk while it works is also what's there after a crash.
+    const file = 'chats/swarms.json';
+    await until(async () => (await world.data.read(file)) !== null, 'the first save');
+    const saved = await world.data.read(file);
     await world.close();
+    if (saved) await world.data.write(file, saved);
     const again = await agentWorld({
       folder: world.folder,
       data: world.data,
-      scripts: { a: async () => {} },
+      scripts: { a: edit('late.md', () => 'late') },
     });
     const swarm = await now(again, id);
     expect(swarm.status).toBe('stopped');
-    expect(swarm.members[0]?.state).toBe('stopped');
+    expect(swarm.members[0]).toMatchObject({
+      state: 'stopped',
+      problem: 'The app was closed while this was going on.',
+    });
+    // Going on with it works, and what it changes still counts as the swarm's.
+    await again.service.retry(swarm.members[0]?.sessionId ?? '');
+    expect(await over(again, id)).toMatchObject({
+      status: 'done',
+      members: [{ state: 'done', problem: undefined, changed: ['late.md'] }],
+    });
   });
 });
 
@@ -402,6 +444,31 @@ describe('own copies', () => {
     });
     expect(await three.world.text('x.txt')).toBe('both\nb\n');
   });
+
+  it('never brings in a file that still has both versions between marks', async () => {
+    let turns = 0;
+    const world = await agentWorld({
+      files: { 'x.txt': 'a\nb\n' },
+      scripts: {
+        a: async (turn) => {
+          // The second time it gets both versions to put together, and gives up.
+          if (++turns === 1) await edit('x.txt', () => 'agent\nb\n')(turn);
+          return { reason: turns === 1 ? 'done' : 'failed' };
+        },
+      },
+    });
+    const { id } = await start(world, ['a']);
+    const sessionId = (await over(world, id)).members[0]?.sessionId ?? '';
+    await world.folder.write('x.txt', new TextEncoder().encode('person\nb\n'));
+    await world.project.changed([{ path: 'x.txt', type: 'changed', kind: 'file', actor: { kind: 'you' } }]);
+    expect(await world.service.mergeMember(id, sessionId)).toMatchObject({ conflicts: ['x.txt'] });
+    await world.service.settleConflict(id, sessionId, 'x.txt', 'ask');
+    await until(async () => (await now(world, id)).members[0]?.state === 'failed', 'giving up');
+    const again = await world.service.mergeMember(id, sessionId);
+    expect(again).toMatchObject({ merged: [], conflicts: ['x.txt'] });
+    expect(await world.text('x.txt')).toBe('person\nb\n');
+  });
+
   it('leaves a file alone that the person saves at the very moment it comes in', async () => {
     const world = await agentWorld({
       files: { 'x.txt': 'a\nb\n', 'y.txt': 'y\n' },

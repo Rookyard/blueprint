@@ -1,5 +1,11 @@
 /** One agent at work: its part, what it's on right now, its files, and what came of it. */
-import { ArrowsMerge, ChatCircle, ClockCounterClockwise, Stop } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  ArrowsMerge,
+  ChatCircle,
+  ClockCounterClockwise,
+  Stop,
+} from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { AgentSession, Swarm, SwarmMember } from '../../../../shared';
 import { baseName } from '../../../../shared';
@@ -9,7 +15,7 @@ import { Button, toast, toastError, Working } from '../../../ui';
 import { goTo, togglePanel } from '../../../workspace/store';
 import { fileIcon } from '../../files/public';
 import { About } from '../../notes/public';
-import { agentName, whoColor } from '../Rows';
+import { agentName, FixButton, whoColor } from '../Rows';
 import { openSession } from '../store';
 import { count, focusWords, isBusy, markFor } from '../words';
 import { ConflictDialog } from './Conflict';
@@ -23,6 +29,8 @@ const stateWords: Record<NonNullable<SwarmMember['state']>, string> = {
   failed: 'Ran into a problem',
   stopped: 'Stopped',
 };
+/** Everything it made in its own copy is in the project now. */
+const isIn = (member?: SwarmMember) => Boolean(member?.merged?.length) && !member?.changed?.length;
 const openChat = (id: string) => {
   openSession(id, { focus: true });
   togglePanel('right', 'chat', true);
@@ -44,6 +52,9 @@ export function Lane({
   const busy = session ? isBusy(session) : member?.state === 'working';
   const state = busy ? 'working' : (member?.state ?? 'done');
   const asking = session?.status === 'asking';
+  let words = asking ? 'Needs your answer' : stateWords[state];
+  if (state === 'done' && isIn(member)) words = 'Brought in';
+  if (state === 'done' && member?.conflicts?.length) words = 'Needs a decision';
   return (
     <article
       className={`${css.box} ${css.lane}`}
@@ -54,11 +65,12 @@ export function Lane({
     >
       <header className={css.head}>
         <strong>{agentName(agent)}</strong>
-        <span className={css.state}>{asking ? 'Needs your answer' : stateWords[state]}</span>
+        <span className={css.state}>{words}</span>
       </header>
       <div className={css.body}>
         <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
         {busy && session && !asking && <NowLine session={session} />}
+        {asking && session && <Question sessionId={session.id} />}
         {busy && !session && (
           <p className={css.now}>
             <Working
@@ -71,6 +83,7 @@ export function Lane({
         {member?.problem && (
           <div className={css.trouble} data-bad={state === 'failed' || undefined}>
             <p>{member.problem}</p>
+            {!busy && <FixButton fix={session?.problem?.fix} agent={agent} />}
           </div>
         )}
         <Files swarm={swarm} member={member} />
@@ -83,6 +96,15 @@ export function Lane({
               onClick={() => openChat(session.id)}
             >
               {asking ? 'Answer' : 'Conversation'}
+            </Button>
+          )}
+          {session && !busy && ['failed', 'limit', 'stopped'].includes(state) && (
+            <Button
+              look="quiet"
+              icon={ArrowCounterClockwise}
+              onClick={() => api.agents.retry(session.id).catch(toastError)}
+            >
+              Try again
             </Button>
           )}
           {member?.momentId && !busy && (
@@ -103,6 +125,15 @@ export function Lane({
       </div>
     </article>
   );
+}
+
+/** What it wants to know, so the person can tell which one to go to first. */
+function Question({ sessionId }: { sessionId: string }) {
+  const title = useAgents((s) => {
+    const ask = s.items[sessionId]?.findLast((i) => i.type === 'ask' && i.answer === undefined);
+    return ask?.type === 'ask' ? ask.title : null;
+  });
+  return title && <p className={css.question}>{title}</p>;
 }
 
 function NowLine({ session }: { session: AgentSession }) {
@@ -175,7 +206,7 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
             disabled={busy}
             onClick={() => {
               setBusy(true);
-              bringIn(swarm.id, sessionId).finally(() => setBusy(false));
+              bringIn(swarm.id, [sessionId]).finally(() => setBusy(false));
             }}
           >
             {busy ? 'Bringing it in' : `Bring in ${count(waiting.length, 'file')}`}
@@ -204,19 +235,25 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
     </>
   );
 }
-export async function bringIn(swarmId: string, sessionId: string): Promise<void> {
+/** One after the other, with one message about all of it. */
+export async function bringIn(swarmId: string, sessionIds: string[]): Promise<void> {
+  const merged = new Set<string>();
+  let undecided = 0;
   try {
-    const { merged, conflicts } = await api.agents.mergeMember(swarmId, sessionId);
-    if (merged.length > 0) {
-      toast(`Brought in ${count(merged.length, 'file')}.`, {
-        hint: conflicts.length > 0 ? `${count(conflicts.length, 'file')} still needs a decision.` : undefined,
-      });
-    } else if (conflicts.length > 0) {
-      toast(`${count(conflicts.length, 'file')} changed on both sides.`, {
-        hint: 'Compare them and pick, or let the agent put them together.',
-      });
+    for (const id of sessionIds) {
+      const result = await api.agents.mergeMember(swarmId, id);
+      for (const path of result.merged) merged.add(path);
+      undecided += result.conflicts.length;
     }
   } catch (error) {
     toastError(error);
+  }
+  if (merged.size > 0) {
+    const decide = `${count(undecided, 'file')} still ${undecided === 1 ? 'needs' : 'need'} a decision.`;
+    toast(`Brought in ${count(merged.size, 'file')}.`, { hint: undecided > 0 ? decide : undefined });
+  } else if (undecided > 0) {
+    toast(`${count(undecided, 'file')} changed on both sides.`, {
+      hint: 'Compare them and pick, or let the agent put them together.',
+    });
   }
 }

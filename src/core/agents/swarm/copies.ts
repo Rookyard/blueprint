@@ -6,6 +6,7 @@ import { looksPrivate } from '../../files/guarded';
 import { rewrite, textOf } from '../../files/text';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../../platform';
 import type { OpenProject } from '../../project';
+import { hasMarks } from './marks';
 import { merge3 } from './merge';
 
 /** What the desktop adds: quick copying, and a link to installed packages instead of a copy. */
@@ -258,6 +259,11 @@ export class OwnCopy {
         await this.remember(path, mine);
         continue;
       }
+      // It got both versions to put together and didn't finish. That isn't code yet.
+      if (mine && hasMarks(textOf(mine)) && !(theirs && hasMarks(textOf(theirs)))) {
+        conflicts.push(path);
+        continue;
+      }
       if (theirHash === (kept?.hash ?? null)) {
         ready.push({ path, from: theirHash, bytes: mine });
         continue;
@@ -394,6 +400,6 @@ export class OwnCopy {
       modifiedAt: -1,
     };
     await this.save();
-    return both.ok ? 'took-project' : 'marked';
+    return both.ok && !hasMarks(both.text) ? 'took-project' : 'marked';
   }
 }

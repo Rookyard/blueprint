@@ -171,6 +171,11 @@
 .now button:hover {
   text-decoration: underline;
 }
+.question {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-wrap: pretty;
+}
 .trouble {
   padding: 7px 9px;
   border-radius: var(--radius-s);
@@ -288,6 +293,30 @@
 .box:has(.stay input:focus) {
   border-color: var(--accent);
   outline: 1px solid var(--accent);
+}
+/* The parts a practice agent can do, to take with one press. */
+.knows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0 0 0 -7px;
+}
+.body:has(.knows) .field {
+  min-height: 26px;
+}
+.knows button {
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--accent-text);
+  text-align: left;
+}
+.knows button:hover {
+  background: var(--panel-2);
 }
 .stay {
   display: flex;

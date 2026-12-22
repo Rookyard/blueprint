@@ -328,6 +328,21 @@ describe('in settings', () => {
     expect(vi.mocked(api.agents.connect).mock.calls[0]?.[0]).toMatchObject({ separateProfile: true });
   });
 
+  it('offers a second account in plain sight, only for programs that can have one', async () => {
+    await start('manage', { here: [claude], agents: [] });
+    expect(screen.queryByRole('button', { name: 'Add another Claude Code account' })).toBeNull();
+    cleanup();
+    await start('manage', { here: [claude], agents: [agent()] });
+    await press('Add another Claude Code account');
+    expect(await screen.findByText(/keeping work and personal separate/)).toBeTruthy();
+    await press('Sign in');
+    expect(vi.mocked(api.agents.connect).mock.calls[0]?.[0]).toMatchObject({
+      kind: 'claude-code',
+      name: 'Claude Code, work',
+      separateProfile: true,
+    });
+  });
+
   it('picks which one is used first', async () => {
     const second = agent({ id: 'agent_2', kind: 'practice', name: 'Practice agent', color: 1, auth: 'none' });
     await start('manage', { here: [claude], agents: [agent(), second] });

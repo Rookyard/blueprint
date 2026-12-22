@@ -1,10 +1,11 @@
 /** Every agent at work, drawn as what it is: one goal, wired to the agents that share it. */
 import { ArrowsMerge, ClockCounterClockwise, Stop, UsersThree } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { Swarm } from '../../../../shared';
 import { baseName, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { useAgents } from '../../../state/agents';
+import { settingsNow } from '../../../state/settings';
 import { askPerson, Button, Empty, toastError, When } from '../../../ui';
 import type { ViewProps } from '../../../workspace/registry';
 import { goTo } from '../../../workspace/store';
@@ -13,7 +14,7 @@ import { agentName } from '../Rows';
 import { count, isBusy } from '../words';
 import { bringIn, Lane } from './Lane';
 import { Planner } from './Planner';
-import { startPlanning, usePlan } from './plan';
+import { startPlanning, usePlan, whoJoins } from './plan';
 import css from './Swarm.module.css';
 import { Wires } from './wires';
 
@@ -36,14 +37,20 @@ export function SwarmView(_props: ViewProps<unknown>) {
   const all = Object.values(swarms).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const [newest] = all;
   const shown = all.filter(
-    (s) => s.status === 'working' || s.status === 'merging' || s.id === opened || s === newest,
+    (s) =>
+      s.status === 'working' ||
+      s.status === 'merging' ||
+      // Stopped, but there's still work in the copies that nobody brought in.
+      isWaiting(s) ||
+      s.id === opened ||
+      s === newest,
   );
   const past = all.filter((s) => !shown.includes(s));
   const alone = Object.values(sessions).filter((s) => !s.swarmId && isBusy(s));
   const working = shown.filter((s) => s.status === 'working');
   const active = alone.length > 0 || working.length > 0;
   const merging = shown.some((s) => s.status === 'merging');
-  const plan = () => startPlanning(connected.map((a) => a.id));
+  const plan = () => startPlanning(whoJoins(connected, settingsNow().agents.defaultAgentId));
 
   return (
     <div className={css.view}>
@@ -125,19 +132,43 @@ export function SwarmView(_props: ViewProps<unknown>) {
   );
 }
 
-const statusOf = (swarm: Swarm, asking: number): string => {
+/** There's work in the agents' own copies that isn't in the project yet. */
+const isWaiting = (swarm: Swarm) =>
+  swarm.workspace === 'own-copy' && swarm.members.some((m) => (m.changed?.length ?? 0) > 0);
+
+/** How it went or is going, with nobody left out: also who failed, was stopped or ran into a limit. */
+export const statusOf = (swarm: Swarm, asking: number): string => {
   const n = (state: string) => swarm.members.filter((m) => m.state === state).length;
-  if (swarm.status === 'stopped') return 'Stopped';
-  if (swarm.status === 'done') return 'Finished';
-  if (swarm.status === 'merging') return 'Finished. Bring in what you want to keep.';
-  return [
+  const trouble = [
+    n('failed') > 0 && `${n('failed')} ran into a problem`,
+    n('limit') > 0 && `${n('limit')} reached a limit`,
+  ];
+  const list = (parts: Array<string | false>) => parts.filter(Boolean).join(', ');
+  if (swarm.status !== 'working') {
+    const sum = (list: 'changed' | 'conflicts') =>
+      swarm.members.reduce((all, m) => all + (m[list]?.length ?? 0), 0);
+    const [toBringIn, toDecide] = [sum('changed'), sum('conflicts')];
+    const own = swarm.workspace === 'own-copy';
+    const files = new Set(swarm.members.flatMap((m) => (own ? m.merged : m.changed) ?? [])).size;
+    const over = [
+      swarm.status === 'stopped' ? 'Stopped' : 'Finished',
+      files > 0 && `${count(files, 'file')} ${own ? 'brought in' : 'changed'}`,
+      list([...trouble, swarm.status !== 'stopped' && n('stopped') > 0 && `${n('stopped')} stopped`]),
+      isWaiting(swarm) &&
+        (toDecide === toBringIn
+          ? `${count(toDecide, 'file')} ${toDecide === 1 ? 'needs' : 'need'} a decision`
+          : 'Bring in what you want to keep'),
+    ].filter(Boolean);
+    return over.length > 1 ? `${over.join('. ')}.` : over[0] || '';
+  }
+  return list([
     asking > 0 && (asking === 1 ? '1 needs an answer' : `${asking} need an answer`),
     n('working') > asking && `${n('working') - asking} working`,
     n('waiting') > 0 && `${n('waiting')} waiting`,
     n('done') > 0 && `${n('done')} done`,
-  ]
-    .filter(Boolean)
-    .join(', ');
+    ...trouble,
+    n('stopped') > 0 && `${n('stopped')} stopped`,
+  ]);
 };
 
 function Board({ swarm }: { swarm: Swarm }) {
@@ -157,7 +188,7 @@ function Board({ swarm }: { swarm: Swarm }) {
       m.sessionId &&
       (m.changed ?? []).some((path) => !m.conflicts?.includes(path)),
   );
-  const unmerged = swarm.workspace === 'own-copy' && swarm.members.some((m) => m.changed?.length);
+  const unmerged = isWaiting(swarm);
   const run = (work: Promise<unknown>) => {
     setBusy(true);
     work.catch(toastError).finally(() => setBusy(false));
@@ -221,9 +252,10 @@ function Board({ swarm }: { swarm: Swarm }) {
                       disabled={busy}
                       onClick={() =>
                         run(
-                          (async () => {
-                            for (const m of ready) if (m.sessionId) await bringIn(swarm.id, m.sessionId);
-                          })(),
+                          bringIn(
+                            swarm.id,
+                            ready.flatMap((m) => m.sessionId ?? []),
+                          ),
                         )
                       }
                     >
@@ -260,6 +292,15 @@ function Board({ swarm }: { swarm: Swarm }) {
   );
 }
 
+/** Names can hold a comma, like "Claude Code, work", so each one stands out by itself. */
+const Names = ({ of }: { of: string[] }) =>
+  of.map((name, i) => (
+    <Fragment key={name}>
+      {i > 0 && (i === of.length - 1 ? ' and ' : ', ')}
+      <strong>{name}</strong>
+    </Fragment>
+  ));
+
 function Overlaps({ swarm }: { swarm: Swarm }) {
   const connected = useAgents((s) => s.connected);
   if (swarm.overlaps.length === 0) return null;
@@ -272,8 +313,6 @@ function Overlaps({ swarm }: { swarm: Swarm }) {
     <section className={css.overlaps} aria-label="Where they met">
       {sorted.map((o) => {
         const who = [...new Set(o.sessionIds.map(name))];
-        const names =
-          who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who.at(-1)}` : 'Two of these agents';
         const what = o.symbolId
           ? `${nameOfSymbol(o.symbolId)} in ${baseName(o.path)}`
           : `${baseName(o.path)}${o.settled ? ', in different places' : ''}`;
@@ -284,7 +323,8 @@ function Overlaps({ swarm }: { swarm: Swarm }) {
             data-settled={o.settled || undefined}
           >
             <p>
-              {names} both changed {what}.{!o.settled && ' The later one checks it when its turn ends.'}
+              {who.length > 1 ? <Names of={who} /> : 'Two of these agents'} {who.length > 2 ? 'all' : 'both'}{' '}
+              changed {what}.{!o.settled && ' The later one checks it when its turn ends.'}
               {o.settled && o.symbolId && ' Checked.'}
             </p>
             <div>

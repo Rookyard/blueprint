@@ -121,3 +121,16 @@ test('still goes to the last place of an agent that finished right away, unless 
   vi.advanceTimersByTime(3000);
   expect(together.moves).toEqual(['one']);
 });
+
+test('shows where an agent stopped to ask something, before it goes on to somebody else', () => {
+  const { follower, moves, see } = make();
+  see('two', 'b');
+  see('one', 'a');
+  vi.advanceTimersByTime(1400);
+  see('command', 'a');
+  follower.idle('a');
+  vi.advanceTimersByTime(400);
+  expect(moves).toEqual(['two', 'one', 'command']);
+  vi.advanceTimersByTime(1400);
+  expect(moves).toEqual(['two', 'one', 'command', 'two']);
+});

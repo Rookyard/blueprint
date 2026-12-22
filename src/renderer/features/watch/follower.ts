@@ -75,8 +75,10 @@ export class Follower<T> {
   /** The agent isn't on anything anymore. What's on screen stays. */
   idle(sessionId: string) {
     this.latest.delete(sessionId);
-    // The last place it was, when nobody else is at work: that's still worth going to.
-    if (this.next?.sessionId === sessionId && this.latest.size > 0) this.drop();
+    // The last place it was, when it's on screen already or nobody else is at work: that's still worth
+    // going to. It may have stopped there to ask something.
+    const onScreen = this.shown?.sessionId === sessionId;
+    if (this.next?.sessionId === sessionId && !onScreen && this.latest.size > 0) this.drop();
     // Someone else may have been working all along.
     const other = [...this.latest.values()].at(-1);
     const free = this.who === 'latest' && !this.held && !this.next;
@@ -136,6 +138,11 @@ export class Follower<T> {
     this.shown = spot;
     this.settled();
     this.options.onMove(spot, from);
+    // It stopped on its way here, and somebody else is still at work.
+    const other = [...this.latest.values()].at(-1);
+    if (other && this.who === 'latest' && !this.held && !this.latest.has(spot.sessionId)) {
+      this.wait(other, this.options.settleAgent ?? 1400);
+    }
   }
   private settled() {
     if (!this.passing) return;
