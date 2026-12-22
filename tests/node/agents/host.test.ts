@@ -23,7 +23,11 @@ beforeEach(async () => {
   bin = path.join(home, 'bin');
   await mkdir(bin);
   await mkdir(path.join(home, 'data'));
-  computer = { ...thisComputer, home, env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, ANTHROPIC_API_KEY: 'from-the-computer' } };
+  computer = {
+    ...thisComputer,
+    home,
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, ANTHROPIC_API_KEY: 'from-the-computer' },
+  };
 });
 afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
 
@@ -48,8 +52,14 @@ const agent = (more: Partial<ConnectedAgent> = {}): ConnectedAgent => ({
 
 describe.skipIf(process.platform === 'win32')('the desktop side of agents', () => {
   test('finds programs, their version and whether they say they are signed in', async () => {
-    await install('claude', `case "$1" in --version) echo "2.1.355 (Claude Code)";; auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}';; esac`);
-    await install('codex', `case "$1" in --version) echo "codex-cli 0.150.0";; login) echo "Not logged in" >&2; exit 1;; esac`);
+    await install(
+      'claude',
+      `case "$1" in --version) echo "2.1.355 (Claude Code)";; auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}';; esac`,
+    );
+    await install(
+      'codex',
+      `case "$1" in --version) echo "codex-cli 0.150.0";; login) echo "Not logged in" >&2; exit 1;; esac`,
+    );
     await install('gemini', 'echo 0.71.1');
     await install('goose', 'echo "goose version:v3.24.1"');
     await install('copilot', 'echo "copilot version: v1.34.1"');
@@ -69,7 +79,10 @@ describe.skipIf(process.platform === 'win32')('the desktop side of agents', () =
   });
 
   test('one damaged entry in the saved list does not take the others with it', async () => {
-    await writeFile(path.join(home, 'data/agents.json'), JSON.stringify([{ id: 1 }, null, agent({ color: 99 })]));
+    await writeFile(
+      path.join(home, 'data/agents.json'),
+      JSON.stringify([{ id: 1 }, null, agent({ color: 99 })]),
+    );
     expect(await host().load()).toMatchObject([{ id: 'agent_1', color: 0 }]);
   });
 
@@ -106,16 +119,36 @@ describe.skipIf(process.platform === 'win32')('the desktop side of agents', () =
         },
       },
     });
-    expect(await h.signIn(agent({ kind: 'codex', name: 'Codex, work', profileFolder: '/p' }))).toEqual({ terminalId: 't1' });
-    expect(opened).toEqual([{ command: 'codex login', title: 'Sign in: Codex, work', env: { CODEX_HOME: '/p' }, cwd: home }]);
+    expect(await h.signIn(agent({ kind: 'codex', name: 'Codex, work', profileFolder: '/p' }))).toEqual({
+      terminalId: 't1',
+    });
+    expect(opened).toEqual([
+      { command: 'codex login', title: 'Sign in: Codex, work', env: { CODEX_HOME: '/p' }, cwd: home },
+    ]);
     await expect(h.signIn(agent({ kind: 'gemini-cli' }))).rejects.toMatchObject({ code: 'not-installed' });
-    await expect(host().signIn(agent({ kind: 'codex' }))).rejects.toMatchObject({ hint: expect.stringContaining('codex login') });
+    await expect(host().signIn(agent({ kind: 'codex' }))).rejects.toMatchObject({
+      hint: expect.stringContaining('codex login'),
+    });
   });
 
   test('every kind in the catalog that can be connected has a driver', () => {
     const { drivers } = host();
-    for (const kind of ['claude-code', 'codex', 'gemini-cli', 'copilot', 'antigravity', 'grok-build', 'opencode', 'goose', 'custom', 'practice']) {
-      expect(drivers.filter((d) => d.handles(agent({ kind }))), kind).toHaveLength(1);
+    for (const kind of [
+      'claude-code',
+      'codex',
+      'gemini-cli',
+      'copilot',
+      'antigravity',
+      'grok-build',
+      'opencode',
+      'goose',
+      'custom',
+      'practice',
+    ]) {
+      expect(
+        drivers.filter((d) => d.handles(agent({ kind }))),
+        kind,
+      ).toHaveLength(1);
     }
   });
 });

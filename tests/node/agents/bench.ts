@@ -2,10 +2,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { toBytes } from '../../../src/core/platform';
 import type { AskInput, DriverContext } from '../../../src/core/ports';
 import { DiskFolder } from '../../../src/main/platform/disk';
 import type { ChatItem, ConnectedAgent, Focus, ProjectGraph } from '../../../src/shared';
-import { toBytes } from '../../../src/core/platform';
 
 export interface Bench {
   root: string;

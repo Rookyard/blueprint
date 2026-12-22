@@ -11,16 +11,23 @@ import { AppError, type ConnectedAgent, newId, PRODUCT, type PromptInput } from 
 import { editsOf, fileOf, kindOf, QUIET, resultText, titleOf } from './claude-tools';
 import {
   applyReplacement,
-  changedLines,
   Conversation,
+  changedLines,
   type Extras,
   openBridge,
   promptText,
   type ToolsBridge,
   within,
 } from './conversation';
-import { DESK, DESK_TOOL, type Door, type PermissionAnswer, PermissionDesk, type PermissionQuestion } from './desk';
-import { HELLO, sayHello } from './hello';
+import {
+  DESK,
+  DESK_TOOL,
+  type Door,
+  type PermissionAnswer,
+  PermissionDesk,
+  type PermissionQuestion,
+} from './desk';
+import { HELLO, listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
 import { readPartialTexts } from './partial-json';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
@@ -47,13 +54,26 @@ export function claudeDriver(parts: ClaudeParts): AgentDriver {
       throw error;
     }
   };
-  return { handles: parts.handles, start, check: (agent, key) => sayHello(start, agent, key) };
+  return {
+    handles: parts.handles,
+    start,
+    check: (agent, key) => sayHello(start, agent, key),
+    models: (agent, key) => listModels(start, agent, key),
+  };
 }
 
 const MODES: NonNullable<DriverSession['modes']> = [
   { id: 'default', name: 'Ask first', description: 'Asks before it changes files or runs commands.' },
-  { id: 'acceptEdits', name: 'Edit freely', description: 'Changes project files without asking. Commands still ask.' },
-  { id: 'plan', name: 'Plan first', description: 'Reads and thinks, and shows a plan before it changes anything.' },
+  {
+    id: 'acceptEdits',
+    name: 'Edit freely',
+    description: 'Changes project files without asking. Commands still ask.',
+  },
+  {
+    id: 'plan',
+    name: 'Plan first',
+    description: 'Reads and thinks, and shows a plan before it changes anything.',
+  },
 ];
 const AUTO = {
   id: 'auto',
@@ -323,7 +343,8 @@ class ClaudeSession implements DriverSession {
   }
   async setMode(id: string): Promise<void> {
     if (id === this.mode) return;
-    if (!this.modes?.some((m) => m.id === id)) throw new AppError('no-mode', "That way of working isn't there.");
+    if (!this.modes?.some((m) => m.id === id))
+      throw new AppError('no-mode', "That way of working isn't there.");
     this.mode = id;
     this.stale = true;
   }
@@ -408,7 +429,11 @@ class ClaudeSession implements DriverSession {
       if (this.canInterrupt) void this.request({ subtype: 'interrupt' }, patience / 1000);
       else program.interrupt();
     }
-    const settled = await within(turn.then(() => true), patience, () => false);
+    const settled = await within(
+      turn.then(() => true),
+      patience,
+      () => false,
+    );
     if (!settled) await program?.end(0);
     await turn;
   }
@@ -433,7 +458,8 @@ class ClaudeSession implements DriverSession {
     const outside = file !== '' && talk.path(file) === null;
     const calm = ['read', 'edit', 'note', 'think', 'search'].includes(kind) && !outside;
     const title = titleOf(tool, input, talk, bridge?.name);
-    const step = toolUseId && !QUIET.has(tool) ? talk.step(toolUseId, { kind, title, status: 'waiting' }) : undefined;
+    const step =
+      toolUseId && !QUIET.has(tool) ? talk.step(toolUseId, { kind, title, status: 'waiting' }) : undefined;
     const detail =
       typeof input.command === 'string'
         ? input.command
@@ -452,7 +478,9 @@ class ClaudeSession implements DriverSession {
         risk: calm ? 'low' : 'high',
         options: [
           { id: 'allow', label: tool === 'ExitPlanMode' ? 'Start building' : 'Allow', meaning: 'allow' },
-          ...(tool === 'ExitPlanMode' ? [] : [{ id: 'always', label: 'Always allow this', meaning: 'always' as const }]),
+          ...(tool === 'ExitPlanMode'
+            ? []
+            : [{ id: 'always', label: 'Always allow this', meaning: 'always' as const }]),
           { id: 'deny', label: tool === 'ExitPlanMode' ? 'Keep planning' : "Don't allow", meaning: 'deny' },
         ],
       },
@@ -466,7 +494,8 @@ class ClaudeSession implements DriverSession {
           : "The person said no to this step. Don't try it another way. Ask what they'd like instead.",
       );
     }
-    if (toolUseId && step) this.announce(talk.step(toolUseId, { status: 'running' }).edits.map((e) => e.path));
+    if (toolUseId && step)
+      this.announce(talk.step(toolUseId, { status: 'running' }).edits.map((e) => e.path));
     return { behavior: 'allow' };
   }
   /** It writes files itself, so say whose change it is before it shows up on disk. */
@@ -640,7 +669,9 @@ class ClaudeSession implements DriverSession {
     const word = (status: unknown) =>
       status === 'completed' ? 'done' : status === 'in_progress' ? 'doing' : ('todo' as const);
     if (tool === 'TodoWrite' && Array.isArray(input.todos)) {
-      this.talk.setPlan((input.todos as Json[]).map((t) => ({ text: String(t.content), status: word(t.status) })));
+      this.talk.setPlan(
+        (input.todos as Json[]).map((t) => ({ text: String(t.content), status: word(t.status) })),
+      );
       return true;
     }
     if (tool === 'TaskCreate') this.tasks.set(`new:${id}`, { text: String(input.subject), status: 'todo' });
@@ -705,13 +736,19 @@ class ClaudeSession implements DriverSession {
     const used = (message.usage ?? {}) as Record<string, number | undefined>;
     const usage = {
       input:
-        (used.input_tokens ?? 0) + (used.cache_creation_input_tokens ?? 0) + (used.cache_read_input_tokens ?? 0),
+        (used.input_tokens ?? 0) +
+        (used.cache_creation_input_tokens ?? 0) +
+        (used.cache_read_input_tokens ?? 0),
       output: used.output_tokens ?? 0,
       // With a plan nothing is charged per answer, so a price would only frighten.
       ...(this.withKey ? { costUsd: cost } : {}),
     };
     const why = String(message.terminal_reason ?? '');
-    if (message.subtype === 'error_max_turns' || message.subtype === 'error_max_budget_usd' || why === 'max_turns') {
+    if (
+      message.subtype === 'error_max_turns' ||
+      message.subtype === 'error_max_budget_usd' ||
+      why === 'max_turns'
+    ) {
       settle.resolve({ reason: 'limit', message: `${this.name} reached its limit for one answer.`, usage });
     } else if (message.is_error === true || message.subtype !== 'success') {
       const words = String(message.result || errors);
@@ -736,7 +773,11 @@ class ClaudeSession implements DriverSession {
       case 'server_error':
         return new AppError('busy', "Anthropic's service is busy right now.", 'Try again in a moment.');
       case 'model_not_found':
-        return new AppError('no-model', "This account can't use that model.", 'Pick another one and try again.');
+        return new AppError(
+          'no-model',
+          "This account can't use that model.",
+          'Pick another one and try again.',
+        );
     }
     return fromProgram(name, new Error(text || kind), withKey, this.ready?.secrets ?? []);
   }

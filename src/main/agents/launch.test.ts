@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { Computer } from './find';
 import { cmdLine, hideSecrets, launch, programEnv, readShim, resolveCommand, runOnce } from './launch';
 
-const npmShim = (run: string) => `@ECHO off
+const npmShim = (run: string) =>
+  `@ECHO off
 GOTO start
 :find_dp0
 SET dp0=%~dp0
@@ -178,7 +179,10 @@ describe('running programs', () => {
 
   test('a missing program says so in plain words', async () => {
     const start = launch({ file: path.join(folder, 'codex.exe'), cwd: folder, env });
-    await expect(start).rejects.toMatchObject({ code: 'not-installed', message: "codex isn't where it used to be." });
+    await expect(start).rejects.toMatchObject({
+      code: 'not-installed',
+      message: "codex isn't where it used to be.",
+    });
   });
 });
 

@@ -62,7 +62,11 @@ export function trimOutput(text: string): string {
 
 /** An absolute path, or a `file:` address, as a project path. Null when it's outside the project. */
 export function insideProject(root: string, given: string): ProjectPath | null {
-  const flat = (text: string) => text.replace(/^\\\\\?\\/, '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const flat = (text: string) =>
+    text
+      .replace(/^\\\\\?\\/, '')
+      .replace(/\\/g, '/')
+      .replace(/\/+$/, '');
   const windows = /^[a-z]:|^\/\//i.test(flat(root));
   let file = given;
   if (/^file:/i.test(file)) {
@@ -126,7 +130,11 @@ export class Conversation {
 
   constructor(readonly context: DriverContext) {
     if (!context.root) {
-      throw new AppError('preview', "The preview can't run programs.", 'Use the installed app for this agent.');
+      throw new AppError(
+        'preview',
+        "The preview can't run programs.",
+        'Use the installed app for this agent.',
+      );
     }
     this.root = context.root;
   }
@@ -210,7 +218,9 @@ export class Conversation {
       doing: item.kind,
       title: item.title,
       path,
-      range: line ? { start: { line, column: 0 }, end: { line: line + (change?.lines ?? 1), column: 0 } } : undefined,
+      range: line
+        ? { start: { line, column: 0 }, end: { line: line + (change?.lines ?? 1), column: 0 } }
+        : undefined,
     });
   }
   focus(focus: Omit<Focus, 'sessionId' | 'agentId' | 'at'>) {

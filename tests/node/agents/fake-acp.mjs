@@ -24,7 +24,7 @@ const words = (text) => tell({ sessionUpdate: 'agent_message_chunk', content: { 
 let cwd = process.cwd();
 let servers = [];
 let cancelled = false;
-let options = {
+const options = {
   model: { value: 'small', options: ['small', 'large'] },
   mode: { value: 'ask', options: ['ask', 'auto'] },
 };
@@ -77,7 +77,11 @@ const scripts = {
       return;
     }
     const { content } = await call('fs/read_text_file', { sessionId, path: file });
-    await call('fs/write_text_file', { sessionId, path: file, content: content.replace('return 1;', 'return 2;') });
+    await call('fs/write_text_file', {
+      sessionId,
+      path: file,
+      content: content.replace('return 1;', 'return 2;'),
+    });
     tell({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' });
     words('Changed.');
   },
@@ -97,12 +101,23 @@ const scripts = {
       ['fs/write_text_file', { path: `${cwd}/../${path.basename(cwd)}-twin/planted.txt`, content: 'x' }],
       ['terminal/create', { command: 'pwd', cwd: path.dirname(cwd) }],
     ]) {
-      answers.push(await call(method, { sessionId, ...params }).then(() => 'let through', () => 'refused'));
+      answers.push(
+        await call(method, { sessionId, ...params }).then(
+          () => 'let through',
+          () => 'refused',
+        ),
+      );
     }
     words(answers.join(', '));
   },
   async run() {
-    tell({ sessionUpdate: 'tool_call', toolCallId: 't3', title: '`echo hi`', kind: 'execute', status: 'pending' });
+    tell({
+      sessionUpdate: 'tool_call',
+      toolCallId: 't3',
+      title: '`echo hi`',
+      kind: 'execute',
+      status: 'pending',
+    });
     let terminalId;
     try {
       ({ terminalId } = await call('terminal/create', {
@@ -114,10 +129,20 @@ const scripts = {
     } catch {
       return words('No command then.');
     }
-    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'in_progress', content: [{ type: 'terminal', terminalId }] });
+    tell({
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 't3',
+      status: 'in_progress',
+      content: [{ type: 'terminal', terminalId }],
+    });
     const { exitCode } = await call('terminal/wait_for_exit', { sessionId, terminalId });
     const { output } = await call('terminal/output', { sessionId, terminalId });
-    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'completed', content: [{ type: 'terminal', terminalId }] });
+    tell({
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 't3',
+      status: 'completed',
+      content: [{ type: 'terminal', terminalId }],
+    });
     await call('terminal/release', { sessionId, terminalId });
     words(`${output.trim()} (${exitCode})`);
   },
@@ -134,7 +159,9 @@ const scripts = {
   async crash() {
     words('About to');
     await sleep(20);
-    process.stderr.write('    at Object.<anonymous> (index.js:1:1)\nError: out of cheese\n    at main (x.js:2:2)\n');
+    process.stderr.write(
+      '    at Object.<anonymous> (index.js:1:1)\nError: out of cheese\n    at main (x.js:2:2)\n',
+    );
     process.exit(7);
   },
   async servers() {
@@ -144,7 +171,11 @@ const scripts = {
     words(JSON.stringify({ key: process.env.FAKE_KEY ?? null, cwd: process.cwd() }));
   },
   async limit() {
-    throw { code: -32603, message: 'Internal error', data: { details: 'Usage limit reached. Resets at 5pm.' } };
+    throw {
+      code: -32603,
+      message: 'Internal error',
+      data: { details: 'Usage limit reached. Resets at 5pm.' },
+    };
   },
   async signedOut() {
     throw { code: -32000, message: 'Authentication required' };
@@ -162,7 +193,8 @@ const handlers = {
     };
   },
   async authenticate({ methodId }) {
-    if (process.env.FAKE_KEY !== 'good-key') throw { code: -32000, message: `Bad key ${process.env.FAKE_KEY}` };
+    if (process.env.FAKE_KEY !== 'good-key')
+      throw { code: -32000, message: `Bad key ${process.env.FAKE_KEY}` };
     if (methodId !== 'fake-key') throw { code: -32602, message: 'What?' };
     return {};
   },
@@ -220,19 +252,22 @@ if (mode === 'chatty') {
 if (mode === 'babbles') {
   setInterval(() => process.stdout.write('blah '.repeat(1000)), 5);
 }
-readline.createInterface({ input: process.stdin }).on('line', async (line) => {
-  const message = JSON.parse(line);
-  if (!message.method) {
-    const { resolve, reject } = waiting.get(message.id) ?? {};
-    waiting.delete(message.id);
-    message.error ? reject?.(message.error) : resolve?.(message.result);
-    return;
-  }
-  try {
-    const result = await handlers[message.method](message.params);
-    if (message.id !== undefined) send({ id: message.id, result });
-  } catch (error) {
-    const { code = -32603, message: text = String(error), data } = error;
-    if (message.id !== undefined) send({ id: message.id, error: { code, message: text, data } });
-  }
-}).on('close', () => mode !== 'leaves-child' && process.exit(0));
+readline
+  .createInterface({ input: process.stdin })
+  .on('line', async (line) => {
+    const message = JSON.parse(line);
+    if (!message.method) {
+      const { resolve, reject } = waiting.get(message.id) ?? {};
+      waiting.delete(message.id);
+      message.error ? reject?.(message.error) : resolve?.(message.result);
+      return;
+    }
+    try {
+      const result = await handlers[message.method](message.params);
+      if (message.id !== undefined) send({ id: message.id, result });
+    } catch (error) {
+      const { code = -32603, message: text = String(error), data } = error;
+      if (message.id !== undefined) send({ id: message.id, error: { code, message: text, data } });
+    }
+  })
+  .on('close', () => mode !== 'leaves-child' && process.exit(0));

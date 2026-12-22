@@ -37,7 +37,9 @@ export function readShim(text: string): { target: string; node: string[] | null 
   const line = text.split(/\r?\n/).findLast((l) => l.includes('%*'));
   // A file that sets variables of its own needs to run as it is.
   if (!line || /^\s*@?SET\s+(?![\s"]*(?:dp0|_prog|PATHEXT)=)/im.test(text)) return null;
-  const script = /"%_prog%"\s+((?:[\w.=:-]+\s+)*)"%(?:~dp0|dp0%)\\?([^"%]+\.(?:m?js|cjs))"\s+%\*\s*$/i.exec(line);
+  const script = /"%_prog%"\s+((?:[\w.=:-]+\s+)*)"%(?:~dp0|dp0%)\\?([^"%]+\.(?:m?js|cjs))"\s+%\*\s*$/i.exec(
+    line,
+  );
   if (script?.[2]) return { target: script[2], node: (script[1] ?? '').split(/\s+/).filter(Boolean) };
   const program = /^(?:.*&)?\s*@?"%(?:~dp0|dp0%)\\?([^"%]+\.exe)"\s+%\*\s*$/i.exec(line);
   return program?.[1] ? { target: program[1], node: null } : null;
@@ -85,7 +87,11 @@ export async function resolveCommand(
       if (node) return { file: node, args: [...shim.node, target, ...args] };
     }
   }
-  return { file: cmdProgram(computer.env), args: ['/d', '/s', '/v:off', '/c', cmdLine(file, args)], verbatim: true };
+  return {
+    file: cmdProgram(computer.env),
+    args: ['/d', '/s', '/v:off', '/c', cmdLine(file, args)],
+    verbatim: true,
+  };
 }
 
 /** Our own settings, Electron's, and marks that say "you're running inside another agent". */
@@ -161,7 +167,7 @@ export async function launch(input: LaunchInput): Promise<Running> {
   const command: Command = !input.shell
     ? await resolveCommand(input.file, input.args ?? [])
     : windows
-      ? { file: cmdProgram(), args: ['/d', '/s', '/c', `"${input.file}"`], verbatim: true }
+      ? { file: cmdProgram(), args: ['/d', '/s', '/c', `"chcp 65001>nul & ${input.file}"`], verbatim: true }
       : { file: '/bin/sh', args: ['-c', input.file] };
   const child = await new Promise<ChildProcessWithoutNullStreams>((resolve, reject) => {
     const started = spawn(command.file, command.args, {
@@ -306,10 +312,18 @@ export function endAllNow() {
 function couldNotStart(file: string, error: NodeJS.ErrnoException): AppError {
   const name = path.basename(file).replace(/\.(exe|cmd|bat)$/i, '');
   if (error.code === 'ENOENT') {
-    return new AppError('not-installed', `${name} isn't where it used to be.`, 'Install it again, then try once more.');
+    return new AppError(
+      'not-installed',
+      `${name} isn't where it used to be.`,
+      'Install it again, then try once more.',
+    );
   }
   if (error.code === 'EACCES' || error.code === 'EPERM') {
-    return new AppError('blocked', `Windows didn't let ${name} start.`, 'Check whether your antivirus blocked it.');
+    return new AppError(
+      'blocked',
+      `Windows didn't let ${name} start.`,
+      'Check whether your antivirus blocked it.',
+    );
   }
   return new AppError('did-not-start', `${name} didn't start (${error.code ?? 'unknown reason'}).`);
 }

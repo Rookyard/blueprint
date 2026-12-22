@@ -1,7 +1,8 @@
 /** How Claude Code's own tools read as steps: what kind, which file, what changed. */
+
+import type { ToolKind } from '../../shared';
 import type { ToolItem } from './conversation';
 import { applyReplacement, type Conversation } from './conversation';
-import type { ToolKind } from '../../shared';
 
 const KINDS: Record<string, ToolKind> = {
   Read: 'read',
@@ -27,10 +28,19 @@ const short = (value: string, most = 60) => {
   const line = value.trim().split('\n')[0] ?? '';
   return line.length > most ? `${line.slice(0, most - 3)}...` : line;
 };
-export const fileOf = (input: Input): string => text(input.file_path) || text(input.notebook_path) || text(input.path);
+export const fileOf = (input: Input): string =>
+  text(input.file_path) || text(input.notebook_path) || text(input.path);
 
 /** Steps nobody needs to see: they show as the plan, or not at all. */
-export const QUIET = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskGet', 'TaskList', 'ToolSearch', 'EnterPlanMode']);
+export const QUIET = new Set([
+  'TodoWrite',
+  'TaskCreate',
+  'TaskUpdate',
+  'TaskGet',
+  'TaskList',
+  'ToolSearch',
+  'EnterPlanMode',
+]);
 
 export function kindOf(tool: string, bridge?: string): ToolKind {
   if (bridge && tool.startsWith(`mcp__${bridge}__`)) return tool.endsWith('leave_note') ? 'note' : 'read';
@@ -82,10 +92,19 @@ export async function editsOf(tool: string, input: Input, talk: Conversation): P
   const before = await talk.read(path);
   if (tool === 'Write') return [{ path, before, after: text(input.content) }];
   const changes =
-    tool === 'MultiEdit' && Array.isArray(input.edits) ? (input.edits as Input[]) : tool === 'Edit' ? [input] : [];
+    tool === 'MultiEdit' && Array.isArray(input.edits)
+      ? (input.edits as Input[])
+      : tool === 'Edit'
+        ? [input]
+        : [];
   let after: string | null = before ?? '';
   for (const change of changes) {
-    after = applyReplacement(after, text(change.old_string), text(change.new_string), change.replace_all === true);
+    after = applyReplacement(
+      after,
+      text(change.old_string),
+      text(change.new_string),
+      change.replace_all === true,
+    );
     if (after === null) return [];
   }
   return changes.length > 0 ? [{ path, before, after }] : [];
@@ -95,5 +114,7 @@ export async function editsOf(tool: string, input: Input, talk: Conversation): P
 export function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
-  return content.map((part) => (part?.type === 'text' ? text(part.text) : `(${part?.type ?? 'something'})`)).join('\n');
+  return content
+    .map((part) => (part?.type === 'text' ? text(part.text) : `(${part?.type ?? 'something'})`))
+    .join('\n');
 }

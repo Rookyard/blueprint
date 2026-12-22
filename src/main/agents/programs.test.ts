@@ -8,10 +8,20 @@ const npm = 'C:\\Users\\sam\\AppData\\Roaming\\npm';
 const pc: Computer = {
   platform: 'win32',
   home: 'C:\\Users\\sam',
-  env: { APPDATA: 'C:\\Users\\sam\\AppData\\Roaming', PATH: 'C:\\Windows', OPENAI_API_KEY: 'mine', ANTHROPIC_API_KEY: 'mine' },
+  env: {
+    APPDATA: 'C:\\Users\\sam\\AppData\\Roaming',
+    PATH: 'C:\\Windows',
+    OPENAI_API_KEY: 'mine',
+    ANTHROPIC_API_KEY: 'mine',
+  },
   storedPaths: async () => [npm],
   exists: async (file) =>
-    [`${npm}\\codex.cmd`, `${npm}\\claude.cmd`, `${npm}\\my-agent.exe`, 'C:\\Users\\sam\\.local\\bin\\agy.exe'].includes(file),
+    [
+      `${npm}\\codex.cmd`,
+      `${npm}\\claude.cmd`,
+      `${npm}\\my-agent.exe`,
+      'C:\\Users\\sam\\.local\\bin\\agy.exe',
+    ].includes(file),
 };
 const agent = (more: Partial<ConnectedAgent>): ConnectedAgent => ({
   id: 'a',
@@ -42,7 +52,9 @@ describe('what a program is given', () => {
     expect(secrets).toEqual(['sk-1']);
     expect(args.join()).not.toContain('sk-1');
     await expect(prepare(agent({ auth: 'api-key' }), null, pc)).rejects.toMatchObject({ code: 'no-key' });
-    await expect(prepare(agent({ kind: 'codex', auth: 'api-key' }), 'sk-1', pc)).rejects.toThrow('signs in by itself');
+    await expect(prepare(agent({ kind: 'codex', auth: 'api-key' }), 'sk-1', pc)).rejects.toThrow(
+      'signs in by itself',
+    );
   });
   test('an own command is found by name or full path, never relative to a project', async () => {
     const custom = (address: string) => prepare(agent({ kind: 'custom', address }), null, pc);
@@ -84,7 +96,11 @@ test('the catalog and the programs agree', () => {
 });
 
 test.each([
-  ['claude-code', { code: 0, output: '{"authMethod": "api_key"}' }, { signedIn: 'yes', signedInWith: 'api-key' }],
+  [
+    'claude-code',
+    { code: 0, output: '{"authMethod": "api_key"}' },
+    { signedIn: 'yes', signedInWith: 'api-key' },
+  ],
   ['claude-code', { code: 1, output: '{"authMethod": "none"}' }, { signedIn: 'no' }],
   ['claude-code', { code: 2, output: 'unknown command' }, { signedIn: 'unknown' }],
   ['codex', { code: 0, output: 'Logged in using ChatGPT' }, { signedIn: 'yes', signedInWith: 'plan' }],

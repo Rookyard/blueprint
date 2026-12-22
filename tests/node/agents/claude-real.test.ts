@@ -19,7 +19,11 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
   let b: Bench;
   let home: string;
   let session: DriverSession;
-  let api: { url: string; seen: Array<{ last: string; all: string; system: string; tools: string[] }>; close(): void };
+  let api: {
+    url: string;
+    seen: Array<{ last: string; all: string; system: string; tools: string[] }>;
+    close(): void;
+  };
   beforeAll(async () => {
     home = await mkdtemp(path.join(os.tmpdir(), 'claude-home-'));
     b = await bench({ name: 'Claude Code' });
