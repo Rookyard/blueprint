@@ -20,6 +20,11 @@ export interface FileEdit {
   /** Listed only: too big to keep a copy, so it can't be brought back. */
   notKept?: boolean;
   symbols: TouchedSymbol[];
+  /**
+   * Set when someone else changed the same file in the middle of this moment. Each stretch is only
+   * this moment's own work, and `plus`, `minus` and `symbols` above count only these.
+   */
+  runs?: Array<{ before: string | null; after: string | null; plus: number; minus: number }>;
 }
 
 export type MomentKind =
@@ -52,6 +57,8 @@ export interface Moment {
   sessionId?: string;
   /** For `went-back`: the moment that was returned to. */
   target?: string;
+  /** For a `went-back` made by `undoOnly`: the moment whose change was taken out. */
+  undid?: string;
   label?: string;
   pinned: boolean;
 }
@@ -102,8 +109,11 @@ export interface HistoryApi {
     limit?: number;
   }): Promise<{ moments: Moment[]; more: boolean }>;
   get(id: string): Promise<Moment | null>;
-  /** One file on either side of a moment. */
-  fileAt(momentId: string, path: ProjectPath, side: 'before' | 'after'): Promise<FileVersion>;
+  /**
+   * One file on either side of a moment. For a file this moment changed, that's right before its first
+   * and right after its last change to it. `run` asks for one stretch of `FileEdit.runs`.
+   */
+  fileAt(momentId: string, path: ProjectPath, side: 'before' | 'after', run?: number): Promise<FileVersion>;
   /** The project's file list on either side of a moment. */
   treeAt(momentId: string, side: 'before' | 'after'): Promise<ProjectPath[]>;
   checkpoint(label: string): Promise<Moment>;
@@ -112,9 +122,15 @@ export interface HistoryApi {
   /**
    * Makes a safety moment, then applies the plan. Refuses when files changed since the
    * plan was made (code `plan-outdated`), so the person never confirms one thing and gets another.
+   * Refuses while an agent is working (code `agent-working`) unless `evenIfAgentsWork` is set.
    */
-  goBack(planId: string): Promise<Moment>;
-  undoOnly(momentId: string, paths?: ProjectPath[]): Promise<UndoResult>;
+  goBack(planId: string, options?: { evenIfAgentsWork?: boolean }): Promise<Moment>;
+  /** Takes out one moment's change, keeps everything after it. The same two refusals apply. */
+  undoOnly(
+    momentId: string,
+    paths?: ProjectPath[],
+    options?: { evenIfAgentsWork?: boolean },
+  ): Promise<UndoResult>;
   storage(): Promise<{ bytes: number; moments: number; oldest: IsoTime | null }>;
 }
 export interface HistoryEvents {

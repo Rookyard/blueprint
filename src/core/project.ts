@@ -1,5 +1,5 @@
 /** One open project: its folder and the services that look after it. */
-import type { FileChange } from '../shared';
+import type { FileChange, Settings } from '../shared';
 import { GraphService } from './analysis/service';
 import { ChangeAttribution } from './attribution';
 import type { Emitter } from './emitter';
@@ -16,6 +16,8 @@ export interface OpenProjectOptions {
   /** Blueprint's own folder for this project's timeline and notes. */
   data: Folder;
   hide: () => string[];
+  /** How long and how much the timeline keeps. */
+  history?: () => Settings['history'];
   /** Moves to the Recycle Bin on the desktop. */
   trash: (paths: string[]) => Promise<void>;
 }
@@ -47,14 +49,22 @@ export class OpenProject {
     });
     const list = () => this.files.all();
     this.graph = new GraphService(options.folder, list, emitter);
-    this.history = new HistoryService(options.folder, list, emitter);
+    this.history = new HistoryService(options.folder, options.data, list, emitter, {
+      attribution: this.attribution,
+      settings: options.history,
+      entries: (folder) => this.files.list(folder),
+      symbols: (path, text) => this.graph.parseText(path, text),
+      changed: (changes) => this.changed(changes),
+    });
     this.notes = new NotesService(emitter);
   }
 
   async start() {
     await this.history.start();
   }
-  async stop() {}
+  async stop() {
+    await this.history.stop();
+  }
 
   /**
    * The one door for "files changed on disk". The person's saves, agents and the folder
