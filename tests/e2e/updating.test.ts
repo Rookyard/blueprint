@@ -25,7 +25,7 @@ let newer: string;
 let moments: unknown[];
 const asked: string[] = [];
 const ran = async () =>
-  JSON.parse(await readFile(path.join(home.data, 'updates.json'), 'utf8').catch(() => '{}')).ran;
+  JSON.parse(await readFile(path.join(home.data, 'data/updates.json'), 'utf8').catch(() => '{}')).ran;
 
 test.beforeAll(async () => {
   newer = /^version: (.+)$/m.exec(await readFile(path.join(from, 'latest.yml'), 'utf8'))?.[1]?.trim() ?? '';

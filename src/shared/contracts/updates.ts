@@ -3,8 +3,7 @@ import type { IsoTime } from './common';
 export type UpdateState = {
   /** This copy can look for new versions but can't put them in place, like an unsigned one on a Mac. */
   byHand?: true;
-} & /** `off`: the person doesn't want it. `not-here`: a build that can't update, like one from source. */
-(
+} /** `off`: the person doesn't want it. `not-here`: a build that can't update, like one from source. */ & (
   | { kind: 'off' | 'not-here' }
   | { kind: 'looking' }
   /** This is the newest version. */
