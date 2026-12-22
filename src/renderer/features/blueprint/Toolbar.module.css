@@ -51,7 +51,7 @@
 }
 /* When there's no room, the place just before this one gives way first, and the one you're in last. */
 .crumb {
-  flex: 0 40 auto;
+  flex: 0 10 auto;
   min-width: 26px;
   max-width: 200px;
   overflow: hidden;
@@ -60,7 +60,8 @@
   outline-offset: -2px;
 }
 .crumb:nth-last-child(3) {
-  flex-shrink: 4000;
+  /* So much more that the others don't lose a pixel, which would already cost them a letter. */
+  flex-shrink: 100000;
 }
 .crumb[data-last] {
   flex-shrink: 1;
