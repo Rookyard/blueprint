@@ -113,6 +113,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     }
   };
 
+  const busy = session ? isBusy(session) : false;
   const ready = draft.text.trim() !== '' || draft.attach.length > 0 || draft.pictures.length > 0;
   const send = async () => {
     if (!ready || sending) return;
@@ -131,6 +132,8 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
       }
       clearDraft(key);
       setCursor(0);
+      // What has to wait is shown right above this box, so then nothing moves.
+      if (!busy) useChat.setState((s) => ({ sent: s.sent + 1 }));
       rememberPrompt(projectId, input.text);
       await api.agents.send(id, input);
     } catch (error) {
@@ -194,7 +197,6 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     }
   };
 
-  const busy = session ? isBusy(session) : false;
   return (
     <div className={css.wrap} style={whoColor(agent)}>
       {session?.queue && <Queue session={session} />}
@@ -276,7 +278,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           {busy && session && <StopButton session={session} />}
           {(!busy || ready) && (
             <Button look="primary" icon={PaperPlaneRight} disabled={!ready || sending} onClick={send}>
-              {busy ? 'Queue' : 'Send'}
+              <span className={css.word}>{busy ? 'Queue' : 'Send'}</span>
             </Button>
           )}
         </div>

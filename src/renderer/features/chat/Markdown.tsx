@@ -1,5 +1,14 @@
 import { ArrowSquareOut, Check, Copy } from '@phosphor-icons/react';
-import { type ComponentPropsWithoutRef, memo, type ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  memo,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Markdown, { type Components, defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ProjectGraph, SymbolId } from '../../../shared';
@@ -182,10 +191,26 @@ function InlineCode({ text }: { text: string }) {
   );
 }
 
-export function CodeBlock({ code, info = '', label }: { code: string; info?: string; label?: string }) {
+export function CodeBlock({
+  code,
+  info = '',
+  label,
+  fromEnd,
+}: {
+  code: string;
+  info?: string;
+  label?: string;
+  /** Starts at the last line when it's too long to show whole. */
+  fromEnd?: boolean;
+}) {
   const { language, path, line } = readFence(info);
   const place = usePlace(path);
   const pieces = useMemo(() => colorCode(code, language), [code, language]);
+  const box = useRef<HTMLPreElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: more of it has a new end
+  useLayoutEffect(() => {
+    if (fromEnd && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [fromEnd, code]);
   return (
     <figure className={css.block}>
       <figcaption>
@@ -202,7 +227,7 @@ export function CodeBlock({ code, info = '', label }: { code: string; info?: str
       </figcaption>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: long lines scroll, so the keyboard needs a way in */}
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
-      <pre className="selectable" tabIndex={0} role="group" aria-label="Code">
+      <pre ref={box} className="selectable" tabIndex={0} role="group" aria-label="Code">
         <code>
           {pieces.map((piece, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text, in order
