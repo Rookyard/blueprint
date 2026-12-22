@@ -168,7 +168,7 @@ function WireDetails({ wire, atlas, onClose }: { wire: SceneWire; atlas: Atlas; 
           return (
             <li key={link.id}>
               <About target={{ symbolId: from.id }} side="left">
-                <button type="button" onClick={() => goTo({ path: from.path, range })}>
+                <button type="button" onClick={() => goTo({ path: from.path, range, saved: true })}>
                   {sayLink(link, atlas)}
                   <small>{shortPath(from.path)}</small>
                 </button>

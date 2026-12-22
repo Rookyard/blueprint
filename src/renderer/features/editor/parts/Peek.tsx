@@ -91,7 +91,7 @@ export function Peek({ session, peek }: { session: Session; peek: NonNullable<Se
   const go = (place: Location | undefined) => {
     if (!place) return;
     session.set({ peek: null });
-    goTo(place);
+    goTo({ ...place, saved: peek.saved });
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
