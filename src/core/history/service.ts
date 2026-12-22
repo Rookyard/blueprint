@@ -44,6 +44,7 @@ import {
   type SavedMoment,
   type Side,
   sameActor,
+  UNREAD,
 } from './journal';
 import { Log } from './log';
 import { Looker } from './looker';
@@ -193,6 +194,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private async firstDay(found: Change[]) {
     const tree = new Map<ProjectPath, string>();
     for (const [path, , after] of found) if (after !== null) tree.set(path, after);
+    // Leaving these out would make them new files later, and going back would take them away.
+    for (const path of this.looker.unread) tree.set(path, UNREAD);
     const oldest = this.journal.entries[0]?.moment.at;
     const moment: SavedMoment = {
       ...this.blank('start', app, 'Opened the project'),
@@ -619,7 +622,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     goal: Key,
     isVisible = this.looker.visibility(),
   ): Promise<string | null> {
+    if (goal === UNREAD) return "It couldn't be read back then, so there's no copy of it.";
     if (isBig(goal)) return 'It was too big to keep a copy of.';
+    if (now === UNREAD) return "It can't be read right now, so it stays as it is.";
     if (isBig(now)) return "Today's version is too big to save a copy of first, so it stays as it is.";
     if (goal !== null && !(await this.contents.read(goal)))
       return 'The saved copy of that version is damaged.';

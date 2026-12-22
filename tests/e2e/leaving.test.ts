@@ -71,3 +71,22 @@ test('closing with nothing to save is immediate, also with a terminal open', asy
   expect(await app.closed).toBe(0);
   expect(Date.now() - before).toBeLessThan(6000);
 });
+
+test('unsaved text is there again after the app was killed', async () => {
+  app = await App.start(home);
+  await app.call('projects', 'openSample');
+  await screens.files(app.page).item(FILE).click();
+  await screens.editor(app.page).code.focus();
+  await app.page.keyboard.type('typed right before the crash ');
+  await expect(screens.editor(app.page).code).toContainText('typed right before the crash');
+  await app.page.waitForTimeout(600);
+  await app.stop();
+  expect(await read()).not.toContain('typed right before the crash');
+
+  app = await App.start(home);
+  await app.call('projects', 'openSample');
+  await expect(screens.editor(app.page).code).toContainText('typed right before the crash', {
+    timeout: 20_000,
+  });
+  await expect(app.page.getByText('Your text from last time is back.')).toBeVisible();
+});
