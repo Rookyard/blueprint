@@ -13,10 +13,10 @@ import { type Install, install, lookAround, pick, stopInstall, useConnect } from
 function whyNot(kind: string, name: string, app: NonNullable<Detected['desktopApp']>): string {
   if (kind === 'claude-code') {
     return app.why === 'locked'
-      ? 'The Claude app has a copy of Claude Code, but it only starts from inside the app. Install one next to it. You sign in once more, because the app keeps its own sign-in to itself.'
-      : `${PRODUCT.name} works with Claude Code, the part of Claude that other apps can run. The Claude app gets it when you first open its Code tab. Install it here, or open that tab once and look again. Either way you sign in once more, because the app keeps its own sign-in to itself.`;
+      ? 'The Claude app has a copy of Claude Code that only starts from inside the app. Install one next to it, and sign in once more: the app keeps its own sign-in to itself.'
+      : `${PRODUCT.name} runs Claude Code, which the Claude app only gets when you first open its Code tab. Install it here, or open that tab once and look again. Either way you sign in once more.`;
   }
-  const shared = `It uses the same settings as the ${app.name} app, so you may be signed in already.`;
+  const shared = 'They share their settings, so you may be signed in already.';
   return app.why === 'locked'
     ? `The ${app.name} app keeps its ${name} where other apps can't start it. Install one next to it. ${shared}`
     : `The ${app.name} app on this computer came without ${name}. Install it next to it. ${shared}`;
@@ -80,6 +80,7 @@ export function Missing({
     <Line
       name={info.name}
       text={app ? `You have the ${app.name} app. One step is missing` : `By ${info.maker}`}
+      still={Boolean(app)}
       action={
         !app && (
           <Button
@@ -97,11 +98,11 @@ export function Missing({
     >
       {shown && info.install && (
         <div id={id} className={css.about}>
-          {app && !running && <p>{whyNot(info.kind, info.name, app)}</p>}
+          {!running && <p>{app ? whyNot(info.kind, info.name, app) : info.needs}</p>}
           {running ? (
             <Installing info={info} now={running} />
           ) : (
-            <Offer info={info} command={info.install.command} strong={strong} />
+            <Offer info={info} command={info.install.command} strong={strong} brief={Boolean(app)} />
           )}
         </div>
       )}
@@ -110,7 +111,18 @@ export function Missing({
 }
 
 /** What would run comes before the button that runs it. */
-function Offer({ info, command, strong }: { info: AgentKindInfo; command: string; strong: boolean }) {
+function Offer({
+  info,
+  command,
+  strong,
+  brief,
+}: {
+  info: AgentKindInfo;
+  command: string;
+  strong: boolean;
+  /** Two of these can be open from the start, and there's a "Look again" for both. */
+  brief: boolean;
+}) {
   const looking = useConnect((s) => s.looking);
   return (
     <>
@@ -123,20 +135,22 @@ function Offer({ info, command, strong }: { info: AgentKindInfo; command: string
         >
           Install it here
         </Button>
-        <Button
-          look="quiet"
-          icon={ArrowClockwise}
-          disabled={looking}
-          onClick={() => lookAround().catch(toastError)}
-        >
-          It's installed, look again
-        </Button>
+        {!brief && (
+          <Button
+            look="quiet"
+            icon={ArrowClockwise}
+            disabled={looking}
+            onClick={() => lookAround().catch(toastError)}
+          >
+            It's installed, look again
+          </Button>
+        )}
         <PickButton info={info} label="It's somewhere else" look="quiet" />
       </div>
       <p className={css.quiet}>
         That's the command from {info.maker.includes('open source') ? 'its' : `${info.maker}'s`}{' '}
         {info.install && <WebLink to={info.install.docs}>own instructions</WebLink>}. You can also run it
-        yourself in {system.terminal}. {info.needs}
+        yourself in {system.terminal}.
       </p>
     </>
   );
@@ -204,8 +218,8 @@ export function WhereItLooked({ found }: { found: Record<string, Detected> }) {
       {open && (
         <div id={id} className={css.places}>
           <p>
-            In these {folders.length} folders, for programs with the names these agents have. If yours is
-            somewhere else, open "How to get it" beside its name and choose "It's somewhere else".
+            In these {folders.length} folders, for programs with the names these agents have. If yours is in
+            another place, choose "It's somewhere else" under its name.
           </p>
           <ul className="selectable">
             {folders.map((folder) => (

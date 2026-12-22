@@ -16,6 +16,7 @@ export function Line({
   trouble,
   action,
   kind,
+  still,
   children,
 }: {
   name: string;
@@ -24,6 +25,8 @@ export function Line({
   action: React.ReactNode;
   /** So the keyboard can be brought here. */
   kind?: string;
+  /** What's under it was there from the start, so the page stays where it is. */
+  still?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -35,7 +38,7 @@ export function Line({
       </div>
       <div className={css.act}>{action}</div>
       {children && (
-        <div ref={intoView} className={css.under}>
+        <div ref={still ? undefined : intoView} className={css.under}>
           {children}
         </div>
       )}
