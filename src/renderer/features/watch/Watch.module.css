@@ -78,6 +78,13 @@
 @container watch (min-width: 640px) {
   .agents {
     flex-flow: row wrap;
+  }
+  .agent {
+    flex: 1 1 30%;
+  }
+}
+@container watch (min-width: 640px) and (min-height: 721px) {
+  .agents {
     gap: 6px;
     max-height: 164px;
     padding: 8px 10px;
@@ -932,7 +939,7 @@
 /* With several agents and a question in a short window, the question and the code get the room. */
 @container watch (max-height: 720px) {
   .agents:has(~ .ask) {
-    max-height: 92px;
+    max-height: 97px;
   }
   .agents ~ .ask ~ .trail {
     display: none;
