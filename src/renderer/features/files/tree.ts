@@ -7,7 +7,7 @@ import { api } from '../../api';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { toastError } from '../../ui';
-import { type Tab, useWorkspace } from '../../workspace/store';
+import { showSidebar, type Tab, useWorkspace } from '../../workspace/store';
 import { type Arrange, isVisible, type Naming } from './rows';
 import { forgetSearch } from './searchState';
 
@@ -261,7 +261,7 @@ export function selectTo(key: string, keys: readonly string[]): void {
 
 /** Opens the folders above a file, brings it into view and marks it for a moment. */
 export async function revealInTree(path: ProjectPath): Promise<void> {
-  useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, open: true } }));
+  showSidebar();
   const above = parents(path);
   await refresh(above);
   const shown = { path };

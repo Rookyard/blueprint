@@ -61,6 +61,13 @@ describe('the organizer', () => {
       ...['src', 'components', 'data', 'hooks', 'lib', 'App.tsx', 'main.tsx', 'styles.css'],
     ]);
   });
+  it('comes out of focus mode when a command needs it', async () => {
+    for (const id of ['files.new-file', 'files.find', 'files.focus']) {
+      useWorkspace.setState({ focusMode: true });
+      await commandById(id)?.run();
+      expect(useWorkspace.getState(), id).toMatchObject({ focusMode: false, sidebar: { open: true } });
+    }
+  });
   it('works with the keyboard alone', async () => {
     const user = userEvent.setup();
     await user.tab();
