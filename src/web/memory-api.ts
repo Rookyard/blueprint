@@ -12,6 +12,7 @@ import {
   type ApiClient,
   AppError,
   type ConnectedAgent,
+  type Detected,
   defaultSettings,
   type Project,
   type RecentProject,
@@ -49,6 +50,8 @@ export function merge<T>(base: T, patch: unknown): T {
 export interface MemoryApiOptions {
   settings?: SettingsPatch;
   agents?: ConnectedAgent[];
+  /** Programs to pretend are on this computer. */
+  detected?: Detected[];
   recent?: RecentProject[];
   suggestedName?: string | null;
 }
@@ -64,10 +67,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
   const service = new AgentsService(
     {
       drivers: [practiceDriver],
-      detect: async (kind) =>
-        ['claude-code', 'codex', 'gemini-cli']
-          .filter((k) => !kind || k === kind)
-          .map((k) => ({ kind: k, found: false, signedIn: 'unknown' as const })),
+      detect: async (kind) => (options.detected ?? []).filter((d) => !kind || d.kind === kind),
       load: async () => agents,
       save: async (next) => {
         agents = next;
