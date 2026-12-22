@@ -492,6 +492,15 @@ describe('suggesting a split', () => {
     expect(await world.text('a.ts')).toBe('a');
     expect(await world.service.sessions()).toEqual([]);
   });
+  it('says what to do when the agent could not start', async () => {
+    const world = await agentWorld({
+      scripts: { a: async () => ({ reason: 'failed', message: 'Not signed in.', hint: 'Sign in first.' }) },
+    });
+    await expect(world.service.suggestSplit({ agentId: 'a', goal: 'Go', parts: 2 })).rejects.toMatchObject({
+      message: 'Not signed in.',
+      hint: 'Sign in first.',
+    });
+  });
   it('knows when there is nothing usable', () => {
     expect(readSplit('Sorry, no idea [1].')).toBeNull();
     expect(readSplit('')).toBeNull();
