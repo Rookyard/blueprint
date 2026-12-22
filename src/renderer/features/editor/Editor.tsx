@@ -22,6 +22,7 @@ import { menuFor, placeCursorForMenu } from './parts/menu';
 import { Notices } from './parts/Notices';
 import { NotText, Picture } from './parts/Other';
 import { Peek } from './parts/Peek';
+import { showEarlierChanges } from './view/changes';
 import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
 import { forgetReveal, reveal } from './view/jump';
@@ -214,6 +215,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     session.view = made;
     session.set({ cursor: cursorOf(made.state) });
     setView(made);
+    void showEarlierChanges(made);
     void loadLanguage(path).then((support) => {
       if (support && session.view === made) made.dispatch({ effects: own.language.reconfigure(support) });
     });

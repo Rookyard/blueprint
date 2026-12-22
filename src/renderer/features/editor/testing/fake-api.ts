@@ -77,6 +77,7 @@ export function fakeApi(files: Record<string, string>) {
       parseText: async () => help.symbols,
       setDraft: async (path: string, text: string | null) => void help.drafts.push([path, text]),
     },
+    history: { fileAt: async () => ({ text: null, exists: false, binary: false }) },
     app: { info: async () => ({ version: '', platform: 'web', isPreview: true, suggestedName: null }) },
   } as unknown as ApiClient;
   connectApi(api);
