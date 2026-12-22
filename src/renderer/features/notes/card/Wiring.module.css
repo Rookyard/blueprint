@@ -4,6 +4,12 @@
   align-items: end;
   padding: 0 6px;
 }
+.wiring[data-roomy='left'] {
+  grid-template-columns: minmax(0, 1fr) auto 136px;
+}
+.wiring[data-roomy='right'] {
+  grid-template-columns: 116px auto minmax(0, 1fr);
+}
 .left,
 .right {
   min-width: 0;

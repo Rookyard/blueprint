@@ -7,6 +7,7 @@ import { baseName, folderOf, nameOfSymbol } from '../../../../shared';
 import { useAgents } from '../../../state/agents';
 import { useGraph } from '../../../state/graph';
 import { useNotes } from '../../../state/notes';
+import { useProject } from '../../../state/project';
 import { useSettings } from '../../../state/settings';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, useActor, Who } from '../../../ui';
 import type { ViewProps } from '../../../workspace/registry';
@@ -41,7 +42,10 @@ const saved = (): Arrange => {
   return value === 'newest' || value === 'writer' ? value : 'file';
 };
 /** Outside the component, so closing and opening the view changes nothing. */
-const useNotesView = create<{ by: Arrange; filter: NoteFilter }>(() => ({ by: saved(), filter: noFilter }));
+const useNotesView = create<{ by: Arrange; filter: NoteFilter; project?: string }>(() => ({
+  by: saved(),
+  filter: noFilter,
+}));
 const setFilter = (patch: Partial<NoteFilter>) =>
   useNotesView.setState((s) => ({ filter: { ...s.filter, ...patch } }));
 function setArrange(by: Arrange) {
@@ -62,6 +66,12 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
     const shown = Object.values(all).filter((n) => matches(n, wanted, nameOf(n)));
     return arrange(shown, by, graph);
   }, [all, graph, by, filter, text, nameOf]);
+
+  // Another project has other writers, so what was picked there would hide everything here.
+  const project = useProject((s) => s.current?.id);
+  useEffect(() => {
+    if (useNotesView.getState().project !== project) useNotesView.setState({ project, filter: noFilter });
+  }, [project]);
 
   const [limit, setLimit] = useState(PAGE);
   const [marked, setMarked] = useState<string | null>(null);
@@ -93,7 +103,15 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
 
   if (total === 0) return <NothingYet />;
   return (
-    <section className={css.view} aria-label="Notes">
+    <section
+      className={css.view}
+      aria-label="Notes"
+      onKeyDown={(e) => {
+        if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        e.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.select();
+      }}
+    >
       <Tools notes={Object.values(all)} />
       {count === 0 ? (
         <Empty title="No notes like that" text="Nothing matches what you typed and picked above.">
@@ -319,7 +337,7 @@ function Subject({ row, withFile }: { row: Row; withFile: boolean }) {
   const { symbolId, path } = row;
   if (lost) {
     return (
-      <div className={css.subject}>
+      <div className={css.subject} data-lost>
         <span className={css.lost}>
           <s className="code">{symbolId ? nameOfSymbol(symbolId) : baseName(path)}</s>
           <small>Not in the code anymore</small>

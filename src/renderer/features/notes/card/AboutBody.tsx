@@ -12,7 +12,7 @@ import type { AboutTarget } from '../hover/controller';
 import { NoteSheet } from '../sheet/NoteSheet';
 import { writeNote } from '../write/open';
 import css from './AboutBody.module.css';
-import { endsOf, fileEnds, insideOf, kindColor, kindWord } from './facts';
+import { endsOf, fileEnds, insideOf, kindColor, kindWord, membersOf } from './facts';
 import { useLastChange } from './useLastChange';
 import { Wiring } from './Wiring';
 
@@ -62,6 +62,7 @@ function AboutSymbol({ id, onLeave }: { id: SymbolId; onLeave: () => void }) {
   const usedBy = endsOf(graph, into, 'from', path);
   const uses = endsOf(graph, out, 'to', path);
   const isType = symbol.kind === 'type';
+  const members = membersOf(graph, symbol);
   return (
     <>
       <Band name={name} kind={symbol.kind}>
@@ -81,6 +82,7 @@ function AboutSymbol({ id, onLeave }: { id: SymbolId; onLeave: () => void }) {
           {kindWord[symbol.kind]} in {path}, line {symbol.nameRange.start.line}
         </button>
       </div>
+      {members.length > 0 && <Inside symbols={members} onLeave={onLeave} />}
       {!(isType && usedBy.length + uses.length === 0) && (
         <Wiring name={name} kind={symbol.kind} usedBy={usedBy} uses={uses} onGo={onLeave} />
       )}
@@ -256,7 +258,9 @@ function Inside({ symbols, onLeave }: { symbols: SymbolNode[]; onLeave: () => vo
 }
 
 function Notes({ target, onLeave }: { target: AboutTarget; onLeave: () => void }) {
-  const notes = useNotesFor(target);
+  const all = useNotesFor(target);
+  // What still matters comes before what's done.
+  const notes = [...all].sort((a, b) => Number(a.done) - Number(b.done));
   if (notes.length === 0) return null;
   return (
     <section className={css.notes} aria-label={`Notes ${notes.length}`}>

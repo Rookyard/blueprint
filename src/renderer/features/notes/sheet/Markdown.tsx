@@ -5,24 +5,39 @@
 import { memo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { ProjectGraph, ProjectPath, SymbolId } from '../../../../shared';
+import type { ProjectGraph, ProjectPath, SymbolId, SymbolNode } from '../../../../shared';
 import { api } from '../../../api';
 import { useGraph } from '../../../state/graph';
 import { toastError } from '../../../ui';
 import { goTo } from '../../../workspace/store';
+import { About } from '../hover/About';
 import css from './Markdown.module.css';
 
 const plugins = [remarkGfm];
+
+/** Every name in the blueprint, sorted out once for each version of it. */
+const byName = new WeakMap<ProjectGraph['symbols'], Map<string, SymbolNode[]>>();
+function named(graph: ProjectGraph, name: string): SymbolNode[] {
+  let index = byName.get(graph.symbols);
+  if (!index) {
+    index = new Map();
+    for (const symbol of Object.values(graph.symbols)) {
+      const there = index.get(symbol.name);
+      if (there) there.push(symbol);
+      else index.set(symbol.name, [symbol]);
+    }
+    byName.set(graph.symbols, index);
+  }
+  return index.get(name) ?? [];
+}
 
 /** `steepSeconds` written in a note leads to that function, when there's no doubt which one. */
 export function findByName(graph: ProjectGraph, text: string, near?: ProjectPath): SymbolId | null {
   const name = text.replace(/\(.*\)$/s, '').trim();
   if (!/^[\w$.]{2,80}$/.test(name)) return null;
   if (near && graph.symbols[`${near}#${name}`]) return `${near}#${name}`;
-  const last = name.split('.').at(-1);
-  const found = Object.values(graph.symbols).filter(
-    (s) => s.name === last && (name === last || s.id.endsWith(`#${name}`)),
-  );
+  const last = name.split('.').at(-1) ?? name;
+  const found = named(graph, last).filter((s) => name === last || s.id.endsWith(`#${name}`));
   const here = found.filter((s) => s.path === near);
   if (here.length === 1) return here[0]?.id ?? null;
   return found.length === 1 ? (found[0]?.id ?? null) : null;
@@ -32,9 +47,11 @@ function CodeWord({ text, near }: { text: string; near?: ProjectPath }) {
   const id = useGraph((s) => findByName(s.graph, text, near));
   if (!id) return <code className={css.code}>{text}</code>;
   return (
-    <button type="button" className={css.codeLink} onClick={() => goTo({ symbolId: id })}>
-      <code>{text}</code>
-    </button>
+    <About target={{ symbolId: id }} side="bottom">
+      <button type="button" className={css.codeLink} onClick={() => goTo({ symbolId: id })}>
+        <code>{text}</code>
+      </button>
+    </About>
   );
 }
 

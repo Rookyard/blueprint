@@ -143,6 +143,11 @@
   background: var(--wire);
   content: '';
 }
+/* The line to something that's gone is broken. */
+.subject[data-lost]::after {
+  border-top: 1px dashed var(--wire);
+  background: none;
+}
 .subject button,
 .lost {
   position: relative;

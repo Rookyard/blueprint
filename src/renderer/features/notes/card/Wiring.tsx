@@ -24,7 +24,7 @@ const plain = {
   usedBy: 'Used by',
   uses: 'Uses',
   nothingIn: 'Nothing uses it yet',
-  nothingOut: 'Nothing else here',
+  nothingOut: 'Nothing else',
 };
 
 export function Wiring({ name, kind, usedBy, uses, words = plain, onGo }: WiringProps) {
@@ -98,8 +98,13 @@ export function Wiring({ name, kind, usedBy, uses, words = plain, onGo }: Wiring
   // The one being pointed at is drawn last, so nothing crosses it.
   wires.sort((a, b) => Number(a.key === active) - Number(b.key === active));
 
+  // With nothing on one side, long names on the other side may have its room.
+  const long = (list: End[]) => list.some((e) => e.name.length + (e.file?.length ?? 0) > 18);
+  const roomy =
+    usedBy.length === 0 && long(uses) ? 'right' : uses.length === 0 && long(usedBy) ? 'left' : null;
+
   return (
-    <div className={css.wiring}>
+    <div className={css.wiring} data-roomy={roomy}>
       {column(left, usedBy.length, 'in')}
       <svg className={css.wires} width={MIDDLE} height={height} aria-hidden="true">
         {wires.map(({ end, key, d }) => (
