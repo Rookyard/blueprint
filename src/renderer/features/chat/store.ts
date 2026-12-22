@@ -1,15 +1,16 @@
 /** What the chat panel is showing, and what the person is in the middle of writing. */
 import { create } from 'zustand';
-import type { PromptInput } from '../../../shared';
+import type { Picture, PromptInput } from '../../../shared';
 
 export type Attachment = NonNullable<PromptInput['attach']>[number];
 export interface Draft {
   text: string;
   attach: Attachment[];
+  pictures: Picture[];
 }
 /** The key for a conversation that hasn't started yet. */
 export const NEW = 'new';
-const blank: Draft = { text: '', attach: [] };
+const blank: Draft = { text: '', attach: [], pictures: [] };
 
 interface ChatState {
   /** The conversation on screen, or `NEW`. */
@@ -70,7 +71,14 @@ export function addToDraft(key: string, input: Partial<PromptInput>) {
     const more = (input.attach ?? []).filter((a) => !now.attach.some((b) => sameAttachment(a, b)));
     const text = [now.text.trimEnd(), input.text ?? ''].filter(Boolean).join('\n\n');
     return {
-      drafts: { ...s.drafts, [key]: { text, attach: [...now.attach, ...more] } },
+      drafts: {
+        ...s.drafts,
+        [key]: {
+          text,
+          attach: [...now.attach, ...more],
+          pictures: [...now.pictures, ...(input.pictures ?? [])],
+        },
+      },
       listing: false,
       focus: s.focus + 1,
     };

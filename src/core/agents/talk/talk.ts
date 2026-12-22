@@ -268,7 +268,8 @@ export class Talk {
       this.say(you);
     }
     const files = (input.attach ?? []).flatMap((a) => ('path' in a ? [a.path] : []));
-    const title = titleFrom(input.text, files);
+    const title =
+      input.text || files.length > 0 || !input.pictures ? titleFrom(input.text, files) : 'A picture';
     const rename = first && this.session.title === 'New conversation';
     this.set({ status: 'working', problem: undefined, ...(rename ? { title } : {}) });
     this.home.turnBegan(this);
@@ -477,6 +478,7 @@ export class Talk {
     this.set({
       models: driver.models ?? this.session.models,
       modes: driver.modes ?? this.session.modes,
+      pictures: driver.pictures,
       model: model ?? agent.model,
     });
     return driver;

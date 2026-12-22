@@ -82,12 +82,24 @@ export interface AgentSession {
   modes?: Array<{ id: string; name: string; description?: string }>;
   mode?: string;
   problem?: { message: string; hint?: string };
+  /** It can look at pictures sent along with a message. Known once its program runs. */
+  pictures?: boolean;
   /** Messages written while it was busy. The next one goes out when the turn ends well. */
   queue?: Array<{ id: string; input: PromptInput }>;
 }
 
+/** A picture that goes along with a message, for agents that can look at one. */
+export interface Picture {
+  name: string;
+  /** `image/png`, `image/jpeg`, `image/gif` or `image/webp`. */
+  type: string;
+  /** The bytes as base64. */
+  data: string;
+}
 export interface PromptInput {
   text: string;
+  /** Only given to agents whose session says `pictures`. */
+  pictures?: Picture[];
   attach?: Array<
     | { kind: 'file'; path: ProjectPath }
     | { kind: 'symbol'; symbolId: SymbolId }

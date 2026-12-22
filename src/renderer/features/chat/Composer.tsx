@@ -17,10 +17,11 @@ import { useProject } from '../../state/project';
 import { Button, cx, IconButton, Menu, type MenuItem, toast, toastError } from '../../ui';
 import { useWorkspace } from '../../workspace/store';
 import { fileIcon } from '../files/public';
-import { Attachments, attachmentLabel } from './Attachments';
+import { Attachments, attachmentLabel, Pictures } from './Attachments';
 import css from './Composer.module.css';
 import { pastPrompts, rememberPrompt } from './history';
 import { type Candidate, candidates, findCandidates, insertMention, mentionAt } from './mention';
+import { isPicture, MOST_BYTES, MOST_PICTURES, readPicture, whenReady } from './pictures';
 import { whoColor } from './Rows';
 import {
   type Attachment,
@@ -76,20 +77,50 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     setText(next.text, next.cursor);
   };
 
-  const ready = draft.text.trim() !== '' || draft.attach.length > 0;
+  const addPictures = async (files: File[]) => {
+    let at: AgentSession | null = session ?? null;
+    try {
+      if (!at) {
+        // Only a running agent can say whether it takes pictures.
+        const started = await api.agents.start({ agentId: agent.id, ...choice });
+        setDraft(started.id, draftOf(useChat.getState(), key));
+        clearDraft(key);
+        openSession(started.id, { focus: true });
+        at = await whenReady(started.id);
+      }
+      if (!at?.pictures) {
+        toast(`${agent.name} can't take pictures here.`, {
+          hint: 'Put the file in the project and point at it with "@" instead.',
+        });
+        return;
+      }
+      if (files.some((f) => f.size > MOST_BYTES)) {
+        toast('That picture is too big.', { hint: 'Up to 5 MB each works.' });
+      }
+      const small = files.filter((f) => f.size <= MOST_BYTES);
+      const pictures = await Promise.all(small.map(readPicture));
+      const now = draftOf(useChat.getState(), at.id).pictures;
+      setDraft(at.id, { pictures: [...now, ...pictures].slice(0, MOST_PICTURES) });
+    } catch (error) {
+      toastError(error);
+    }
+  };
+
+  const ready = draft.text.trim() !== '' || draft.attach.length > 0 || draft.pictures.length > 0;
   const send = async () => {
     if (!ready || sending) return;
     const input: PromptInput = {
       text: draft.text.trim(),
       ...(draft.attach.length > 0 ? { attach: draft.attach } : {}),
+      ...(draft.pictures.length > 0 ? { pictures: draft.pictures } : {}),
     };
     setSending(true);
     past.current = null;
+    let id = session?.id;
     try {
-      let id = session?.id;
       if (!id) {
         id = (await api.agents.start({ agentId: agent.id, ...choice })).id;
-        openSession(id);
+        openSession(id, { focus: true });
       }
       clearDraft(key);
       setCursor(0);
@@ -97,7 +128,8 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
       await api.agents.send(id, input);
     } catch (error) {
       // Nothing typed is ever lost to an error.
-      if (!draftOf(useChat.getState(), key).text) setDraft(key, draft);
+      const back = id ?? key;
+      if (!draftOf(useChat.getState(), back).text) setDraft(back, draft);
       toastError(error);
     } finally {
       setSending(false);
@@ -141,6 +173,11 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     const texts = [...e.dataTransfer.types]
       .filter((type) => type !== 'Files')
       .map((type) => e.dataTransfer.getData(type));
+    const pictures = [...e.dataTransfer.files].filter(isPicture);
+    if (pictures.length > 0) {
+      void addPictures(pictures);
+      return;
+    }
     const outside = e.dataTransfer.types.includes('Files');
     const files = new Set(await api.files.all().catch(() => []));
     const names = texts.flatMap((t) => t.split(/[\n",[\]]+/)).map((t) => t.trim().replace(/\\/g, '/'));
@@ -181,6 +218,10 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           list={draft.attach}
           onRemove={(a) => setDraft(key, { attach: draft.attach.filter((b) => !sameAttachment(a, b)) })}
         />
+        <Pictures
+          list={draft.pictures}
+          onRemove={(p) => setDraft(key, { pictures: draft.pictures.filter((x) => x !== p) })}
+        />
         <textarea
           ref={area}
           className="voice"
@@ -200,6 +241,12 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
             setDismissed((was) => (mentionAt(e.target.value, e.target.selectionStart) ? was : null));
           }}
           onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+          onPaste={(e) => {
+            const pictures = [...e.clipboardData.files].filter(isPicture);
+            if (pictures.length === 0) return;
+            e.preventDefault();
+            void addPictures(pictures);
+          }}
           onKeyDown={onKeyDown}
         />
         <div className={css.bar}>
@@ -264,7 +311,7 @@ function Queue({ session }: { session: AgentSession }) {
       </p>
       <ol>
         {session.queue?.map((q) => {
-          const label = q.input.text || (q.input.attach ?? []).map(attachmentLabel).join(', ');
+          const label = q.input.text || (q.input.attach ?? []).map(attachmentLabel).join(', ') || 'A picture';
           return (
             <li key={q.id}>
               <span className="voice">{label}</span>
