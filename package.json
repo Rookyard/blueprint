@@ -21,7 +21,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "notices": "node scripts/notices.mjs",
-    "dist:win": "node scripts/dist-win.mjs"
+    "dist:win": "node scripts/dist-win.mjs",
+    "dist:mac": "node scripts/dist-mac.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.15.0",

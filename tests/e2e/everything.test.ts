@@ -17,7 +17,7 @@ import { Crawler, type Rules, type Scene } from './crawler';
 import { type Pretend, pretendComputer, realPrograms } from './pretend';
 import * as screens from './screens';
 
-test.skip(process.platform === 'win32', 'It would open real web pages and Explorer windows.');
+test.skip(process.platform !== 'linux', 'It would open real web pages and real folders.');
 test.describe.configure({ mode: 'serial' });
 
 const picker = 'It opens the folder picker of the system, which only a person can close.';

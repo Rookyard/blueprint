@@ -247,6 +247,19 @@ export async function runCommand(command: Command): Promise<void> {
   }
 }
 
+const HAS_THE_FLOOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
+/**
+ * For the menu at the top of a Mac's screen. It also gets every key that the window left alone, so the
+ * same rules hold: not while a question waits for its answer, and only what makes sense where you are.
+ */
+export function runFromMenu(id: string, allowed: (command: Command) => boolean): void {
+  const command = commandById(id);
+  if (!command || !allowed(command) || !canRun(command)) return;
+  const open = document.activeElement?.closest(HAS_THE_FLOOR);
+  if (open && !open.matches('[data-command-box]')) return;
+  void runCommand(command);
+}
+
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const on = (target: EventTarget | null, selector: string) =>
   target instanceof Element && target.closest(selector) !== null;
@@ -281,8 +294,7 @@ export function startKeys(allowed: (command: Command) => boolean = () => true): 
     if (!command || Boolean(command.anywhere) !== early || !allowed(command)) return;
     const { target } = event;
     // A dialog or menu has the floor until it's closed. The command box makes way for itself.
-    const open =
-      target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    const open = target instanceof Element && target.closest(HAS_THE_FLOOR);
     if (open && !(command.anywhere && open.matches('[data-command-box]'))) return;
     if (!early && on(target, TYPING) && pressed.some(writesText)) return;
     event.preventDefault();
