@@ -1,0 +1,67 @@
+/* Inside the question dialog, whose text is a paragraph: spans that behave like blocks. */
+.plan,
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.list {
+  gap: 0;
+  padding: var(--space-2) 0;
+  border-block: 1px solid var(--line);
+}
+.list > :not(.file, .reason) {
+  padding-top: var(--space-1);
+  color: var(--ink-3);
+}
+.voice {
+  --casl: 1;
+  color: var(--ink);
+  font-size: var(--text-l);
+}
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 78px;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--row);
+  color: var(--ink);
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.file[data-action='remove'] .words {
+  color: var(--removed);
+}
+.counts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.counts ins {
+  color: var(--added);
+  text-decoration: none;
+}
+.counts del {
+  color: var(--removed);
+  text-decoration: none;
+}
+.careful {
+  color: var(--changed);
+  font-weight: 560;
+}
+.reason {
+  padding: 3px 0;
+}
+.reason b {
+  color: var(--ink);
+  font-weight: 560;
+}

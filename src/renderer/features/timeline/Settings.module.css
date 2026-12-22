@@ -1,0 +1,45 @@
+.settings {
+  display: flex;
+  flex-direction: column;
+}
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+.storage b {
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--panel-3);
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.quiet {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.row h3 {
+  font-size: var(--text-m);
+  font-weight: 560;
+}
+.row p {
+  max-width: 54ch;
+  text-wrap: pretty;
+}
