@@ -238,6 +238,8 @@ export class Swarms {
         state: 'failed',
         problem: error instanceof Error ? error.message : String(error),
       });
+      // Half a copy is no use to anyone.
+      if (!this.home.talk(sessionId)) await this.dropCopy(sessionId);
       this.wrapUp(id);
     }
   }

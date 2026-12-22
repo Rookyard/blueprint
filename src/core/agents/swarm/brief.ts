@@ -22,7 +22,7 @@ export function memberBrief(swarm: Swarm, member: SwarmMember, nameOf: (m: Swarm
   lines.push(
     '',
     swarm.workspace === 'own-copy'
-      ? "You have your own copy of the project, so you won't see the others' changes. Your work is merged into the project when you're done. Keep changes small and to the point, so it merges cleanly."
+      ? "You have your own copy of the project, so you won't see the others' changes. Your work is merged into the project when you're done. Keep changes small and to the point, so it merges cleanly. The installed packages (node_modules) are shared with the real project: don't install, update or remove any. Say which ones you need."
       : "Everyone works in the same folder. Files can change while you work: read a file again right before you change it, and never undo a change you didn't make.",
     "If your part needs something that belongs to another agent, don't build it yourself. Say what you need at the end.",
   );

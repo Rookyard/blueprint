@@ -141,6 +141,9 @@ export class AgentsService implements AgentsApi {
       agent.hasKey = Boolean(key);
     }
     await this.setAgents((await this.connected()).map((a) => (a.id === agentId ? agent : a)));
+    if (key !== undefined || patch.model !== undefined || patch.address !== undefined) {
+      await this.talks()?.refresh(agentId);
+    }
     return agent;
   }
   async disconnect(agentId: string) {
