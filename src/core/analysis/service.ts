@@ -56,6 +56,8 @@ export interface GraphReader extends GraphApi {
   filesChanged(paths: ProjectPath[]): Promise<void>;
   /** Which functions differ between two versions of a file, for the timeline. */
   touched(path: ProjectPath, before: string | null, after: string | null): Promise<TouchedSymbol[]>;
+  /** Gets ready to read, for a project that's about to show. Starting the reader takes a moment. */
+  warmUp?(): void;
   stop(): Promise<void>;
 }
 export interface GraphOptions {

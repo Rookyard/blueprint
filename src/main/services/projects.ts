@@ -288,6 +288,7 @@ export class ProjectsService implements ProjectsApi {
       },
       this.emitter,
     );
+    project.graph.warmUp?.();
     const watching = this.watch(project, root);
     let caughtUp: Promise<void>;
     try {
