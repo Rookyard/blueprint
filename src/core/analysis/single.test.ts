@@ -259,4 +259,24 @@ const state = { currentUser };
       expect((await wiresOf(plain)).join()).not.toMatch(/renders|useSignOut|answer/);
     });
   });
+  it('knows where `$lib` is, also in an app that was never started', async () => {
+    const wires = await wiresOf({
+      'shop/package.json': '{ "name": "shop" }',
+      'shop/src/lib/index.js': `export { get } from './api.js';`,
+      'shop/src/lib/api.js': 'export function get() {}\nexport function put() {}',
+      'shop/src/lib/Tin.svelte': '<b>tin</b>',
+      'shop/src/routes/+page.svelte': `<script>
+import Tin from '$lib/Tin.svelte';
+import { get } from '$lib';
+get();
+</script>
+<Tin />`,
+      'shop/src/routes/+page.server.js': `import * as api from '$lib/api.js';\nexport function load() { return api.put(); }`,
+    });
+    expect(wires).toEqual([
+      'shop/src/routes/+page.server.js#load calls shop/src/lib/api.js#put',
+      'shop/src/routes/+page.svelte#+page calls shop/src/lib/api.js#get',
+      'shop/src/routes/+page.svelte#+page renders shop/src/lib/Tin.svelte#Tin',
+    ]);
+  });
 });
