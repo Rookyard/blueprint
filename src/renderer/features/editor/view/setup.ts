@@ -123,8 +123,9 @@ export const basics = (session: Session): Extension => [
     { key: 'Mod-Shift-z', run: (view) => session.buffer.redo(view), preventDefault: true },
     { key: 'Tab', run: indentMore, shift: indentLess },
     { key: 'Escape', run: simplifySelection },
-    { key: 'Shift-Alt-ArrowLeft', run: selectSyntaxLeft },
-    { key: 'Shift-Alt-ArrowRight', run: selectSyntaxRight },
+    // On a Mac, Option with Shift and an arrow selects a word.
+    { key: 'Shift-Alt-ArrowLeft', mac: 'Shift-Ctrl-Cmd-ArrowLeft', run: selectSyntaxLeft },
+    { key: 'Shift-Alt-ArrowRight', mac: 'Shift-Ctrl-Cmd-ArrowRight', run: selectSyntaxRight },
     { key: 'Mod-i', run: selectParentSyntax, preventDefault: true },
     { key: 'Shift-Mod-\\', run: cursorMatchingBracket },
     // Tab moves lines. This makes it move the focus instead, and Escape followed by Tab works too.

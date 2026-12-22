@@ -1,14 +1,16 @@
 /**
  * The agents people can connect. Everything here is a fact someone relies on: a command they'll paste
  * into a terminal, or what a provider allows. The sources and dates are in docs/AGENTS.md. Check them
- * there before changing a line. The commands are for PowerShell on Windows.
+ * there before changing a line. The commands are for PowerShell on Windows and for Terminal on a Mac.
  */
-import type { AgentKindInfo } from '../../../shared';
+import { type AgentKindInfo, isMac } from '../../../shared';
 
 export const PRACTICE_KIND = 'practice';
 export const OWN_KIND = 'blueprint-key';
 /** A program of the person's own choice that speaks the Agent Client Protocol. */
 export const CUSTOM_KIND = 'custom';
+
+const onThis = (windows: string, mac: string) => (isMac ? mac : windows);
 
 export const agentCatalog: AgentKindInfo[] = [
   {
@@ -18,7 +20,10 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A paid Claude plan, or an API key from the Claude Console.',
     install: {
-      command: 'irm https://claude.ai/install.ps1 | iex',
+      command: onThis(
+        'irm https://claude.ai/install.ps1 | iex',
+        'curl -fsSL https://claude.ai/install.sh | bash',
+      ),
       docs: 'https://code.claude.com/docs/en/setup',
     },
     signIn: { command: 'claude auth login', docs: 'https://code.claude.com/docs/en/authentication' },
@@ -37,7 +42,10 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A ChatGPT plan that includes Codex, or an OpenAI API key given to Codex itself.',
     install: {
-      command: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+      command: onThis(
+        'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+        'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
+      ),
       docs: 'https://github.com/openai/codex#quickstart',
     },
     signIn: { command: 'codex login', docs: 'https://learn.chatgpt.com/docs/auth' },
@@ -55,7 +63,7 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A GitHub Copilot plan. With a plan from work, your company has to allow the CLI.',
     install: {
-      command: 'winget install GitHub.Copilot',
+      command: onThis('winget install GitHub.Copilot', 'curl -fsSL https://gh.io/copilot-install | bash'),
       docs: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
     },
     signIn: {
@@ -76,7 +84,10 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A Google account. Free accounts and Google AI plans both work.',
     install: {
-      command: 'irm https://antigravity.google/cli/install.ps1 | iex',
+      command: onThis(
+        'irm https://antigravity.google/cli/install.ps1 | iex',
+        'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+      ),
       docs: 'https://github.com/google-antigravity/antigravity-cli#installation',
     },
     signIn: { command: 'agy acp --login', docs: 'https://antigravity.google/docs/ide/extensions/acp' },
@@ -115,7 +126,10 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A SpaceXSI account, or an xAI API key. The Cursor CLI became part of this in November 2026.',
     install: {
-      command: 'irm https://x.ai/cli/unified/install.ps1 | iex',
+      command: onThis(
+        'irm https://x.ai/cli/unified/install.ps1 | iex',
+        'curl -fsSL https://x.ai/cli/unified/install.sh | bash',
+      ),
       docs: 'https://docs.grok.com/build/overview',
     },
     signIn: { command: 'grok login', docs: 'https://docs.grok.com/build/overview' },
@@ -147,8 +161,10 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'goose, set up with whichever model provider you like.',
     install: {
-      command:
+      command: onThis(
         'Invoke-WebRequest -Uri "https://raw.githubusercontent.com/aaif-goose/goose/main/download_cli.ps1" -OutFile "download_cli.ps1"; .\\download_cli.ps1',
+        'curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash',
+      ),
       docs: 'https://goose-docs.ai/docs/getting-started/installation',
     },
     signIn: { command: 'goose configure', docs: 'https://goose-docs.ai/docs/guides/acp-clients' },

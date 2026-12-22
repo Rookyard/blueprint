@@ -17,7 +17,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useGraph } from '../../state/graph';
 import { changeSettings, useSettings } from '../../state/settings';
 import { IconButton, Menu, type MenuItem, RightClickMenu, toastError } from '../../ui';
-import { useKeysOf } from '../../workspace/keys';
+import { useKeysOf, withCtrl } from '../../workspace/keys';
 import { useWorkspace } from '../../workspace/store';
 import { askAgent } from '../chat/public';
 import { finishNaming } from './actions';
@@ -197,7 +197,7 @@ export function Organizer() {
                   row.key,
                   rows.map((r) => r.key),
                 );
-              } else if (event.ctrlKey || event.metaKey) toggleSelected(row.key);
+              } else if (withCtrl(event)) toggleSelected(row.key);
               else {
                 selectOnly(row.key);
                 if (event.detail < 2) openRow(row, 'glance');
@@ -205,7 +205,7 @@ export function Organizer() {
             }}
             onDoubleClick={(event) => {
               const row = rowOf(event.target);
-              if (row?.kind === 'file' && !event.shiftKey && !event.ctrlKey) openRow(row, 'stay');
+              if (row?.kind === 'file' && !event.shiftKey && !withCtrl(event)) openRow(row, 'stay');
             }}
             // Windows starts scrolling with the middle button, and then there's no click.
             onMouseDown={(event) => event.button === 1 && event.preventDefault()}

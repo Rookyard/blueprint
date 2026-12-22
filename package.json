@@ -83,6 +83,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "fontkit": "^3.1.1",
     "gifenc": "^1.0.3",
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
