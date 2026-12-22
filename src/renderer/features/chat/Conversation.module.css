@@ -24,6 +24,10 @@
   left: 0;
   width: 100%;
 }
+.row[data-marked] {
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+}
 .name {
   font-weight: 620;
 }

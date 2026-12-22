@@ -271,6 +271,21 @@ describe('a conversation', () => {
     expect(second?.edits[0]).toEqual({ path: 'a.ts', before: texts[1], after: texts[2] });
   });
 
+  it('finds what was said, in conversations that are not open too', async () => {
+    const world = await agentWorld({
+      scripts: { a: async ({ context }) => context.say(line('Earl Grey steeps\nfor four minutes.')) },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'How long for Earl Grey?' });
+    await world.idle(id);
+    await world.close();
+    const again = await agentWorld({ folder: world.folder, data: world.data, scripts: { a: say } });
+    const hits = await again.service.find('earl grey');
+    expect(hits.map((h) => h.line.slice(h.from, h.to))).toEqual(['Earl Grey', 'Earl Grey']);
+    expect(hits[0]?.line).toBe('Earl Grey steeps for four minutes.');
+    expect(await again.service.find('x')).toEqual([]);
+  });
+
   it('removes a conversation for good', async () => {
     const world = await agentWorld({ scripts: { a: say } });
     const { id } = await world.service.start({ agentId: 'a' });

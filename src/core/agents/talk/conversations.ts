@@ -1,5 +1,5 @@
 /** Every conversation and swarm of one open project. */
-import type { AgentSession, ChatItem, ConnectedAgent, Settings } from '../../../shared';
+import type { AgentSession, ChatHit, ChatItem, ConnectedAgent, Settings } from '../../../shared';
 import { AppError, newId } from '../../../shared';
 import type { Emitter } from '../../emitter';
 import type { AgentDriver } from '../../ports';
@@ -107,6 +107,27 @@ export class Conversations {
     return talk;
   }
 
+  async find(text: string): Promise<ChatHit[]> {
+    const words = text.trim().toLowerCase();
+    if (words.length < 2) return [];
+    const hits: ChatHit[] = [];
+    const newest = [...this.talks.values()].sort((a, b) =>
+      b.session.lastActiveAt.localeCompare(a.session.lastActiveAt),
+    );
+    for (const talk of newest) {
+      let here = 0;
+      for (const item of (await talk.peek()).toReversed()) {
+        const said = item.type === 'you' ? item.input.text : item.type === 'agent' ? item.text : '';
+        const at = said.toLowerCase().indexOf(words);
+        if (at === -1) continue;
+        hits.push({ sessionId: talk.id, itemId: item.id, at: item.at, ...around(said, at, words.length) });
+        if (++here === 4) break;
+      }
+      if (hits.length >= 40) break;
+    }
+    return hits;
+  }
+
   async create(input: {
     id?: string;
     agentId: string;
@@ -177,4 +198,14 @@ export class Conversations {
     await this.swarms.saveNow();
     await this.transcripts.settled();
   }
+}
+
+/** One line with the match near its start, so it shows in a narrow list. */
+export function around(text: string, at: number, length: number) {
+  const start = Math.max(0, at - 24);
+  const flat = (part: string) => part.replace(/\s+/g, ' ');
+  const before = `${start > 0 ? '…' : ''}${flat(text.slice(start, at))}`;
+  const match = flat(text.slice(at, at + length));
+  const after = flat(text.slice(at + length, at + length + 90));
+  return { line: before + match + after, from: before.length, to: before.length + match.length };
 }

@@ -21,6 +21,8 @@ interface ChatState {
   drafts: Record<string, Draft>;
   /** The model and mode picked last, by agent. */
   choices: Record<string, { model?: string; mode?: string }>;
+  /** An entry to scroll to, from a search. */
+  jump: { sessionId: string; itemId: string; count: number } | null;
   /** Goes up when the writing box should take the keyboard. */
   focus: number;
 }
@@ -30,6 +32,7 @@ export const useChat = create<ChatState>(() => ({
   agentId: null,
   drafts: {},
   choices: {},
+  jump: null,
   focus: 0,
 }));
 
@@ -44,6 +47,10 @@ export const clearDraft = (key: string) =>
 
 export function openSession(id: string, options: { focus?: boolean } = {}) {
   useChat.setState((s) => ({ open: id, listing: false, focus: options.focus ? s.focus + 1 : s.focus }));
+}
+export function openAt(sessionId: string, itemId: string) {
+  openSession(sessionId);
+  useChat.setState((s) => ({ jump: { sessionId, itemId, count: (s.jump?.count ?? 0) + 1 } }));
 }
 export function newConversation(agentId?: string) {
   useChat.setState((s) => ({

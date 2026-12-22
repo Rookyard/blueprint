@@ -7,6 +7,7 @@ import { Button, toastError, Working } from '../../ui';
 import css from './Conversation.module.css';
 import { agentName, OnWire, RowView, whoColor } from './Rows';
 import { guessHeight, toRows } from './rows';
+import { useChat } from './store';
 import { focusWords, markFor } from './words';
 
 const none: ChatItem[] = [];
@@ -57,6 +58,22 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     list.scrollToEnd();
   }, [rows.length, list]);
 
+  // A search result: go to it, and mark it for a moment.
+  const jump = useChat((s) => (s.jump?.sessionId === session.id ? s.jump : null));
+  const [marked, setMarked] = useState<string | null>(null);
+  const target = jump ? rows.findIndex((r) => 'item' in r && r.item.id === jump.itemId) : -1;
+  const jumpKey = jump?.count;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per jump, as soon as its row is there
+  useEffect(() => {
+    if (!jump || target === -1) return;
+    first.current = false;
+    list.scrollToIndex(target, { align: 'center' });
+    setMarked(jump.itemId);
+    useChat.setState({ jump: null });
+    const timer = setTimeout(() => setMarked(null), 1600);
+    return () => clearTimeout(timer);
+  }, [jumpKey, target === -1]);
+
   const busy = session.status === 'working' || session.status === 'starting';
   const last = rows.at(-1);
   return (
@@ -84,6 +101,7 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
                 ref={list.measureElement}
                 data-index={item.index}
                 className={css.row}
+                data-marked={('item' in row && row.item.id === marked) || undefined}
                 style={{ transform: `translateY(${item.start}px)` }}
               >
                 <RowView
