@@ -17,8 +17,10 @@ import {
   lerp,
   type Plan,
   penEase,
+  placeWord,
   planWire,
   shuffled,
+  type Word,
 } from './score';
 
 export interface Options {
@@ -55,10 +57,6 @@ function distance(a: string, b: string) {
   return Math.max(...x.map((v, i) => Math.abs(v - (y[i] ?? 0))));
 }
 
-/** Between a high sun and the roofs. */
-const WORD = { y: 0.525 };
-const wordSize = (width: number, height: number, ems: number) =>
-  Math.min((width * 0.56) / Math.max(1, ems), height * 0.19, 260);
 const LEAVE = 210;
 const LEAVE_STAGGER = 16;
 
@@ -81,7 +79,7 @@ export function play(options: Options): Playing {
   const colors = openingInks(theme);
   const inks: Inks = { paper: ink(colors.paper), line: ink(colors.line), cursor: ink(colors.cursor) };
   const letters = setLetters(stage, name);
-  let word = { size: 0, width: 0 };
+  let word: Word = { size: 0, x: 0, y: 0 };
   let ems = 0;
   let plan: Plan | null = null;
   let wire: ReturnType<typeof columns> | null = null;
@@ -89,11 +87,15 @@ export function play(options: Options): Playing {
   let time = 0;
   let ready = false;
   let over = false;
-  let wireDown = false;
   let leaving = -1;
   let cursor: Shape | null = null;
   const passed = { sky: false, town: false, sun: false, leave: false };
 
+  /** The middle of the word, as shares of the window. The sky prints out from here. */
+  const middle = () => {
+    const { width, height, size } = field.measure();
+    return { x: word.x / (width * size), y: word.y / (height * size) };
+  };
   const layOut = () => {
     const { width, height, size } = field.measure();
     const key = `${width}x${height}x${size}`;
@@ -101,16 +103,15 @@ export function play(options: Options): Playing {
     laidOut = key;
     plan = planWire(letters.length, width, height);
     wire = columns(plan.path, width);
-    word = { size: wordSize(width * size, height * size, ems), width: 0 };
-    word.width = word.size * ems;
+    word = placeFor(field, ems);
     stage.style.fontSize = `${word.size}px`;
   };
   const cursorNow = (wires: Plan): Shape => {
-    const { width, height, size } = field.measure();
+    const { height, size } = field.measure();
     const em = word.size / size;
     const end = {
-      x: width / 2 + word.width / 2 / size + em * 0.24,
-      y: height * WORD.y,
+      x: word.x / size + (em * ems) / 2 + em * 0.24,
+      y: word.y / size,
       w: em * 0.15,
       h: em * 0.36,
       round: 0,
@@ -135,7 +136,7 @@ export function play(options: Options): Playing {
       field.setSky(theme.sky, {
         wipe: 'spread',
         ms: BEATS.skyDone - BEATS.sky,
-        origin: { x: 0.5, y: WORD.y },
+        origin: middle(),
       });
       onSky?.();
     }
@@ -155,11 +156,11 @@ export function play(options: Options): Playing {
 
   const draw = (frame: LayerFrame) => {
     if (!plan || !wire) return;
-    const { dots, size, printed } = frame;
+    const { dots, printed } = frame;
     if (time < BEATS.gather) {
       drawWire(dots, plan, penEase(between(time, BEATS.draw, BEATS.drawn)) * plan.length, inks.line);
-    } else if (!wireDown) {
-      wireDown = drawFalling(frame, plan, wire, time, inks.line);
+    } else if (time < BEATS.skyDone) {
+      drawFalling(frame, plan, wire, time, inks.line);
     }
     if (time < BEATS.gather + 400) {
       for (const [i, slot] of plan.slots.entries())
@@ -168,20 +169,17 @@ export function play(options: Options): Playing {
     const blink = time > BEATS.blinkOff && time < BEATS.blinkOn;
     if (cursor && !blink) dots.block(cursor, inks.cursor, (x, y) => !passed.sky || !printed(x, y));
 
-    placeLetters(frame, plan, {
-      x: (dots.width * size) / 2,
-      y: dots.height * size * WORD.y,
-    });
+    placeLetters(frame, plan);
     if (leaving >= 0 && time > leaving + LEAVE + letters.length * LEAVE_STAGGER) finish();
   };
 
-  const placeLetters = ({ size, printed }: LayerFrame, wires: Plan, center: { x: number; y: number }) => {
+  const placeLetters = ({ size, printed }: LayerFrame, wires: Plan) => {
     const small = (wires.box * size * 0.6) / word.size;
     for (const [i, letter] of letters.entries()) {
       const slot = wires.slots[i];
       if (!slot) continue;
       const since = time - slot.opens - 110;
-      const text = shuffled(letter.char, i, since);
+      const text = shuffled(letter.char, i, since, BEATS.gather - 200 - slot.opens);
       if (text !== letter.shown) {
         letter.shown = text;
         letter.el.textContent = text;
@@ -190,8 +188,8 @@ export function play(options: Options): Playing {
       const start = BEATS.gather + 20 + i * 8;
       const t = between(time, start, start + GATHER);
       // Sideways and up or down at different paces, so each letter travels in a curve.
-      const x = lerp(slot.x * size + size / 2, center.x + letter.at * word.size, easeBoth(t));
-      const y = lerp((slot.y + headOf(wires.box) / 2) * size, center.y, easeOut(t * 1.1));
+      const x = lerp(slot.x * size + size / 2, word.x + letter.at * word.size, easeBoth(t));
+      const y = lerp((slot.y + headOf(wires.box) / 2) * size, word.y, easeOut(t * 1.1));
       const scale = lerp(small, 1, easeBoth(t));
       // The letterforms relax while they travel. In steps, so few shapes have to be cut.
       const relax = Math.round(easeBoth(between(t, 0.15, 1)) * 14) / 14;
@@ -242,15 +240,12 @@ export function play(options: Options): Playing {
         field.setLayer(null);
         field.borrowSun(null);
         field.growTown(0);
-        const origin = point
-          ? { x: point.x / (width * size), y: point.y / (height * size) }
-          : { x: 0.5, y: WORD.y };
+        const origin = point ? { x: point.x / (width * size), y: point.y / (height * size) } : middle();
         field.setSky(theme.sky, { wipe: 'spread', ms: 460, origin });
         if (!passed.sky) onSky?.();
         passed.sky = true;
         passed.town = true;
         passed.sun = true;
-        wireDown = true;
         for (const l of letters) l.box = { width: l.el.offsetWidth, height: l.el.offsetHeight };
         const still = letters.map((l) => l.el.getBoundingClientRect());
         const started = performance.now();
@@ -286,12 +281,12 @@ export function play(options: Options): Playing {
 function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options): Playing {
   const { paper } = openingInks(theme);
   const letters = setLetters(stage, name);
-  const word = document.createElement('div');
+  const wordmark = document.createElement('div');
   const cover = document.createElement('div');
   cover.style.cssText = `position:absolute;inset:0;background:${paper}`;
-  word.style.cssText = 'position:absolute;inset:0;opacity:0';
-  word.append(...letters.map((l) => l.el));
-  stage.replaceChildren(cover, word);
+  wordmark.style.cssText = 'position:absolute;inset:0;opacity:0';
+  wordmark.append(...letters.map((l) => l.el));
+  stage.replaceChildren(cover, wordmark);
   field.growTown(0);
 
   let over = false;
@@ -309,7 +304,7 @@ function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options)
     clearTimeout(timer);
     onDone();
     fade(cover, Number(getComputedStyle(cover).opacity), 0, ms);
-    fade(word, Number(getComputedStyle(word).opacity), 0, ms);
+    fade(wordmark, Number(getComputedStyle(wordmark).opacity), 0, ms);
     timer = window.setTimeout(() => {
       stage.replaceChildren();
       onGone();
@@ -318,16 +313,15 @@ function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options)
   whenTypeIsReady(name).then(() => {
     if (over) return;
     const ems = measure(stage, letters);
-    const { width, height, size } = field.measure();
-    const px = wordSize(width * size, height * size, ems);
-    stage.style.fontSize = `${px}px`;
+    const word = placeFor(field, ems);
+    stage.style.fontSize = `${word.size}px`;
     for (const letter of letters) {
       letter.el.textContent = letter.char;
-      letter.el.style.cssText = `--mono:0;--casl:1;font-weight:700;color:${theme.colors.frameInk};transform:translate(${(width * size) / 2 + letter.at * px}px,${height * size * WORD.y}px) translate(-50%,-50%)`;
+      letter.el.style.cssText = `--mono:0;--casl:1;font-weight:700;color:${theme.colors.frameInk};transform:translate(${word.x + letter.at * word.size}px,${word.y}px) translate(-50%,-50%)`;
     }
     onSky?.();
     fade(cover, 1, 0, 800);
-    fade(word, 0, 1, 700, 250);
+    fade(wordmark, 0, 1, 700, 250);
     timer = window.setTimeout(() => leave(300), 1900);
   });
   return {
@@ -338,6 +332,12 @@ function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options)
       stage.replaceChildren();
     },
   };
+}
+
+function placeFor(field: Field, ems: number): Word {
+  const { width, height, size } = field.measure();
+  const sun = field.sunSpot();
+  return placeWord(ems, width * size, height * size, { y: sun.y * size, r: sun.r * size });
 }
 
 function setLetters(stage: HTMLElement, name: string): Letter[] {

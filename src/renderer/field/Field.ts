@@ -487,6 +487,8 @@ export class Field {
     const wipe = change.wipe ?? 'print';
     const before = this.before ?? this.dots.data.slice();
     if (this.before) before.set(this.dots.data);
+    // What a layer drew over blank paper keeps moving, so it mustn't stay behind as a ghost.
+    if (this.blank !== null && this.layer) before.fill(this.blank);
     this.before = before;
     this.change = { at: this.time, ms: change.ms ?? 900 };
     this.progress = 0;

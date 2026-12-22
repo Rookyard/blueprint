@@ -175,10 +175,39 @@ export function columns(path: Point[], width: number): { stiff: Float32Array; sl
 
 /** Characters a box flips through before it finds its letter. */
 const REEL = '{}[]()<>=/;:+*#%&_|~^?!$01';
-export function shuffled(letter: string, index: number, since: number): string {
+export function shuffled(
+  letter: string,
+  index: number,
+  since: number,
+  most = Number.POSITIVE_INFINITY,
+): string {
   if (since < 0) return '';
   const step = Math.floor(since / SHUFFLE_EVERY);
-  // Later letters look a little longer, so the word doesn't lock like a machine.
-  if (step >= SHUFFLES + (index % 3)) return letter;
+  // Some letters look a little longer, so the word doesn't lock like a machine. All are done in time.
+  if (step >= SHUFFLES + (index % 3) || since >= most) return letter;
   return REEL[(index * 7 + step * 11 + 3) % REEL.length] ?? letter;
 }
+
+export interface Word {
+  /** Type size in CSS pixels, and the middle of the word. */
+  size: number;
+  x: number;
+  y: number;
+}
+/**
+ * The big word goes under a high sun and above the roofs, as large as fits.
+ * `ems` is how wide it is in type sizes. `sun` is in CSS pixels.
+ */
+export function placeWord(ems: number, width: number, height: number, sun: { y: number; r: number }): Word {
+  let size = Math.min((width * 0.56) / Math.max(1, ems), height * 0.19, 260);
+  let y = height * 0.525;
+  const top = sun.y + sun.r + height * 0.012;
+  if (sun.y < height / 2 && y - size * CAPS < top) {
+    const lowest = height * 0.565;
+    size = Math.max(height * 0.08, Math.min(size, (lowest - top) / CAPS));
+    y = Math.min(lowest, top + size * CAPS);
+  }
+  return { size, x: width / 2, y };
+}
+/** From the middle of a line of type to the top of its tallest letters. */
+const CAPS = 0.42;
