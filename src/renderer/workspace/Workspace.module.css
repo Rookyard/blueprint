@@ -1,132 +1,81 @@
 .window {
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  height: 100%;
   background: var(--frame);
   color: var(--frame-ink);
 }
-.titleBar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--title-bar);
-  padding: 0 var(--space-3);
-  -webkit-app-region: drag;
-}
-.titleBar button {
-  -webkit-app-region: no-drag;
-}
-.home {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: transparent;
-}
-.home:hover {
-  background: var(--frame-hover);
-}
-.drag {
-  flex: 1;
-}
-.windowButtons {
-  /* Room for the native Windows buttons. */
-  width: calc(100vw - env(titlebar-area-width, 100vw));
-}
 .body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   padding: 0 8px 8px;
 }
-.sidebar {
+.sidebar,
+.right {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: var(--space-3);
   min-height: 0;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+.sidebar[hidden],
+.right[hidden],
+.bottom[hidden],
+.panel[hidden] {
+  display: none;
 }
-.tiles button {
-  width: 100%;
-  background: var(--frame-hover);
-}
-.tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.tab {
-  display: flex;
-  align-items: center;
-  height: 30px;
-  border-radius: var(--radius-m);
-}
-.tab:hover {
-  background: var(--frame-hover);
-}
-.tab[data-active='true'] {
-  background: var(--frame-active);
-}
-.tab[data-preview='true'] span {
-  font-style: italic;
-}
-.tab button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border: 0;
-  background: none;
-}
-.tab button:first-child {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-}
-.tab span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.stage {
+.middle {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
-.panes {
-  display: flex;
-  flex: 1;
-  gap: 8px;
-  min-height: 0;
-}
-.pane,
-.panel {
+.bottom {
   position: relative;
+  flex: none;
+  /* The work keeps some room however tall this is. */
+  max-height: calc(100% - 168px);
+}
+.right {
+  position: relative;
+}
+.panel {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--panel);
   color: var(--ink);
+  animation: settle var(--normal) var(--ease-out);
 }
-.pane {
-  flex: 1;
-  min-width: 0;
-}
-.panel {
-  flex: none;
-}
-.view {
+/* When the window is small these lie over the work instead of squeezing it. */
+.sidebar[data-floats='true'],
+.right[data-floats='true'] {
   position: absolute;
-  inset: 0;
+  z-index: 20;
+  top: 0;
+  bottom: 8px;
+  max-width: calc(100% - 64px);
 }
-.view[hidden] {
-  display: none;
+.sidebar[data-floats='true'] {
+  left: 0;
+  padding: 0 8px;
+  border-radius: 0 var(--radius-l) var(--radius-l) 0;
+  background: var(--frame);
+  box-shadow: 6px 0 0 -2px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.right[data-floats='true'] {
+  right: 8px;
+  border-radius: var(--radius-l);
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 0 0 8px var(--frame);
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
