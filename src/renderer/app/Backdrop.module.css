@@ -1,6 +1,9 @@
+/* The sky goes under everything in the app and over the page's own background. */
+:global(#root) {
+  isolation: isolate;
+}
 .sky {
   position: fixed;
+  z-index: -1;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }

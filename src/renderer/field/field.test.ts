@@ -1,0 +1,204 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { themes } from '../styles/themes';
+import { Dots, ink, mix, Stamp } from './dots';
+import { type FakeScreen, fakeScreen } from './fake-screen';
+import { moonPhase, moonStamp, skyInks } from './sky';
+
+let screen: FakeScreen;
+beforeEach(() => {
+  screen = fakeScreen();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+const make = (calm = false) => screen.field(calm);
+const resize: FakeScreen['resize'] = (...size) => screen.resize(...size);
+const count = (data: Uint32Array, color: number) =>
+  data.reduce((sum, dot) => sum + (dot === color ? 1 : 0), 0);
+const night = themes.night.sky;
+const townInk = ink(night.town);
+
+describe('the picture', () => {
+  it('uses whole screen pixels for every dot, at every scaling', () => {
+    const { field, canvas } = make();
+    field.setSky(night);
+    for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+      resize(1441, 903, scale);
+      const { size, width } = field.measure();
+      const pixels = size * scale;
+      expect(Math.abs(pixels - Math.round(pixels))).toBeLessThan(1e-9);
+      expect(canvas.width).toBe(width);
+      expect(Number.parseFloat(canvas.style.width)).toBeCloseTo(width * size, 3);
+      expect(width * size).toBeGreaterThanOrEqual(1440.9);
+    }
+  });
+  it('measures again when only the interface scale changes', () => {
+    const { field } = make();
+    field.setSky(night);
+    resize(1440, 900, 1);
+    resize(1152, 720, 1.25);
+    const { width, size } = field.measure();
+    expect(width * size).toBeGreaterThanOrEqual(1152);
+    expect(width * size).toBeLessThan(1152 + size);
+  });
+  it('keeps very large windows affordable', () => {
+    const { field } = make();
+    resize(3840, 2160);
+    const { width, height } = field.measure();
+    expect(width * height).toBeLessThan(600_000);
+  });
+});
+
+describe('the town', () => {
+  it('goes away and comes back, also in calm motion', () => {
+    for (const calm of [false, true]) {
+      const { field, last } = make(calm);
+      field.setSky(night);
+      field.hold();
+      field.step(16);
+      const full = count(last(), townInk);
+      expect(full).toBeGreaterThan(500);
+      field.hideTown();
+      field.step(16);
+      expect(count(last(), townInk)).toBe(0);
+      expect(field.projectAt(300, 350)).toBeNull();
+      field.growTown(400);
+      field.step(2400);
+      expect(count(last(), townInk)).toBeGreaterThan(500);
+    }
+  });
+  it('says where each project stands, and finds it again under the pointer', () => {
+    const { field } = make();
+    field.setSky(night);
+    field.setProjects([
+      { id: 'a', name: 'Kettle', files: 20 },
+      { id: 'b', name: 'Atlas', files: 900 },
+    ]);
+    const places = field.places();
+    expect(places.map((p) => p.project.id)).toEqual(['a', 'b']);
+    for (const { project, box } of places)
+      expect(field.projectAt(box.x + box.width / 2, box.y + box.height - 4)?.project.id).toBe(project.id);
+  });
+});
+
+describe('changing the picture', () => {
+  it('starts on one flat ink and ends on exactly the new sky', () => {
+    const { field, last } = make();
+    field.setBlank('#123456');
+    expect(count(last(), ink('#123456'))).toBe(last().length);
+    field.hold();
+    field.setSky(night, { wipe: 'spread', ms: 600, origin: { x: 0.5, y: 0.5 } });
+    field.step(200);
+    const part = count(last(), ink('#123456'));
+    expect(part).toBeGreaterThan(last().length * 0.2);
+    expect(part).toBeLessThan(last().length);
+    field.step(500);
+    expect(count(last(), ink('#123456'))).toBe(0);
+    expect(field.printedCircle()).toBeNull();
+  });
+  it('spreads outwards from its point', () => {
+    const { field, last } = make();
+    field.setBlank('#123456');
+    field.hold();
+    field.setSky(night, { wipe: 'spread', ms: 600, origin: { x: 0.2, y: 0.3 } });
+    field.step(250);
+    const { width, height } = field.measure();
+    const at = (x: number, y: number) => last()[Math.round(y * height) * width + Math.round(x * width)];
+    expect(at(0.2, 0.3)).not.toBe(ink('#123456'));
+    expect(at(0.95, 0.9)).toBe(ink('#123456'));
+  });
+  it('stays blank through a resize', () => {
+    const { field, last } = make();
+    field.setBlank('#123456');
+    resize(900, 600);
+    expect(count(last(), ink('#123456'))).toBe(last().length);
+  });
+});
+
+describe('time', () => {
+  it('never runs two loops at once, even when a layer changes things while drawing', () => {
+    const { field } = make();
+    field.setSky(night);
+    field.setLayer({
+      move: () => field.borrowSun({ x: 20, y: 20, w: 5, h: 5, round: 1 }),
+      draw: () => {},
+    });
+    field.start();
+    for (let i = 1; i <= 20; i++) {
+      const due = screen.frames.splice(0);
+      for (const run of due) run(i * 16);
+      expect(screen.frames.length).toBeLessThanOrEqual(1);
+    }
+    field.destroy();
+  });
+  it('rests between frames when nothing much happens, and stops when destroyed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { field, shown } = make();
+    field.setSky(night);
+    field.start();
+    screen.frames.splice(0).forEach((run) => {
+      run(16);
+    });
+    expect(screen.frames).toHaveLength(0);
+    const before = shown.length;
+    vi.advanceTimersByTime(1000);
+    expect(shown.length - before).toBeGreaterThanOrEqual(10);
+    expect(shown.length - before).toBeLessThanOrEqual(13);
+    field.destroy();
+    const after = shown.length;
+    vi.advanceTimersByTime(1000);
+    expect(shown.length).toBe(after);
+  });
+  it('draws once and then nothing in calm motion', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { field, shown } = make(true);
+    field.setSky(night);
+    field.start();
+    screen.frames.splice(0).forEach((run) => {
+      run(16);
+    });
+    const before = shown.length;
+    vi.advanceTimersByTime(3000);
+    expect(shown.length).toBe(before);
+  });
+});
+
+describe('small drawings', () => {
+  it('mixes flat inks', () => {
+    expect(mix(ink('#000000'), ink('#ffffff'), 0.5)).toBe(ink('#808080'));
+    expect(mix(ink('#102030'), ink('#ffffff'), 0)).toBe(ink('#102030'));
+  });
+  it('draws a disc that is the same on all four sides', () => {
+    const dots = new Dots(41, 41);
+    dots.disc(20, 20, 12, 1);
+    const span = (get: (i: number) => number | undefined) =>
+      Array.from({ length: 41 }, (_, i) => get(i)).filter(Boolean).length;
+    expect(span((i) => dots.data[8 * 41 + i])).toBe(span((i) => dots.data[i * 41 + 8]));
+    expect(span((i) => dots.data[20 * 41 + i])).toBe(25);
+  });
+  it('stamps behind what is in front, and never outside the picture', () => {
+    const stamp = new Stamp(4, 4);
+    stamp.data.fill(7);
+    const dots = new Dots(6, 6);
+    const front = new Uint8Array(36);
+    front[0] = 1;
+    stamp.draw(dots, -2, -2, front);
+    stamp.draw(dots, 5, 5);
+    expect([...dots.data].filter((d) => d === 7)).toHaveLength(4);
+    expect(dots.data[0]).toBe(0);
+  });
+  it("knows tonight's moon", () => {
+    expect(moonPhase(new Date('2026-08-28T04:00:00Z'))).toBeCloseTo(0.5, 1);
+    const fresh = moonPhase(new Date('2026-08-12T18:00:00Z'));
+    expect(Math.min(fresh, 1 - fresh)).toBeLessThan(0.04);
+  });
+  it('always leaves enough of the moon to see', () => {
+    const inks = skyInks(night);
+    for (const phase of [0, 0.02, 0.25, 0.5, 0.75, 0.98]) {
+      const { data } = moonStamp(20, inks, phase);
+      expect(data.filter((dot) => dot === inks.sun).length).toBeGreaterThan(60);
+    }
+  });
+});
