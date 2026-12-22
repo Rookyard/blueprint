@@ -98,6 +98,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         folder: disk,
         data: sampleData,
         hide: () => settings.files.hide,
+        history: () => settings.history,
         trash: async (paths) => {
           for (const path of paths) await disk.remove(path);
         },
