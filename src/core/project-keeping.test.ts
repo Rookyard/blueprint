@@ -57,6 +57,18 @@ describe('closing a project', () => {
     await expect(project.stop()).rejects.toThrow('the program hung');
     expect(stopped).toEqual(['agents', 'notes', 'timeline']);
   });
+  it('still notes what two agents changed while they were being stopped', async () => {
+    const { project, folder } = await openMemoryProject({ 'a.ts': '' });
+    project.beforeStop(async () => {
+      project.attribution.expect('a.ts', agent);
+      project.attribution.expect('a.ts', { ...agent, agentId: 'b', sessionId: 't', name: 'Bo' });
+      await folder.write('a.ts', toBytes('one last line\n'));
+      await project.noticed([{ path: 'a.ts', type: 'changed', kind: 'file' }]);
+    });
+    await project.stop();
+    const { moments } = await project.history.list({});
+    expect(moments[0]?.files.map((f) => f.path)).toEqual(['a.ts']);
+  });
 });
 
 it('takes hidden names out of the blueprint as soon as the setting changes', async () => {
