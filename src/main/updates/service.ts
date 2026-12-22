@@ -89,8 +89,8 @@ export function createUpdatesService(
   let restarting = false;
 
   const show = (next: UpdateState) => {
-    state = next;
-    emitter.emit('updates:changed', next);
+    state = way === 'by-hand' ? { ...next, byHand: true } : next;
+    emitter.emit('updates:changed', state);
   };
   const keep = (change: Partial<Saved>) => {
     saved = { ...saved, ...change };

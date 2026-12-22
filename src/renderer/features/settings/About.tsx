@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { Logo } from '../../app/Logo';
 import { useProject } from '../../state/project';
 import { Button, Dialog, toastError } from '../../ui';
+import { UpdateRows } from '../updates/public';
 import { matches, Row, SearchWords } from './Row';
 import css from './Settings.module.css';
 
@@ -33,6 +34,7 @@ export function About() {
           </div>
         </div>
       )}
+      <UpdateRows />
       <Row
         label="Source code"
         help={PRODUCT.repository.replace('https://', '')}
