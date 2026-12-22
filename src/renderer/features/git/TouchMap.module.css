@@ -1,0 +1,41 @@
+.map {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-align: left;
+}
+.head:hover {
+  color: var(--ink);
+}
+.head:focus-visible {
+  outline-offset: -2px;
+}
+.head svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.head b {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Drafting paper: the same quiet dots as the big blueprint. */
+.sheet {
+  padding: 6px var(--space-5) 14px;
+  overflow: hidden;
+}
+.gone {
+  padding: 0 var(--space-5) 10px;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}

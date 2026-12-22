@@ -23,7 +23,7 @@ import {
   type UpdateState,
 } from '../shared';
 import { pretendDebug } from './pretend-debug';
-import { pretendGit } from './pretend-git';
+import { type GitStory, pretendGit } from './pretend-git';
 import { pretendUpdates } from './pretend-updates';
 
 const raw = import.meta.glob('../../resources/sample/kettle/**/*', {
@@ -65,6 +65,8 @@ export interface MemoryApiOptions {
   suggestedName?: string | null;
   /** What the update notice should show. */
   update?: UpdateState;
+  /** Where the made-up story of the project's git starts. */
+  git?: GitStory;
 }
 
 export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
@@ -233,7 +235,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       restart: noTerminal,
       close: async () => {},
     },
-    git: pretendGit(emitter, () => open?.project ?? null),
+    git: pretendGit(emitter, () => open?.project ?? null, options.git),
     debug: pretendDebug(emitter, () => open?.project ?? null),
     updates: pretendUpdates(options.update),
   };
