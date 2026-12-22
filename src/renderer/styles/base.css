@@ -46,6 +46,11 @@
 
   /* Menus and dialogs lift off the page with a hard edge, not a soft cloud. */
   --lift: 0 0 0 1px var(--line-2), 0 6px 0 -2px color-mix(in srgb, var(--ink) 10%, transparent);
+  /* Panels touch the frame without a line, except where hard edges were asked for. */
+  --edge: 0 0 0 0 transparent;
+}
+:root[data-theme='contrast'] {
+  --edge: 0 0 0 1px var(--line-2);
 }
 :root[data-motion='calm'] {
   --fast: 1ms;
@@ -173,10 +178,19 @@ pre,
 :root[data-changing] *,
 :root[data-changing] *::before,
 :root[data-changing] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: it has to win over every component for one moment */
   transition: none !important;
 }
+
+/* Windows contrast themes: `windowsContrast` in themes.ts hands their colors to our variables. */
 @media (forced-colors: active) {
-  :focus-visible {
-    outline-color: Highlight;
+  :root,
+  :root[data-theme] {
+    forced-color-adjust: none;
+    --edge: 0 0 0 1px CanvasText;
+    --lift: 0 0 0 2px CanvasText;
+  }
+  a {
+    text-decoration: underline;
   }
 }

@@ -29,18 +29,16 @@ export function Settings({ request }: { request: { section?: string } }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request is new, even for the same section
   useEffect(() => {
     if (request.section) show(request.section);
+    field.current?.focus({ preventScroll: true });
   }, [request]);
 
   // Sections decide by themselves which rows fit a search. What's left empty steps aside.
   // biome-ignore lint/correctness/useExhaustiveDependencies: every new word can hide or show a section
   useLayoutEffect(() => {
-    if (!searching) {
-      setNothing(false);
-      return;
-    }
     let found = 0;
     for (const element of page.current?.querySelectorAll<HTMLElement>('[data-section]') ?? []) {
-      const fits = element.dataset.fits === 'true' || element.querySelector('[data-row]') !== null;
+      const fits =
+        !searching || element.dataset.fits === 'true' || element.querySelector('[data-row]') !== null;
       element.hidden = !fits;
       if (fits) found++;
     }

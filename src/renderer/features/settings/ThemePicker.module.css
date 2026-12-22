@@ -108,6 +108,11 @@
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
 }
+.times > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+}
 .times > span[data-now='true'] {
   color: var(--ink);
   font-weight: 560;

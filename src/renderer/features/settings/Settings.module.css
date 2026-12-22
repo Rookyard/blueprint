@@ -121,6 +121,19 @@
 .text {
   width: 220px;
 }
+.control output {
+  text-align: right;
+}
+.hello {
+  overflow: hidden;
+  padding: var(--space-3) 0 var(--space-4);
+  color: var(--accent-text);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* The day, midnight to midnight */
 .hours {

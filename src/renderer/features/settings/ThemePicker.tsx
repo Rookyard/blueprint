@@ -132,7 +132,8 @@ function WholeDay({ chosen }: { chosen: boolean }) {
       <span className={css.times} aria-hidden="true">
         {SKY_THEME_IDS.map((part) => (
           <span key={part} data-now={part === now}>
-            {themes[part].name} <span>{part === now ? 'now' : clock.format(toDate(hours[part]))}</span>
+            <span>{themes[part].name}</span>{' '}
+            <span>{part === now ? 'now' : clock.format(toDate(hours[part]))}</span>
           </span>
         ))}
       </span>
