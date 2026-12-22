@@ -14,7 +14,8 @@ describe('what a terminal keeps', () => {
     for (let i = 0; i < 5000; i++) output.add(`\x1b[31mline ${i}\x1b[0m\r\n`);
     const text = output.text();
     expect(text.length).toBeLessThan(1300);
-    expect(text).toMatch(/^\x1b\[0m\x1b\[31mline \d+\x1b\[0m\r\n/);
+    // Every color code is whole, the first one too.
+    expect(text.split('\r\n')[0]?.replaceAll('\x1b[', '^')).toMatch(/^\^0m\^31mline \d+\^0m$/);
     expect(text).toContain('line 4999');
   });
 
