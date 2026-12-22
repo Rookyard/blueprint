@@ -68,6 +68,13 @@ export interface Layer {
   draw: (frame: LayerFrame) => void;
 }
 
+interface Growth {
+  state: 'up' | 'hidden' | 'growing';
+  at: number;
+  ms: number;
+  from: number;
+  first?: string;
+}
 interface Ripple {
   x: number;
   y: number;
@@ -117,12 +124,7 @@ export class Field {
   private projects: TownProject[] = [];
   private buildings: Building[] = [];
   private hovered: string | null = null;
-  private town: { state: 'up' | 'hidden' | 'growing'; at: number; ms: number; from: number } = {
-    state: 'up',
-    at: 0,
-    ms: 0,
-    from: 0,
-  };
+  private town: Growth = { state: 'up', at: 0, ms: 0, from: 0 };
 
   private before: Uint32Array<ArrayBuffer> | null = null;
   private blank: Ink | null = null;
@@ -237,9 +239,12 @@ export class Field {
       this.beginWipe({ wipe: 'fade', ms: this.calm ? 260 : 420 });
     this.wake();
   }
-  /** Lets the town grow out of the ground. `from` is where it starts, 0 at the left to 1 at the right. */
-  growTown(ms = 1200, { from = 0 }: { from?: number } = {}) {
-    this.town = { state: this.calm ? 'up' : 'growing', at: this.time, ms, from };
+  /**
+   * Lets the town grow out of the ground. `from` is where it starts, 0 at the left to 1 at the right.
+   * `first` is the project whose lights come on before all others.
+   */
+  growTown(ms = 1200, { from = 0, first }: { from?: number; first?: string } = {}) {
+    this.town = { state: this.calm ? 'up' : 'growing', at: this.time, ms, from, first };
     this.wake();
   }
   hideTown() {
@@ -276,9 +281,9 @@ export class Field {
     if (this.calm || !this.sky) return;
     const spot = { x: Math.round(x / this.size), y: Math.round(y / this.size), at: this.time };
     if (spot.y >= this.groundAt()) return;
-    // The same click can arrive twice, from the backdrop and from a room.
-    const again = this.ripples.some((r) => r.x === spot.x && r.y === spot.y && spot.at - r.at < 80);
-    if (again) return;
+    // One click can arrive twice: as a press from the backdrop and as a click from a room.
+    const near = (r: Ripple) => Math.hypot(r.x - spot.x, r.y - spot.y) < 3 && spot.at - r.at < 500;
+    if (this.ripples.some(near)) return;
     this.ripples = [...this.ripples.slice(-3), spot];
     this.wake();
   }
@@ -548,7 +553,7 @@ export class Field {
     if (!inks && this.blank === null) return;
     if (this.blank !== null) dots.data.fill(this.blank);
     else if (inks) this.drawPicture(inks);
-    if (this.layer) {
+    if (this.layer && inks) {
       const { width } = dots;
       this.layer.draw({
         dots,
@@ -556,18 +561,7 @@ export class Field {
         delta,
         ground: this.groundAt(),
         size: this.size,
-        inks:
-          inks ??
-          skyInks({
-            bands: ['#000000'],
-            sun: '#000000',
-            sunHeight: 0,
-            cloud: '#000000',
-            ground: '#000000',
-            town: '#000000',
-            window: '#000000',
-            star: null,
-          }),
+        inks,
         printed: (x, y) => {
           if (this.blank !== null) return false;
           if (!this.before) return true;
@@ -764,10 +758,10 @@ export class Field {
       if (rise === 1) this.drawSmoke(b, inks, ground, time);
     }
   }
-  /** The project the person used last, or a tall house near the middle. */
+  /** The house that lights up first: the one asked for, or a tall one near the middle. */
   private firstHouse(): Building | null {
-    const last = this.projects[0]?.id;
-    const own = last && this.buildings.find((b) => b.project?.id === last);
+    const { first } = this.town;
+    const own = this.buildings.find((b) => b.project && b.project.id === first && b.windows.length > 0);
     if (own) return own;
     const middle = this.dots.width / 2;
     const score = (b: Building) => b.height * 1.5 - Math.abs(b.x + b.width / 2 - middle) * 0.6;

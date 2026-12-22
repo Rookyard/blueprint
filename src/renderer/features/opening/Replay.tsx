@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { PRODUCT } from '../../../shared';
-import { type Field, FieldView, type TownProject } from '../../field';
-import { useProject } from '../../state/project';
+import { type Field, FieldView } from '../../field';
 import css from './Opening.module.css';
 import { Show } from './Show';
+import { townNow } from './town';
 
-export const useReplay = create<{ playing: boolean }>(() => ({ playing: false }));
+const useReplay = create<{ playing: boolean }>(() => ({ playing: false }));
 
 /** Plays the opening again on top of whatever is open. Nothing underneath closes or changes. */
 export const replayOpening = (): void => useReplay.setState({ playing: true });
@@ -20,9 +20,7 @@ export function Replay() {
 function Curtain() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [field, setField] = useState<Field | null>(null);
-  const [projects] = useState<TownProject[]>(() =>
-    useProject.getState().recent.map((p) => ({ id: p.id, name: p.name, files: p.fileCount })),
-  );
+  const [town] = useState(townNow);
   // A modal dialog keeps the keyboard out of the room underneath and gives focus back afterwards.
   // It has to close before it leaves the page, or focus is lost.
   useLayoutEffect(() => {
@@ -43,8 +41,8 @@ function Curtain() {
       aria-label={`The ${PRODUCT.name} opening`}
       onCancel={(event) => event.preventDefault()}
     >
-      <FieldView className={css.paper} projects={projects} onReady={setField} />
-      <Show field={field} onDone={() => {}} onGone={lift} />
+      <FieldView className={css.paper} projects={town.projects} onReady={setField} />
+      <Show field={field} first={town.first} onDone={() => {}} onGone={lift} />
     </dialog>
   );
 }

@@ -3,11 +3,11 @@ import { usePresence } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCT } from '../../../shared';
 import { useBackdrop } from '../../app/Backdrop';
-import { useProject } from '../../state/project';
 import { registerCommands } from '../../workspace/registry';
 import css from './Opening.module.css';
 import { replayOpening } from './Replay';
 import { Show } from './Show';
+import { townNow } from './town';
 import { rememberOpening, shouldPlayOpening } from './when';
 
 export { replayOpening, shouldPlayOpening };
@@ -31,10 +31,8 @@ export function Opening({ onDone }: { onDone: () => void }) {
   const [gone, setGone] = useState(!plays);
 
   // The town grows with the person's own projects in it, so nothing jumps when home comes in.
-  useEffect(() => {
-    const { recent } = useProject.getState();
-    setProjects(recent.map((p) => ({ id: p.id, name: p.name, files: p.fileCount })));
-  }, [setProjects]);
+  const [town] = useState(townNow);
+  useEffect(() => setProjects(town.projects), [setProjects, town]);
   useEffect(() => {
     if (!present && gone) {
       if (plays) focusNextRoom();
@@ -54,7 +52,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
     <div className={css.opening} data-opening="">
       {present && <h1 className="visually-hidden">{PRODUCT.name}</h1>}
       {present && <div className={css.handle} />}
-      <Show field={field} from={WINDOW_INK} onDone={done} onGone={() => setGone(true)} />
+      <Show field={field} first={town.first} from={WINDOW_INK} onDone={done} onGone={() => setGone(true)} />
     </div>
   );
 }
