@@ -69,6 +69,8 @@ interface Session {
   root: string;
   look: Look | null;
   state: GitState;
+  /** What the person sees when it's held, as `Place.mark`. */
+  shown?: string;
   said: string;
   unfollow: (() => void) | null;
   followed: string;
@@ -102,7 +104,10 @@ class Service implements GitService {
       emitter.on('projects:closed', () => {
         if (this.session && this.session.project !== parts.project()) this.close();
       }),
-      emitter.on('files:changed', () => this.soon()),
+      emitter.on('files:changed', (changes) => {
+        // An install in an ignored folder is nothing to git.
+        if (changes.some((change) => !change.ignored)) this.soon();
+      }),
     ];
   }
   async stop() {
@@ -207,7 +212,10 @@ class Service implements GitService {
     this.follow(session, place);
     session.look = place ? this.lookFor(session, git, place) : null;
     if (!place || !session.look) return { kind: 'no-repository' };
-    if (!(await this.isTrusted(place))) return { kind: 'held', why: place.why };
+    if (!(await this.isTrusted(place))) {
+      session.shown = place.mark;
+      return { kind: 'held', why: place.why };
+    }
     return session.look.state(0);
   }
   private lookFor(
@@ -284,8 +292,7 @@ class Service implements GitService {
     const place = session && (await findPlace(session.root));
     if (!session || !place) return this.refreshNow();
     // Only what was shown. If it changed since, the question comes back with the new things.
-    const shown = session.state.kind === 'held' ? session.state.why.join('\n') : null;
-    if (place.mark && shown === place.why.join('\n')) {
+    if (place.mark && session.state.kind === 'held' && session.shown === place.mark) {
       if (this.trusted) await this.trusted.add(place.top, place.mark);
       else this.yes.add(place.top + place.mark);
     }
