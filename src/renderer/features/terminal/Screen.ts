@@ -44,6 +44,7 @@ export class Screen {
   private end: number | null = null;
   private early: Array<TerminalEvents['terminal:data']> = [];
   private ended = false;
+  private typedAt = 0;
   private opened = false;
   private gone = false;
 
@@ -210,7 +211,12 @@ export class Screen {
   private send(data: string) {
     void api.terminal.write(this.id, data).catch(() => {});
   }
+  /** The person typed `exit` a moment ago. Shells pass on the code of whatever ran before that. */
+  wasAskedToEnd(): boolean {
+    return Date.now() - this.typedAt < 1500;
+  }
   private typed(data: string) {
+    if (data === '\r' || data === '\x04') this.typedAt = Date.now();
     if (!this.ended) return this.send(data);
     if (data === '\r') void api.terminal.restart?.(this.id).catch(toastError);
     else if (data === '\x04') this.options.onClose();

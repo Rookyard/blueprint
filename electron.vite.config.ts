@@ -1,20 +1,21 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'electron-vite';
+import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
+import { dependencies } from './package.json';
 import { shippedPackages } from './packaging/shipped';
 
 /** Packages with programs or WebAssembly in them stay outside the bundle. All others go in. */
-const external = shippedPackages.flatMap(({ name }) => [name, new RegExp(`^${name}/`)]);
+const shipped = shippedPackages.map((p) => p.name);
+const outside = { include: shipped, exclude: Object.keys(dependencies).filter((d) => !shipped.includes(d)) };
 
 export default defineConfig({
   main: {
+    plugins: [externalizeDepsPlugin(outside)],
     build: {
-      externalizeDeps: false,
-      rollupOptions: { input: { index: 'src/main/index.ts' }, external },
+      rollupOptions: { input: { index: 'src/main/index.ts' } },
     },
   },
   preload: {
     build: {
-      externalizeDeps: false,
       rollupOptions: {
         input: { index: 'src/preload/index.ts' },
         output: { format: 'cjs', entryFileNames: '[name].cjs' },

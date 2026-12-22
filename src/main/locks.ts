@@ -65,6 +65,9 @@ export function closeLocks(root = path.join(import.meta.dirname, '../renderer'))
   );
   defaultSession.setPermissionCheckHandler((_contents, permission) => GRANTED.has(permission));
   defaultSession.setDevicePermissionHandler(() => false);
+  // Chromium wants to fetch a spelling dictionary from the internet the first time it starts.
+  defaultSession.setSpellCheckerDictionaryDownloadURL(`${SCHEME}://${HOST}/no-dictionaries/`);
+  defaultSession.setSpellCheckerEnabled(false);
   // The content rules already stop the page from loading anything from outside. This stops it at the door too.
   const ours = [`${SCHEME}://${HOST}/`, 'devtools:', 'data:', 'blob:'];
   const dev = devServer();
