@@ -145,15 +145,15 @@ export class Sheet {
   arrow(at: Point, color: string, size = 9, turn = 0) {
     return `<path transform="translate(${num(at.x)} ${num(at.y)}) rotate(${turn})" d="M${-size * 1.5}-${size}L0 0L${-size * 1.5} ${size}z" fill="${color}"/>`;
   }
-  /** The drafting table: the panel's paper with its loose dots, in the frame of the window. */
-  table(id = 'table', gap = 32) {
+  /** The drafting table: the panel's paper with its loose dots. Words above `from` get plain paper. */
+  table(from = 0, gap = 32) {
     const c = this.colors;
-    this.define(`<clipPath id="${id}"><rect width="${this.width}" height="${this.height}" rx="22"/></clipPath>`);
+    this.define(`<clipPath id="table"><rect width="${this.width}" height="${this.height}" rx="22"/></clipPath>`);
     let dots = '';
-    for (let y = gap; y < this.height; y += gap) dots += `M${gap} ${y}H${this.width}`;
+    for (let y = gap; y < this.height; y += gap) if (y > from) dots += `M${gap - 1.5} ${y}H${this.width - 9}`;
     return (
       `<rect x="1.5" y="1.5" width="${this.width - 3}" height="${this.height - 3}" rx="21" fill="${c.panel2}" stroke="${c.line2}" stroke-width="3"/>` +
-      `<path clip-path="url(#${id})" d="${dots}" stroke="${c.line2}" stroke-width="3" stroke-dasharray="3 ${gap - 3}" stroke-dashoffset="1.5" opacity=".7"/>`
+      `<path clip-path="url(#table)" d="${dots}" stroke="${c.line2}" stroke-width="3" stroke-dasharray="3 ${gap - 3}" opacity=".7"/>`
     );
   }
 

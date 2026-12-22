@@ -2,7 +2,7 @@
 import { Field } from '../../../src/renderer/field/Field';
 import { Dots, type Ink } from '../../../src/renderer/field/dots';
 import type { SkyInks } from '../../../src/renderer/field/sky';
-import { drawBuilding, type Building, type Shape, shapeOf, topOf, type TownProject } from '../../../src/renderer/field/town';
+import { type Building, drawBuilding, planTown, type Shape, shapeOf, topOf, type TownProject } from '../../../src/renderer/field/town';
 import type { Theme } from '../../../src/renderer/styles/themes';
 
 export const hex = (color: Ink) =>
@@ -59,10 +59,11 @@ export function realSky(
     hills: strokes((x, y) => (y < ground && all(x, y) !== sky(x, y) ? all(x, y) : 0), width, ground),
     grass: strokes((x, y) => (y >= ground ? all(x, y) : 0), width, height),
     buildings: full['buildings'],
-    /** The wire through the town, on its poles. */
-    wire: () => {
+    /** The wire through the town, on poles that stand between these houses. */
+    wire: (houses: Building[] = full['buildings']) => {
       const { dots } = full as unknown as { dots: Dots };
       dots.data.fill(0);
+      full['buildings'] = houses;
       full['drawWires'](inks, ground, 0, null);
       return drawn(dots);
     },
@@ -140,6 +141,14 @@ export function project(shape: Shape, files: number, more: Partial<TownProject> 
     const id = `${shape} ${i}`;
     if (shapeOf(id) === shape) return { id, name: id, files, ...more };
   }
+}
+/** One house on its own, with its middle at a place of our choice. */
+export function houseAt(project: TownProject, middle: number, scale: number): Building {
+  const b = planTown([project], 640, scale).find((one) => one.project);
+  if (!b) throw new Error('No house came out of the plan.');
+  b.x = Math.round(middle - b.width / 2);
+  b.beside = [];
+  return b;
 }
 /** One house as strokes, with the light on in a share of its windows. */
 export function house(b: Building, width: number, ground: number, inks: SkyInks, lit: number, time = 0): string {

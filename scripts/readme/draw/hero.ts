@@ -42,7 +42,7 @@ export function hero(theme: Theme): string {
     // Three groups of stars take turns. No star stands between the letters.
     const groups: string[] = ['', '', ''];
     for (const [i, star] of sky.stars.entries()) {
-      if (star.x < 180 && star.y > 18 && star.y < 80) continue;
+      if (star.y > 82 || (star.x < 180 && star.y > 18)) continue;
       groups[i % 3] += `M${star.x} ${star.y}.5h1`;
       if (star.big) groups[i % 3] += `M${star.x - 1} ${star.y}.5h3M${star.x} ${star.y - 1}.5h1M${star.x} ${star.y + 1}.5h1`;
     }
@@ -120,10 +120,10 @@ export function hero(theme: Theme): string {
   const out = (b: BoxPlan): Point => ({ x: b.x + b.w, y: b.y + measure(b).head / 2 });
   const into = (b: BoxPlan): Point => ({ x: b.x, y: b.y + measure(b).head / 2 });
 
-  const landed = start + total * 0.6;
   // The crane: carry it over, let it down, go back up, and wait.
   const total = 5200;
   const start = 900;
+  const landed = start + total * 0.6;
   const middle = brew.x + brew.w / 2;
   const rest = { x: 1186, y: 76 };
   const begin = { x: 1142, y: 60 };
