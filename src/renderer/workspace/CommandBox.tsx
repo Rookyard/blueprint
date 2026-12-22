@@ -341,12 +341,18 @@ function useIndex(): Index {
   const paths = useFileList((s) => s.paths);
   // While the box is open the list stands still, even when agents are busy.
   const [symbols] = useState(() => useGraph.getState().graph.symbols);
-  return useMemo(() => {
+  const made = useMemo(() => {
     if (index?.paths !== paths || index.symbols !== symbols) {
       index = { paths, symbols, made: indexOf(paths, Object.values(symbols)) };
     }
     return index.made;
   }, [paths, symbols]);
+  // The first search in a big project is the slow one, so it runs before the first letter.
+  useEffect(() => {
+    const timer = setTimeout(() => made.search('e', []), 40);
+    return () => clearTimeout(timer);
+  }, [made]);
+  return made;
 }
 
 function foundRow(found: Found, line: number | null, heading?: string): Row {
@@ -442,10 +448,13 @@ const ORDER = [
   'App',
   'Help',
 ];
-const rank = (group: string) =>
-  ORDER.includes(group) ? ORDER.indexOf(group) : ORDER.indexOf('Project') - 0.5;
+/** With no project open, projects and looks come first. */
+const HOME_ORDER = ['Project', 'Theme', 'App', 'View', 'Help'];
+const rankIn = (order: string[], group: string) =>
+  order.includes(group) ? order.indexOf(group) : order.length - 2.5;
 function listedCommands(): Command[] {
   const inProject = usePhase.getState().phase === 'workspace';
+  const rank = (group: string) => rankIn(inProject ? ORDER : HOME_ORDER, group);
   return availableCommands()
     .filter((c) => c.id !== 'go.command' && (inProject || worksAtHome(c)))
     .sort(
