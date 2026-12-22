@@ -237,3 +237,23 @@ it('commits again, and says plainly why a commit is not possible', async () => {
     hint: expect.stringContaining('index.lock'),
   });
 });
+
+it('shows a repository inside this one that belongs to it, and leaves its files alone', async () => {
+  const inner = newFolder('inner');
+  gitIn(inner, ['init', '-q', '-b', 'main']);
+  gitIn(inner, ['commit', '-q', '--allow-empty', '-m', 'One']);
+  const w = await world({ 'a.txt': 'a\n' });
+  w.sh('-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', inner, 'lib');
+  w.sh('commit', '-qm', 'With lib');
+  w.write('lib/dirty.txt', 'x\n');
+  expect(await w.marks()).toEqual({});
+  gitIn(path.join(w.top, 'lib'), ['commit', '-q', '--allow-empty', '-m', 'Two']);
+  expect((await w.ready()).files).toMatchObject([{ path: 'lib', open: 'changed', repository: true }]);
+  expect(await w.git.drop(['lib'])).toEqual({ momentId: null });
+  expect(await codeOf(w.git.dropPart('lib', { piece: 'x' }))).toBe('whole-only');
+  expect(drawn(await w.git.change('lib', 'open')).flat()).toHaveLength(2);
+  await w.git.choose(['lib']);
+  await w.git.commit({ message: 'Newer lib' });
+  expect(await w.marks()).toEqual({});
+  expect(existsSync(path.join(w.root, 'lib/dirty.txt'))).toBe(true);
+});
