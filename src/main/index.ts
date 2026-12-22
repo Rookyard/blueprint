@@ -237,6 +237,8 @@ async function start() {
       // Asked for each time: someone who stayed after "quit" may only want the window gone later.
       leaving = quitting;
       quitting = false;
+      // Command+Q also reaches an app that's hidden or in the Dock, where nobody would see the question.
+      if (isMac && (opened.isMinimized() || !opened.isVisible())) reveal();
       emitter.emit('app:before-close', { reason: leaving ? 'quit' : 'window' });
     });
     opened.on('closed', () => {
