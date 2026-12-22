@@ -45,6 +45,7 @@ export function appService(
         suggestedName,
         region: app.getSystemLocale() || undefined,
         hours24: await hours24(),
+        home: os.homedir(),
       };
     },
     async windowState() {

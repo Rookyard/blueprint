@@ -8,7 +8,7 @@ import type { Field, TownProject } from '../../field';
 import { pictureInks } from '../../field/inks';
 import { TOWN_SIZE } from '../../field/town';
 import { useAgents } from '../../state/agents';
-import { useProject } from '../../state/project';
+import { sayFolder, useProject } from '../../state/project';
 import { useTheme } from '../../styles/ThemeProvider';
 import { cx, type MenuItem, RightClickMenu } from '../../ui';
 import {
@@ -206,7 +206,7 @@ export function Town() {
               }}
               aria-label={
                 project
-                  ? `${project.name}. ${whatHappened(project)}. ${project.root}`
+                  ? `${project.name}. ${whatHappened(project)}. ${sayFolder(project.root)}`
                   : 'Open your first project'
               }
               onPointerEnter={() => setNear(at.id)}
@@ -238,7 +238,7 @@ export function Town() {
         >
           <strong>{shown.name}</strong>
           {crowned?.busy && <span className={css.busy}>An agent is working here</span>}
-          <span className={css.folder}>{shown.root}</span>
+          <span className={css.folder}>{sayFolder(shown.root)}</span>
           <span>
             {whatHappened(shown)}
             {shown.exists && shown.fileCount > 0 && `, ${shown.fileCount.toLocaleString()} files`}

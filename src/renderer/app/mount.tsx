@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ApiClient } from '../../shared';
-import { PRODUCT } from '../../shared';
+import { PRODUCT, system } from '../../shared';
 import { connectApi } from '../api';
 import { startAgents } from '../state/agents';
 import { startDebug } from '../state/debug';
@@ -20,6 +20,7 @@ import './features';
 export async function mount(api: ApiClient) {
   connectApi(api);
   document.title = PRODUCT.name;
+  document.documentElement.dataset.system = system.system;
   startGraph();
   startHistory();
   startGit();
