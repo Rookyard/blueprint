@@ -1,0 +1,407 @@
+/** The line through time: a wire down the page with a stop for every change. */
+import { FlagPennant } from '@phosphor-icons/react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  memo,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
+import type { Moment } from '../../../shared';
+import { baseName, PRODUCT } from '../../../shared';
+import { useAgents } from '../../state/agents';
+import { type MenuItem, RightClickMenu, Tooltip, useActor, Who, Working } from '../../ui';
+import { GUTTER, NodeMark, TRUNK } from './drawing';
+import css from './Line.module.css';
+import {
+  arcs,
+  nearestStop,
+  nextStop,
+  offsets,
+  type Row,
+  rowAt,
+  sayClock,
+  sayDay,
+  sayFull,
+  totals,
+} from './rows';
+import { loadMore, pick } from './store';
+
+type StopRow = Extract<Row, { type: 'stop' }>;
+
+export function Line({
+  rows,
+  picked,
+  visible,
+  menu,
+  onOpen,
+}: {
+  rows: Row[];
+  picked: Moment | null;
+  visible: boolean;
+  menu: (moment: Moment) => MenuItem[];
+  /** Enter, or a click where the stop and its change don't fit next to each other. */
+  onOpen: () => void;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const tops = useMemo(() => offsets(rows), [rows]);
+  const wires = useMemo(() => arcs(rows), [rows]);
+  const index = useMemo(
+    () => (picked ? rows.findIndex((r) => r.type === 'stop' && r.moment.id === picked.id) : -1),
+    [rows, picked],
+  );
+  const virtual = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (i) => rows[i]?.height ?? 0,
+    getItemKey: (i) => rows[i]?.key ?? i,
+    overscan: 10,
+    enabled: visible,
+  });
+  const items = virtual.getVirtualItems();
+
+  const lastItem = items.at(-1)?.index ?? 0;
+  useEffect(() => {
+    if (rows[rows.length - 1]?.type === 'more' && lastItem > rows.length - 40) void loadMore();
+  }, [lastItem, rows]);
+
+  // The picked stop stays in view, whoever picked it.
+  const pickedId = picked?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another stop is picked, not when rows arrive
+  useLayoutEffect(() => {
+    if (index >= 0 && visible) virtual.scrollToIndex(index, { align: 'auto' });
+  }, [pickedId, visible]);
+
+  const go = useCallback(
+    (to: number | null) => {
+      const row = to === null ? undefined : rows[to];
+      if (row?.type === 'stop') pick(row.moment.id);
+    },
+    [rows],
+  );
+  const onKeyDown = (e: KeyboardEvent) => {
+    const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 400) / 60));
+    const jump = (step: 1 | -1, count: number) => {
+      let at = index;
+      for (let i = 0; i < count; i++) at = nextStop(rows, at, step) ?? at;
+      return at;
+    };
+    const target = {
+      ArrowDown: () => jump(1, 1),
+      ArrowUp: () => jump(-1, 1),
+      PageDown: () => jump(1, page),
+      PageUp: () => jump(-1, page),
+      Home: () => nextStop(rows, -1, 1),
+      End: () => nextStop(rows, rows.length, -1),
+    }[e.key];
+    if (target) {
+      e.preventDefault();
+      go(target());
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      onOpen();
+    }
+  };
+
+  // Dragging along the wire, with the page moving on when the pointer reaches an edge.
+  const drag = useRef<{ y: number; frame: number } | null>(null);
+  const follow = useCallback(() => {
+    const element = scroller.current;
+    const now = drag.current;
+    if (!element || !now) return;
+    const box = element.getBoundingClientRect();
+    const over =
+      now.y < box.top + 28 ? now.y - box.top - 28 : now.y > box.bottom - 28 ? now.y - box.bottom + 28 : 0;
+    if (over !== 0) element.scrollTop += Math.max(-26, Math.min(26, over / 2));
+    go(nearestStop(rows, rowAt(tops, now.y - box.top + element.scrollTop)));
+    now.frame = over === 0 ? 0 : requestAnimationFrame(follow);
+  }, [rows, tops, go]);
+  const stopDrag = useCallback(() => {
+    if (drag.current) cancelAnimationFrame(drag.current.frame);
+    drag.current = null;
+  }, []);
+  const onDrag = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { y: e.clientY, frame: 0 };
+      follow();
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      if (!drag.current) return;
+      drag.current.y = e.clientY;
+      if (drag.current.frame === 0) follow();
+    },
+    onPointerUp: stopDrag,
+    onPointerCancel: stopDrag,
+  };
+  useEffect(() => stopDrag, [stopDrag]);
+
+  const from = items[0]?.index ?? 0;
+  const middle = (i: number) => (tops[i] ?? 0) + nodeTop(rows[i]);
+  return (
+    <div
+      ref={scroller}
+      className={css.scroller}
+      role="listbox"
+      tabIndex={0}
+      aria-label="Changes, newest first"
+      aria-activedescendant={pickedId ? `stop-${pickedId}` : undefined}
+      onKeyDown={onKeyDown}
+    >
+      <div className={css.page} style={{ height: virtual.getTotalSize() }}>
+        <svg className={css.arcs} width={GUTTER} height={virtual.getTotalSize()} aria-hidden="true">
+          {wires
+            .filter((w) => w.from <= lastItem && w.to >= from)
+            .map((w) => {
+              const x = TRUNK - 14 - w.lane * 5;
+              const a = middle(w.from);
+              const b = middle(w.to);
+              return (
+                <g key={w.id} className={css.arc} data-picked={w.id === pickedId}>
+                  <path
+                    d={`M${TRUNK - 9} ${a} C${x} ${a} ${x} ${a + 4} ${x} ${a + 16} V${b - 16} C${x} ${b - 4} ${x} ${b} ${TRUNK - 9} ${b}`}
+                  />
+                  <path className={css.head} d={`M${TRUNK - 13} ${b - 4} l5 4 l-5 4`} />
+                </g>
+              );
+            })}
+        </svg>
+        {items.map((item) => {
+          const row = rows[item.index];
+          if (!row) return null;
+          return (
+            <div
+              key={item.key}
+              className={css.row}
+              style={{ height: row.height, transform: `translateY(${item.start}px)` }}
+            >
+              <RowView
+                row={row}
+                rows={rows}
+                index={item.index}
+                picked={row.key === pickedId}
+                menu={menu}
+                onOpen={onOpen}
+              />
+            </div>
+          );
+        })}
+        <div className={css.rail} style={{ width: GUTTER }} title="" {...onDrag}>
+          {index >= 0 && (
+            <div
+              className={css.marker}
+              style={{ transform: `translateY(${middle(index)}px)` }}
+              aria-hidden="true"
+            >
+              <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+                <path d="M1 3 a2 2 0 0 1 2 -2 h9 l7 7 -7 7 h-9 a2 2 0 0 1 -2 -2 z" />
+                <path className={css.grip} d="M5 5 v6 M8.5 5 v6" />
+              </svg>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Where the mark sits in a row, from its top. */
+function nodeTop(row: Row | undefined): number {
+  if (!row) return 0;
+  if (row.type === 'stop') return row.kind === 'safety' ? 15 : 21;
+  return row.type === 'live' ? 21 : row.height / 2;
+}
+
+const RowView = memo(function RowView({
+  row,
+  rows,
+  index,
+  picked,
+  menu,
+  onOpen,
+}: {
+  row: Row;
+  rows: Row[];
+  index: number;
+  picked: boolean;
+  menu: (moment: Moment) => MenuItem[];
+  onOpen: () => void;
+}) {
+  if (row.type === 'now') {
+    return (
+      <div className={css.now}>
+        <span className={css.nowMark} aria-hidden="true" />
+        Now
+      </div>
+    );
+  }
+  if (row.type === 'more') {
+    return (
+      <div className={css.more}>
+        <Working kind="read" label="Reading older changes" />
+      </div>
+    );
+  }
+  if (row.type === 'day') {
+    const next = rows[index + 1];
+    return (
+      <div className={css.day}>
+        <Wire moment={row.first ? null : previousStop(rows, index)} from={0} to={row.height} />
+        <span className={css.tick} aria-hidden="true" />
+        <h3>{sayDay(row.at)}</h3>
+        {next && <span className={css.dayRule} aria-hidden="true" />}
+      </div>
+    );
+  }
+  if (row.type === 'live') return <Live row={row} />;
+  return <Stop row={row} isLast={isLastStop(rows, index)} picked={picked} menu={menu} onOpen={onOpen} />;
+});
+const isLastStop = (rows: Row[], index: number) => index === rows.length - 1;
+function previousStop(rows: Row[], index: number): Moment | null {
+  for (let i = index - 1; i >= 0; i--) {
+    const row = rows[i];
+    if (row?.type === 'stop') return row.moment;
+  }
+  return null;
+}
+
+/** A stretch of the wire, in the color of whoever made the change it leads up to. */
+function Wire({ moment, from, to }: { moment: Moment | null; from: number; to: number }) {
+  const { color } = useActor(moment?.actor ?? { kind: 'you' });
+  const kind = moment
+    ? moment.kind === 'agent-turn'
+      ? 'agent'
+      : moment.kind === 'outside'
+        ? 'outside'
+        : 'you'
+    : 'top';
+  const style: CSSProperties = { top: from, height: to - from, left: TRUNK - 1 };
+  if (kind === 'agent') style.color = color;
+  return <span className={css.wire} data-kind={kind} style={style} aria-hidden="true" />;
+}
+
+function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
+  const { session } = row;
+  const focus = useAgents((s) => s.focus[session.id]);
+  const agent = useAgents((s) => s.connected.find((a) => a.id === session.agentId));
+  const actor = {
+    kind: 'agent' as const,
+    agentId: session.agentId,
+    sessionId: session.id,
+    name: agent?.name ?? 'Agent',
+  };
+  return (
+    <div className={css.stop} data-kind="live">
+      <Wire moment={null} from={0} to={row.height} />
+      <NodeMark kind="turn" actor={actor} open />
+      <div className={css.words}>
+        <p className={css.title}>{session.title}</p>
+        <p className={css.meta}>
+          <Who actor={actor} />
+          <Working
+            kind={focus?.doing === 'edit' ? 'write' : 'think'}
+            label={focus?.title ?? 'Getting started'}
+          />
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Stop({
+  row,
+  isLast,
+  picked,
+  menu,
+  onOpen,
+}: {
+  row: StopRow;
+  isLast: boolean;
+  picked: boolean;
+  menu: (moment: Moment) => MenuItem[];
+  onOpen: () => void;
+}) {
+  const { moment, kind, above, height } = row;
+  const { plus, minus } = totals(moment);
+  const node = nodeTop(row);
+  const name = moment.label && moment.kind !== 'checkpoint' ? moment.label : moment.title;
+  const isPoint = moment.pinned && kind !== 'point';
+  const symbols = moment.files.flatMap((f) => f.symbols);
+  return (
+    <RightClickMenu items={() => menu(moment)}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys */}
+      <div
+        id={`stop-${moment.id}`}
+        className={css.stop}
+        role="option"
+        tabIndex={-1}
+        aria-selected={picked}
+        data-kind={kind}
+        data-picked={picked}
+        onClick={() => {
+          pick(moment.id);
+          onOpen();
+        }}
+        onContextMenu={() => pick(moment.id)}
+      >
+        <Wire moment={above} from={0} to={node} />
+        {!isLast && <Wire moment={moment} from={node} to={height} />}
+        <NodeMark kind={kind} actor={moment.actor} open={moment.open} picked={picked} pinned={isPoint} />
+        <div className={css.words}>
+          <p className={css.title}>
+            {isPoint && <FlagPennant size={13} weight="fill" aria-label="Pinned" />}
+            <span>{name}</span>
+          </p>
+          {kind !== 'safety' && (
+            <p className={css.meta}>
+              <Who actor={moment.actor} />
+              {moment.open ? (
+                <Working kind="write" label="Working" />
+              ) : (
+                <Tooltip text={sayFull(moment.at)} side="right">
+                  <time dateTime={moment.at}>{sayClock(moment.at)}</time>
+                </Tooltip>
+              )}
+              {kind === 'start' && <span>{`The first day in ${PRODUCT.name}`}</span>}
+              {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
+                <span className={css.symbols}>{listNames(symbols.map((s) => s.name))}</span>
+              )}
+            </p>
+          )}
+          {kind === 'turn' && (
+            <p className={css.files}>
+              {moment.files.length === 0
+                ? 'Changed something and put it back'
+                : listNames(moment.files.map((f) => baseName(f.path)))}
+            </p>
+          )}
+        </div>
+        {kind === 'safety' ? (
+          <time className={css.quietTime} dateTime={moment.at}>
+            {sayClock(moment.at)}
+          </time>
+        ) : (
+          (plus > 0 || minus > 0) && (
+            <p className={css.counts}>
+              {plus > 0 && <ins>+{plus}</ins>}
+              {minus > 0 && <del>−{minus}</del>}
+            </p>
+          )
+        )}
+      </div>
+    </RightClickMenu>
+  );
+}
+
+/** "steep.ts, App.tsx and 3 more" */
+export function listNames(names: string[], show = 2): string {
+  const unique = [...new Set(names)];
+  if (unique.length <= show + 1) return unique.join(', ');
+  return `${unique.slice(0, show).join(', ')} and ${unique.length - show} more`;
+}

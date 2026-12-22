@@ -20,14 +20,15 @@ import type {
   Settings,
   UndoResult,
 } from '../../shared';
-import { AppError, baseName, folderOf, isInside, joinPath, newId, PRODUCT, pathOfSymbol } from '../../shared';
+import { AppError, baseName, folderOf, joinPath, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
 import { each, encodeLines, Queue, readLines } from './codec';
 import { Contents } from './contents';
-import { compare, describeFiles, matchesText, titleFor } from './describe';
+import { compare, describeFiles, titleFor } from './describe';
+import { matches } from './filter';
 import { type ReadSymbols, replaceFunction } from './function';
 import {
   type Change,
@@ -1044,7 +1045,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       const candidates = forRoom(moments, now).filter((id) => !drop.has(id));
       const sizeWithout = (count: number) => {
         const gone = new Set([...drop, ...candidates.slice(0, count)]);
-        return this.contents.bytesOf(Journal.from(journal.without(gone)).needed());
+        const events = journal.without(gone);
+        return this.contents.bytesOf(Journal.from(events).needed()) + JSON.stringify(events).length;
       };
       let low = 0;
       let high = candidates.length;
@@ -1123,20 +1125,4 @@ function isSameAction(entry: Entry, changes: Change[]): boolean {
     changes.every(([path, before, after]) => !entry.runs.has(path) && test(before, after)) &&
     [...entry.runs.values()].every((runs) => test(runs[0]?.before ?? null, runs.at(-1)?.after ?? null));
   return all((_, after) => after === null) || all((before) => before === null);
-}
-
-function matches(moment: Moment, filter?: HistoryFilter): boolean {
-  if (!filter) return true;
-  const { actor, path, symbolId, sessionId, text } = filter;
-  if (filter.pinnedOnly && !moment.pinned) return false;
-  if (sessionId && moment.sessionId !== sessionId) return false;
-  if (path && !moment.files.some((f) => isInside(f.path, path) || (f.from && isInside(f.from, path)))) {
-    return false;
-  }
-  if (symbolId && !moment.files.some((f) => f.symbols.some((s) => s.id === symbolId))) return false;
-  if (text?.trim() && !matchesText(moment, text)) return false;
-  if (actor === undefined) return true;
-  if (actor === 'agents') return moment.actor.kind === 'agent';
-  if (typeof actor === 'string') return moment.actor.kind === actor;
-  return moment.actor.kind === 'agent' && moment.actor.agentId === actor.agentId;
 }

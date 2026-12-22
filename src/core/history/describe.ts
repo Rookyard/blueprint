@@ -1,6 +1,6 @@
 /** Turns steps into what a person reads: lines added and removed, functions touched, a title. */
 import { diffLines } from 'diff';
-import type { FileEdit, Moment, ProjectPath, TouchedSymbol } from '../../shared';
+import type { FileEdit, ProjectPath, TouchedSymbol } from '../../shared';
 import { baseName } from '../../shared';
 import { touchedSymbols } from '../analysis/touched';
 import { looksBinary, toText } from '../platform';
@@ -203,18 +203,4 @@ export function titleFor(files: FileEdit[]): string {
   const verb = { added: 'Added', changed: 'Changed', removed: 'Removed', moved: 'Moved' }[only];
   if (files.length === 2) return `${verb} ${name(one)} and ${name(two)}`;
   return `${verb} ${name(one)} and ${files.length - 1} more files`;
-}
-
-export function matchesText(moment: Moment, text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = [
-    moment.title,
-    moment.label ?? '',
-    moment.detail ?? '',
-    moment.actor.kind === 'agent' ? moment.actor.name : '',
-    ...moment.files.flatMap((f) => [f.path, f.from ?? '', ...f.symbols.map((s) => s.name)]),
-  ]
-    .join('\n')
-    .toLowerCase();
-  return words.every((word) => hay.includes(word));
 }
