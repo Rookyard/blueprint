@@ -17,9 +17,12 @@ export function useNotesFor(target: { symbolId?: SymbolId; path?: ProjectPath })
     [notes, symbolId, path],
   );
 }
+/** Goes up with every project, so a late answer about the one before is dropped. */
+let asked = 0;
 async function reload() {
+  const mine = ++asked;
   const list = await api.notes.list();
-  useNotes.setState({ notes: Object.fromEntries(list.map((n) => [n.id, n])) });
+  if (mine === asked) useNotes.setState({ notes: Object.fromEntries(list.map((n) => [n.id, n])) });
 }
 export function startNotes(): void {
   api.on('notes:changed', ({ upserted, removed }) => {
@@ -31,6 +34,9 @@ export function startNotes(): void {
     });
   });
   api.on('projects:opened', () => void reload());
-  api.on('projects:closed', () => useNotes.setState({ notes: {} }));
+  api.on('projects:closed', () => {
+    asked++;
+    useNotes.setState({ notes: {} });
+  });
   void api.projects.current().then((project) => (project ? reload() : undefined));
 }
