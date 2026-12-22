@@ -118,7 +118,7 @@ export function paperMenu(paper: {
   if (paper.out) items.push({ label: 'Go out', icon: ArrowBendUpLeft, keys: 'Esc', run: paper.out });
   items.push(
     { label: 'Fit to screen', icon: CornersOut, keys: '0', run: paper.fit },
-    { label: paper.moved ? 'Put boxes back in order' : 'Draw it again', icon: Broom, run: paper.tidy },
+    ...(paper.moved ? [{ label: 'Tidy up', icon: Broom, run: paper.tidy }] : []),
     { label: 'Show as a list', icon: ListBullets, run: paper.list },
     'divider',
     { label: 'Save picture as PNG', icon: Image, run: () => savePicture('png', paper) },
