@@ -111,6 +111,7 @@ interface Change {
 class CodexSession implements DriverSession {
   models?: DriverSession['models'];
   modes = MODES.map(({ id, name, description }) => ({ id, name, description }));
+  readonly pictures = true;
 
   private talk: Conversation;
   private program: Running | null = null;
@@ -313,6 +314,7 @@ class CodexSession implements DriverSession {
       threadId: this.thread,
       input: [
         ...files.map((f) => ({ type: 'mention', name: f, path: path.join(this.talk.root, f) })),
+        ...(input.pictures ?? []).map((p) => ({ type: 'image', url: `data:${p.type};base64,${p.data}` })),
         { type: 'text', text: await promptText(this.context, input), text_elements: [] },
       ],
       approvalPolicy,

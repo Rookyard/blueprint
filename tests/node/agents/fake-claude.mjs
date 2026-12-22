@@ -349,7 +349,12 @@ readline
     interrupted = false;
     process.stdout.write('A line that is not JSON\n');
     send({ type: 'system', subtype: 'init', capabilities: ['interrupt_receipt_v1'], ...common });
-    const text = partOf(message.message.content.at(-1).text);
+    const { content } = message.message;
+    if (content.some((c) => c.type === 'image')) {
+      await answer([{ type: 'text', text: JSON.stringify(content) }], 'end_turn');
+      return result();
+    }
+    const text = partOf(content.at(-1).text);
     if (!(await (scripts[text] ?? scripts.hello)())) result();
   })
   .on('close', () => process.exit(0));
