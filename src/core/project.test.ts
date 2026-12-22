@@ -1,0 +1,60 @@
+import { describe, expect, it, vi } from 'vitest';
+import { type Actor, type FileChange, PRODUCT } from '../shared';
+import { toBytes } from './platform';
+import { openMemoryProject } from './testing/project';
+
+const agent: Actor = { kind: 'agent', agentId: 'a', sessionId: 's', name: 'Ada' };
+const notes = `${PRODUCT.projectFolder}/notes.json`;
+
+describe('what the timeline follows', () => {
+  it.each([
+    ['another program', { kind: 'outside' } as Actor],
+    ['an agent', agent],
+  ])('leaves out ignored files and our own folder when %s writes them', async (_who, actor) => {
+    const { project, folder } = await openMemoryProject({
+      '.gitignore': 'dist/\n*.log\n',
+      'src/a.ts': 'export const a = 1;\n',
+    });
+    if (actor.kind === 'agent') {
+      project.attribution.setWorking('s', actor);
+      await project.history.beginTurn({ sessionId: 's', actor, title: 'Build it' });
+    }
+    const paths = ['src/a.ts', 'dist/a.js', 'dist/deep/b.js', 'run.log', notes, '.env.log'];
+    for (const path of paths) await folder.write(path, toBytes('changed\n'));
+    // As a folder watcher tells it, and once more the way someone who doesn't know the rules would.
+    const said = (more: Partial<FileChange>): FileChange[] => [
+      { path: 'dist', type: 'added', kind: 'folder', actor, ...more },
+      ...paths.map((path): FileChange => ({ path, type: 'changed', kind: 'file', actor, ...more })),
+    ];
+    await project.changed(said({}));
+    await project.changed(said({}));
+    if (actor.kind === 'agent') await project.history.endTurn('s');
+    const { moments } = await project.history.list({});
+    const touched = moments.filter((m) => m.kind !== 'start').flatMap((m) => m.files.map((f) => f.path));
+    expect([...new Set(touched)]).toEqual(['src/a.ts']);
+    expect(await project.history.treeAt(moments[0]?.id ?? '', 'after')).toEqual(['.gitignore', 'src/a.ts']);
+    await project.stop();
+  });
+});
+
+describe('closing a project', () => {
+  it('still saves the timeline and the notes when something else fails to stop', async () => {
+    const { project } = await openMemoryProject({ 'a.ts': '' });
+    const stopped: string[] = [];
+    project.beforeStop(async () => {
+      throw new Error('the program hung');
+    });
+    project.beforeStop(async () => void stopped.push('agents'));
+    vi.spyOn(project.notes, 'stop').mockImplementation(async () => {
+      stopped.push('notes');
+      throw new Error('no room on the disk');
+    });
+    const timeline = project.history.stop.bind(project.history);
+    vi.spyOn(project.history, 'stop').mockImplementation(async () => {
+      await timeline();
+      stopped.push('timeline');
+    });
+    await expect(project.stop()).rejects.toThrow('the program hung');
+    expect(stopped).toEqual(['agents', 'notes', 'timeline']);
+  });
+});
