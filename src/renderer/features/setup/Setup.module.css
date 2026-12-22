@@ -38,7 +38,7 @@
 }
 .setup[data-place='name'] .page,
 .setup[data-place='done'] .page {
-  padding-top: 18cqh;
+  padding-top: calc(24cqh - var(--title-bar));
 }
 .question {
   --casl: 1;

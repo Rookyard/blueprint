@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } f
 import { useBackdrop } from '../../app/Backdrop';
 import { beforeClosing } from '../../app/closing';
 import { useMotion } from '../../app/motion';
+import type { Field } from '../../field';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { changeSettings, settingsNow, useSettings } from '../../state/settings';
@@ -19,9 +20,17 @@ import css from './Setup.module.css';
 import { SetWords } from './SetWords';
 import { type Place, question, STEPS, type Step, stepAfter, stepBefore } from './steps';
 
-/** How long the words take to leave, and how long the goodbye stays. */
+/** How long the words take to leave, how long the goodbye stays, and how long the boxes take to sink. */
 const LEAVING = 170;
 const GOODBYE = 1500;
+const SINKING = 280;
+
+/** A ring of dots runs out over the sky from where an answer was given. */
+function ring(field: Field | null, from: Element | null) {
+  const sky = field as (Field & { ripple?: (x: number, y: number) => void }) | null;
+  const box = from?.getBoundingClientRect();
+  if (box) sky?.ripple?.(box.left, box.top + box.height / 2);
+}
 
 export function Setup({ onDone }: { onDone: () => void }) {
   const { theme } = useTheme();
@@ -99,7 +108,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
     }
   }, [place]);
 
+  const { field } = useBackdrop();
   const answerName = (next: string, to: Place) => {
+    if (next) ring(field, input.current);
     saveName(next).catch(toastError);
     go(to);
   };
@@ -110,6 +121,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   };
   const finish = async () => {
     await changeSettings({ setupDone: true, setupStep: 'name' });
+    ring(field, document.activeElement);
     go('done');
   };
 
@@ -146,7 +158,6 @@ export function Setup({ onDone }: { onDone: () => void }) {
   }, [back]);
 
   /* A new sky starts printing at the choice that was made, instead of in the middle. */
-  const { field } = useBackdrop();
   const shown = useRef(theme);
   useEffect(() => {
     if (shown.current === theme) return;
@@ -165,9 +176,18 @@ export function Setup({ onDone }: { onDone: () => void }) {
   /* The goodbye. Any key or click goes on sooner. */
   useEffect(() => {
     if (place !== 'done') return;
-    const wait = setTimeout(onDone, GOODBYE);
+    let wait = setTimeout(leave, GOODBYE);
+    function leave() {
+      clearTimeout(wait);
+      // The words go first, so home's greeting arrives on an empty sky.
+      setLeaving(true);
+      wait = setTimeout(onDone, LEAVING);
+    }
+    let left = false;
     const now = (e: Event) => {
-      if (!(e instanceof KeyboardEvent && e.repeat)) onDone();
+      if (left || (e instanceof KeyboardEvent && e.repeat)) return;
+      left = true;
+      leave();
     };
     window.addEventListener('keydown', now);
     window.addEventListener('pointerdown', now);
@@ -178,11 +198,11 @@ export function Setup({ onDone }: { onDone: () => void }) {
     };
   }, [place, onDone]);
 
-  /* Home arrives while these last words leave. */
+  /* Home is already arriving while the boxes sink into the ground. */
   const [here, gone] = usePresence();
   useEffect(() => {
     if (here) return;
-    const wait = setTimeout(gone, 260);
+    const wait = setTimeout(gone, SINKING);
     return () => clearTimeout(wait);
   }, [here, gone]);
 
@@ -193,10 +213,11 @@ export function Setup({ onDone }: { onDone: () => void }) {
       className={css.setup}
       data-place={place}
       data-away={away}
+      data-gone={!here}
       style={pictureInks(theme) as CSSProperties}
     >
       <div className={css.drag} aria-hidden="true" />
-      <div ref={scroller} className={css.sky}>
+      <main ref={scroller} className={css.sky}>
         <div className={css.page}>
           <h1
             key={place}
@@ -229,7 +250,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
           {place === 'look' && <LookStep onContinue={() => go(stepAfter('look'))} />}
           {seenAgents.current && <AgentStep hidden={place !== 'agent'} onFinish={finish} />}
         </div>
-      </div>
+      </main>
       <Progress
         place={place}
         answers={{ name: place === 'name' ? tidyName(name) : saved, theme: choice, agents }}

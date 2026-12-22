@@ -6,10 +6,28 @@
   display: flex;
   align-items: center;
   height: var(--ground);
+  --sunk: 14cqh;
   overflow: hidden;
   /* Room for focus rings, which would be cut off otherwise. */
   margin-left: -8px;
   padding-left: 8px;
+}
+/* They come up out of the ground, and sink back into it at the end. */
+.progress ol {
+  animation: plant 360ms steps(12) 120ms backwards;
+}
+:global([data-gone='true']) .progress ol {
+  transform: translateY(var(--sunk));
+  transition: transform 240ms steps(9);
+}
+@keyframes plant {
+  from {
+    transform: translateY(var(--sunk));
+  }
+}
+:global([data-motion='calm']) .progress ol {
+  animation: none;
+  transition: none;
 }
 .progress ol,
 .progress li {
