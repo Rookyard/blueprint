@@ -14,7 +14,7 @@ it('keeps the wire and the boxes visible on the ground of every theme', () => {
   for (const theme of Object.values(themes)) {
     const inks = pictureInks(theme);
     expect(contrast(inks['--wire'] ?? '', theme.sky.ground), theme.name).toBeGreaterThanOrEqual(3);
-    // A box is read by its own fill, its outline only has to be there.
-    expect(contrast(theme.colors.panel, theme.sky.ground), theme.name).toBeGreaterThanOrEqual(1);
+    // Boxes are read by what's in them. Their outline only has to be there.
+    expect(contrast(inks['--post'] ?? '', theme.sky.ground), theme.name).toBeGreaterThanOrEqual(1.25);
   }
 });

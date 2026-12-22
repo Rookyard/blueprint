@@ -1,8 +1,8 @@
 import { type CSSProperties, type Ref, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../ui';
 import { fitName } from './name';
-import { SetWords } from './SetWords';
 import css from './Setup.module.css';
+import { SetWords } from './SetWords';
 
 interface Props {
   input: Ref<HTMLInputElement>;

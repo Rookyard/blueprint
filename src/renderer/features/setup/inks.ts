@@ -21,6 +21,6 @@ export function inkOn(background: string, inks: string[], least: number): string
 export function pictureInks({ sky, colors }: Theme): Record<string, string> {
   return {
     '--wire': inkOn(sky.ground, [sky.window, colors.frameInk, sky.town, colors.frame, colors.panel], 3),
-    '--post': inkOn(sky.ground, [sky.town, colors.frameInk, colors.panel], 1.25),
+    '--post': inkOn(sky.ground, [sky.town, colors.line2, colors.frameInk], 1.25),
   };
 }
