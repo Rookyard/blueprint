@@ -350,15 +350,17 @@ export class NotesService implements NotesApi, NoteBook {
     this.timers.delete('save');
     const { folder, path } = this.place();
     for (let attempt = 0; attempt < 4; attempt++) {
-      const disk = await this.read(folder, path);
-      if (disk && disk.text !== this.lastText) {
-        const { changed, removed } = mergeInto(this.book, disk.book);
+      const bytes = await folder.read(path);
+      const there = bytes ? toText(bytes) : null;
+      if (there !== null && there !== this.lastText) {
+        const disk = await this.read(folder, path);
+        const { changed, removed } = mergeInto(this.book, disk?.book ?? emptyBook());
         for (const id of changed) this.savedAt.set(id, 0);
         this.tell(changed, removed);
       }
       const text = writeBook(this.book);
-      if (disk?.text !== text) {
-        if (!disk && this.book.notes.size + this.book.gone.size === 0) return;
+      if (there !== text) {
+        if (there === null && this.book.notes.size + this.book.gone.size === 0) return;
         await folder.write(path, toBytes(text));
       }
       this.lastText = text;

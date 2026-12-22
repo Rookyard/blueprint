@@ -108,6 +108,25 @@ export function arrange(notes: Note[], by: Arrange, graph: ProjectGraph): Sectio
     }));
 }
 
+/** Everything under each other, one line for each heading and each note, so long lists stay quick. */
+export type Line =
+  | { kind: 'heading'; key: string; section: Section }
+  | { kind: 'note'; key: string; note: Note; row: Row; first: boolean; last: boolean };
+export const linesOf = (sections: Section[]): Line[] =>
+  sections.flatMap((section) => [
+    { kind: 'heading' as const, key: `heading ${section.key}`, section },
+    ...section.rows.flatMap((row) =>
+      row.notes.map((note, i) => ({
+        kind: 'note' as const,
+        key: note.id,
+        note,
+        row,
+        first: i === 0,
+        last: i === row.notes.length - 1,
+      })),
+    ),
+  ]);
+
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const dayAndYear = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 export function sayDay(date: Date, now = new Date()): string {

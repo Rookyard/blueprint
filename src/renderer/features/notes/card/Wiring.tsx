@@ -68,8 +68,8 @@ export function Wiring({ name, kind, usedBy, uses, words = plain, onGo }: Wiring
               >
                 <span className={css.name}>
                   <b className="code">{end.name}</b>
-                  {end.times > 1 && <i>{end.times}×</i>}
-                  {end.file && <small>{end.file}</small>}
+                  {end.times > 1 && <i aria-hidden="true">{end.times}×</i>}
+                  {end.file && <small aria-hidden="true">{end.file}</small>}
                 </span>
                 <span className={css.pin} style={{ background: kindColor[end.kind] }} />
               </button>

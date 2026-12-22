@@ -105,6 +105,23 @@ test('writing a note, finding it, ticking it off, removing it and bringing it ba
   await screen.findByRole('checkbox', { name: 'Done: Ask about cold brew' });
 });
 
+test('asked to show one note, the view lets go of a search that hides it', async () => {
+  const user = userEvent.setup();
+  const note = await act(() => api.notes.add({ path: 'README.md', title: 'Add a picture' }));
+  await act(() => api.notes.add({ path: 'src/App.tsx', title: 'Something else' }));
+  const { rerender } = render(view());
+  await user.type(screen.getByRole('searchbox'), 'something');
+  await waitFor(() => expect(screen.queryByText('Add a picture')).toBeNull());
+  rerender(
+    <UiProvider>
+      <NotesView params={{ noteId: note.id }} tabId="t" visible />
+      <Toasts />
+    </UiProvider>,
+  );
+  const sheet = (await screen.findByText('Add a picture')).closest('[data-marked]');
+  await waitFor(() => expect(sheet?.getAttribute('data-marked')).toBe('true'));
+});
+
 test('words typed into the form are still there after closing it by accident', async () => {
   const user = userEvent.setup();
   act(() => writeNote({ path: 'README.md' }));

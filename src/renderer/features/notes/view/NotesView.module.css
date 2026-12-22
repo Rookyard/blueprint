@@ -75,23 +75,24 @@
   min-height: 0;
   overflow-y: auto;
 }
-.sections {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+.sheet {
+  position: relative;
   max-width: 940px;
-  padding: var(--space-4) var(--space-4) var(--space-7);
+  margin: 0 var(--space-4);
+  padding-bottom: var(--space-6);
 }
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.placed {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
 }
 .heading {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 24px;
+  padding: var(--space-4) 0 18px;
   font-size: var(--text-l);
   font-weight: 620;
 }
@@ -190,39 +191,48 @@
   margin-top: calc(var(--y) - 3px);
   border-radius: 4px;
 }
-.sheets {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.sheets > li {
+.branch {
   position: relative;
-  padding-left: 26px;
+  min-width: 0;
+  padding: 0 0 14px 26px;
 }
-.sheets > li::before {
+.row[data-last='true'] .branch {
+  padding-bottom: 26px;
+}
+.branch::before {
   position: absolute;
   top: var(--y);
-  left: 0;
-  width: 26px;
+  left: 12px;
+  width: 14px;
   height: 1px;
   background: var(--wire);
   content: '';
 }
-.sheets > li:not(:first-child)::before {
-  left: 12px;
-  width: 14px;
+.row[data-first='true'] .branch::before {
+  left: 0;
+  width: 26px;
 }
-.sheets > li:not(:last-child)::after {
+/* The part that goes on to the next sheet, or comes from the one before. */
+.branch::after {
   position: absolute;
-  top: var(--y);
-  bottom: calc(-14px - var(--y));
+  top: 0;
+  bottom: 0;
   left: 12px;
   width: 1px;
   background: var(--wire);
   content: '';
 }
-.sheets > li[data-marked='true'] > article {
+.row[data-first='true'] .branch::after {
+  top: var(--y);
+}
+.row[data-last='true'] .branch::after {
+  bottom: auto;
+  height: calc(var(--y) + 1px);
+}
+.row[data-first='true'][data-last='true'] .branch::after {
+  display: none;
+}
+.row[data-marked='true'] article {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -290,15 +300,16 @@
   .filters {
     order: 3;
   }
-  .sections {
-    padding: var(--space-3) var(--space-3) var(--space-6);
+  .sheet {
+    margin: 0 var(--space-3);
   }
   .row {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
   .subject::after,
-  .pin {
+  .pin,
+  .row > span:empty {
     display: none;
   }
   .subject button,
@@ -309,11 +320,11 @@
     max-width: 100%;
     padding: 0;
   }
-  .sheets > li {
+  .branch {
     padding-left: 0;
   }
-  .sheets > li::before,
-  .sheets > li::after {
+  .branch::before,
+  .branch::after {
     display: none;
   }
 }
