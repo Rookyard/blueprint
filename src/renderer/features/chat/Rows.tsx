@@ -38,7 +38,11 @@ export const RowView = memo(
     const name = agentName(agent);
     switch (row.type) {
       case 'you':
-        return row.item.from === 'app' ? <FromApp item={row.item} name={name} /> : <FromYou item={row.item} />;
+        return row.item.from === 'app' ? (
+          <FromApp item={row.item} name={name} />
+        ) : (
+          <FromYou item={row.item} />
+        );
       case 'who':
         return (
           <OnWire mark="start" tail={tail}>
@@ -240,7 +244,10 @@ function Output({ item, sessionId }: { item: Tool; sessionId: string }) {
   const cut = item.outputLength !== undefined && all === null;
   return (
     <>
-      <CodeBlock code={(all ?? item.output ?? '').trimEnd()} label={item.kind === 'run' ? 'What it printed' : 'Result'} />
+      <CodeBlock
+        code={(all ?? item.output ?? '').trimEnd()}
+        label={item.kind === 'run' ? 'What it printed' : 'Result'}
+      />
       {cut && (
         <Button
           look="quiet"
@@ -361,7 +368,8 @@ function AskRow({
         </div>
         {isPermission && options.some((o) => o.meaning === 'always') && (
           <p className={css.askNote}>
-            Always means: {item.always?.replace(/^./, (c) => c.toLowerCase())}, for {name}, in this project only.
+            Always means: {item.always?.replace(/^./, (c) => c.toLowerCase())}, for {name}, in this project
+            only.
           </p>
         )}
       </section>
@@ -462,11 +470,7 @@ function EndRow({
           {shown.map((file) => (
             <li key={file.path}>
               <FileLine path={file.path}>
-                {file.change === 'added' ? (
-                  <em>new</em>
-                ) : file.change === 'removed' ? (
-                  <em>removed</em>
-                ) : null}
+                {file.change === 'added' ? <em>new</em> : file.change === 'removed' ? <em>removed</em> : null}
                 <Counts plus={file.plus} minus={file.minus} />
               </FileLine>
             </li>

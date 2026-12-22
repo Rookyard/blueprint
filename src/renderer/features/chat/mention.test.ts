@@ -4,8 +4,18 @@ import { candidates, findCandidates, insertMention, mentionAt } from './mention'
 
 const graph = {
   symbols: {
-    'src/lib/steep.ts#cupTimes': { id: 'src/lib/steep.ts#cupTimes', name: 'cupTimes', kind: 'function', path: 'src/lib/steep.ts' },
-    'src/lib/steep.ts#Tea': { id: 'src/lib/steep.ts#Tea', name: 'Tea', kind: 'type', path: 'src/lib/steep.ts' },
+    'src/lib/steep.ts#cupTimes': {
+      id: 'src/lib/steep.ts#cupTimes',
+      name: 'cupTimes',
+      kind: 'function',
+      path: 'src/lib/steep.ts',
+    },
+    'src/lib/steep.ts#Tea': {
+      id: 'src/lib/steep.ts#Tea',
+      name: 'Tea',
+      kind: 'type',
+      path: 'src/lib/steep.ts',
+    },
   } as unknown as Record<string, SymbolNode>,
 } as ProjectGraph;
 
@@ -25,7 +35,10 @@ describe('mentions', () => {
     expect(all.some((c) => c.name === 'Tea')).toBe(false);
   });
   it('leaves a sentence that reads well', () => {
-    expect(insertMention('fix @cu please', 4, 7, 'cupTimes')).toEqual({ text: 'fix cupTimes please', cursor: 13 });
+    expect(insertMention('fix @cu please', 4, 7, 'cupTimes')).toEqual({
+      text: 'fix cupTimes please',
+      cursor: 13,
+    });
     expect(insertMention('fix @cu', 4, 7, 'cupTimes').text).toBe('fix cupTimes ');
   });
 });

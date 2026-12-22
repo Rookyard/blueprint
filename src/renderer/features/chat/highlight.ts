@@ -1,11 +1,16 @@
 /** Colors for short pieces of code in a message, without a whole editor around them. */
 import { cssLanguage } from '@codemirror/lang-css';
 import { htmlLanguage } from '@codemirror/lang-html';
-import { javascriptLanguage, jsxLanguage, tsxLanguage, typescriptLanguage } from '@codemirror/lang-javascript';
+import {
+  javascriptLanguage,
+  jsxLanguage,
+  tsxLanguage,
+  typescriptLanguage,
+} from '@codemirror/lang-javascript';
 import { jsonLanguage } from '@codemirror/lang-json';
 import { pythonLanguage } from '@codemirror/lang-python';
 import type { Language } from '@codemirror/language';
-import { highlightCode, tagHighlighter, tags as t } from '@lezer/highlight';
+import { highlightCode, tags as t, tagHighlighter } from '@lezer/highlight';
 
 const languages: Record<string, Language> = {
   js: javascriptLanguage,

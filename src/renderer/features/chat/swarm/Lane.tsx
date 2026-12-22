@@ -170,7 +170,6 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
       {waiting.length > 0 && (
         <div>
           <Button
-            look="primary"
             icon={ArrowsMerge}
             disabled={busy}
             onClick={() => {
@@ -186,7 +185,7 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
         <div className={css.trouble}>
           <p>
             {conflicts.length === 1
-              ? "One file changed in the project too, in the same place. Nothing was overwritten."
+              ? 'One file changed in the project too, in the same place. Nothing was overwritten.'
               : `${conflicts.length} files changed in the project too, in the same places. Nothing was overwritten.`}
           </p>
           <div className={css.files} style={{ marginTop: 6 }}>

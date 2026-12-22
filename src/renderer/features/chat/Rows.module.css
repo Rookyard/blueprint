@@ -125,6 +125,7 @@ button.line:hover {
   font-size: var(--text-s);
 }
 .busy {
+  --accent-text: var(--who);
   color: var(--ink);
 }
 .verb {

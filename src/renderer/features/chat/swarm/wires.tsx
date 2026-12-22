@@ -1,5 +1,5 @@
 /** The wires between a goal and the agents working on it. */
-import { type RefObject, useLayoutEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import css from './Swarm.module.css';
 
 export interface WireEnd {
@@ -9,6 +9,8 @@ export interface WireEnd {
   loose?: boolean;
 }
 interface Shape {
+  /** The wires share one line down the side, so they share one color too. */
+  down: boolean;
   width: number;
   height: number;
   paths: Record<string, string>;
@@ -32,10 +34,10 @@ export function wirePath(from: DOMRect, to: DOMRect, base: DOMRect): string {
 
 /** Put it in a positioned box that has one `[data-goal]` and a `[data-lane]` per end. */
 export function Wires({ box, ends }: { box: RefObject<HTMLDivElement | null>; ends: WireEnd[] }) {
-  const [shape, setShape] = useState<Shape>({ width: 0, height: 0, paths: {} });
+  const [shape, setShape] = useState<Shape>({ down: false, width: 0, height: 0, paths: {} });
   const key = ends.map((e) => e.id).join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: other ends mean other elements to measure
-  useLayoutEffect(() => {
+  useEffect(() => {
     const root = box.current;
     if (!root) return;
     const measure = () => {
@@ -43,10 +45,13 @@ export function Wires({ box, ends }: { box: RefObject<HTMLDivElement | null>; en
       const goal = root.querySelector('[data-goal]')?.getBoundingClientRect();
       if (!goal) return;
       const paths: Record<string, string> = {};
+      let down = false;
       for (const lane of root.querySelectorAll<HTMLElement>('[data-lane]')) {
-        paths[lane.dataset.lane ?? ''] = wirePath(goal, lane.getBoundingClientRect(), base);
+        const at = lane.getBoundingClientRect();
+        down ||= at.left <= goal.right;
+        paths[lane.dataset.lane ?? ''] = wirePath(goal, at, base);
       }
-      setShape({ width: base.width, height: base.height, paths });
+      setShape({ down, width: base.width, height: base.height, paths });
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -60,8 +65,8 @@ export function Wires({ box, ends }: { box: RefObject<HTMLDivElement | null>; en
         <path
           key={end.id}
           d={shape.paths[end.id] ?? ''}
-          stroke={end.loose ? 'var(--line-2)' : end.color}
-          strokeDasharray={end.loose ? '4 4' : undefined}
+          stroke={end.loose || shape.down ? 'var(--line-2)' : end.color}
+          strokeDasharray={end.loose && !shape.down ? '4 4' : undefined}
         />
       ))}
     </svg>

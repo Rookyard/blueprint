@@ -333,6 +333,7 @@ export class Swarms {
     for (const overlap of await watch.changed(sessionId, path, text)) {
       const swarm = this.list.get(id);
       if (!swarm) return;
+      if (overlap.harmless && swarm.overlaps.some((o) => o.path === path && o.symbolId)) continue;
       const same = (o: Swarm['overlaps'][number]) => o.path === path && o.symbolId === overlap.symbolId;
       const old = swarm.overlaps.find(same);
       const sessionIds = [...new Set([...(old?.sessionIds ?? []), ...overlap.sessionIds])];

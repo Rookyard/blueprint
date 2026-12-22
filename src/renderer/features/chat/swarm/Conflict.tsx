@@ -73,9 +73,7 @@ export function ConflictDialog({
         <span>{name}'s</span>
       </div>
       <div className={css.compare}>
-        {both && (
-          <DiffView path={path} before={both.project} after={both.agent} layout="side-by-side" fold />
-        )}
+        {both && <DiffView path={path} before={both.project} after={both.agent} layout="side-by-side" fold />}
       </div>
     </Dialog>
   );

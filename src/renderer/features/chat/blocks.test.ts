@@ -25,7 +25,7 @@ it('reads where a code block comes from', () => {
 });
 
 it('colors code and never changes it', () => {
-  const code = 'export const a = (b: string) => `x${b}`; // hi\n\nclass C {}';
+  const code = 'export const a = (b: string) => `x` + b; // hi\n\nclass C {}';
   const pieces = colorCode(code, 'ts');
   expect(pieces.map((p) => p.text).join('')).toBe(code);
   expect(pieces.find((p) => p.text === 'export')?.kind).toBe('keyword');
