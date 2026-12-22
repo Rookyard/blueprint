@@ -82,7 +82,9 @@ function Sentence({ words, from }: { words: Word[]; from: number }) {
       <span data-word className={letters.length > 14 ? css.longWord : css.word}>
         {letters.map((letter) => (
           <span key={letter.order} className={css.letter} data-order={from + letter.order}>
-            <span className={css.real}>{letter.text}</span>
+            <span className={css.real} data-text={letter.text}>
+              {letter.text}
+            </span>
             <span className={css.mark} />
           </span>
         ))}

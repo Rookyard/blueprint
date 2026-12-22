@@ -107,6 +107,7 @@ export async function openRoot(
         return await api.projects.open(root);
       } catch (error) {
         if (!(error instanceof AppError) || error.code !== 'too-broad') throw error;
+        useProjects.setState({ opening: null });
         const answer = await askPerson({
           title: error.message,
           text: error.hint,
@@ -114,7 +115,10 @@ export async function openRoot(
           other: 'Open it anyway',
           no: 'Cancel',
         });
-        if (answer === 'other') return api.projects.open(root, { force: true });
+        if (answer === 'other') {
+          useProjects.setState({ opening: label });
+          return api.projects.open(root, { force: true });
+        }
         instead = answer === 'yes';
         return null;
       }

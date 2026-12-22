@@ -10,13 +10,14 @@ import {
   Toolbox,
 } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { useBackdrop } from '../../app/Backdrop';
 import { useMotion } from '../../app/motion';
 import type { Field } from '../../field';
 import { agentColor, useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
+import { useTheme } from '../../styles/ThemeProvider';
 import { Button, cx, IconButton, Menu, Tooltip } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
 import { connectAgent } from '../agents/public';
@@ -149,6 +150,7 @@ function Still({ text }: { text: string }) {
 }
 function Greeting() {
   const { calm, liveArt } = useMotion();
+  const { theme } = useTheme();
   const opening = useOpeningWords();
   const [held, setHeld] = useState({ pointer: false, focus: false });
   const [size, setSize] = useState<WordsSize>({ width: 1, height: 1 });
@@ -156,7 +158,7 @@ function Greeting() {
   return (
     <div className={css.greeting}>
       <h1 className="visually-hidden">{first}</h1>
-      <div className={cx('voice', css.words)}>
+      <div className={cx('voice', css.words)} style={{ '--edge': theme.sky.bands[1] } as CSSProperties}>
         <ShuffleText
           className={css.lines}
           text={opening ?? greeting.text}

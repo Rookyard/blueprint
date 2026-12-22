@@ -46,9 +46,7 @@ test.each(windows)('at %s every building fits, in order, without touching', (_na
   for (const count of [1, 3, TOWN_SIZE, 30]) {
     const town = planTown(projects(count, { today: true, pinned: true }), width, scale);
     const mine = town.filter((b) => b.project);
-    expect(mine.map((b) => b.project?.name)).toEqual(
-      projects(Math.min(count, TOWN_SIZE)).map((p) => p.name),
-    );
+    expect(mine.map((b) => b.project?.name)).toEqual(projects(Math.min(count, TOWN_SIZE)).map((p) => p.name));
     for (const [i, b] of mine.entries()) {
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(width);
