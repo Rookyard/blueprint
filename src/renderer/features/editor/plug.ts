@@ -36,9 +36,7 @@ export function pluggedMenu(
       : view.state.selection.main.head;
   const { number: line } = view.state.doc.lineAt(at);
   const groups = [...parts.values()].map((p) => p.menu?.({ path, line, margin, view }) ?? []);
-  const items = groups
-    .filter((g) => g.length > 0)
-    .flatMap((g, i) => (i > 0 ? ['divider' as const, ...g] : g));
+  const items = groups.filter((g) => g.length > 0).flatMap((g, i) => (i > 0 ? ['divider' as const, ...g] : g));
   return { items, margin };
 }
 /** Draws a React piece into an element that belongs to an editor. Returns how to take it away. */

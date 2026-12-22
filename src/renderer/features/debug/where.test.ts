@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { expect, test } from 'vitest';
 import { canStart } from './editor';
 import { expressionAt } from './editor/expression';
