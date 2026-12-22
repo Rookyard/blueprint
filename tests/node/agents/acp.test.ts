@@ -156,6 +156,12 @@ describe('a conversation', () => {
       'NODE_OPTIONS="--require ./x.js" node --version',
     ]);
   });
+  test('a program can be named by its full address', async () => {
+    const { b, say } = await begin();
+    await say('address');
+    expect(b.said()).toBe('0');
+    expect(b.asked[0]?.about?.command).toContain('--version');
+  });
   test('a command called reading is still a command', async () => {
     const { b, say } = await begin();
     await say('disguised');
