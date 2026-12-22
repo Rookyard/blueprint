@@ -1,16 +1,15 @@
 /** Chat with your agents. */
 import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react';
-import type { AgentSession } from '../../../shared';
 import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
 import { askPerson, toast, toastError } from '../../ui';
 import { later } from '../../workspace/later';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
-import { openView, togglePanel, useWorkspace } from '../../workspace/store';
+import { openView, togglePanel } from '../../workspace/store';
 import { askAgent } from './public';
 import { agentName } from './Rows';
-import { isInFront, newConversation, openSession, useChat } from './store';
+import { isInSight, newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
 import { count, isBusy } from './words';
 
@@ -94,19 +93,12 @@ async function stopAll() {
   await Promise.all(working().map((s) => api.agents.stop(s.id)));
 }
 
-/** Watch and the Agents view name everyone who's waiting, with the question or a way to it. */
-function inSight(session: AgentSession): boolean {
-  if (isInFront(session.id)) return true;
-  const { right, focusMode, panes, tabs } = useWorkspace.getState();
-  if (right.open && !focusMode && right.panel === 'watch') return true;
-  return panes.some((p) => p.active && ['watch', 'swarm'].includes(tabs[p.active]?.type ?? ''));
-}
 /** An agent that waits for an answer shouldn't wait unseen. */
 useAgents.subscribe((now, before) => {
   if (now.sessions === before.sessions) return;
   for (const session of Object.values(now.sessions)) {
     if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
-    if (inSight(session)) continue;
+    if (isInSight(session.id)) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
       until: (gone) => {
