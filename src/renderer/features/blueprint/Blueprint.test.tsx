@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connectApi } from '../../api';
 import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
+import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
@@ -78,6 +79,7 @@ beforeEach(() => {
     current: { id: 'p', name: 'Kettle', root: '', openedAt: '', fileCount: 4, isSample: true },
   });
   useAgents.setState({ focus: {}, connected: [] });
+  useHistory.setState({ moments: [] });
   put(graph());
 });
 afterEach(cleanup);
@@ -243,6 +245,36 @@ describe('while an agent works', () => {
     await waitFor(() => expect(box('src/lib/brews.ts#addBrew').hasAttribute('data-live')).toBe(true));
     view.goTo('src/hooks/timer.ts');
     await waitFor(() => expect(screen.getByText('Codex is in brews.ts')).toBeTruthy());
+  });
+  it('marks the area a brand new file goes into', async () => {
+    act(() => {
+      useAgents.setState({
+        connected: [{ id: 'a', name: 'Codex', color: 2 } as never],
+        focus: {
+          s: { sessionId: 's', agentId: 'a', at: '', doing: 'edit', title: '', path: 'src/lib/new.ts' },
+        },
+      });
+    });
+    show();
+    expect(box('area:src/lib').hasAttribute('data-live')).toBe(true);
+    expect(screen.queryByText('Codex is in new.ts')).toBeNull();
+  });
+  it('marks the files that changed lately', async () => {
+    const moment = {
+      id: 'm',
+      seq: 2,
+      kind: 'agent',
+      at: new Date().toISOString(),
+      title: 'Add a brew',
+      actor: { kind: 'agent', agentId: 'a', sessionId: 's' },
+      files: [{ path: 'src/lib/brews.ts', symbols: [] }],
+    };
+    act(() => {
+      useAgents.setState({ connected: [{ id: 'a', name: 'Codex', color: 2 } as never] });
+      useHistory.setState({ moments: [moment as never] });
+    });
+    show();
+    expect(screen.getAllByTitle('Changed by Codex, just now')).toHaveLength(1);
   });
   it('keeps every box in place when a new one arrives', async () => {
     show('src/lib/store.ts');

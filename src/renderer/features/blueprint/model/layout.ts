@@ -20,7 +20,7 @@ export interface Layout {
   via: Map<string, Point[]>;
 }
 
-const GAP_X = 92;
+const GAP_X = 80;
 const GAP_Y = 34;
 const GAP_CHIP = 12;
 const WIRE_LANE = 16;

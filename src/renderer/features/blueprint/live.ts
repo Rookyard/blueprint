@@ -71,7 +71,7 @@ function placesOf(focus: Focus, path: string, atlas: Atlas): string[] {
   for (let cut = path.lastIndexOf('/'); cut > 0; cut = path.lastIndexOf('/', cut - 1)) {
     ids.push(`folder:${path.slice(0, cut)}`);
   }
-  const area = atlas.areaOf(path);
+  const area = atlas.areaAround(path);
   if (area) ids.push(area.id);
   return ids;
 }
