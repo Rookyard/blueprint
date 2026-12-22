@@ -4,7 +4,7 @@ import { AppError, type PickFor, type Project, type RecentProject } from '../../
 import { api } from '../../api';
 import { settleEverything } from '../../app/closing';
 import { usePhase } from '../../app/phase';
-import { useProject } from '../../state/project';
+import { sayFolder, useProject } from '../../state/project';
 import { askPerson, toast, toastError } from '../../ui';
 import { togglePanel } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
@@ -150,8 +150,8 @@ export async function findAgain(project: RecentProject, arrival: Arrival = {}): 
   const answer = await askPerson({
     title: drive ? `The drive with ${project.name} isn't connected` : `${project.name} isn't where it was`,
     text: drive
-      ? `It was in ${project.root}. Connect the drive and try again, or show where it is now.`
-      : `It was in ${project.root}. Show where it is now, and its timeline and notes come along.`,
+      ? `It was in ${sayFolder(project.root)}. Connect the drive and try again, or show where it is now.`
+      : `It was in ${sayFolder(project.root)}. Show where it is now, and its timeline and notes come along.`,
     yes: 'Find the folder',
     other: drive ? 'Try again' : 'Take it off the list',
   });

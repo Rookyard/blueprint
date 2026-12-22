@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tests/node/**/*.test.ts'],
     environment: 'node',
+    // Words and keys are those of Windows on every computer. Tests about a Mac ask for one themselves.
+    env: { BLUEPRINT_SYSTEM: 'windows' },
     // Screen tests start with: // @vitest-environment happy-dom
     // The first test that needs types reads all of TypeScript's own, which takes seconds on a busy computer.
     testTimeout: 20_000,

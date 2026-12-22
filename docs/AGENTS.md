@@ -129,6 +129,8 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 
 ## Sources
 
+The commands for a Mac are from the same install pages, read on 22 December 2026.
+
 **Claude Code** (Anthropic)
 
 - What's allowed: https://code.claude.com/docs/en/legal-and-compliance
