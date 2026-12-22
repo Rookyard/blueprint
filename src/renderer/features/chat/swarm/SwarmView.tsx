@@ -5,6 +5,7 @@ import type { Swarm } from '../../../../shared';
 import { baseName, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { useAgents } from '../../../state/agents';
+import { settingsNow } from '../../../state/settings';
 import { askPerson, Button, Empty, toastError, When } from '../../../ui';
 import type { ViewProps } from '../../../workspace/registry';
 import { goTo } from '../../../workspace/store';
@@ -13,7 +14,7 @@ import { agentName } from '../Rows';
 import { count, isBusy } from '../words';
 import { bringIn, Lane } from './Lane';
 import { Planner } from './Planner';
-import { startPlanning, usePlan } from './plan';
+import { startPlanning, usePlan, whoJoins } from './plan';
 import css from './Swarm.module.css';
 import { Wires } from './wires';
 
@@ -49,7 +50,7 @@ export function SwarmView(_props: ViewProps<unknown>) {
   const working = shown.filter((s) => s.status === 'working');
   const active = alone.length > 0 || working.length > 0;
   const merging = shown.some((s) => s.status === 'merging');
-  const plan = () => startPlanning(connected.map((a) => a.id));
+  const plan = () => startPlanning(whoJoins(connected, settingsNow().agents.defaultAgentId));
 
   return (
     <div className={css.view}>

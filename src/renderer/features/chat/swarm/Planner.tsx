@@ -20,6 +20,7 @@ import {
   removeLane,
   takeSuggestion,
   usePlan,
+  whoJoins,
 } from './plan';
 import css from './Swarm.module.css';
 import { Wires } from './wires';
@@ -29,6 +30,7 @@ export function Planner() {
   const plan = usePlan();
   const connected = useAgents((s) => s.connected);
   const settings = useSettings((s) => s.agents);
+  const { defaultAgentId: defaultId } = settings;
   const board = useRef<HTMLDivElement>(null);
   const goalBox = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
@@ -178,8 +180,10 @@ export function Planner() {
           data-lane="add"
           onClick={() => {
             const used = plan.members.map((m) => m.agentId);
-            const next = connected.find((a) => !used.includes(a.id)) ?? connected[0];
-            if (next) addLane(next.id);
+            const all = whoJoins(connected, defaultId);
+            const again = used.findLast((id) => connected.some((a) => a.id === id));
+            const next = all.find((id) => !used.includes(id)) ?? again ?? all[0];
+            if (next) addLane(next);
           }}
         >
           <Plus size={14} aria-hidden="true" />

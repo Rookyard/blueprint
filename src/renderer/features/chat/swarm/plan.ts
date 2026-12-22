@@ -1,6 +1,6 @@
 /** The swarm the person is putting together. Kept while they look at other tabs. */
 import { create } from 'zustand';
-import type { ProjectPath, Swarm } from '../../../../shared';
+import type { ConnectedAgent, ProjectPath, Swarm } from '../../../../shared';
 import { newId } from '../../../../shared';
 
 export interface PlannedMember {
@@ -22,6 +22,19 @@ const blank = (): PlanState => ({ planning: false, goal: '', members: [], worksp
 export const usePlan = create<PlanState>(blank);
 
 const lane = (agentId: string): PlannedMember => ({ id: newId('lane'), agentId, brief: '', area: '' });
+/**
+ * Who a plan starts with. Someone with a second account keeps work and personal apart, so of one program
+ * only one account joins by itself: the one used first. The others are there to pick in a lane.
+ */
+export function whoJoins(connected: ConnectedAgent[], firstId: string | null): string[] {
+  const apart = new Set(connected.filter((a) => a.profileFolder).map((a) => a.kind));
+  const taken = new Set<string>();
+  const inOrder = [...connected].sort((a, b) => Number(b.id === firstId) - Number(a.id === firstId));
+  for (const a of inOrder) {
+    if (!apart.has(a.kind) || !connected.some((o) => taken.has(o.id) && o.kind === a.kind)) taken.add(a.id);
+  }
+  return connected.filter((a) => taken.has(a.id)).map((a) => a.id);
+}
 /** Starts with one lane per connected agent, and at least two. */
 export function startPlanning(agentIds: string[]) {
   usePlan.setState((s) => {
