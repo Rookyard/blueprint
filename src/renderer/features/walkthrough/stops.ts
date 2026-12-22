@@ -85,8 +85,12 @@ const nameOfPlace = (id: string): string => {
       .at(-1) ?? id
   );
 };
-const cardOpen = () => document.querySelector('[data-about-card], [data-about-shown]') !== null;
+const CARD = '[data-about-card], [data-about-shown]';
+const cardOpen = () => document.querySelector(CARD) !== null;
 const has = (group: string) => allCommands().some((c) => c.id.startsWith(`${group}.`));
+
+/** The debugger's own command for it. Without a debugger there's no such stop. */
+const HALT = 'debug.breakpoint';
 
 /* ---- Agents ---- */
 
@@ -191,8 +195,8 @@ export const STOPS: Record<StopId, Stop> = {
       const name = useProject.getState().current?.name ?? 'your project';
       const way = example ? wayTo(example, true) : null;
       const place = way ? nameOfPlace(way.id) : null;
-      const { graph } = useGraph.getState();
-      const wires = Object.keys(graph.wires).length > 0;
+      const wires = useGraph.getState().out.size > 0;
+
       return {
         title: `This is ${name}`,
         text: `Drawn from its code. Every box is a part of it${wires ? ', and a wire means that one uses the other' : ''}.${place ? ` Click ${way?.id.startsWith('area:') ? place : code(place)} to look inside.` : ''}`,
@@ -251,6 +255,12 @@ export const STOPS: Record<StopId, Stop> = {
     fits: ({ example }) => example !== null,
     words: (story) => {
       const symbol = symbolOf(story);
+      if (cardOpen()) {
+        return {
+          title: "What it's tied to",
+          text: 'Every name on this card goes to its code. Move away or press Escape when you have seen it.',
+        };
+      }
       return {
         title: "See what it's tied to",
         text: `Rest the pointer on ${code(symbol?.name ?? 'a name')}: who uses it, what it uses, and who changed it last and why. That works wherever you see a name.`,
@@ -271,7 +281,7 @@ export const STOPS: Record<StopId, Stop> = {
     },
     find: (story) => {
       const symbol = symbolOf(story);
-      return symbol ? nameInCode(symbol) : null;
+      return seenAt(CARD) ?? (symbol ? nameInCode(symbol) : null);
     },
     // Not while it's being read.
     done: (story) => story.begun && !cardOpen(),
@@ -283,7 +293,9 @@ export const STOPS: Record<StopId, Stop> = {
     fits: (story) => {
       const { graph } = useGraph.getState();
       const language = graph.files[symbolOf(story)?.path ?? '']?.language ?? 'other';
-      return has('debug') && ['typescript', 'javascript', 'python', 'go'].includes(language);
+      return (
+        commandById(HALT) !== undefined && ['typescript', 'javascript', 'python', 'go'].includes(language)
+      );
     },
     words: (story) => {
       const symbol = symbolOf(story);
@@ -300,6 +312,7 @@ export const STOPS: Record<StopId, Stop> = {
                 run: () => void api.debug.setBreakpoint({ path: symbol.path, line }).catch(toastError),
               }
             : undefined,
+        keys: HALT,
         pass: 'Not now',
       };
     },

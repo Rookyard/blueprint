@@ -37,6 +37,9 @@ const blank: Story = { example: null, since: 0, begun: false };
 export const useTour = create<Tour>(() => ({ at: null, stops: [], story: blank, folded: null, count: 0 }));
 const { getState: get, setState: set } = useTour;
 
+/** `onNote` is set while the person walks through with the keyboard on the note. */
+export const keyboard = { onNote: false };
+
 /** It was done already when they came back to it, so it waits for the next time. */
 let doneBefore = false;
 /** When what the stop is about was last on the screen. */
@@ -100,6 +103,7 @@ const after = (id: StopId, stops: StopId[]): StopId | undefined =>
 export function begin(step = '', asked = false): void {
   if (!useProject.getState().current) return;
   const id = STOP_IDS.find((known) => known === step) ?? STOP_IDS[0];
+  if (asked) keyboard.onNote = true;
   set({ story: { ...blank, example: pickExample(codeNow()) } });
   enter(id, asked);
 }
@@ -143,13 +147,16 @@ export function step(by: 1 | -1): void {
 export function act(): void {
   const { at, story } = get();
   if (!at) return;
-  if (goesOn(at)) return next();
-  STOPS[at].words(story).act?.run();
+  if (goesOn(at)) next();
+  else STOPS[at].words(story).act?.run();
 }
 export function unfold(): void {
   const { at, story, folded } = get();
   if (!at || !folded) return;
-  if (STOPS[at].waits?.(story)) return next();
+  if (STOPS[at].waits?.(story)) {
+    next();
+    return;
+  }
   if (!STOPS[at].find(story)) STOPS[at].show?.(story);
   lastSeen = null;
   letters = 0;
