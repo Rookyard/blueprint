@@ -43,7 +43,8 @@ export class SubFolder implements Folder {
 const LINKED = 'node_modules';
 const NEVER = new Set(['.git', LINKED]);
 /** Names that usually hold passwords or keys. */
-const PRIVATE = /(^\.env(\..+)?$)|(\.(pem|key|p12|pfx|keystore)$)|(^(secrets?|credentials)(\..+)?$)|(^\.npmrc$)/i;
+const PRIVATE =
+  /(^\.env(\..+)?$)|(\.(pem|key|p12|pfx|keystore)$)|(^(secrets?|credentials)(\..+)?$)|(^\.npmrc$)/i;
 
 /** Every file git would track, by the project's own .gitignore files, plus private ones left out. */
 export async function trackedFiles(folder: Folder, hide: string[] = []) {

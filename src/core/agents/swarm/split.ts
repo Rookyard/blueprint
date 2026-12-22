@@ -72,7 +72,14 @@ export async function suggestSplit(input: {
   try {
     const late = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
-        () => reject(new AppError('too-slow', `${agent.name} is taking too long to plan.`, 'Try again, or write the parts yourself.')),
+        () =>
+          reject(
+            new AppError(
+              'too-slow',
+              `${agent.name} is taking too long to plan.`,
+              'Try again, or write the parts yourself.',
+            ),
+          ),
         input.patience ?? PATIENCE,
       );
     });
