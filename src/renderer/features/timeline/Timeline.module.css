@@ -24,6 +24,7 @@
 }
 
 .filters {
+  container: filters / inline-size;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -67,6 +68,11 @@
 }
 .space {
   flex: 1;
+}
+@container filters (width < 330px) {
+  .wide {
+    display: none;
+  }
 }
 .chips {
   display: flex;

@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { Actor, ApiClient, Moment } from '../../../shared';
+import { createMemoryApi } from '../../../web/memory-api';
+import { api, connectApi } from '../../api';
+import { startHistory } from '../../state/history';
+import { useSettings } from '../../state/settings';
+import { Toasts } from '../../ui/Toasts';
+import { UiProvider } from '../../ui/UiProvider';
+import { useTimeline } from './store';
+import { Timeline, type TimelineParams } from './Timeline';
+
+const ada: Actor = { kind: 'agent', agentId: 'a1', sessionId: 's1', name: 'Ada' };
+let client: ApiClient;
+type Turns = {
+  beginTurn(input: { sessionId: string; actor: Actor; title: string; detail?: string }): Promise<void>;
+  record(paths: string[], actor: Actor): Promise<Moment | null>;
+  endTurn(id: string): Promise<Moment | null>;
+};
+/** The preview passes every method through, so a test can play the agent. */
+const turns = () => client.history as unknown as Turns;
+
+async function save(path: string, change: (text: string) => string) {
+  const { text, hash } = await client.files.read(path);
+  const result = await client.files.save({ path, text: change(text ?? ''), baseHash: hash });
+  expect(result.ok).toBe(true);
+}
+const show = (params: TimelineParams = {}) =>
+  render(
+    <UiProvider>
+      <Timeline params={params} tabId="t" visible />
+      <Toasts />
+    </UiProvider>,
+  );
+const stops = () => screen.getAllByRole('option');
+const stop = (name: RegExp) => screen.findByRole('option', { name });
+const steep = 'src/lib/steep.ts';
+
+beforeEach(async () => {
+  // The page has no size here, and a list that thinks it's 0 tall draws nothing.
+  for (const [name, size] of [
+    ['offsetHeight', 900],
+    ['offsetWidth', 1200],
+  ] as const) {
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, value: size });
+  }
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  client = createMemoryApi();
+  connectApi(client);
+  startHistory();
+  useSettings.setState({ name: 'Sam' });
+  await client.projects.openSample();
+  await waitFor(() => expect(useTimeline.getState().status).not.toBe('loading'));
+});
+afterEach(() => {
+  cleanup();
+  useTimeline.setState({ status: 'idle', moments: [], filter: {}, picked: null, against: null, path: null });
+});
+
+async function reload() {
+  // The store listens once per app, so a new api in the next test has to be read by hand.
+  const page = await client.history.list({ limit: 300 });
+  act(() => useTimeline.setState({ ...page, status: 'ready' }));
+}
+
+test('shows who changed what, and goes back with an undo', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  show();
+  await reload();
+  await userEvent.click(await stop(/Opened the project/));
+  await userEvent.click(screen.getByRole('button', { name: 'Go back to here' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toMatch(/steep\.ts/);
+  expect(dialog.textContent).toMatch(/1 edit you made by hand after that is put aside too/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Go back to here' }));
+  await waitFor(async () => expect((await client.files.read(steep)).text).not.toContain('1.4'));
+  await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(async () => expect((await client.files.read(steep)).text).toContain('1.4'));
+});
+
+test('staying here changes nothing', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  show();
+  await reload();
+  await userEvent.click(await stop(/Opened the project/));
+  await userEvent.click(screen.getByRole('button', { name: 'Go back to here' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Stay here' }));
+  expect((await client.files.read(steep)).text).toContain('1.4');
+  expect((await client.history.list({})).moments).toHaveLength(2);
+});
+
+test('asks again when an agent is working', async () => {
+  await turns().beginTurn({ sessionId: 's1', actor: ada, title: 'Stronger tea' });
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  show();
+  await reload();
+  await userEvent.click(await stop(/Changed steep/));
+  await userEvent.click(screen.getByRole('button', { name: 'Go back to before this' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Go back to here' }));
+  expect(await screen.findByText(/Ada is still working/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Wait' }));
+  expect((await client.files.read(steep)).text).toContain('1.4');
+});
+
+test('says why one change cannot be taken out', async () => {
+  await save(steep, (t) => t.replace('strong: 1.2', 'strong: 1.4'));
+  const first = (await client.history.list({})).moments[0] as Moment;
+  await client.history.checkpoint('between');
+  await save(steep, (t) => t.replace('strong: 1.4', 'strong: 1.6'));
+  show({ momentId: first.id });
+  await reload();
+  await userEvent.click(await screen.findByRole('button', { name: 'Take out' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Take it out' }));
+  expect(await screen.findByText(/The same lines have been changed since/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Leave it' }));
+  expect((await client.files.read(steep)).text).toContain('1.6');
+});
+
+test('moves with the keyboard, and compares two points with Shift', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  await client.history.checkpoint('Here');
+  await save('src/App.tsx', (t) => t.replace('Kettle', 'Teapot'));
+  show();
+  await reload();
+  const list = screen.getByRole('listbox');
+  list.focus();
+  const picked = () => stops().filter((s) => s.getAttribute('aria-selected') === 'true');
+  expect(picked()[0]?.getAttribute('aria-label')).toMatch(/Changed App\.tsx, by you/);
+  await userEvent.keyboard('{ArrowDown}');
+  expect(picked()[0]?.getAttribute('aria-label')).toMatch(/^Here/);
+  await userEvent.keyboard('{End}');
+  expect(picked()[0]?.getAttribute('aria-label')).toMatch(/^Opened/);
+  await userEvent.keyboard('{Shift>}{Home}{/Shift}');
+  expect(picked()).toHaveLength(2);
+  expect(await screen.findByText('What changed in between')).toBeTruthy();
+  expect((await screen.findByRole('navigation', { name: 'Files that changed' })).textContent).toMatch(
+    /App\.tsx.*steep\.ts/,
+  );
+});
+
+test('opens on one file or one function from elsewhere', async () => {
+  await save(steep, (t) => t.replace('return (cup - 1) * 20', 'return (cup - 1) * 25'));
+  await save('src/App.tsx', (t) => t.replace('Kettle', 'Teapot'));
+  const { unmount } = show({ symbolId: `${steep}#extraForCup` });
+  await waitFor(() => expect(stops()).toHaveLength(1));
+  expect(screen.getByText('extraForCup', { selector: 'b' })).toBeTruthy();
+  unmount();
+  show({ path: 'src/App.tsx' });
+  await waitFor(() =>
+    expect(stops().map((s) => s.getAttribute('aria-label'))).toEqual([expect.stringMatching(/App\.tsx/)]),
+  );
+  expect(api).toBeTruthy();
+});
+
+test('a name gives a point a flag and keeps it', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  show();
+  await reload();
+  await userEvent.click(await screen.findByRole('button', { name: 'More for this point' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Name this point' }));
+  await userEvent.type(await screen.findByLabelText('Name'), 'Strong enough{Enter}');
+  await waitFor(async () =>
+    expect((await client.history.list({})).moments[0]).toMatchObject({
+      pinned: true,
+      label: 'Strong enough',
+    }),
+  );
+});

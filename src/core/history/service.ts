@@ -21,12 +21,12 @@ import type {
   Settings,
   UndoResult,
 } from '../../shared';
-import { AppError, baseName, folderOf, joinPath, newId, PRODUCT, pathOfSymbol } from '../../shared';
+import { AppError, baseName, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
-import { type Folder, looksBinary, sha256, toBytes, toText } from '../platform';
+import { type Folder, looksBinary, toBytes, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
-import { each, encodeLines, Queue, readLines } from './codec';
+import { Queue } from './codec';
 import { Contents } from './contents';
 import { compare, describeFiles, titleFor } from './describe';
 import { matches } from './filter';
@@ -44,7 +44,9 @@ import {
   sameActor,
 } from './journal';
 import { Log } from './log';
+import { Looker } from './looker';
 import { takeOut } from './merge';
+import { type Op, outdated, Writer } from './writer';
 
 export interface HistoryOptions {
   attribution?: Attribution;
@@ -76,17 +78,6 @@ interface Turn {
   detail?: string;
   momentId?: string;
 }
-interface Seen {
-  size: number;
-  at: number;
-  key: string;
-}
-/** One file to be changed by going back. The goal's contents are already kept. */
-interface Op {
-  path: ProjectPath;
-  now: Key;
-  goal: Key;
-}
 interface Prepared {
   plan: GoBackPlan;
   ops: Op[];
@@ -101,23 +92,26 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private queue = new Queue();
   private turns = new Map<string, Turn>();
   private plans = new Map<string, Prepared>();
-  private seen = new Map<ProjectPath, Seen>();
-  /** Couldn't be read when they changed, so they're looked at again with the next change. */
-  private retry = new Map<ProjectPath, Actor>();
+  private looker: Looker;
   private now: () => number;
   private read = (key: string) => this.contents.read(key);
   private cleanings = 0;
 
   constructor(
     private folder: Folder,
-    private data: Folder,
-    private listFiles: () => Promise<ProjectPath[]>,
+    data: Folder,
+    listFiles: () => Promise<ProjectPath[]>,
     private emitter: Emitter,
     private options: HistoryOptions = {},
   ) {
     this.now = options.now ?? (() => Date.now());
     this.contents = new Contents(data);
     this.log = new Log(data, 'timeline/v1', this.now);
+    this.looker = new Looker(folder, data, this.contents, () => this.journal, {
+      files: listFiles,
+      entries: options.entries,
+      biggest: () => this.rules.maxFileMb * 1024 * 1024,
+    });
   }
   private get rules(): Settings['history'] {
     return this.options.settings?.() ?? { keepDays: 90, maxSizeMb: 1000, maxFileMb: 5 };
@@ -128,19 +122,19 @@ export class HistoryService implements HistoryApi, ChangeLog {
   start(): Promise<void> {
     return this.queue.run(async () => {
       const events = await this.log.open();
-      await Promise.all([this.contents.open(), this.loadSeen()]);
+      await Promise.all([this.contents.open(), this.looker.load()]);
       this.journal = Journal.from(events);
       this.journal.settle();
       if (this.log.damaged > 0) {
         console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
       }
-      const found = await this.scan();
+      const found = await this.looker.scan();
       if (this.journal.started) {
         await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
       } else {
         await this.firstDay(found);
       }
-      await this.saveSeen();
+      await this.looker.save();
       void this.queue.run(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     });
   }
@@ -188,203 +182,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     return this.queue.run(async () => {
       for (const sessionId of [...this.turns.keys()]) await this.closeTurn(sessionId);
       await this.contents.settle().catch(() => {});
-      await this.saveSeen().catch(() => {});
+      await this.looker.save().catch(() => {});
       await this.log.close();
     });
-  }
-
-  // Looking at the project
-
-  /**
-   * Compares every file with what the timeline last knew. Size and time first: only files that may
-   * have changed are read. New contents are kept before anything is returned.
-   */
-  private async scan(): Promise<Change[]> {
-    const paths = (await this.listFiles()).filter(allowed);
-    const packer = this.contents.packer();
-    const found: Change[] = [];
-    await each(paths, 24, async (path) => {
-      const change = await this.look(path, (key, bytes) => packer.add(key, bytes));
-      if (change) found.push(change);
-    });
-    await packer.finish();
-    const visible = new Set(paths);
-    const missing = [...this.journal.tree.keys()].filter((path) => !visible.has(path));
-    await each(missing, 24, async (path) => {
-      // Still there but ignored or hidden now: it isn't ours to follow anymore, and it isn't gone.
-      const stat = await this.stat(path);
-      if (stat === null || stat?.kind === 'folder') found.push([path, this.journal.now(path), null]);
-    });
-    return found.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  }
-  /** `undefined` when it can't be told right now. */
-  private async stat(path: ProjectPath) {
-    try {
-      return await this.folder.stat(path);
-    } catch {
-      return undefined;
-    }
-  }
-  private isBigFile = (size: number) => size > this.rules.maxFileMb * 1024 * 1024;
-
-  /** Null when the file is as the timeline knows it, or can't be read right now. */
-  private async look(
-    path: ProjectPath,
-    keep: (key: string, bytes: Uint8Array) => Promise<unknown>,
-  ): Promise<Change | null> {
-    const before = this.journal.now(path);
-    try {
-      const stat = await this.folder.stat(path);
-      if (stat && stat.kind === 'file') {
-        const seen = this.seen.get(path);
-        const same = seen && seen.size === stat.size && seen.at === stat.modifiedAt;
-        if (same && seen.key === before && (isBig(before) || this.contents.has(seen.key))) return null;
-        if (this.isBigFile(stat.size)) {
-          const key = `!${stat.size}:${stat.modifiedAt}`;
-          this.seen.set(path, { size: stat.size, at: stat.modifiedAt, key });
-          return key === before ? null : [path, before, key];
-        }
-        const bytes = await this.folder.read(path);
-        if (bytes) {
-          const key = await sha256(bytes);
-          if (!this.contents.has(key)) await keep(key, bytes);
-          // A file written in the last moment could change again without its time moving.
-          const settled = Date.now() - stat.modifiedAt > 2000 && bytes.length === stat.size;
-          this.seen.set(path, { size: stat.size, at: settled ? stat.modifiedAt : -1, key });
-          return key === before ? null : [path, before, key];
-        }
-      }
-      this.seen.delete(path);
-      return before === null ? null : [path, before, null];
-    } catch {
-      // Locked or not allowed. Not knowing is not the same as gone.
-      this.retry.set(path, this.actorFor(path));
-      return null;
-    }
-  }
-  private actorFor = (path: ProjectPath): Actor =>
-    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
-
-  /** Asks whether a file on disk is one the project shows. Remembers folders while it's in use. */
-  private visibility() {
-    const { entries } = this.options;
-    const folders = new Map<ProjectPath, Promise<FileEntry[]>>();
-    return async (path: ProjectPath): Promise<boolean> => {
-      if (!entries) return true;
-      const parts = path.split('/');
-      for (let i = 1; i <= parts.length; i++) {
-        const at = parts.slice(0, i).join('/');
-        const folder = folderOf(at);
-        const list = folders.get(folder) ?? entries(folder);
-        folders.set(folder, list);
-        const entry = (await list).find((e) => e.path === at);
-        if (!entry || entry.ignored) return false;
-      }
-      return true;
-    };
-  }
-  /** The files behind these paths: folders opened up, ignored and hidden ones left out. */
-  private async filesAt(paths: Iterable<ProjectPath>): Promise<ProjectPath[]> {
-    const files = new Set<ProjectPath>();
-    const isVisible = this.visibility();
-    const walk = async (folder: ProjectPath): Promise<void> => {
-      for (const { name, kind, isLink } of await this.folder.list(folder)) {
-        const path = joinPath(folder, name);
-        if (!allowed(path)) continue;
-        if (kind === 'file') files.add(path);
-        else if (!isLink) await walk(path);
-      }
-    };
-    for (const path of new Set(paths)) {
-      if (!allowed(path)) continue;
-      if (this.journal.tree.has(path)) {
-        files.add(path);
-        continue;
-      }
-      const stat = await this.stat(path);
-      if (stat?.kind === 'file') {
-        files.add(path);
-        continue;
-      }
-      for (const known of this.journal.tree.keys()) if (known.startsWith(`${path}/`)) files.add(known);
-      if (stat) await walk(path);
-    }
-    const result: ProjectPath[] = [];
-    for (const path of files) {
-      if (this.journal.tree.has(path) || (await isVisible(path))) result.push(path);
-    }
-    return this.withoutTwins(result);
-  }
-  /**
-   * On Windows `Cart.ts` and `cart.ts` are the same file. After a rename that only changes letter
-   * case both names seem to exist, and going back could then delete the one real file.
-   */
-  private async withoutTwins(paths: ProjectPath[]): Promise<ProjectPath[]> {
-    const fresh = paths.filter((path) => !this.journal.tree.has(path));
-    if (fresh.length === 0) return paths;
-    const lower = new Map<string, ProjectPath>();
-    for (const path of this.journal.tree.keys()) lower.set(path.toLowerCase(), path);
-    const all = new Set(paths);
-    for (const path of fresh) {
-      const twin = lower.get(path.toLowerCase());
-      if (twin && twin !== path) all.add(twin);
-    }
-    return [...all];
-  }
-  /** Whether a file has exactly this name, letter case included. */
-  private async hasExactName(path: ProjectPath): Promise<boolean> {
-    const parts = path.split('/');
-    for (let i = 0; i < parts.length; i++) {
-      const items = await this.folder.list(parts.slice(0, i).join('/'));
-      if (!items.some((item) => item.name === parts[i])) return false;
-    }
-    return true;
-  }
-
-  /** What changed on disk at these paths. New contents are kept. */
-  private async changesAt(paths: ProjectPath[]): Promise<Change[]> {
-    const changes: Change[] = [];
-    const packer = this.contents.packer();
-    const many = paths.length > 12;
-    await each(paths, 12, async (path) => {
-      const change = await this.look(path, (key, bytes) =>
-        many ? packer.add(key, bytes) : this.contents.keep(bytes),
-      );
-      if (change) changes.push(change);
-    });
-    await packer.finish();
-    return this.withoutTwinNames(changes, paths);
-  }
-  /** Of two names that differ only in letter case, keeps what the disk really has. */
-  private async withoutTwinNames(changes: Change[], paths: ProjectPath[]): Promise<Change[]> {
-    const known = new Map<string, ProjectPath>();
-    for (const path of paths) if (this.journal.tree.has(path)) known.set(path.toLowerCase(), path);
-    const wrong = new Set<ProjectPath>();
-    const gone: Change[] = [];
-    for (const [path, before] of changes) {
-      const twin = before === null ? known.get(path.toLowerCase()) : undefined;
-      if (twin === undefined || twin === path) continue;
-      if (!(await this.hasExactName(path))) wrong.add(path);
-      else if (!changes.some((c) => c[0] === twin) && !(await this.hasExactName(twin))) {
-        gone.push([twin, this.journal.now(twin), null]);
-      }
-    }
-    for (const path of [...wrong, ...gone.map((c) => c[0])]) this.seen.delete(path);
-    const order = new Map(paths.map((path, index) => [path, index]));
-    return [...changes.filter((c) => !wrong.has(c[0])), ...gone].sort(
-      (x, y) => (order.get(x[0]) ?? 0) - (order.get(y[0]) ?? 0),
-    );
-  }
-
-  private async loadSeen() {
-    this.seen.clear();
-    const bytes = await this.data.read('timeline/v1/seen').catch(() => null);
-    const list = bytes ? (readLines(bytes).values[0] as Array<[string, number, number, string]>) : undefined;
-    for (const [path, size, at, key] of list ?? []) this.seen.set(path, { size, at, key });
-  }
-  private async saveSeen() {
-    const list = [...this.seen].map(([path, { size, at, key }]) => [path, size, at, key]);
-    await this.data.write('timeline/v1/seen', encodeLines([list])).catch(() => {});
   }
 
   // Adding to the timeline
@@ -411,16 +211,23 @@ export class HistoryService implements HistoryApi, ChangeLog {
 
   record(paths: ProjectPath[], actor: Actor): Promise<Moment | null> {
     return this.queue.run(async () => {
-      const again = [...this.retry];
-      this.retry.clear();
-      const files = await this.filesAt(paths);
-      const moment = await this.add(await this.changesAt(files), actor);
-      for (const [path, who] of again) {
-        if (!files.includes(path)) await this.add(await this.changesAt([path]), who);
-      }
+      const files = await this.looker.filesAt(paths);
+      const moment = await this.add(await this.looker.changesAt(files), actor);
+      await this.lookAgain(files);
       return moment;
     });
   }
+  /** Files that were locked when they changed get another look with the next change. */
+  private async lookAgain(done: ProjectPath[]) {
+    const paths = [...this.looker.unread].filter((path) => !done.includes(path));
+    for (const path of paths) {
+      this.looker.unread.delete(path);
+      await this.add(await this.looker.changesAt([path]), this.actorFor(path));
+    }
+  }
+  private actorFor = (path: ProjectPath): Actor =>
+    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
+
   /** Puts changes on the timeline: into the agent's open turn, the last edit, or a moment of their own. */
   private async add(changes: Change[], actor: Actor, title?: string): Promise<Moment | null> {
     if (changes.length === 0) return null;
@@ -612,7 +419,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
 
   /** Puts everything the timeline hasn't heard about yet on it, credited as well as we can. */
   private async catchUp(paths?: ProjectPath[]) {
-    const found = paths ? await this.changesAt(await this.filesAt(paths)) : await this.scan();
+    const found = paths
+      ? await this.looker.changesAt(await this.looker.filesAt(paths))
+      : await this.looker.scan();
     const groups = new Map<string, { actor: Actor; changes: Change[] }>();
     for (const change of found) {
       const actor = this.actorFor(change[0]);
@@ -648,7 +457,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const ops: Op[] = [];
     const skipped: GoBackPlan['skipped'] = [];
     const starts = new Map<ProjectPath, number>();
-    const isVisible = this.visibility();
+    const isVisible = this.looker.visibility();
     for (const path of [...wanted].sort()) {
       const start = paths ? journal.position(entry, target.side, path) : from;
       const now = journal.now(path);
@@ -665,7 +474,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     // A file under the same name in other letters is the same place on a Windows disk.
     const leaving = new Set(ops.filter((op) => op.goal === null).map((op) => op.path.toLowerCase()));
     for (const op of ops.filter((o) => o.now === null && !leaving.has(o.path.toLowerCase()))) {
-      if (!(await this.stat(op.path)) || (await this.hasExactName(op.path))) continue;
+      if (!(await this.looker.stat(op.path)) || (await this.looker.hasExactName(op.path))) continue;
       skipped.push({ path: op.path, reason: 'Another file has the same name in different letters.' });
       ops.splice(ops.indexOf(op), 1);
       starts.delete(op.path);
@@ -700,14 +509,14 @@ export class HistoryService implements HistoryApi, ChangeLog {
     path: ProjectPath,
     now: Key,
     goal: Key,
-    isVisible = this.visibility(),
+    isVisible = this.looker.visibility(),
   ): Promise<string | null> {
     if (isBig(goal)) return 'It was too big to keep a copy of.';
     if (isBig(now)) return "Today's version is too big to save a copy of first, so it stays as it is.";
     if (goal !== null && !(await this.contents.read(goal)))
       return 'The saved copy of that version is damaged.';
     // On disk, but not something the project shows anymore.
-    if ((await this.stat(path)) && !(await isVisible(path))) {
+    if ((await this.looker.stat(path)) && !(await isVisible(path))) {
       return "It's ignored now, so the timeline leaves it alone.";
     }
     return null;
@@ -846,24 +655,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     title: string,
     more: Partial<Moment>,
   ): Promise<{ moment: Moment; changes: FileChange[] }> {
-    const goals = new Map<string, Uint8Array>();
+    const writer = new Writer(this.folder, this.contents, this.looker, this.options.attribution);
     try {
-      await each(ops, 8, async (op) => {
-        const disk = await this.readExactly(op);
-        if ((disk ? await sha256(disk) : null) !== op.now) throw outdated();
-        if (disk && op.now) await this.contents.secure(op.now, disk);
-        if (op.goal === null) return;
-        const bytes = await this.contents.read(op.goal);
-        if (!bytes) {
-          throw new AppError(
-            'copy-damaged',
-            `The saved copy of ${baseName(op.path)} is damaged, so nothing was changed.`,
-          );
-        }
-        await this.contents.secure(op.goal, bytes);
-        if (ops.length <= 200) goals.set(op.goal, bytes);
-      });
-      await this.contents.settle();
+      await writer.secure(ops);
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
     } catch (error) {
@@ -875,56 +669,12 @@ export class HistoryService implements HistoryApi, ChangeLog {
         'Check that the disk has room, then try again.',
       );
     }
-
-    const done: Op[] = [];
-    const write = async (path: ProjectPath, key: Key) => {
-      this.options.attribution?.expect(path, you);
-      this.seen.delete(path);
-      if (key === null) return this.folder.remove(path);
-      const bytes = goals.get(key) ?? (await this.contents.read(key));
-      if (!bytes) throw new Error(`No contents for ${path}`);
-      await this.makeWay(path);
-      await this.folder.write(path, bytes);
-    };
     try {
-      for (const group of inSafeOrder(ops)) {
-        await each(group, 8, async (op) => {
-          const disk = await this.readExactly(op);
-          if ((disk ? await sha256(disk) : null) !== op.now) throw outdated();
-          done.push(op);
-          await write(op.path, op.goal);
-        });
-      }
+      await writer.write(ops);
     } catch (error) {
-      console.warn('[timeline] going back stopped, putting everything back', error);
-      const stuck: ProjectPath[] = [];
-      for (const op of done.reverse()) {
-        try {
-          const disk = await this.readExactly(op);
-          const key = disk ? await sha256(disk) : null;
-          if (key === op.now) continue;
-          // Somebody else wrote here in the meantime. Theirs is newer than ours, so it stays.
-          if (key !== op.goal && key !== null) continue;
-          await write(op.path, op.now);
-        } catch {
-          stuck.push(op.path);
-        }
-      }
+      // Whatever is on disk now goes on the timeline, so it keeps telling the truth.
       await this.catchUp(ops.map((op) => op.path)).catch(() => {});
-      if (stuck.length > 0) {
-        const names = stuck.slice(0, 3).map(baseName).join(', ');
-        throw new AppError(
-          'stopped-halfway',
-          `Going back stopped halfway, and ${names}${stuck.length > 3 ? ` and ${stuck.length - 3} more` : ''} couldn't be put back.`,
-          'Nothing is lost: go back to "Saved before going back", at the top of the timeline.',
-        );
-      }
-      if (error instanceof AppError && error.code === 'plan-outdated') throw error;
-      throw new AppError(
-        'write-failed',
-        "Windows wouldn't let one of the files be changed, so everything was put back as it was.",
-        'Close programs that may be using the files, then try again.',
-      );
+      throw error;
     }
 
     const changes: Change[] = ops.map((op) => [op.path, op.now, op.goal]);
@@ -938,25 +688,6 @@ export class HistoryService implements HistoryApi, ChangeLog {
         actor: you,
       })),
     };
-  }
-  /** What's at a path under exactly that name. A new name for the same file isn't taken yet. */
-  private async readExactly(op: Op): Promise<Uint8Array | null> {
-    const bytes = await this.folder.read(op.path);
-    return bytes && op.now === null && !(await this.hasExactName(op.path)) ? null : bytes;
-  }
-  /** An empty folder can sit where a file has to go. One with anything in it is never touched. */
-  private async makeWay(path: ProjectPath) {
-    const stat = await this.folder.stat(path);
-    if (stat?.kind !== 'folder') return;
-    const isEmpty = async (folder: ProjectPath): Promise<boolean> => {
-      for (const item of await this.folder.list(folder)) {
-        if (item.kind === 'file' || item.isLink || !(await isEmpty(joinPath(folder, item.name))))
-          return false;
-      }
-      return true;
-    };
-    if (!(await isEmpty(path))) throw new Error(`There's a folder with files at ${path}`);
-    await this.folder.remove(path);
   }
   /** Outside the queue, because the rest of the app answers by asking the timeline things. */
   private async tell(changes: FileChange[]) {
@@ -1093,35 +824,6 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.contents.keepOnly(needed);
     });
   }
-}
-
-const outdated = () =>
-  new AppError('plan-outdated', 'The project changed since you looked.', 'Look again and confirm.');
-
-/** Whatever the settings say, the project's own git folder is never followed or touched. */
-const allowed = (path: ProjectPath) => path !== '' && !path.toLowerCase().split('/').includes('.git');
-
-/**
- * Files that would be in the way of others go first: `Cart.ts` before `cart.ts`, a file before the
- * folder that takes its name. Then everything that's written, and the other removals last, so there's
- * never less on disk than there has to be.
- */
-function inSafeOrder(ops: Op[]): Op[][] {
-  const written = ops.filter((op) => op.goal !== null);
-  const names = new Set<string>();
-  for (const { path } of written) {
-    const parts = path.toLowerCase().split('/');
-    for (let i = 1; i <= parts.length; i++) names.add(parts.slice(0, i).join('/'));
-  }
-  const files = new Set(written.map((op) => op.path.toLowerCase()));
-  const inTheWay = (op: Op) => {
-    const path = op.path.toLowerCase();
-    if (names.has(path)) return true;
-    const parts = path.split('/');
-    return parts.some((_, i) => i > 0 && files.has(parts.slice(0, i).join('/')));
-  };
-  const removed = ops.filter((op) => op.goal === null);
-  return [removed.filter(inTheWay), written, removed.filter((op) => !inTheWay(op))];
 }
 
 /** A file that left and one that arrived with the same contents are one move, in either order. */

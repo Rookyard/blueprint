@@ -1,5 +1,5 @@
 /** Two points on the line, and everything that's different between them. */
-import { ArrowRight, CaretLeft, X } from '@phosphor-icons/react';
+import { CaretLeft, X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FileEdit, Moment } from '../../../shared';
 import { api } from '../../api';
@@ -51,17 +51,17 @@ export function Comparison({
           {onBack && <IconButton icon={CaretLeft} label="Back to the line" onClick={onBack} />}
           <div className={css.heading}>
             <h2>What changed in between</h2>
-            <p className={css.ends}>
-              <button type="button" onClick={() => pick(earlier.id)}>
-                <b>{earlier.label ?? earlier.title}</b>
-                <span>{sayMoment(earlier.at)}</span>
-              </button>
-              <ArrowRight size={15} aria-label="to" />
-              <button type="button" onClick={() => pick(later.id)}>
-                <b>{later.label ?? later.title}</b>
-                <span>{sayMoment(later.at)}</span>
-              </button>
-            </p>
+            <ol className={css.ends}>
+              {[earlier, later].map((moment, i) => (
+                <li key={moment.id}>
+                  <span>{i === 0 ? 'From' : 'To'}</span>
+                  <button type="button" onClick={() => pick(moment.id)}>
+                    {moment.label ?? moment.title}
+                  </button>
+                  <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
+                </li>
+              ))}
+            </ol>
           </div>
           <Button icon={X} onClick={() => pick(later.id)}>
             Stop comparing

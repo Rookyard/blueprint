@@ -13,7 +13,7 @@ import {
   useRef,
 } from 'react';
 import type { Moment } from '../../../shared';
-import { baseName, PRODUCT } from '../../../shared';
+import { baseName } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { type MenuItem, RightClickMenu, useActor, Who, Working } from '../../ui';
 import { showSession } from '../chat/public';
@@ -323,7 +323,9 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
       <Wire moment={null} from={0} to={row.height} />
       <NodeMark kind="turn" actor={actor} open />
       <div className={css.words}>
-        <p className={css.title}>{session.title}</p>
+        <p className={css.title}>
+          <span>{session.title}</span>
+        </p>
         <p className={css.meta}>
           <Who actor={actor} />
           <Working
@@ -383,13 +385,13 @@ function Stop({
         </p>
         {kind !== 'safety' && (
           <p className={css.meta}>
-            <Who actor={moment.actor} />
+            {kind !== 'start' && <Who actor={moment.actor} />}
             {moment.open ? (
               <Working kind="write" label="Working" />
             ) : (
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}
-            {kind === 'start' && <span>{`The first day in ${PRODUCT.name}`}</span>}
+            {kind === 'start' && <span>This is where the line begins</span>}
             {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
               <span className={css.symbols}>{listNames(symbols.map((s) => s.name))}</span>
             )}
