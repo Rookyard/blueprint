@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_COLORS } from '../../core/agents/service';
 import { THEME_IDS } from '../../shared';
 import { ALL_EYES, contrast, difference } from './color';
 import { type Theme, themes, themeVariables, windowsContrast } from './themes';
@@ -67,6 +68,25 @@ describe.each(THEME_IDS)('%s', (id) => {
       }
     });
     expect(close).toEqual([]);
+  });
+  it('hands out agent colors that differ from the one before, and from removed lines', () => {
+    const { agents, colors } = theme;
+    const first = agents[AGENT_COLORS[0]] ?? '';
+    for (const mark of [colors.removed, colors.changed]) {
+      expect(difference(first, mark), `${first} and ${mark}`).toBeGreaterThanOrEqual(14);
+    }
+    AGENT_COLORS.slice(1).forEach((index, i) => {
+      const [before = '', now = ''] = [agents[AGENT_COLORS[i] ?? 0], agents[index]];
+      for (const eyes of ALL_EYES) {
+        expect(difference(before, now, eyes), `${before} and ${now} (${eyes})`).toBeGreaterThanOrEqual(8);
+      }
+    });
+  });
+  it('has a name on every agent color that reads well', () => {
+    const vars = themeVariables(theme);
+    theme.agents.forEach((color, i) => {
+      expect(contrast(vars[`--agent-${i}-ink`] ?? '', color), color).toBeGreaterThanOrEqual(4);
+    });
   });
   it('has marks that are clear on the frame too', () => {
     const { colors: c } = theme;

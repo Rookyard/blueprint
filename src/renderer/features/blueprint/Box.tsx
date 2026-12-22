@@ -300,7 +300,7 @@ function AgentTag({ marks }: { marks: LiveMark[] }) {
   return (
     <div className={css.tags}>
       {shown.map((m) => (
-        <span key={m.sessionId} className={css.tag} style={{ background: m.color }}>
+        <span key={m.sessionId} className={css.tag} style={{ background: m.color, color: m.ink }}>
           {m.name}
           <Working kind={DOING[m.doing] ?? 'think'} />
         </span>

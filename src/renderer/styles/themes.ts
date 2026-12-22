@@ -630,6 +630,9 @@ function clearOn(color: string, backgrounds: string[], dark: boolean, ratio: num
   return end;
 }
 
+const clearest = (background: string, inks: string[]): string =>
+  inks.reduce((best, ink) => (contrast(ink, background) > contrast(best, background) ? ink : best));
+
 /**
  * `frameInk2` becomes `--frame-ink-2`, `code.keyword` becomes `--code-keyword`.
  *
@@ -653,6 +656,8 @@ export function themeVariables(theme: Theme): Record<string, string> {
   theme.agents.forEach((value, index) => {
     vars[`--agent-${index}`] = value;
     vars[`--agent-${index}-frame`] = clearOn(value, frames, theme.dark, 3);
+    // Words on the color itself. Some agent colors are light and some are deep.
+    vars[`--agent-${index}-ink`] = clearest(value, [c.boxInk, c.ink, c.panel]);
   });
   return vars;
 }
@@ -669,7 +674,7 @@ export function windowsContrast(): Record<string, string> {
   const say = (color: string, names: string[]) => {
     for (const name of names) vars[`--${name}`] = color;
   };
-  say('Canvas', ['frame', 'panel']);
+  say('Canvas', ['frame', 'panel', ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `agent-${i}-ink`)]);
   say(shade(8), ['panel-2', 'code-active-line']);
   say(shade(16), ['frame-hover', 'panel-3', 'added-soft', 'changed-soft', 'removed-soft']);
   say(shade(28), ['frame-active', 'accent-soft']);
