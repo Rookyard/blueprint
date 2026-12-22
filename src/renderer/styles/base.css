@@ -1,12 +1,33 @@
 @import '@fontsource-variable/recursive/full.css';
 
 /*
+ * Recursive has no box-drawing lines, blocks or arrows. In code those come from a font the computer
+ * has, made as wide as Recursive's letters, so drawings and columns still line up.
+ */
+@font-face {
+  font-family: 'Code Marks';
+  src: local('Cascadia Mono');
+  size-adjust: 102.4%;
+}
+@font-face {
+  font-family: 'Code Marks 2';
+  src: local('Consolas');
+  size-adjust: 109.13%;
+}
+@font-face {
+  font-family: 'Code Marks 3';
+  src: local('DejaVu Sans Mono');
+  size-adjust: 99.66%;
+}
+
+/*
  * One type family does everything. Recursive changes along two axes:
  *   --mono  0 for the app's own words, 1 for code
  *   --casl  0 for tools, 1 for voices: greetings, and notes written by a person or an agent
  */
 :root {
   --font: 'Recursive Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-code: 'Recursive Variable', 'Code Marks', 'Code Marks 2', 'Code Marks 3', Consolas, monospace;
   --mono: 0;
   --casl: 0;
   --slnt: 0;
@@ -118,7 +139,7 @@ kbd,
 pre,
 .code {
   --mono: 1;
-  font-family: var(--font);
+  font-family: var(--font-code);
 }
 .voice {
   --casl: 1;
