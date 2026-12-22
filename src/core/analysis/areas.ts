@@ -76,6 +76,8 @@ const HOLDERS = new Set([
   'plugins',
   'domains',
   'crates',
+  'internal',
+  'pkg',
 ]);
 const WRAPPERS = new Set(['src', 'source', 'app', 'lib', 'main', 'java', 'python']);
 const TEST_FOLDERS = new Set([
@@ -105,7 +107,7 @@ export function isTestFile(path: ProjectPath): boolean {
   );
 }
 const isSetupFile = (path: ProjectPath) =>
-  /(^|\/)[^/]*(\.config|rc)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
+  /(^|\/)([^/]*\.config|\.[^/]*rc)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
     path,
   );
 
@@ -222,7 +224,9 @@ function splitUp(files: ProjectPath[], room: number): Group[] {
         if (parts < 2) return false;
         if (groups.length === 1) return true;
         if (isHolder(group)) return true;
-        return group.files.length > Math.max(12, total * 0.3) && parts <= 8;
+        if (group.files.length <= Math.max(12, total * 0.3)) return false;
+        // One area with nearly everything in it says nothing, however many folders it has.
+        return parts <= 8 || (group.files.length > total * 0.5 && room - groups.length >= 3);
       })
       .sort((a, b) => Number(isHolder(b)) - Number(isHolder(a)) || b.files.length - a.files.length)[0];
     if (!next) break;
@@ -233,15 +237,21 @@ function splitUp(files: ProjectPath[], room: number): Group[] {
         closed.add(next);
         continue;
       }
-      parts = gather(parts, next, Math.max(2, space));
+      const name = groups.length > 1 && next.folder !== '' ? `Other ${lowerName(next.folder)}` : undefined;
+      parts = gather(parts, next, Math.max(2, space), name);
     }
     groups = groups.flatMap((group) => (group === next ? parts : [group]));
   }
   return groups;
 }
 
+const lowerName = (folder: string) => {
+  const name = friendlyName(baseName(folder));
+  return /^[A-Z][a-z]/.test(name) ? name.toLowerCase() : name;
+};
+
 /** Keeps the biggest parts and puts the small ones together. */
-function gather(parts: Group[], parent: Group, space: number): Group[] {
+function gather(parts: Group[], parent: Group, space: number, name = 'Everything else'): Group[] {
   const bySize = [...parts].sort((a, b) => b.files.length - a.files.length);
   const keep = new Set(bySize.filter((part) => !part.rest).slice(0, space - 1));
   const others = parts.filter((part) => !keep.has(part));
@@ -251,7 +261,7 @@ function gather(parts: Group[], parent: Group, space: number): Group[] {
       folder: parent.folder,
       files: others.flatMap((part) => part.files).sort(),
       rest: true,
-      name: 'Everything else',
+      name,
     },
   ];
 }
@@ -323,6 +333,9 @@ function nameFor(group: Group): string {
     const isPackage = HOLDERS.has(parts[i - 2] ?? '');
     const isWrapper = WRAPPERS.has(part.toLowerCase()) && (part !== 'lib' || isPackage);
     if (isWrapper && above && !WRAPPERS.has(above) && !HOLDERS.has(above)) continue;
+    // The `src` of a library has no app in it.
+    const isApp = group.files.some((path) => /^(app|main)\.\w+$/i.test(baseName(path)));
+    if (part === 'src' && !isApp) return 'Main code';
     if (group.rest && HOLDERS.has(part.toLowerCase())) return `Other ${friendlyName(part).toLowerCase()}`;
     return friendlyName(part);
   }
