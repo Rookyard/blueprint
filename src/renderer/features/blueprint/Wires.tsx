@@ -1,5 +1,6 @@
 /** The wires, in one drawing under the boxes. */
 import { type CSSProperties, memo, type PointerEvent } from 'react';
+import type { WireMark } from './marked';
 import type { SceneWire } from './model/scene';
 import { useHot } from './sheet';
 import css from './Wires.module.css';
@@ -14,16 +15,25 @@ export interface DrawnWire {
 }
 export interface WiresProps {
   wires: DrawnWire[];
+  /** Wires to light up, by their id. */
+  marks?: ReadonlyMap<string, WireMark>;
   /** Areas and files: thickness says how many connections there are. */
   counted: boolean;
   onHover?: (wire: SceneWire | null, at?: { x: number; y: number }) => void;
   onPick?: (wire: SceneWire) => void;
 }
-export function Wires({ wires, counted, onHover, onPick }: WiresProps) {
+export function Wires({ wires, marks, counted, onHover, onPick }: WiresProps) {
   return (
     <svg className={css.sheet} data-wires="" aria-hidden="true">
       {wires.map((w) => (
-        <WireLine key={w.wire.id} drawn={w} counted={counted} onHover={onHover} onPick={onPick} />
+        <WireLine
+          key={w.wire.id}
+          drawn={w}
+          mark={marks?.get(w.wire.id)}
+          counted={counted}
+          onHover={onHover}
+          onPick={onPick}
+        />
       ))}
       {counted && wires.map((w) => <Count key={w.wire.id} drawn={w} />)}
     </svg>
@@ -42,12 +52,13 @@ const useLit = (wire: SceneWire): 'yes' | 'no' | 'plain' =>
 
 const WireLine = memo(function WireLine({
   drawn: { wire, path, color, fresh },
+  mark,
   counted,
   onHover,
   onPick,
-}: Omit<WiresProps, 'wires'> & { drawn: DrawnWire }) {
+}: Omit<WiresProps, 'wires' | 'marks'> & { drawn: DrawnWire; mark?: WireMark }) {
   const lit = useLit(wire);
-  if (wire.minor && lit !== 'yes') return null;
+  if (wire.minor && lit !== 'yes' && !mark) return null;
   const strength = counted ? thickness(wire.links.length) : 1.5;
   const style = { '--kind': color, '--width': strength } as CSSProperties;
   const hover = (e: PointerEvent) => onHover?.(wire, { x: e.clientX, y: e.clientY });
@@ -61,6 +72,16 @@ const WireLine = memo(function WireLine({
       data-fresh={fresh || undefined}
     >
       <path className={css.line} d={path} pathLength={fresh ? 1 : undefined} />
+      {mark && (
+        // Runs along the wire once, from the function that calls to the one that's called.
+        <path
+          className={css.went}
+          d={path}
+          pathLength={1}
+          data-back={mark.back || undefined}
+          style={{ '--mark': mark.color, '--turn': mark.turn } as CSSProperties}
+        />
+      )}
       {onPick && (
         // biome-ignore lint/a11y/noStaticElementInteractions: every wire is also in the list view and on the pins
         <path

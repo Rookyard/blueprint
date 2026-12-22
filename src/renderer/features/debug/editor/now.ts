@@ -182,7 +182,8 @@ function nowIn(state: EditorState, path: ProjectPath): Now {
     now.at = startOf(doc, at.line);
     if (paused?.why === 'exception') now.error = paused.text ?? 'It stopped at an error.';
   }
-  const known = look.sessionId === session?.id && (lingers || (top?.line === at.line && top.path === at.path));
+  const known =
+    look.sessionId === session?.id && (lingers || (top?.line === at.line && top.path === at.path));
   if (!known || !frame || frame.path !== path) return now.at === null ? nowhere : now;
   if (frame !== top) now.caller = startOf(doc, frame.line);
 

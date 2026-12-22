@@ -20,7 +20,8 @@ interface DebugUi {
 export const useDebugUi = create<DebugUi>(() => ({ choosing: null, editing: null, put: new Set() }));
 
 const now = () => useDebug.getState();
-export const currentSession = (): DebugSession | undefined => now().sessions.find((s) => s.id === now().current);
+export const currentSession = (): DebugSession | undefined =>
+  now().sessions.find((s) => s.id === now().current);
 export const isGoing = (session: DebugSession | undefined): boolean =>
   session !== undefined && session.state !== 'ended';
 export const isPaused = (): boolean => currentSession()?.state === 'paused';

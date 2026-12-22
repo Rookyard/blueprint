@@ -38,7 +38,11 @@ export function describeStop(
   if (shown.length > 0) {
     lines.push('', `Values in \`${frame?.name ?? whereOf(paused)}\`:`);
     for (const { name, value } of shown) {
-      lines.push(PRIVATE.test(name) ? `- \`${name}\` (left out)` : `- \`${name}\` = \`${withoutSecrets(cut(value, 160)).replaceAll('`', "'")}\``);
+      lines.push(
+        PRIVATE.test(name)
+          ? `- \`${name}\` (left out)`
+          : `- \`${name}\` = \`${withoutSecrets(cut(value, 160)).replaceAll('`', "'")}\``,
+      );
     }
   }
   lines.push('', error ? 'Why does this happen, and how do we fix it?' : 'What is going on here?');
@@ -54,6 +58,10 @@ export function askAboutStop(): void {
   const values = look.scopes.filter((s) => s.open).flatMap((s) => look.inside[s.ref]?.values ?? []);
   askAgent({
     text: describeStop(session, look.frames, values, frame),
-    ...(at ? { attach: [at.symbolId ? { kind: 'symbol', symbolId: at.symbolId } : { kind: 'file', path: at.path }] } : {}),
+    ...(at
+      ? {
+          attach: [at.symbolId ? { kind: 'symbol', symbolId: at.symbolId } : { kind: 'file', path: at.path }],
+        }
+      : {}),
   });
 }

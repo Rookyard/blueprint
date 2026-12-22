@@ -1,7 +1,7 @@
 /** What the debugger says, in words a person would use. */
 import {
-  baseName,
   type Breakpoint,
+  baseName,
   type DebugFrame,
   type DebugPause,
   type DebugSession,
@@ -97,7 +97,10 @@ const PLAIN: Explain[] = [
     /Assignment to constant variable/,
     () => 'The code gives a new value to something that was made with const.',
   ],
-  [/Maximum call stack size exceeded|maximum recursion depth/, () => 'A function keeps calling itself without an end.'],
+  [
+    /Maximum call stack size exceeded|maximum recursion depth/,
+    () => 'A function keeps calling itself without an end.',
+  ],
   [
     /in JSON at position (\d+)|is not valid JSON|JSONDecodeError/,
     () => "The text it tried to read as JSON isn't JSON.",
@@ -111,7 +114,10 @@ const PLAIN: Explain[] = [
     ([, text]) => `The code turns ${text} into a number, and that text isn't one.`,
   ],
   [/KeyError: (.+)$/m, ([, key]) => `There's no ${key} in what the code looks it up in.`],
-  [/IndexError: \w+ index out of range|index out of range \[/, () => "The code asks for a place in a list that isn't there."],
+  [
+    /IndexError: \w+ index out of range|index out of range \[/,
+    () => "The code asks for a place in a list that isn't there.",
+  ],
   [
     /'NoneType' object has no attribute '([^']+)'/,
     ([, name]) => `Something here is None, and the code asks it for ${name}.`,

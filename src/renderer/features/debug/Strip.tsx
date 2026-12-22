@@ -148,7 +148,12 @@ function Bar({ session }: { session: DebugSession }) {
             onClick={() => togglePanel('bottom', 'output', true)}
           />
         )}
-        <IconButton icon={ArrowCounterClockwise} label="Again" keys={keys.again} onClick={() => void again()} />
+        <IconButton
+          icon={ArrowCounterClockwise}
+          label="Again"
+          keys={keys.again}
+          onClick={() => void again()}
+        />
         {going ? (
           <IconButton
             icon={Stop}

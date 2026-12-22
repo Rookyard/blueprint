@@ -50,7 +50,9 @@ class Fn {
 /** The app draws itself once, with another tea each time. */
 function kettleRound(round: number): Beat[] {
   const tea = teas[round % teas.length] ?? teas[0];
-  const brews = teas.slice(0, round % 3).map((t, i) => ({ teaId: t.id, name: t.name, at: 1766400000000 + i }));
+  const brews = teas
+    .slice(0, round % 3)
+    .map((t, i) => ({ teaId: t.id, name: t.name, at: 1766400000000 + i }));
   const base = (tea?.steep ?? 0) * (factor[tea?.strength ?? 'medium'] ?? 1);
   const seconds = Math.round(base / 5) * 5;
   const app = (line: number, more: object = {}): Place => ({
@@ -84,7 +86,13 @@ function kettleRound(round: number): Beat[] {
     { stack: [app(14)] },
     { stack: [app(14), steep('steepSeconds', 11, { tea, cup: 1 })] },
     { stack: [app(14), steep('steepSeconds', 12, { tea, cup: 1, base })] },
-    { stack: [app(14), steep('steepSeconds', 12, { tea, cup: 1, base }), steep('extraForCup', 17, { cup: 1 })] },
+    {
+      stack: [
+        app(14),
+        steep('steepSeconds', 12, { tea, cup: 1, base }),
+        steep('extraForCup', 17, { cup: 1 }),
+      ],
+    },
     {
       stack: [
         app(14),
@@ -97,9 +105,14 @@ function kettleRound(round: number): Beat[] {
     { stack: [app(14), hook(16, { total: seconds, left: seconds })] },
     { stack: [app(14), hook(17, { total: seconds, left: seconds, running: false })] },
     {
-      stack: [app(14), hook(20, { total: seconds, left: seconds, running: false, done: { current: new Fn('finish') } })],
+      stack: [
+        app(14),
+        hook(20, { total: seconds, left: seconds, running: false, done: { current: new Fn('finish') } }),
+      ],
     },
-    { stack: [app(26, { timer: { left: seconds, total: seconds, running: false, start: new Fn('start') } })] },
+    {
+      stack: [app(26, { timer: { left: seconds, total: seconds, running: false, start: new Fn('start') } })],
+    },
     { stack: [tick(24)] },
     { stack: [tick(25, { next: left - 0.2 })] },
     { stack: [tick(30, { next: left - 0.2 })] },
@@ -325,7 +338,10 @@ export function pretendDebug(emitter: Emitter, project: () => OpenProject | null
     const wasAt = beatOf(run);
     // Python stops at the error once. After that, it's over.
     if (wasAt?.error) {
-      for (const text of ['Traceback (most recent call last):', `  File "tools/import_teas.py", line 26, in to_seconds`]) {
+      for (const text of [
+        'Traceback (most recent call last):',
+        `  File "tools/import_teas.py", line 26, in to_seconds`,
+      ]) {
         say(run, 'error', text);
       }
       say(run, 'error', wasAt.error);
@@ -377,7 +393,8 @@ export function pretendDebug(emitter: Emitter, project: () => OpenProject | null
   }
 
   async function start(input: DebugStart): Promise<DebugSession> {
-    const target = targets.find((t) => t.id === input.targetId || (input.path && t.path === input.path)) ?? DEV;
+    const target =
+      targets.find((t) => t.id === input.targetId || (input.path && t.path === input.path)) ?? DEV;
     if (target.needs) throw new AppError('needs', `${target.needs.what} isn't installed.`, target.needs.fix);
     const python = target.language === 'python';
     const run: Running = {
@@ -521,7 +538,10 @@ export function pretendDebug(emitter: Emitter, project: () => OpenProject | null
       };
       if (!place) return [scope('Local', {}, true)];
       return python
-        ? [scope('Local', place.vars, true), scope('Global', { HEADER: "import type { Tea }…", json: {} }, false)]
+        ? [
+            scope('Local', place.vars, true),
+            scope('Global', { HEADER: 'import type { Tea }…', json: {} }, false),
+          ]
         : [
             scope('Local', place.vars, true),
             scope('Module', { strengthFactor: factor, teas }, false),
