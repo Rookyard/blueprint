@@ -21,7 +21,7 @@ import { AgentText, CodeBlock } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './rows';
 import { sameRow } from './rows';
-import { appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
+import { agentName, appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
 
 export interface RowProps {
   row: Row;
@@ -31,7 +31,7 @@ export interface RowProps {
   /** The wire ends here. */
   tail: boolean;
 }
-export const agentName = (agent?: ConnectedAgent) => agent?.name ?? 'An agent you disconnected';
+export { agentName };
 
 export const RowView = memo(
   function RowView({ row, session, agent, tail }: RowProps) {
@@ -156,7 +156,7 @@ function Fold({
 function ThoughtRow({ item, tail }: { item: Thought; tail: boolean }) {
   return (
     <OnWire tail={tail} mark={item.streaming ? 'busy' : 'step'}>
-      <Fold label={item.streaming ? <Working kind="think" label="Thinking" /> : 'Thought about it'}>
+      <Fold label={item.streaming ? <Working kind="think" label="Thinking" quiet /> : 'Thought about it'}>
         <div className={css.thought}>
           <AgentText text={item.text} live={item.streaming} />
         </div>

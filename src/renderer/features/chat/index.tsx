@@ -5,10 +5,10 @@ import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
 import { askPerson, toast, toastError } from '../../ui';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
-import { openView, togglePanel, useWorkspace } from '../../workspace/store';
+import { openView, togglePanel } from '../../workspace/store';
 import { ChatPanel } from './ChatPanel';
 import { agentName } from './Rows';
-import { newConversation, openSession, useChat } from './store';
+import { isInFront, newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';
 import { count, isBusy } from './words';
@@ -98,9 +98,7 @@ useAgents.subscribe((now, before) => {
   if (now.sessions === before.sessions) return;
   for (const session of Object.values(now.sessions)) {
     if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
-    const { right } = useWorkspace.getState();
-    const { open, listing } = useChat.getState();
-    if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
+    if (isInFront(session.id)) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
       action: {
