@@ -288,6 +288,11 @@ var third: Int { first.worked }
 actor Counter { nonisolated(unsafe) var a = 1; func up() { a += 1 } }
 infix operator +++
 func +++ (a: Int, b: Int) -> Int { a }
+func wide() async -> Shelf<
+  Tea
+> {
+  let a = 1
+}
 func last() -> [Int]
 { [1]
   .map { $0 }
@@ -297,7 +302,7 @@ func last() -> [Int]
     expect(problem).toBeUndefined();
     const lines = new Lines(text);
     const mine = symbols.map((s) => `${s.id} ${lines.offset(s.range.start)} ${lines.offset(s.range.end)}`);
-    expect(symbols).toHaveLength(35);
+    expect(symbols).toHaveLength(36);
     expect(
       scanSwift(text)
         .map((b) => `A.swift#${b.own} ${b.start} ${b.end}`)
