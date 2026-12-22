@@ -90,6 +90,22 @@ export class FilesService implements FilesApi {
   all(): Promise<ProjectPath[]> {
     return this.walker.files();
   }
+  /**
+   * Removes what a write that never finished left in the project, for example when the power went out.
+   * Call it when nobody writes yet. What's still there unchanged after a while isn't being written.
+   */
+  async tidy(patience = 10_000): Promise<void> {
+    const left = [...this.walker.halfWritten];
+    const time = async (path: ProjectPath) =>
+      (await this.folder.stat(path).catch(() => null))?.modifiedAt ?? null;
+    const before = await mapSome(left, AT_ONCE, time);
+    if (left.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, patience));
+    await mapSome(left, AT_ONCE, async (path, i) => {
+      const now = await time(path);
+      if (now !== null && now === before[i]) await this.folder.remove(path).catch(() => {});
+    });
+  }
 
   async read(input: ProjectPath): Promise<FileContent> {
     const path = toProjectPath(input);

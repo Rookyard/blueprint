@@ -1,5 +1,6 @@
 /** Goes through a project's folders. Never follows a link to a folder, so it can't go in circles. */
 import type { ProjectPath } from '../../shared';
+import { joinPath } from '../../shared';
 import { type Folder, toText } from '../platform';
 import { IgnoreRules, RULES_FILE, type Scope } from './ignore';
 import { compareNames, isTemporaryName } from './names';
@@ -17,6 +18,8 @@ const FOLDERS_AT_ONCE = 24;
 
 export class Walker {
   readonly rules: IgnoreRules;
+  /** Our own temporary files that were seen on the way. */
+  readonly halfWritten = new Set<ProjectPath>();
   constructor(
     private folder: Folder,
     hide: () => string[],
@@ -30,6 +33,9 @@ export class Walker {
   /** What's directly inside a folder: folders first, then by name. */
   async look(scope: Scope): Promise<Found[]> {
     const items = await this.folder.list(scope.folder);
+    for (const { name, kind } of items) {
+      if (kind === 'file' && isTemporaryName(name)) this.halfWritten.add(joinPath(scope.folder, name));
+    }
     const found = items
       .filter((item) => !isTemporaryName(item.name))
       .map(({ name, kind, isLink }) => ({
