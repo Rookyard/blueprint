@@ -252,7 +252,8 @@ export class Swarms {
     if (!found || found.member.state === 'working') return;
     const { id, status } = found.swarm;
     this.updateMember(id, (m) => m.sessionId === sessionId, { state: 'working', problem: undefined });
-    if (status === 'done' || status === 'merging') this.update(id, { status: 'working' });
+    // Also one that was stopped: going on with one agent doesn't start those who never began.
+    if (status !== 'working') this.update(id, { status: 'working' });
   }
 
   async turnEnded(talk: Talk, result: TurnResult, momentId?: string): Promise<void> {

@@ -171,6 +171,11 @@
 .now button:hover {
   text-decoration: underline;
 }
+.question {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-wrap: pretty;
+}
 .trouble {
   padding: 7px 9px;
   border-radius: var(--radius-s);
