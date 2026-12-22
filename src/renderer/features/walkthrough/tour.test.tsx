@@ -260,6 +260,20 @@ describe('on the screen', () => {
     dialog.remove();
     await note();
   });
+  test('put away and taken out again, it has the keyboard', async () => {
+    open(shop);
+    act(() => begin());
+    show();
+    await note();
+    act(() => useTour.setState({ folded: 'busy' }));
+    const elsewhere = document.createElement('input');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    // Hidden to this test page, which has no sizes: the tag goes where the work is.
+    fireEvent.click(screen.getByRole('button', { name: /^Show me around/, hidden: true }));
+    await note();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Look inside'));
+  });
   test('arrow keys go through it, and the last one ends it', async () => {
     open([]);
     show();
