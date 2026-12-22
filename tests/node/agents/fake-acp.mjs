@@ -108,6 +108,19 @@ const scripts = {
     tell({ sessionUpdate: 'tool_call_update', toolCallId: 't6', status, content: said });
     words(text);
   },
+  /** Changes the function that others change too, a little later than they do. */
+  async later() {
+    await sleep(700);
+    const file = path.join(cwd, 'src/cart.ts');
+    const { content } = await call('fs/read_text_file', { sessionId, path: file });
+    const next = content.replace(/^( *)return /m, '$1console.log("total");\n$1return ');
+    const write = { toolCallId: 't7', title: 'Edit cart.ts', kind: 'edit', locations: [{ path: file }] };
+    const diff = [{ type: 'diff', path: file, oldText: content, newText: next }];
+    tell({ sessionUpdate: 'tool_call', ...write, content: diff, status: 'in_progress' });
+    await call('fs/write_text_file', { sessionId, path: file, content: next });
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't7', status: 'completed' });
+    words('Added a line.');
+  },
   async dressedUp() {
     const options = [
       { optionId: 'yes', name: 'Allow', kind: 'allow_once' },

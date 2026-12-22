@@ -177,6 +177,9 @@ const scripts = {
   },
   async plan() {
     const { behavior } = await mayI('ExitPlanMode', { plan: 'First this, then that.' }, 'toolu_4');
+    // Like the real one, it goes back to asking for each step.
+    const permissionMode = behavior === 'allow' ? 'default' : 'plan';
+    send({ type: 'system', subtype: 'status', status: null, permissionMode, ...common });
     await answer([{ type: 'text', text: behavior }], 'end_turn');
   },
   async tasks() {
