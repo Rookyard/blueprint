@@ -213,10 +213,22 @@ textarea:focus-visible {
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(root),
+/*
+ * The new picture fades in over the old one, which stays. The browser's own way adds the light of
+ * both together, and flashes white when the two are a frame apart.
+ */
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 ::view-transition-new(root) {
-  animation-duration: var(--theme-fade, 240ms);
-  animation-timing-function: linear;
+  animation: theme-arrives var(--theme-fade, 240ms) linear both;
+  mix-blend-mode: normal;
+}
+@keyframes theme-arrives {
+  from {
+    opacity: 0;
+  }
 }
 :root[data-changing] *,
 :root[data-changing] *::before,
