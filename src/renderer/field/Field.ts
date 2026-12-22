@@ -92,6 +92,8 @@ const MOST_DOTS = 430_000;
 const RIPPLE = 950;
 const SUN_DRESSES = 500;
 const POLE = 22;
+/** Poles closer than this would be a fence. */
+const MIN_SPAN = 34;
 const SPARK = 420;
 const brightness = (color: Ink) => (color & 0xff) * 3 + ((color >>> 8) & 0xff) * 6 + ((color >>> 16) & 0xff);
 const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
@@ -797,7 +799,7 @@ export class Field {
       const gap = (next?.x ?? 0) - (b.x + b.width);
       if (!next || gap < 6) continue;
       const x = Math.round(b.x + b.width + gap / 2);
-      if (x - end < 14) continue;
+      if (x - end < MIN_SPAN) continue;
       end = x;
       const up = Math.round(POLE * this.grown(x, 60));
       poles.push({ x, y: ground - up });
