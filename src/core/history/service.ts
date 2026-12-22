@@ -23,6 +23,7 @@ import type {
 } from '../../shared';
 import { AppError, baseName, nameOfSymbol, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
+import { Pace } from '../files/pace';
 import { decode, encode, textOf } from '../files/text';
 import { type Folder, looksBinary, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
@@ -558,7 +559,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const target = { momentId: input.momentId, side: input.side };
     const { ops, skipped, starts } = await this.compareWith(target, paths);
     const files: GoBackPlan['files'] = [];
+    const pace = new Pace();
     for (const [index, { path, now, goal }] of ops.entries()) {
+      await pace.rest();
       const counts = index < 500 ? await compare(path, now, goal, this.read, false) : { plus: 0, minus: 0 };
       const action = goal === null ? 'remove' : now === null ? 'create' : 'write';
       files.push({ path, action, plus: counts.plus, minus: counts.minus });
