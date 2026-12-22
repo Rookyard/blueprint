@@ -141,6 +141,11 @@ function SignIn({
   );
 }
 
+/** The page to sign in on, for when the program couldn't open the browser itself. */
+const follow = (_event: MouseEvent, address: string) => {
+  api.app.openExternal(address).catch(toastError);
+};
+
 function SmallTerminal({ id, label }: { id: string; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -157,9 +162,10 @@ function SmallTerminal({ id, label }: { id: string; label: string }) {
       }),
     ];
     void (async () => {
-      const [{ Terminal }, { FitAddon }] = await Promise.all([
+      const [{ Terminal }, { FitAddon }, { WebLinksAddon }] = await Promise.all([
         import('@xterm/xterm'),
         import('@xterm/addon-fit'),
+        import('@xterm/addon-web-links'),
         import('@xterm/xterm/css/xterm.css'),
       ]);
       const history = await api.terminal.history(id).catch(() => '');
@@ -170,6 +176,9 @@ function SmallTerminal({ id, label }: { id: string; label: string }) {
         fontSize: 12,
         cursorBlink: false,
         allowProposedApi: false,
+        // Programs pick their own colors, and most think every terminal is black.
+        minimumContrastRatio: 4.5,
+        linkHandler: { activate: follow },
         theme: {
           background: color('--panel-2'),
           foreground: color('--ink'),
@@ -180,9 +189,23 @@ function SmallTerminal({ id, label }: { id: string; label: string }) {
       screen = made;
       const fit = new FitAddon();
       made.loadAddon(fit);
+      made.loadAddon(new WebLinksAddon(follow));
       made.open(place);
-      // Tab leaves the terminal, or the keyboard would be stuck in here.
-      made.attachCustomKeyEventHandler((event) => event.key !== 'Tab');
+      made.attachCustomKeyEventHandler((event) => {
+        const { key, shiftKey } = event;
+        const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
+        // Tab leaves the terminal, or the keyboard would be stuck in here.
+        if (key === 'Tab') return false;
+        // Left to the window, which turns these into pasting. Sign-ins often want a code.
+        if ((ctrl && key.toLowerCase() === 'v') || (shiftKey && key === 'Insert')) return false;
+        if (ctrl && key.toLowerCase() === 'c' && made.hasSelection()) {
+          if (event.type === 'keydown') {
+            navigator.clipboard.writeText(made.getSelection()).then(() => made.clearSelection(), toastError);
+          }
+          return false;
+        }
+        return true;
+      });
       made.onData((text) => void api.terminal.write(id, text).catch(() => {}));
       made.onResize(({ cols, rows }) => void api.terminal.resize(id, cols, rows).catch(() => {}));
       fit.fit();

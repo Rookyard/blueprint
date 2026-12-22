@@ -30,6 +30,7 @@ vi.mock('@xterm/xterm', () => ({
     attachCustomKeyEventHandler() {}
   },
 }));
+vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }));
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
     fit() {}
