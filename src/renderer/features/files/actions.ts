@@ -10,7 +10,7 @@ import { askPerson, toast, toastError } from '../../ui';
 import { goTo, useWorkspace } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
 import type { Naming } from './rows';
-import { selectOnly, stopNaming, useTree } from './tree';
+import { askForFocus, selectOnly, stopNaming, useTree } from './tree';
 
 const some = (paths: readonly ProjectPath[], what = 'files') =>
   paths.length === 1 ? baseName(paths[0] ?? '') : `${paths.length} ${what}`;
@@ -52,6 +52,7 @@ export async function finishNaming(naming: Naming, typed: string): Promise<void>
       const to = joinPath(folderOf(naming.path), name);
       stopNaming();
       if (to !== naming.path) await moveOne(naming.path, to);
+      askForFocus();
       return;
     }
     const path = joinPath(naming.folder, name);
@@ -60,9 +61,11 @@ export async function finishNaming(naming: Naming, typed: string): Promise<void>
     else await api.files.createFile(path);
     stopNaming();
     selectOnly(path);
-    if (!wantsFolder) goTo({ path });
+    if (wantsFolder) askForFocus();
+    else goTo({ path });
   } catch (error) {
     stopNaming();
+    askForFocus();
     toastError(error);
   }
 }

@@ -108,7 +108,7 @@ describe('the organizer', () => {
     expect(field.isConnected).toBe(true);
     await user.clear(field);
     await user.type(field, 'start.tsx{Enter}');
-    await screen.findByRole('treeitem', { name: 'start.tsx' });
+    await waitFor(() => expect(document.activeElement).toBe(item('start.tsx')));
     expect(await names('src')).toContain('start.tsx');
     expect(openPath()?.path).toBe('src/start.tsx');
   });

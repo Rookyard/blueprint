@@ -239,7 +239,9 @@ function NameField({
   const [typed, setTyped] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
+  const opened = useRef(0);
   useEffect(() => {
+    opened.current = performance.now();
     field.current?.focus();
     field.current?.setSelectionRange(0, stemLength(old, isFolder));
   }, [old, isFolder]);
@@ -278,7 +280,11 @@ function NameField({
           setName(event.target.value);
           setTyped(true);
         }}
-        onBlur={() => finish(true, false)}
+        onBlur={() => {
+          // Something that was still closing took the keyboard. That's not the person leaving.
+          if (!typed && performance.now() - opened.current < 200) field.current?.focus();
+          else finish(true, false);
+        }}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === 'Enter') finish(true, true);

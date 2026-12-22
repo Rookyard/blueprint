@@ -33,6 +33,9 @@ import type { Arrange, Row } from './rows';
 import { openSearch } from './searchState';
 import { collapseAll, revealInTree, startNew, startRename, toggle, useTree } from './tree';
 
+/** A closing menu gives the keyboard back to where it was, so what needs it has to wait for that. */
+const afterMenu = (work: () => unknown) => () => void setTimeout(work, 40);
+
 export function menuFor(
   rows: readonly Row[],
   { arrange, isFinding }: { arrange: Arrange; isFinding: boolean },
@@ -43,8 +46,8 @@ export function menuFor(
     held ? [{ label: 'Paste', icon: ClipboardText, keys: 'Ctrl+V', run: () => void paste(folder) }] : [];
   if (!row) {
     return [
-      { label: 'New file', icon: FilePlus, run: () => void startNew('new-file', '') },
-      { label: 'New folder', icon: FolderPlus, run: () => void startNew('new-folder', '') },
+      { label: 'New file', icon: FilePlus, run: afterMenu(() => startNew('new-file', '')) },
+      { label: 'New folder', icon: FolderPlus, run: afterMenu(() => startNew('new-folder', '')) },
       ...pasteInto(''),
       'divider',
       { label: 'Close all folders', icon: ArrowsInLineVertical, run: () => collapseAll([]) },
@@ -76,7 +79,7 @@ export function menuFor(
     icon: Trash,
     keys: 'Delete',
     danger: true,
-    run: () => void trash(paths),
+    run: afterMenu(() => trash(paths)),
   };
   if (others.length > 0) {
     const files = rows.filter((r) => r.kind === 'file');
@@ -86,7 +89,9 @@ export function menuFor(
             {
               label: `Ask an agent about ${files.length === 1 ? files[0]?.names[0] : `these ${files.length} files`}`,
               icon: ChatCircle,
-              run: () => draftMessage({ attach: files.map((f) => ({ kind: 'file', path: f.path })) }),
+              run: afterMenu(() =>
+                draftMessage({ attach: files.map((f) => ({ kind: 'file', path: f.path })) }),
+              ),
             },
             'divider',
           ]
@@ -98,7 +103,7 @@ export function menuFor(
     label: 'Rename',
     icon: PencilSimpleLine,
     keys: 'F2',
-    run: () => startRename(path),
+    run: afterMenu(() => startRename(path)),
   };
   const inWindows: MenuItem[] =
     useProject.getState().app.platform === 'web'
@@ -114,17 +119,17 @@ export function menuFor(
     { label: 'Copy path', icon: LinkSimple, run: () => void copyPath(path, true) },
     ...(arrange === 'folders' && !isFinding
       ? []
-      : [{ label: 'Show in folders', icon: TreeStructure, run: () => void revealInTree(path) }]),
+      : [{ label: 'Show in folders', icon: TreeStructure, run: afterMenu(() => revealInTree(path)) }]),
     ...inWindows,
   ];
   if (row.kind === 'folder') {
     return [
-      { label: 'New file here', icon: FilePlus, run: () => void startNew('new-file', path) },
-      { label: 'New folder here', icon: FolderPlus, run: () => void startNew('new-folder', path) },
+      { label: 'New file here', icon: FilePlus, run: afterMenu(() => startNew('new-file', path)) },
+      { label: 'New folder here', icon: FolderPlus, run: afterMenu(() => startNew('new-folder', path)) },
       {
         label: 'Search in this folder',
         icon: MagnifyingGlass,
-        run: () => openSearch({ include: path }),
+        run: afterMenu(() => openSearch({ include: path })),
       },
       'divider',
       ...handling,
@@ -141,18 +146,23 @@ export function menuFor(
       ]
     : [];
   return [
-    { label: 'Open beside', icon: Columns, keys: 'Ctrl+Enter', run: () => goTo({ path }, { beside: true }) },
+    {
+      label: 'Open beside',
+      icon: Columns,
+      keys: 'Ctrl+Enter',
+      run: afterMenu(() => goTo({ path }, { beside: true })),
+    },
     ...inBlueprint,
     {
       label: 'See its changes',
       icon: ClockCounterClockwise,
       run: () => openView('timeline', { path }),
     },
-    { label: 'Write a note', icon: NotePencil, run: () => writeNote({ path }) },
+    { label: 'Write a note', icon: NotePencil, run: afterMenu(() => writeNote({ path })) },
     {
       label: 'Ask an agent about it',
       icon: ChatCircle,
-      run: () => draftMessage({ attach: [{ kind: 'file', path }] }),
+      run: afterMenu(() => draftMessage({ attach: [{ kind: 'file', path }] })),
     },
     'divider',
     ...handling,
