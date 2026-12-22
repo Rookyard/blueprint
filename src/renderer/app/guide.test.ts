@@ -81,7 +81,10 @@ it('the guide lists every shortcut, for both systems', { timeout: 60_000 }, asyn
   const text = readFileSync(GUIDE, 'utf8').replaceAll('\r\n', '\n');
   const [before, rest] = text.split(START);
   const [, after] = (rest ?? '').split(END);
-  expect(after, `docs/GUIDE.md has no place for the shortcuts, between "${START}" and "${END}"`).toBeDefined();
+  expect(
+    after,
+    `docs/GUIDE.md has no place for the shortcuts, between "${START}" and "${END}"`,
+  ).toBeDefined();
   const right = `${before}${START}\n\n${tables.join('\n\n')}\n\n${END}${after}`;
   await expect(right).toMatchFileSnapshot(GUIDE);
 });

@@ -1,7 +1,9 @@
 import type { IsoTime } from './common';
 
-export type UpdateState =
-  /** `off`: the person doesn't want it. `not-here`: a build that can't update, like one from source. */
+export type UpdateState = {
+  /** This copy can look for new versions but can't put them in place, like an unsigned one on a Mac. */
+  byHand?: true;
+} /** `off`: the person doesn't want it. `not-here`: a build that can't update, like one from source. */ & (
   | { kind: 'off' | 'not-here' }
   | { kind: 'looking' }
   /** This is the newest version. */
@@ -16,7 +18,8 @@ export type UpdateState =
       why: string;
       at: IsoTime /** Nobody has to be told: no internet, or no version out yet. */;
       quiet: boolean;
-    };
+    }
+);
 
 export interface UpdatesApi {
   state(): Promise<UpdateState>;
