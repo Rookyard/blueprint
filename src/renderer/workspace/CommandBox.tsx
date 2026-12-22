@@ -199,7 +199,7 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
       )}
       <Footer
         inProject={inProject}
-        go={rows[chosen]?.does === 'go' && inProject}
+        does={rows[chosen]?.does}
         onMode={(mark) => {
           setQuery(mark);
           input.current?.focus();
@@ -272,11 +272,12 @@ function Marks({ text, hits }: Marked) {
 
 function Footer({
   inProject,
-  go,
+  does,
   onMode,
 }: {
   inProject: boolean;
-  go: boolean;
+  /** What Enter does with the chosen row. Nothing is chosen when nothing was found. */
+  does: Row['does'] | undefined;
   onMode: (mark: string) => void;
 }) {
   const progress = useGraph((s) => (s.graph.status === 'reading' ? s.graph.progress : undefined));
@@ -299,14 +300,16 @@ function Footer({
         <span>Still reading the project, {Math.round((progress.done / progress.total) * 100)}%</span>
       ) : (
         <>
-          {go && (
+          {does === 'go' && inProject && (
             <span className={css.tip}>
               <Keys keys="Ctrl+Enter" /> side by side
             </span>
           )}
-          <span className={css.tip}>
-            <ArrowElbowDownLeft size={13} aria-hidden="true" /> {go ? 'go' : 'run'}
-          </span>
+          {does && (
+            <span className={css.tip}>
+              <ArrowElbowDownLeft size={13} aria-hidden="true" /> {does === 'go' ? 'go' : 'run'}
+            </span>
+          )}
         </>
       )}
     </div>
