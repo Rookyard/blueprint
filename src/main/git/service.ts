@@ -331,6 +331,7 @@ class Service implements GitService {
         const where = me.here ? '--local' : '--global';
         await look.git.must(['config', where, '--replace-all', `user.${what}`, value], { acts: true });
       }
+      look.forgetMe();
     });
   }
 

@@ -160,14 +160,17 @@ export class Look {
       const { out, code } = await this.git.run(['diff', ...args, '--numstat', '-z', ...DIFF, ...this.here()]);
       return code === 0 ? readCounts(out.toString('utf8').split('\0')) : [];
     };
-    const [status, open, chosen, elsewhere, middle, shelf, me] = await Promise.all([
+    const [status, elsewhere, middle, shelf, me] = await Promise.all([
       this.status(),
-      counts([]),
-      counts(['--cached', '-M']),
       this.elsewhere(),
       this.middle(),
       this.shelf(),
       this.me(),
+    ]);
+    // Starting a program takes longer than anything else here, so nothing is asked for nothing.
+    const [open, chosen] = await Promise.all([
+      status.files.some((file) => file.open && file.open !== 'new') ? counts([]) : [],
+      status.files.some((file) => file.chosen) ? counts(['--cached', '-M']) : [],
     ]);
     if (middle?.of === 'rebase') for (const file of status.files) swapSides(file);
     await this.count(status.files, [...open, ...chosen]);
@@ -235,7 +238,18 @@ export class Look {
       return { name, address: hideTokens(address), ...(page ? { page } : {}) };
     });
   }
+  private known: { at: number; me: GitReady['me'] } | null = null;
   private async me(): Promise<GitReady['me']> {
+    if (this.known?.me && Date.now() - this.known.at < 5000) return this.known.me;
+    const me = await this.askMe();
+    this.known = { at: Date.now(), me };
+    return me;
+  }
+  /** Their name was changed here, so what's remembered of it is old. */
+  forgetMe() {
+    this.known = null;
+  }
+  private async askMe(): Promise<GitReady['me']> {
     const text = (await this.git.maybe(['config', '-z', '--get-regexp', '^user\\.(name|email)$'])) ?? '';
     const found: Record<string, string> = {};
     for (const part of text.split('\0')) {
@@ -249,6 +263,10 @@ export class Look {
   }
 
   async shelfList() {
+    const { commonDir } = this.place;
+    const files = ['refs/stash', 'logs/refs/stash', 'reftable'].map((name) => path.join(commonDir, name));
+    const there = await Promise.all(files.map((file) => fs.stat(file).catch(() => null)));
+    if (!there.some(Boolean)) return [];
     return readShelf((await this.git.maybe(['stash', 'list', '-z', `--format=${SHELF_FORMAT}`])) ?? '');
   }
   private async shelf(): Promise<GitReady['shelf']> {
