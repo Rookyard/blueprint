@@ -7,7 +7,7 @@ import {
   PuzzlePiece,
   SidebarSimple,
 } from '@phosphor-icons/react';
-import { IconButton } from '../../ui';
+import { cx, IconButton } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
 import { writeNote } from '../notes/public';
@@ -24,7 +24,7 @@ interface Props {
 export function BoxTools({ id, focused, onFocusOn, onPeek }: Props) {
   const symbol = id.includes('#');
   return (
-    <div className={css.tools} role="toolbar" aria-label="Do something with this box">
+    <div className={cx(css.tools, 'nopan')} role="toolbar" aria-label="Do something with this box">
       <IconButton
         icon={Code}
         label="Go to the code"

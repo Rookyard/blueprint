@@ -155,4 +155,8 @@
     border-top: 1px solid var(--line-2);
     border-left: 0;
   }
+  /* The picture above already shows them. */
+  .lists {
+    display: none;
+  }
 }

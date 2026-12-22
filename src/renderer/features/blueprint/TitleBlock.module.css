@@ -26,7 +26,6 @@
   bottom: 12px;
   left: 134px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 14px;
   max-width: calc(100% - 134px - 278px);
@@ -95,7 +94,12 @@
   position: static;
   margin: 0;
 }
-@container sheet (max-width: 760px) {
+@container sheet (max-width: 900px) {
+  .key .likely {
+    display: none;
+  }
+}
+@container sheet (max-width: 700px) {
   .key {
     display: none;
   }

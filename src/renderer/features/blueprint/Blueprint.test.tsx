@@ -140,6 +140,55 @@ describe('walking through the blueprint', () => {
   });
 });
 
+describe('with the mouse', () => {
+  it('picks a box with one click and opens its code with two', async () => {
+    show('src/lib/brews.ts');
+    fireEvent.click(box('src/lib/brews.ts#addBrew'));
+    expect(box('src/lib/brews.ts#addBrew').hasAttribute('data-selected')).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Focus on this' })).toBeTruthy();
+    fireEvent.doubleClick(box('src/lib/brews.ts#addBrew'));
+    expect(Object.values(useWorkspace.getState().tabs).map((t) => t.type)).toEqual(['editor']);
+  });
+  it('goes to the exact line from a wire', async () => {
+    show('src/lib/brews.ts#addBrew');
+    const wires = document.querySelectorAll('[data-wires] g');
+    expect(wires.length).toBe(3);
+    const target = [...document.querySelectorAll('[data-wires] path')].filter((p) => !p.nextElementSibling);
+    fireEvent.click(target[0] as Element);
+    const [tab] = Object.values(useWorkspace.getState().tabs);
+    const line = useWorkspace.getState().reveals[tab?.id ?? '']?.range.start.line;
+    expect([4, 6, 8]).toContain(line);
+  });
+  it('has everything else under the right mouse button', async () => {
+    show('src/lib/brews.ts#addBrew');
+    fireEvent.contextMenu(box('src/lib/store.ts#writeStore'));
+    const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent);
+    for (const label of [
+      'Go to the code',
+      'Focus on this',
+      'Take it apart',
+      'Write a note',
+      'Ask an agent about this',
+    ]) {
+      expect(items.some((i) => i?.startsWith(label))).toBe(true);
+    }
+    fireEvent.click(screen.getByRole('menuitem', { name: /Focus on this/ }));
+    await waitFor(() => expect(boxes()).not.toContain('src/app/App.ts#App.finish'));
+  });
+  it('puts a named frame around picked boxes and remembers it', async () => {
+    const view = show('src/lib/brews.ts');
+    fireEvent.click(box('src/lib/brews.ts#addBrew'));
+    fireEvent.click(box('src/lib/brews.ts#loadBrews'), { shiftKey: true });
+    fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: 'c' });
+    const title = await screen.findByRole('textbox', { name: 'Title of the frame' });
+    fireEvent.change(title, { target: { value: 'Saving brews' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(screen.getByRole('button', { name: 'Saving brews' })).toBeTruthy();
+    view.unmount();
+    expect(localStorage.getItem('blueprint.frames')).toContain('Saving brews');
+  });
+});
+
 describe('tools', () => {
   it('finds a box by name', async () => {
     show();
