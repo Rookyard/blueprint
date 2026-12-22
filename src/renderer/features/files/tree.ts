@@ -328,15 +328,18 @@ function remembered(project: string): Partial<Remembered> {
   }
 }
 
-let running = false;
+let stopTree: (() => void) | null = null;
 /** Safe to call every time the organizer shows. Hiding the sidebar doesn't forget anything. */
 export function keepTree(): void {
-  if (running) return;
-  running = true;
-  startTree();
+  stopTree ??= startTree();
+}
+/** For tests, which start over each time. */
+export function dropTree(): void {
+  stopTree?.();
+  stopTree = null;
 }
 /** Starts following the open project. Gives back how to stop. */
-export function startTree(): () => void {
+function startTree(): () => void {
   let project: string | null = null;
   const begin = async (id: string | null) => {
     if (id === project) return;
