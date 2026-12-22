@@ -9,7 +9,7 @@ import { ProjectList } from './ProjectList';
 import { useProjects } from './projects';
 import { WhereToWork } from './WhereToWork';
 
-export function ProjectDialogs() {
+function ProjectDialogs() {
   const dialog = useProjects((s) => s.dialog);
   if (!dialog) return null;
   const { show, arrival } = dialog;

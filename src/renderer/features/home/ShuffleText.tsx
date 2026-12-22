@@ -163,12 +163,18 @@ export function ShuffleText({ text, calm, className, onSize }: Props) {
   );
 }
 
+/** The old words go before the new ones come, so the two are never read through each other. */
 function fade(arriving: HTMLElement, leaving: HTMLElement | null, done: () => void): () => void {
-  const show = arriving.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: 'ease-in-out' });
   const hide = leaving?.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 420,
-    easing: 'ease-in-out',
+    duration: 300,
+    easing: 'ease-in',
     fill: 'forwards',
+  });
+  const show = arriving.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 460,
+    delay: leaving ? 240 : 0,
+    easing: 'ease-out',
+    fill: 'backwards',
   });
   show.onfinish = done;
   return () => {

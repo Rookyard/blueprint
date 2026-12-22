@@ -62,6 +62,10 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+.busy {
+  color: var(--accent-text);
+  font-weight: 560;
+}
 .folder {
   overflow-wrap: anywhere;
 }

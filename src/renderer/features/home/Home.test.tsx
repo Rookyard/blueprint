@@ -10,7 +10,6 @@ import { startProject, useProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
 import { useWorkspace } from '../../workspace/store';
-import { ProjectDialogs } from './host';
 import { Home } from './index';
 import { closeDialog, useProjects } from './projects';
 
@@ -28,7 +27,6 @@ async function atHome(
   return render(
     <UiProvider>
       <Home />
-      <ProjectDialogs />
     </UiProvider>,
   );
 }
