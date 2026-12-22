@@ -82,6 +82,7 @@ export class Memory {
       this.messages[i] = { role: 'agent', text: message.text, calls };
     }
     if (tokens() > goal) this.dropOldRounds(kept);
+    if (tokens() > most) this.squeezeNewest(goal / this.rate - extra);
     if (provider.bindsHistory) this.forgetReasoning();
     return true;
   }
@@ -123,6 +124,31 @@ export class Memory {
       { role: 'person', text: [...words, reminder].join('\n\n') },
       ...this.messages.slice(from),
     ];
+  }
+
+  /** The newest steps alone are too much, for example many files read at once by a small model. */
+  private squeezeNewest(room: number) {
+    const last = this.messages.length - 1;
+    this.messages = this.messages.map((message, i) =>
+      message.role !== 'results' || i === last
+        ? message
+        : {
+            role: 'results',
+            results: message.results.map((r) => (r.text.length > 300 ? { ...r, text: LEFT_OUT } : r)),
+          },
+    );
+    const newest = this.messages[last];
+    if (newest?.role !== 'results') return;
+    const others = this.size(this.messages.slice(0, last));
+    const each = Math.max(1200, Math.floor((room - others) / newest.results.length));
+    this.messages[last] = {
+      role: 'results',
+      results: newest.results.map((r) =>
+        r.text.length > each
+          ? { ...r, text: `${r.text.slice(0, each)}\n[Cut short to make room. Ask for a smaller part.]` }
+          : r,
+      ),
+    };
   }
 
   /**
