@@ -55,6 +55,8 @@ const AT_MOST = 1000;
 const BETWEEN = 350;
 /** The program may have been installed since. */
 const LOOK_AGAIN = 3000;
+/** From here on the timeline looks at the whole project instead of at a list. */
+const MANY = 500;
 const FROM_A_LIST = ['--pathspec-from-file=-', '--pathspec-file-nul'];
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -663,15 +665,19 @@ class Service implements GitService {
       const here = branches.find((branch) => !branch.remote && branch.name === wanted);
       let args: string[];
       let to = wanted;
+      /** Where the files will be. Null when they stay as they are. */
+      let goal: string | null = null;
       if (options.create) {
         const taken = branches.some((b) => !b.remote && b.name.toLowerCase() === wanted.toLowerCase());
         if (taken)
           throw new AppError('taken', `There's a branch called ${wanted} already.`, 'Pick another name.');
         const from = options.from === undefined ? null : await this.commitOf(look, options.from);
         args = ['-b', wanted, ...(from ? ['--no-track', from] : [])];
+        goal = from;
       } else if (here) {
         if (here.current) return;
         args = [wanted];
+        goal = here.id;
       } else {
         const remote = look.remotes().find((one) => wanted.startsWith(`${one.name}/`));
         if (!remote || !(await look.has(`refs/remotes/${wanted}`))) {
@@ -681,11 +687,16 @@ class Service implements GitService {
         const own = branches.find((branch) => !branch.remote && branch.name === to);
         if (own?.current) return;
         args = own ? [to] : ['-b', to, '--track', `refs/remotes/${wanted}`];
+        goal = own ? own.id : `refs/remotes/${wanted}`;
       }
       const shelve = options.open === 'shelve' && state.files.some((file) => !file.repository);
       if (shelve && !state.head) throw noFirstCommit();
       await session.project.history.carry(
-        { title: options.create ? `Started branch ${to}` : `Switched to branch ${to}`, through: 'git' },
+        {
+          title: options.create ? `Started branch ${to}` : `Switched to branch ${to}`,
+          through: 'git',
+          ...(state.head ? await this.betweenHere(look, goal ?? 'HEAD') : {}),
+        },
         async () => {
           if (shelve) await this.putOnShelf(look, `Before switching to ${to}`);
           const ran = await this.running(look, [
@@ -704,6 +715,23 @@ class Service implements GitService {
         },
       );
     });
+  }
+  /**
+   * The only files that going to another commit, or bringing it in, can change. Asking git is much
+   * quicker than having the timeline compare a big project with the disk twice.
+   */
+  private async betweenHere(look: Look, to: string): Promise<{ paths?: ProjectPath[] }> {
+    const [text, { files, more }] = await Promise.all([
+      look.git.maybe(['diff', '--name-only', '--no-renames', '-z', '--no-ext-diff', 'HEAD', to]),
+      look.status(),
+    ]);
+    if (text === null || more > 0) return {};
+    const paths = new Set(files.map((file) => file.path));
+    for (const name of text.split('\0')) {
+      const own = name ? look.own(name) : null;
+      if (own !== null) paths.add(own);
+    }
+    return paths.size > MANY ? {} : { paths: [...paths] };
   }
   /** A branch, tag or id as the commit it means. */
   private async commitOf(look: Look, name: string): Promise<string> {
@@ -779,6 +807,7 @@ class Service implements GitService {
       return this.mix(look, session, {
         args: ['merge', '--no-edit', '--no-overwrite-ignore', '--no-autostash', '--progress', from],
         done: `Brought ${name} into ${state.branch ?? 'this commit'}`,
+        ...(await this.betweenHere(look, id)),
         clashed: `Started bringing ${name} into ${state.branch ?? 'this commit'}`,
       });
     });
@@ -805,7 +834,7 @@ class Service implements GitService {
       clashed: string;
       keep?: { title: string };
       atRisk?: ProjectPath[];
-      after?: () => Promise<void>;
+      paths?: ProjectPath[];
     },
   ): Promise<{ clashes: ProjectPath[] }> {
     const { result } = await session.project.history.carry(
@@ -814,14 +843,14 @@ class Service implements GitService {
         through: 'git',
         ...(input.keep ? { keep: input.keep } : {}),
         ...(input.atRisk ? { atRisk: input.atRisk } : {}),
+        ...(input.paths ? { paths: input.paths } : {}),
       },
       async ({ notKept }) => {
         if (notKept.length > 0) await session.project.trash(notKept);
         const before = await look.has('HEAD');
         const ran = await this.running(look, input.args);
         const clashes = ran.code === 0 ? [] : await this.clashesNow(look);
-        if (ran.code === 0) await input.after?.();
-        else if (clashes.length === 0) {
+        if (ran.code !== 0 && clashes.length === 0) {
           const middle = await look.middle();
           if (middle || (await look.has('HEAD')) !== before) {
             throw this.whyNot(look, ran.err, ['pre-merge-commit', 'commit-msg', 'pre-commit', 'pre-rebase']);
@@ -974,6 +1003,7 @@ class Service implements GitService {
         args,
         done: `Pulled from ${upstream}`,
         clashed: `Started pulling from ${upstream}`,
+        ...(await this.betweenHere(look, theirs)),
       });
     });
   }
@@ -1082,7 +1112,7 @@ class Service implements GitService {
     };
     await Promise.race([
       read().catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 2500).unref?.()),
+      new Promise((resolve) => setTimeout(resolve, 700).unref?.()),
     ]);
     return [...found];
   }
