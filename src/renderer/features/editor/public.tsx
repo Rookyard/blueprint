@@ -4,7 +4,7 @@ import { saveFile as save, unsaved } from './buffers';
 
 export { CodeBox, type CodeBoxProps } from './code/CodeBox';
 export { DiffView, type DiffViewProps } from './code/DiffView';
-export { addToEditor, type EditorPart, openEditors } from './plug';
+export { addToEditor, drawIn, type EditorPart, openEditors } from './plug';
 
 /** Files with changes that aren't on disk yet. */
 export const unsavedFiles = (): ProjectPath[] => unsaved().map((buffer) => buffer.path);
