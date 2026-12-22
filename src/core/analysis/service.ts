@@ -541,6 +541,8 @@ export class GraphService implements GraphReader {
       try {
         if (this.scripts.files.has(path)) this.store.setLinks(path, readLinks(this.scripts, path));
         else {
+          // Which file an import means can depend on what is in it: a class that's new, or gone.
+          if (status === 'ready') this.refreshImports(new Set([path]));
           const links = this.readerOf(path)?.links(path);
           if (links) this.store.setLinks(path, links);
         }
