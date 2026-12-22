@@ -242,6 +242,16 @@ test('opens the last project by itself only when asked to', async () => {
   expect(await service.current()).toBeNull();
 });
 
+test('after a restart for a new version the same project is open, whatever the setting says', async () => {
+  await service.open(await folder('a'));
+  await service.open(await folder('b'));
+  await restart();
+  service.comeBackTo(at('a'));
+  expect(await service.current()).toMatchObject({ name: 'a' });
+  await service.close();
+  expect(await service.current()).toBeNull();
+});
+
 test('a last project that is gone leaves the person at home', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   await service.open(await folder('a'));

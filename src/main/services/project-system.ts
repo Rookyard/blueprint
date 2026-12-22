@@ -32,10 +32,16 @@ export const electronSystem = (): ProjectSystem => ({
       { name: 'Downloads', path: known('downloads') },
     ];
     const system = ['SystemRoot', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData'];
+    const onMac = ['/System', '/Library', '/Applications', '/usr', '/bin', '/sbin'];
     return {
       home: app.getPath('home'),
       named: named.flatMap((place) => (place.path ? [{ name: place.name, path: place.path }] : [])),
-      system: process.platform === 'win32' ? system.flatMap((name) => process.env[name] ?? []) : [],
+      system:
+        process.platform === 'win32'
+          ? system.flatMap((name) => process.env[name] ?? [])
+          : process.platform === 'darwin'
+            ? onMac
+            : [],
     };
   },
   documents: () => known('documents') ?? app.getPath('home'),
