@@ -135,7 +135,7 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
   latest.current = { words, place, story };
   /** What was on the screen when the note was last placed. */
   const placedFor = useRef<Box | null>(null);
-  const onKeyDown = useKeyboard(note, at, isPlaced);
+  const onKeyDown = useKeyboard(note, isPlaced);
 
   useEffect(() => {
     let frame = 0;
@@ -243,7 +243,6 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
         <path data-plug="" className={css.plug} />
         <circle data-socket="" className={css.plug} r={3.5} />
       </svg>
-      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: arrow keys and Escape work anywhere in the note */}
       <section
         ref={note}
         className={css.note}
@@ -461,7 +460,7 @@ function leaveNote(from: Element | null, run: () => void) {
   if (had) focusFront();
 }
 
-function useKeyboard(note: React.RefObject<HTMLElement | null>, at: StopId, isPlaced: boolean) {
+function useKeyboard(note: React.RefObject<HTMLElement | null>, isPlaced: boolean) {
   useLayoutEffect(() => {
     // Until it has its place it's hidden, and what's hidden can't have the keyboard.
     if (!isPlaced) return;
@@ -474,7 +473,7 @@ function useKeyboard(note: React.RefObject<HTMLElement | null>, at: StopId, isPl
       // Drawn where it belongs first, or the page would scroll.
       wanted?.focus({ preventScroll: true });
     }
-  }, [note, at, isPlaced]);
+  }, [note, isPlaced]);
   useEffect(() => {
     const moved = (e: FocusEvent) => {
       if (note.current?.contains(e.target as Node)) keyboard.onNote = true;
