@@ -55,7 +55,7 @@ export const RowView = memo(
       case 'said':
         return (
           <OnWire tail={tail}>
-            <AgentText text={row.item.text} />
+            <AgentText text={row.item.text} live={row.item.streaming} />
           </OnWire>
         );
       case 'thought':
@@ -157,7 +157,7 @@ function ThoughtRow({ item, tail }: { item: Thought; tail: boolean }) {
     <OnWire tail={tail} mark={item.streaming ? 'busy' : 'step'}>
       <Fold label={item.streaming ? <Working kind="think" label="Thinking" /> : 'Thought about it'}>
         <div className={css.thought}>
-          <AgentText text={item.text} />
+          <AgentText text={item.text} live={item.streaming} />
         </div>
       </Fold>
     </OnWire>

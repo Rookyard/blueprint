@@ -9,13 +9,17 @@ import { useGraph } from '../../state/graph';
 import { IconButton, toastError } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { About } from '../notes/public';
-import { readFence, splitBlocks } from './blocks';
+import { finishBlock, readFence, splitBlocks } from './blocks';
 import { colorCode } from './highlight';
 import css from './Markdown.module.css';
 
 /** Words from an agent. `live` while it's still writing. */
-export const AgentText = memo(function AgentText({ text }: { text: string }) {
-  const blocks = useMemo(() => splitBlocks(text), [text]);
+export const AgentText = memo(function AgentText({ text, live }: { text: string; live?: boolean }) {
+  const blocks = useMemo(() => {
+    const all = splitBlocks(text);
+    const last = all.at(-1);
+    return live && last !== undefined ? [...all.slice(0, -1), finishBlock(last)] : all;
+  }, [text, live]);
   return (
     <div className={`${css.text} voice selectable`}>
       {blocks.map((block, index) => (

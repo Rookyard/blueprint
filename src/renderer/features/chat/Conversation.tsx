@@ -51,6 +51,7 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
   }, [rows.length, list]);
 
   const busy = session.status === 'working' || session.status === 'starting';
+  const last = rows.at(-1);
   return (
     <div className={css.conversation} style={whoColor(agent)}>
       <div
@@ -85,7 +86,14 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
             );
           })}
         </div>
-        {busy && <Now session={session} named={rows.at(-1)?.type !== 'you'} name={agentName(agent)} />}
+        {busy && (
+          <Now
+            session={session}
+            named={last !== undefined && last.type !== 'you'}
+            writing={last?.type === 'said' && last.item.streaming}
+            name={agentName(agent)}
+          />
+        )}
       </div>
       {away && (
         <div className={css.newest}>
@@ -103,10 +111,12 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
 const Now = memo(function Now({
   session,
   named,
+  writing,
   name,
 }: {
   session: AgentSession;
   named: boolean;
+  writing: boolean;
   name: string;
 }) {
   const focus = useAgents((s) => s.focus[session.id]);
@@ -119,7 +129,14 @@ const Now = memo(function Now({
       )}
       <OnWire mark="busy" tail>
         <p className={css.now}>
-          <Working kind={focus ? markFor(focus.doing) : 'think'} label={focusWords(focus, session.status)} />
+          {writing && !focus ? (
+            <Working kind="write" label="Answering" />
+          ) : (
+            <Working
+              kind={focus ? markFor(focus.doing) : 'think'}
+              label={focusWords(focus, session.status)}
+            />
+          )}
         </p>
       </OnWire>
     </>

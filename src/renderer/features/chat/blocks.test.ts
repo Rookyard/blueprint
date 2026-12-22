@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFence, splitBlocks } from './blocks';
+import { finishBlock, readFence, splitBlocks } from './blocks';
 import { colorCode } from './highlight';
 
 describe('cutting a message into pieces', () => {
@@ -15,6 +15,22 @@ describe('cutting a message into pieces', () => {
       expect(part.slice(0, -2)).toEqual(whole.slice(0, Math.max(0, part.length - 2)));
     }
   });
+});
+
+it('finishes what is half written, and leaves finished text alone', () => {
+  const cases: Array<[string, string]> = [
+    ['this is **bo', 'this is **bo**'],
+    ['this is **', 'this is '],
+    ['this is **bold*', 'this is **bold**'],
+    ['call `steep', 'call `steep`'],
+    ['call `', 'call '],
+    ['see [the docs](https://exa', 'see the docs'],
+    ['see [the do', 'see the do'],
+    ['a **b** and `**`', 'a **b** and `**`'],
+    ['```ts\nconst a = `x', '```ts\nconst a = `x'],
+    ['2 * 3 = 6', '2 * 3 = 6'],
+  ];
+  for (const [half, whole] of cases) expect(finishBlock(half)).toBe(whole);
 });
 
 it('reads where a code block comes from', () => {
