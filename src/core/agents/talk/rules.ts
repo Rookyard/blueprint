@@ -70,7 +70,17 @@ const hostOf = (address: string) => {
 };
 const folderAbove = (path: string) => slashes(path).replace(/\/[^/]*$/, '') || slashes(path);
 
-export function judge(input: AskInput, tool: Tool | undefined, root: string | null): Verdict {
+/** Commands that change installed packages. A copy of the project shares those with the real one. */
+const PACKAGES =
+  /\b(npm|pnpm|yarn|bun)(\.cmd)?\s+(-\S+\s+)*(i|install|ci|add|rm|remove|un|uninstall|up|update|upgrade|dedupe|prune|link|unlink|rebuild)\b|\byarn\s*($|[&|;])/i;
+const inPackages = (path: string) => path.split(/[\\/]/).includes('node_modules');
+
+export function judge(
+  input: AskInput,
+  tool: Tool | undefined,
+  root: string | null,
+  ownCopy = false,
+): Verdict {
   const kind: ToolKind = input.about?.kind ?? tool?.kind ?? 'other';
   const yeses = input.options.filter((o) => o.meaning === 'allow').length;
   const question = (!input.about && !tool) || yeses > 1;
@@ -78,18 +88,21 @@ export function judge(input: AskInput, tool: Tool | undefined, root: string | nu
     kind === 'run' ? (input.about?.command ?? input.detail ?? tool?.title ?? input.title).trim() : null;
   const paths =
     input.about?.paths ?? (tool ? [...tool.places.map((p) => p.path), ...tool.edits.map((e) => e.path)] : []);
-  const away = paths.filter((path) => leaves(path, root));
-  const outside = away.length > 0 || (command !== null && commandLeaves(command, root));
+  const looks = kind === 'read' || kind === 'search';
+  const away = paths.filter((path) => leaves(path, root) || (ownCopy && !looks && inPackages(path)));
+  const outside =
+    away.length > 0 ||
+    (command !== null && (commandLeaves(command, root) || (ownCopy && PACKAGES.test(command))));
 
   let key: string;
   let covers: string;
   if (command !== null) {
     key = `run ${command}`;
     covers = `Run ${command}`;
-  } else if (away[0]) {
-    const folder = kind === 'delete' ? slashes(away[0]) : folderAbove(away[0]);
-    key = `${kind} outside ${folder}`;
-    covers = `${kind === 'delete' ? 'Delete' : kind === 'read' || kind === 'search' ? 'Read files in' : 'Change files in'} ${folder}`;
+  } else if (away.length > 0) {
+    const all = [...new Set(away.map((p) => (kind === 'delete' ? slashes(p) : folderAbove(p))))].sort();
+    key = `${kind} outside ${all.join(' ')}`;
+    covers = `${kind === 'delete' ? 'Delete' : looks ? 'Read files in' : 'Change files in'} ${all.join(' and ')}`;
   } else if (
     kind === 'edit' ||
     kind === 'delete' ||

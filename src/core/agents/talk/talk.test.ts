@@ -514,6 +514,48 @@ describe('asking', () => {
   });
 });
 
+describe('programs that write by themselves', () => {
+  it('credits a change to the agent whose step it was, even with two at work', async () => {
+    const write =
+      (path: string): Script =>
+      async ({ context }) => {
+        const base = { id: path, at: '', type: 'tool' as const, kind: 'edit' as const, title: 'Edit' };
+        const edits = [{ path, before: null, after: 'new' }];
+        context.say({ ...base, status: 'running', places: [{ path }], edits });
+        await world.folder.write(path, new TextEncoder().encode('new'));
+        context.say({ ...base, status: 'done', places: [{ path }], edits });
+        await sleep(30);
+      };
+    const world = await agentWorld({ scripts: { a: write('a.txt'), b: write('b.txt') } });
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => world.service.start({ agentId: id })));
+    await Promise.all([a, b].map((s) => world.service.send(s!.id, { text: 'Go' })));
+    await Promise.all([a, b].map((s) => world.idle(s!.id)));
+    const { moments } = await world.project.history.list({});
+    const made = moments.filter((m) => m.kind === 'agent-turn');
+    expect(made.map((m) => [m.sessionId, m.files.map((f) => f.path)]).sort()).toEqual(
+      [
+        [a?.id, ['a.txt']],
+        [b?.id, ['b.txt']],
+      ].sort(),
+    );
+  });
+
+  it('starts again with a new key, and not in the middle of a turn', async () => {
+    const world = await agentWorld({ scripts: { a: say } });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'One' });
+    await world.idle(id);
+    await world.service.update('a', { key: 'new' });
+    await world.service.send(id, { text: 'Two' });
+    await world.idle(id);
+    expect(world.started.a).toBe(2);
+    await world.service.update('a', { name: 'Ada' });
+    await world.service.send(id, { text: 'Three' });
+    await world.idle(id);
+    expect(world.started.a).toBe(2);
+  });
+});
+
 describe('writing', () => {
   it('keeps a change the person made after the agent read the file', async () => {
     const lines = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];

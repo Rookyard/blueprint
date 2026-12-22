@@ -153,9 +153,17 @@ export class Conversations {
   /** The agent was disconnected. Its conversations stay readable. */
   async letGoOf(agentId: string) {
     await Promise.all(
-      [...this.talks.values()].filter((t) => t.session.agentId === agentId).map((t) => t.stop()),
+      [...this.talks.values()]
+        .filter((t) => t.session.agentId === agentId)
+        .map((t) => t.release({ evenWorking: true })),
     );
     await this.allowances.change((list) => list.filter((a) => a.agentId !== agentId));
+  }
+
+  /** Its key, model or address changed: idle programs start again with the new one. */
+  async refresh(agentId: string) {
+    const idle = [...this.talks.values()].filter((t) => t.session.agentId === agentId);
+    await Promise.all(idle.map((t) => t.release({ evenWorking: false })));
   }
 
   async close() {

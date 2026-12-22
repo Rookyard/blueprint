@@ -104,6 +104,8 @@ export class Talk {
   private seen = new Map<ProjectPath, string>();
   /** Paths a program said it would write by itself this turn. */
   private announced = new Set<ProjectPath>();
+  /** Paths written through Blueprint this turn. */
+  private wrote = new Set<ProjectPath>();
   private lastDiskChange = 0;
   private closed = false;
 
@@ -264,16 +266,18 @@ export class Talk {
     const title = titleFrom(input.text, files);
     const rename = first && this.session.title === 'New conversation';
     this.set({ status: 'working', problem: undefined, ...(rename ? { title } : {}) });
-    if (this.shared) {
-      project.attribution.setWorking(this.id, this.actor);
-      await project.history.beginTurn({ sessionId: this.id, actor: this.actor, title, detail: input.text });
-    }
     this.home.turnBegan(this);
-    void this.work(turn, you, extra).then((result) => this.finish(turn, result));
+    this.wrote.clear();
+    const opened = this.shared
+      ? project.history.beginTurn({ sessionId: this.id, actor: this.actor, title, detail: input.text })
+      : Promise.resolve();
+    if (this.shared) project.attribution.setWorking(this.id, this.actor);
+    void this.work(turn, you, extra, opened).then((result) => this.finish(turn, result));
   }
 
-  private async work(turn: Turn, you: You, extra: Extra): Promise<TurnResult> {
+  private async work(turn: Turn, you: You, extra: Extra, opened: Promise<void>): Promise<TurnResult> {
     try {
+      await opened;
       const driver = await Promise.race([this.boot(), turn.forced]);
       if ('reason' in driver) return driver;
       if (turn.stopped) return { reason: 'stopped' };
@@ -393,6 +397,7 @@ export class Talk {
     await turn.ended;
   }
   private letGo() {
+    this.seen.clear();
     this.door.open = false;
     this.door = { open: false };
     const { driver } = this;
@@ -410,6 +415,12 @@ export class Talk {
     if (this.options.copy) this.letGo();
     this.options.copy = undefined;
     this.set({ swarmId: undefined, workspace: 'shared' });
+  }
+  /** Closes the program but keeps the conversation. The next message starts it again. */
+  async release(options: { evenWorking: boolean }) {
+    if (this.turn && !options.evenWorking) return;
+    await this.stop();
+    this.letGo();
   }
   /** Stops for good. The conversation stays on disk. */
   async close() {
@@ -506,15 +517,7 @@ export class Talk {
       say: (item) => {
         if (!door.open) return;
         this.say(item);
-        // Programs that write by themselves: show the change now, don't wait for the watcher.
-        if (this.shared && item.type === 'tool' && item.status === 'done') {
-          for (const path of [...item.edits, ...item.places].map((e) => e.path)) {
-            if (this.announced.has(path)) {
-              this.announced.delete(path);
-              void this.tellProject(path).catch((error) => console.error('[chats]', error));
-            }
-          }
-        }
+        if (this.shared && item.type === 'tool') this.follow(item);
       },
       focus: (focus) => {
         if (!door.open) return;
@@ -530,6 +533,7 @@ export class Talk {
       removeFile: async (input) => {
         mustBeOpen();
         const path = toProjectPath(input);
+        this.wrote.add(path);
         if (this.shared) project.attribution.expect(path, this.actor);
         await this.folder.remove(path);
         this.seen.delete(path);
@@ -567,6 +571,25 @@ export class Talk {
       graph: () => project.graph.get(),
       wantsNotes: () => settings().agents.notes,
     };
+  }
+
+  /**
+   * Programs often write files themselves. What they say about a step tells whose change it is,
+   * and shows it right away instead of when the folder watcher notices.
+   */
+  private follow(item: Tool) {
+    const { attribution } = this.home.project;
+    for (const { path } of item.edits) {
+      if (this.wrote.has(path) || this.announced.has(path) || leaves(path, null)) continue;
+      if (item.status === 'failed') continue;
+      this.announced.add(path);
+      attribution.expect(path, this.actor);
+    }
+    if (item.status !== 'done' && item.status !== 'failed') return;
+    for (const { path } of [...item.edits, ...item.places]) {
+      if (!this.announced.delete(path) || item.status === 'failed') continue;
+      void this.tellProject(path).catch((error) => console.error('[chats]', error));
+    }
   }
 
   /** The project folder, remembering which version of each file this agent has read. */
@@ -612,6 +635,7 @@ export class Talk {
     project.attribution.expect(path, this.actor);
     await folder.write(path, toBytes(next));
     this.seen.set(path, text);
+    this.wrote.add(path);
     this.announced.delete(path);
     await project.changed([
       { path, type: current === null ? 'added' : 'changed', kind: 'file', actor: this.actor },
@@ -626,7 +650,7 @@ export class Talk {
     if (!no) throw new AppError('bad-ask', 'That question has no answers.');
     if (!door.open || this.turn?.stopped) return no.id;
     const tool = this.items?.findLast((i): i is Tool => i.type === 'tool' && i.id === input.toolId);
-    const verdict = judge(input, tool, this.root);
+    const verdict = judge(input, tool, this.root, !this.shared);
     const allowed = !verdict.question && (await this.home.allowances.has(this.session.agentId, verdict.key));
     if (yes && !mustAsk(verdict, this.home.settings().agents.ask, allowed)) return yes.id;
     // The turn may have been stopped while the saved answers were read.

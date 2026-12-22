@@ -53,6 +53,22 @@ describe('what needs a yes', () => {
   it('takes a driver at its word when it says something is risky', () => {
     expect(mustAsk(about({ kind: 'edit', paths: ['a.ts'] }, 'high'), 'risky', false)).toBe(true);
   });
+  it('guards the packages a copy shares with the real project', () => {
+    const inCopy = (command: string) =>
+      judge({ title: 'It', risk: 'low', options, about: { kind: 'run', command } }, undefined, root, true);
+    for (const command of ['npm ci', 'npm --silent install x', 'pnpm add y', 'yarn', 'cd web && yarn && x']) {
+      expect(mustAsk(inCopy(command), 'nothing', false)).toBe(true);
+    }
+    for (const command of ['npm test', 'yarn test', 'npm run install-check']) {
+      expect(mustAsk(inCopy(command), 'nothing', false)).toBe(false);
+    }
+    expect(about({ kind: 'run', command: 'npm ci' }).outside).toBe(false);
+  });
+  it('never lets one folder stand for another', () => {
+    const both = about({ kind: 'read', paths: ['D:\\x\\a', 'E:\\y\\b'] });
+    expect(both.key).not.toBe(about({ kind: 'read', paths: ['D:\\x\\a'] }).key);
+    expect(both.covers).toBe('Read files in D:/x and E:/y');
+  });
   it('tells commands apart exactly', () => {
     const key = (command: string) => about({ kind: 'run', command }).key;
     expect(key('git status')).not.toBe(key('git status && git push'));
