@@ -86,16 +86,16 @@ test('opening the same folder again gives the same project', async () => {
 });
 
 test('on Windows, letter case makes no second project', async () => {
-  // The Windows rules over a folder that can't exist here, so only the list is checked.
+  // The Windows rules over a folder on a drive that isn't there, so only the list is checked.
   const entry = {
     id: 'abc',
     name: 'Kettle',
-    root: 'C:\\Code\\Kettle',
+    root: 'Q:\\Code\\Kettle',
     lastOpenedAt: '2026-01-01T00:00:00.000Z',
   };
   await writeFile(at('data', 'projects.json'), JSON.stringify([entry]));
   await restart({ platform: 'win32' });
-  await expect(service.relink('abc', 'c:/code/KETTLE/')).rejects.toMatchObject({ code: 'offline' });
+  await expect(service.relink('abc', 'q:/code/KETTLE/')).rejects.toMatchObject({ code: 'offline' });
   const [only] = await service.recent();
   expect(only).toMatchObject({ exists: false, pinned: false, fileCount: 0 });
 });

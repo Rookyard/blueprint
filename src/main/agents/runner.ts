@@ -27,7 +27,8 @@ export const commandRunner = {
     if (options.signal.aborted) stop();
     try {
       const { code } = await program.ended;
-      return { code, timedOut };
+      // Windows gives a program that was ended a code of its own.
+      return { code: timedOut || options.signal.aborted ? null : code, timedOut };
     } finally {
       clearTimeout(timer);
       options.signal.removeEventListener('abort', stop);
