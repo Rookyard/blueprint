@@ -6,7 +6,8 @@
 import path from 'node:path';
 import { CUSTOM_KIND, kindInfo } from '../../core/agents/catalog';
 import { AppError, type ConnectedAgent, type Detected } from '../../shared';
-import { type Computer, findProgram, searchFolders, thisComputer } from './find';
+import { desktopApp, isWindowedApp } from './desktop-apps';
+import { type Computer, findProgram, findPrograms, searchFolders, thisComputer } from './find';
 import { programEnv, runOnce } from './launch';
 
 export interface Program {
@@ -30,6 +31,8 @@ export interface Program {
   readsItself?: boolean;
   /** What `--version` says when it's a different program that happens to share the name. */
   otherProgram?: RegExp;
+  /** What `--version` says when it's this one, for those that say their name. */
+  itsName?: RegExp;
 }
 type Status = Pick<Detected, 'signedIn' | 'signedInWith'>;
 
@@ -37,6 +40,7 @@ export const programs: Record<string, Program> = {
   'claude-code': {
     names: ['claude'],
     speaks: 'claude',
+    itsName: /claude code/i,
     args: [],
     signIn: ['auth', 'login'],
     signOut: ['auth', 'logout'],
@@ -57,6 +61,7 @@ export const programs: Record<string, Program> = {
   },
   codex: {
     names: ['codex'],
+    itsName: /codex/i,
     speaks: 'codex',
     args: ['app-server'],
     signIn: ['login'],
@@ -75,6 +80,7 @@ export const programs: Record<string, Program> = {
   },
   copilot: {
     names: ['copilot'],
+    itsName: /copilot/i,
     speaks: 'acp',
     args: ['--acp', '--stdio'],
     signIn: ['login'],
@@ -138,11 +144,76 @@ export interface Ready {
   secrets: string[];
 }
 
+/** One place a program can be started from. */
+interface Copy {
+  file: string;
+  from?: Detected['from'];
+}
+
+/**
+ * Every copy worth trying: what the person picked, then normal installs, then what a desktop app
+ * brought along. The last ones move with every update of that app, so this list is made anew each time.
+ */
+async function copiesOf(kind: string, computer: Computer, folders: string[], picked?: string) {
+  const app = await desktopApp(kind, computer);
+  const all: Copy[] = [
+    ...(picked && (await computer.exists(picked)) ? [{ file: picked, from: 'picked' as const }] : []),
+    ...(await findPrograms(programs[kind]?.names ?? [], computer, folders)).map((file) => ({ file })),
+    ...(app?.programs ?? []).map((file) => ({ file, from: 'desktop-app' as const })),
+  ];
+  const copies: Copy[] = [];
+  for (const copy of all) {
+    if (copies.some(({ file }) => file === copy.file) || (await isWindowedApp(copy.file, computer))) continue;
+    copies.push(copy);
+  }
+  return { app, copies };
+}
+
+const versionIn = (output: string) => /\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?/.exec(output)?.[0];
+
+/** Copies that started, with when each was last changed. Asking again for every message would be slow. */
+const started = new Map<string, number>();
+const changed = async (file: string, computer: Computer) =>
+  (await computer.changed?.(file).catch(() => undefined)) ?? 0;
+
+/** The first copy that really starts, for right before it's used. */
+export async function usable(
+  kind: string,
+  computer: Computer,
+  folders: string[],
+  picked?: string,
+): Promise<Copy | null> {
+  const { copies } = await copiesOf(kind, computer, folders, picked);
+  // With one copy there's nothing to choose. If that one doesn't start, its own error says why.
+  if (copies.length < 2) return copies[0] ?? null;
+  const env = await programEnv({}, computer, folders);
+  for (const copy of copies) {
+    const at = await changed(copy.file, computer);
+    if (started.get(copy.file) === at) return copy;
+    try {
+      const said = await runOnce({
+        file: copy.file,
+        args: ['--version'],
+        cwd: computer.home,
+        env,
+        timeout: 12_000,
+      });
+      if (said.code !== 0 || programs[kind]?.otherProgram?.test(said.output)) continue;
+      started.set(copy.file, at);
+      return copy;
+    } catch {
+      // On to the next one.
+    }
+  }
+  return copies[0] ?? null;
+}
+
 /** Everything needed to start this agent's program, with its own account and nothing of the others'. */
 export async function prepare(
   agent: ConnectedAgent,
   key: string | null,
   computer: Computer = thisComputer,
+  picked?: string,
 ): Promise<Ready> {
   const folders = await searchFolders(computer);
   const custom = agent.kind === CUSTOM_KIND;
@@ -168,7 +239,7 @@ export async function prepare(
       );
     }
   } else {
-    file = await findProgram(program.names, computer, folders);
+    file = (await usable(agent.kind, computer, folders, picked))?.file ?? null;
     if (!file) {
       const name = kindInfo(agent.kind)?.name ?? agent.name;
       throw new AppError(
@@ -211,31 +282,99 @@ export async function look(
   home: string,
   computer: Computer = thisComputer,
   given?: string[],
+  picked?: string,
 ): Promise<Detected> {
   const program = programs[kind];
   const missing: Detected = { kind, found: false, signedIn: 'unknown' };
   if (!program) return missing;
   const folders = given ?? (await searchFolders(computer));
-  const file = await findProgram(program.names, computer, folders);
-  if (!file) return missing;
-  const found: Detected = { kind, found: true, program: file, signedIn: 'unknown' };
   const env = await programEnv({}, computer, folders);
-  const run = (args: string[]) => runOnce({ file, args, cwd: home, env, timeout: 12_000 });
-  try {
-    const [version, status] = await Promise.all([
-      run(['--version']),
-      program.status ? run(program.status.args) : null,
-    ]);
-    if (program.otherProgram?.test(version.output)) return missing;
-    found.version = /\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?/.exec(version.output)?.[0];
-    if (version.timedOut) found.problem = 'It was found, but it takes very long to answer.';
-    else if (version.code !== 0 && !found.version)
-      found.problem = 'It was found, but it stopped with an error when it was started.';
-    if (status && !status.timedOut) Object.assign(found, program.status?.read(status));
-  } catch (error) {
-    found.problem = error instanceof AppError ? error.message : "It was found, but it didn't start.";
+  const { app, copies } = await copiesOf(kind, computer, folders, picked);
+  /** What to say when there are copies, but none that starts. */
+  let broken: Detected | null = null;
+  let locked = false;
+  for (const { file, from } of copies) {
+    const run = (args: string[]) => runOnce({ file, args, cwd: home, env, timeout: 12_000 });
+    const found: Detected = { kind, found: true, program: file, signedIn: 'unknown', from };
+    if (app && from === 'desktop-app') found.desktopApp = { name: app.name };
+    try {
+      const [version, status] = await Promise.all([
+        run(['--version']),
+        program.status ? run(program.status.args) : null,
+      ]);
+      if (program.otherProgram?.test(version.output)) continue;
+      found.version = versionIn(version.output);
+      if (version.code === 0 || (found.version && !version.timedOut)) {
+        if (status && !status.timedOut) Object.assign(found, program.status?.read(status));
+        return found;
+      }
+      found.problem = version.timedOut
+        ? 'It was found, but it takes very long to answer.'
+        : 'It was found, but it stopped with an error when it was started.';
+    } catch (error) {
+      found.problem = error instanceof AppError ? error.message : "It was found, but it didn't start.";
+    }
+    // Nobody installed the app's copy as a program, so when that one fails, installing one is the answer.
+    if (from === 'desktop-app') locked = true;
+    else broken ??= found;
   }
-  return found;
+  if (broken) return broken;
+  if (app?.here || locked) {
+    missing.desktopApp = { name: app?.name ?? '', why: locked ? 'locked' : app?.why };
+  }
+  return { ...missing, looked: folders };
+}
+
+/**
+ * The program inside what someone picked. A Mac app is a folder, and the app it names can hold the
+ * command line program too: `ChatGPT.app` does.
+ */
+async function insideApp(file: string, program: Program, computer: Computer): Promise<string> {
+  if (computer.platform !== 'darwin' || !/\.app\/?$/i.test(file)) return file;
+  for (const inside of ['Contents/Resources', 'Contents/MacOS']) {
+    const folder = path.posix.join(file, inside);
+    // Asked by listing, because most Macs don't tell `Claude`, the app, from `claude`.
+    const name = (await computer.list?.(folder))?.find((entry) => program.names.includes(entry));
+    if (name) return path.posix.join(folder, name);
+  }
+  return file;
+}
+
+/** Starts what someone picked once, to see that it's the right program. Answers with its full path. */
+export async function checkPicked(kind: string, given: string, computer: Computer): Promise<string> {
+  const program = programs[kind];
+  const name = kindInfo(kind)?.name ?? kind;
+  if (!program) throw new AppError('no-driver', "This agent isn't started from a program.");
+  const windows = computer.platform === 'win32';
+  const wrong = (message: string, hint: string) => new AppError('wrong-program', message, hint);
+  const wanted = `Look for a file called ${program.names[0]}${windows ? '.exe or .cmd' : ''}.`;
+  const file = await insideApp(given, program, computer);
+  if ((await isWindowedApp(file, computer)) || (file === given && /\.app\/?$/i.test(file))) {
+    throw wrong(
+      `That's an app with a window of its own, not ${name}.`,
+      `${name} is a program without one. ${wanted}`,
+    );
+  }
+  if (windows && !/\.(exe|cmd|bat)$/i.test(file)) throw wrong("That file isn't a program.", wanted);
+  const folders = await searchFolders(computer);
+  const env = await programEnv({}, computer, folders);
+  let said: Awaited<ReturnType<typeof runOnce>>;
+  try {
+    said = await runOnce({ file, args: ['--version'], cwd: computer.home, env, timeout: 12_000 });
+  } catch (error) {
+    throw wrong("That file couldn't be started.", error instanceof AppError ? error.message : wanted);
+  }
+  if (said.timedOut) throw wrong("That program started, but didn't say which version it is.", wanted);
+  const kit = windows ? path.win32 : path.posix;
+  const called = kit.basename(file).replace(windows ? /\.(exe|cmd|bat)$/i : /^$/, '');
+  const right = program.itsName
+    ? program.itsName.test(said.output)
+    : program.names.includes(called.toLowerCase()) && Boolean(versionIn(said.output));
+  if (said.code !== 0 || !right || program.otherProgram?.test(said.output)) {
+    const answer = said.output.trim().split('\n')[0]?.trim().slice(0, 80);
+    throw wrong(answer ? `That isn't ${name}. It says "${answer}".` : `That isn't ${name}.`, wanted);
+  }
+  return file;
 }
 
 /**
