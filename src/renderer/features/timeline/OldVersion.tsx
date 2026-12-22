@@ -10,7 +10,7 @@ import { openView } from '../../workspace/store';
 import { CodeBox, DiffView } from '../editor/public';
 import { goBackTo } from './actions';
 import css from './OldVersion.module.css';
-import { sayClock, sayDay } from './rows';
+import { sayMoment } from './rows';
 
 export interface OldVersionParams {
   momentId: string;
@@ -60,7 +60,7 @@ export function OldVersion({ params, visible }: ViewProps<OldVersionParams>) {
 
   if (problem) return <Empty title="This version is gone" text={problem} />;
   if (!moment || !old) return null;
-  const when = `${sayDay(moment.at)}, ${sayClock(moment.at)}`;
+  const when = sayMoment(moment.at);
   const same = old.text !== null && old.text === now;
   return (
     <div className={css.version}>

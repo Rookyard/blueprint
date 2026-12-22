@@ -24,7 +24,7 @@ import { fileIcon } from '../files/public';
 import { About } from '../notes/public';
 import { goBackTo, openBeside, setPinned, takeOut } from './actions';
 import css from './Detail.module.css';
-import { sayFull, stopKind, totals } from './rows';
+import { sayFull, sayMoment, stopKind, totals } from './rows';
 import { lookAt, setFilter, useTimeline } from './store';
 
 export function Detail({
@@ -53,23 +53,27 @@ export function Detail({
       ? symbolId
       : symbols.find((s) => known[s.id])?.id;
 
+  // A short request reads better whole than as a title that stops halfway.
+  const asked = moment.detail?.trim();
+  const short = asked && asked.length <= 160 && !asked.includes('\n') ? asked : undefined;
+  const heading = moment.label ?? short ?? moment.title;
   return (
     <article className={css.detail} aria-label={moment.label ?? moment.title}>
       <header className={css.header}>
         <div className={css.top}>
           {onBack && <IconButton icon={CaretLeft} label="Back to the line" onClick={onBack} />}
           <div className={css.heading}>
-            <h2 className={kind === 'turn' ? 'voice selectable' : 'selectable'}>
-              {moment.label ?? moment.title}
-            </h2>
+            <h2 className={kind === 'turn' ? 'voice selectable' : 'selectable'}>{heading}</h2>
             <p className={css.meta}>
               <Who actor={moment.actor} />
-              <span>{sayFull(moment.at)}</span>
+              <Tooltip text={sayFull(moment.at)}>
+                <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
+              </Tooltip>
               {moment.files.length > 0 && (
                 <span>
                   {moment.files.length === 1 ? '1 file' : `${moment.files.length} files`}
-                  <ins>+{plus}</ins>
-                  <del>−{minus}</del>
+                  {plus > 0 && <ins>+{plus}</ins>}
+                  {minus > 0 && <del>−{minus}</del>}
                 </span>
               )}
               {moment.open && <Working kind="write" label="Still working on it" />}
@@ -126,7 +130,7 @@ export function Detail({
             </Menu>
           </div>
         </div>
-        <Asked moment={moment} />
+        {asked && asked !== heading && <Asked text={asked} />}
       </header>
       {file ? (
         <div className={css.body}>
@@ -163,11 +167,9 @@ export function Detail({
   );
 }
 
-/** The whole request, when the title is only its beginning. */
-function Asked({ moment }: { moment: Moment }) {
+/** The whole request, when the heading is only its beginning. */
+function Asked({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const text = moment.detail?.trim();
-  if (!text || text === moment.title) return null;
   const long = text.length > 220 || text.split('\n').length > 3;
   return (
     <div className={css.asked}>

@@ -11,13 +11,13 @@ export type Row =
 
 export const HEIGHTS: Record<StopKind, number> & { now: number; live: number; day: number; more: number } = {
   now: 34,
-  live: 62,
+  live: 60,
   day: 38,
-  turn: 82,
-  edit: 50,
-  outside: 50,
-  point: 50,
-  back: 50,
+  turn: 78,
+  edit: 54,
+  outside: 54,
+  point: 54,
+  back: 54,
   safety: 30,
   start: 72,
   more: 40,
@@ -126,6 +126,8 @@ const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
 const date = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'long', day: 'numeric' });
 const older = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' });
+/** "Today, 11:06 AM" */
+export const sayMoment = (at: string) => `${sayDay(at)}, ${sayClock(at)}`;
 export const sayClock = (at: string) => clock.format(new Date(at));
 export const sayFull = (at: string) => full.format(new Date(at));
 export function sayDay(at: string, now = new Date()): string {

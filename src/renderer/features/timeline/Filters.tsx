@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { baseName, type HistoryFilter, nameOfSymbol } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useSettings } from '../../state/settings';
-import { IconButton, Select } from '../../ui';
+import { Button, IconButton, Select, Tooltip } from '../../ui';
 import { setFilter, useTimeline } from './store';
 import css from './Timeline.module.css';
 
@@ -83,7 +83,11 @@ export function Filters({ onSave }: { onSave: () => void }) {
           onClick={() => setFilter({ pinnedOnly: !filter.pinnedOnly })}
         />
         <span className={css.space} />
-        <IconButton icon={FloppyDisk} label="Save this point" keys="Ctrl+Alt+S" onClick={onSave} />
+        <Tooltip text="Come back to how things are now, whenever you like" keys="Ctrl+Alt+S">
+          <Button icon={FloppyDisk} onClick={onSave}>
+            Save this point
+          </Button>
+        </Tooltip>
       </div>
       {(filter.path || filter.symbolId || filter.sessionId) && (
         <div className={css.chips}>
