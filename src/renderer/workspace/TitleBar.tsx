@@ -205,6 +205,7 @@ function PanelButton({ panel }: { panel: PanelType }) {
         keys={keys}
         onFrame
         pressed={pressed}
+        data-tour={`panel-${id}`}
         onClick={() => togglePanel(side, id)}
       />
       {count > 0 && (

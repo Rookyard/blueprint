@@ -108,7 +108,9 @@ export function touchedPicture(
       WIDEST,
       Math.max(
         NARROWEST,
-        ...(rows.get(column) ?? []).map((id) => (atlas.box(id)?.name ?? nameOfSymbol(id)).length * LETTER + 34),
+        ...(rows.get(column) ?? []).map(
+          (id) => (atlas.box(id)?.name ?? nameOfSymbol(id)).length * LETTER + 34,
+        ),
       ),
     ),
   );
@@ -142,7 +144,8 @@ export function touchedPicture(
   for (const from of boxes.values()) {
     for (const link of atlas.usedIn(from.id)) {
       const to = boxes.get(link.to);
-      if (to && to.column > from.column && (from.touched || to.touched)) wires.push({ id: link.id, from, to });
+      if (to && to.column > from.column && (from.touched || to.touched))
+        wires.push({ id: link.id, from, to });
     }
   }
   return {
