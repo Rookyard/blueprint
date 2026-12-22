@@ -76,6 +76,8 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
 
   const busy = session.status === 'working' || session.status === 'starting';
   const last = rows.at(-1);
+  // A step that's still going on says it already.
+  const said = last?.type === 'step' && (last.item.status === 'running' || last.item.status === 'waiting');
   return (
     <div className={css.conversation} style={whoColor(agent)}>
       <div
@@ -108,13 +110,13 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
                   row={row}
                   session={session}
                   agent={agent}
-                  tail={next ? next.type === 'you' : !busy}
+                  tail={next ? next.type === 'you' : !busy || said}
                 />
               </div>
             );
           })}
         </div>
-        {busy && (
+        {busy && !said && (
           <Now
             session={session}
             named={last !== undefined && last.type !== 'you'}

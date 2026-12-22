@@ -108,12 +108,16 @@
 .head {
   display: flex;
   flex: none;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
-  padding: 12px 8px 10px 14px;
+  height: var(--head);
+  padding: 0 8px 0 12px;
 }
 .headWords {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: 10px;
   min-width: 0;
 }
 .headTools {
@@ -123,11 +127,12 @@
   gap: 2px;
 }
 .headline {
+  flex: 0 1 auto;
   overflow: hidden;
-  font-size: var(--text-l);
+  font-size: var(--text-m);
   font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .verb {
   color: var(--ink-2);
@@ -153,9 +158,8 @@
   color: inherit;
 }
 .pathLink {
-  display: block;
-  max-width: 100%;
-  margin-top: 1px;
+  flex: 0 1 auto;
+  min-width: 48px;
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -168,7 +172,11 @@
   white-space: nowrap;
 }
 .pathLink span {
+  display: none;
   color: var(--ink-3);
+}
+.big .pathLink span {
+  display: inline;
 }
 .pathLink:hover {
   color: var(--ink);
@@ -473,15 +481,19 @@
   margin: 10px 10px 0;
   padding: 11px 13px 13px;
   overflow: auto;
-  border: 1px solid;
-  border-left-width: 4px;
+  border: 1px solid color-mix(in srgb, var(--changed) 45%, var(--changed-soft));
   border-radius: var(--radius-m);
+  background: var(--changed-soft);
 }
-.ask p {
-  font-size: var(--text-l);
+.ask p:first-child {
+  font-weight: 600;
+  text-wrap: pretty;
 }
 .ask pre {
   margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  background: var(--panel);
   max-height: 120px;
   overflow: auto;
   color: var(--ink-2);
@@ -750,15 +762,6 @@
 /* The big stage: code on the left, the blueprint and the trail beside it. */
 .big .body {
   min-width: 0;
-}
-.big .head {
-  padding: 22px 18px 16px 28px;
-}
-.big .headline {
-  font-size: var(--text-xl);
-}
-.big .headline .code {
-  letter-spacing: -0.01em;
 }
 .big .code {
   --code-size: 14px;

@@ -9,38 +9,38 @@
 .top {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 14px 16px 13px 22px;
+  gap: 16px;
+  height: var(--head);
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line);
 }
 .title {
-  flex: 1 1 220px;
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: 10px;
   min-width: 0;
 }
 .title h2 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: var(--text-xl);
-  font-weight: 660;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .titleKind {
-  flex: none;
-  width: 5px;
-  height: 18px;
+  display: inline-block;
+  width: 4px;
+  height: 12px;
+  margin-right: 8px;
   border-radius: 1px;
-}
-.title p {
-  display: flex;
-  gap: 8px;
-  color: var(--ink-3);
-  font-size: var(--text-s);
+  vertical-align: -1px;
 }
 .link {
+  flex: 0 100 auto;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -48,6 +48,7 @@
   border-radius: 2px;
   background: none;
   color: var(--ink-2);
+  font-size: var(--text-s);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -79,7 +80,7 @@
 .sheet {
   width: min(1040px, 100%);
   min-height: 100%;
-  padding: 26px 22px 64px;
+  padding: 22px 16px 64px;
 }
 .none {
   color: var(--ink-2);
@@ -831,16 +832,9 @@
   }
 }
 @container apart (max-width: 520px) {
-  .top {
-    padding-left: 14px;
-  }
-  .tools {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-  .tools > :first-child {
-    margin-left: -12px;
+  .link,
+  .tools > :first-child:not(:last-child) {
+    display: none;
   }
   .branches[data-count] {
     grid-template-columns: minmax(0, 1fr);

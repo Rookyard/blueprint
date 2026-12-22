@@ -35,6 +35,8 @@
   --title-bar: 40px;
   --row: 26px;
   --control: 30px;
+  /* The top of every view and panel, so the line under it runs straight across the window. */
+  --head: 40px;
 
   /* Leaving is faster than arriving. Nothing bounces. */
   --fast: 110ms;

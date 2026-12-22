@@ -6,8 +6,8 @@
   flex: none;
   align-items: center;
   gap: 10px;
-  height: 42px;
-  padding: 0 8px 0 14px;
+  height: var(--head);
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
