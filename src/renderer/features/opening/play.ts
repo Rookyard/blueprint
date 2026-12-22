@@ -30,6 +30,8 @@ export interface Options {
   theme: Theme;
   name: string;
   calm: boolean;
+  /** The project whose house lights up first. */
+  first?: string;
   /** The ink the window already has. It turns into the opening's own while the cursor blinks. */
   from?: string;
   /** The sky starts to show. */
@@ -146,7 +148,7 @@ export function play(options: Options): Playing {
     }
     if (time >= BEATS.town && !passed.town) {
       passed.town = true;
-      field.growTown(BEATS.townGrows, { from: 0.5 });
+      field.growTown(BEATS.townGrows, { from: 0.5, first: options.first });
     }
     if (time >= BEATS.sun && !passed.sun) {
       passed.sun = true;
@@ -265,7 +267,7 @@ export function play(options: Options): Playing {
         const { width, height, size } = field.measure();
         field.setLayer(null);
         field.borrowSun(null);
-        field.growTown(0);
+        field.growTown(0, { first: options.first });
         const origin = point ? { x: point.x / (width * size), y: point.y / (height * size) } : middle();
         field.setSky(theme.sky, { wipe: 'spread', ms: 460, origin });
         if (!passed.sky) onSky?.();
