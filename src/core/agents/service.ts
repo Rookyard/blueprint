@@ -20,6 +20,7 @@ import type { AgentDriver } from '../ports';
 import type { OpenProject } from '../project';
 import { agentCatalog } from './catalog';
 import { isElsewhere } from './drivers/key/providers';
+import { askOnce } from './once';
 import { type CopyHost, planCopy } from './swarm/copies';
 import { suggestSplit } from './swarm/split';
 import { Conversations } from './talk/conversations';
@@ -311,6 +312,23 @@ export class AgentsService implements AgentsApi {
       key: () => this.host.key(agentId),
       goal,
       parts: Math.max(2, Math.min(16, Math.round(parts))),
+    });
+  }
+  /** One answer for another part of the app, outside of every conversation. Not for the window. */
+  async askOnce(input: { agentId?: string; text: string; otherwise: string }): Promise<string> {
+    const project = this.project();
+    if (!project) throw new AppError('no-project', 'Open a project first.');
+    const id = input.agentId ?? (await this.connected()).find((one) => one.kind !== 'practice')?.id;
+    if (!id)
+      throw new AppError('no-agent', 'No agent is connected yet.', `Connect one, or ${input.otherwise}.`);
+    const agent = await this.agent(id);
+    return askOnce({
+      project,
+      agent,
+      driver: this.driverFor(agent),
+      key: () => this.host.key(agent.id),
+      text: input.text,
+      otherwise: input.otherwise,
     });
   }
 }

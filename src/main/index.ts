@@ -100,7 +100,13 @@ async function start() {
   );
 
   const root = () => current?.root ?? null;
-  const git = createGitService({ emitter, project: () => projects.active(), root });
+  const git = createGitService({
+    emitter,
+    project: () => projects.active(),
+    root,
+    data,
+    ask: (agentId, text) => agents.askOnce({ agentId, text, otherwise: 'write the message yourself' }),
+  });
   const debug = createDebugService({
     emitter,
     project: () => projects.active(),
