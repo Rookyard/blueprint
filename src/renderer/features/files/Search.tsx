@@ -240,7 +240,10 @@ function Search({ params, visible }: ViewProps<SearchParams | undefined>) {
           tabIndex={0}
           className={css.results}
           onKeyDown={onListKey}
-          onFocus={() => at === -1 && go(0)}
+          onFocus={(event) => {
+            // Arriving with the keyboard starts at the top. A click says itself where it wants to be.
+            if (at === -1 && event.currentTarget.matches(':focus-visible')) go(0);
+          }}
         >
           <div className={css.sizer} style={{ height: virtual.getTotalSize() }}>
             {virtual.getVirtualItems().map(({ index, key, start }) => {

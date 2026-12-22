@@ -130,17 +130,21 @@ let waiting = false;
 function noticed(changes: FileChange[]): void {
   const { folders, files } = get();
   const list = files ? new Set(files) : null;
+  const gone: ProjectPath[] = [];
+  const moved = new Map<ProjectPath, ProjectPath>();
   for (const { path, type, kind, ignored, from } of changes) {
     if (path === '' || baseName(path) === RULES_FILE) everythingChanged = true;
     if (type === 'changed') continue;
     if (folderOf(path) in folders) changed.add(folderOf(path));
-    if (kind === 'folder' && type === 'removed') close(path);
+    if (kind === 'folder' && type === 'removed') gone.push(path);
     if (list && kind === 'file' && !ignored) {
       if (type === 'added') list.add(path);
       else list.delete(path);
     }
-    if (from && type === 'added') follow(from, path, kind);
+    if (from && type === 'added') moved.set(from, path);
   }
+  if (gone.length > 0) dropFolders(gone);
+  if (moved.size > 0) follow(moved);
   if (list && files && (list.size !== files.length || files.some((path) => !list.has(path)))) {
     set({ files: [...list] });
   }
@@ -157,37 +161,33 @@ function noticed(changes: FileChange[]): void {
     void refresh(paths);
   }, 30);
 }
-function close(folder: ProjectPath): void {
+function dropFolders(gone: ProjectPath[]): void {
   set((s) => {
-    const inside = Object.keys(s.folders).filter((path) => isInside(path, folder));
-    if (inside.length === 0) return s;
-    const folders = { ...s.folders };
-    for (const path of inside) delete folders[path];
-    return { folders };
+    const left = Object.entries(s.folders).filter(([path]) => !gone.some((folder) => isInside(path, folder)));
+    return { folders: Object.fromEntries(left) };
   });
 }
 /** Things that moved stay open, stay selected and keep their tab. */
-function follow(from: ProjectPath, to: ProjectPath, kind: FileEntry['kind']): void {
-  set((s) => {
-    const swap = (paths: ReadonlySet<string>) =>
-      paths.has(from) ? new Set([...paths].map((path) => (path === from ? to : path))) : paths;
-    return {
-      open: kind === 'folder' ? swap(s.open) : s.open,
-      selected: swap(s.selected),
-      focus: s.focus === from ? to : s.focus,
-      anchor: s.anchor === from ? to : s.anchor,
-    };
-  });
-  if (kind !== 'file') return;
-  useWorkspace.setState((s) => {
-    const tabs: Record<string, Tab> = {};
-    for (const [id, tab] of Object.entries(s.tabs)) {
-      const params = tab.params as { path?: ProjectPath } | null;
-      const moves = tab.type === 'editor' && params?.path === from && !tab.dirty;
-      tabs[id] = moves ? { ...tab, params: { ...params, path: to }, key: `editor:${to}` } : tab;
-    }
-    return { tabs };
-  });
+function follow(moved: ReadonlyMap<ProjectPath, ProjectPath>): void {
+  const swap = (path: string) => moved.get(path) ?? path;
+  const swapAll = (paths: ReadonlySet<string>) =>
+    [...paths].some((path) => moved.has(path)) ? new Set([...paths].map(swap)) : paths;
+  set((s) => ({
+    open: swapAll(s.open),
+    selected: swapAll(s.selected),
+    focus: s.focus && swap(s.focus),
+    anchor: s.anchor && swap(s.anchor),
+  }));
+  const { tabs } = useWorkspace.getState();
+  const next: Record<string, Tab> = {};
+  let changes = false;
+  for (const [id, tab] of Object.entries(tabs)) {
+    const params = tab.params as { path?: ProjectPath } | null;
+    const to = tab.type === 'editor' && !tab.dirty && params?.path ? moved.get(params.path) : undefined;
+    next[id] = to ? { ...tab, params: { ...params, path: to }, key: `editor:${to}` } : tab;
+    changes ||= to !== undefined;
+  }
+  if (changes) useWorkspace.setState({ tabs: next });
 }
 
 // Opening, closing, arranging
