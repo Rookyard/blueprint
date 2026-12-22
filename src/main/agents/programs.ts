@@ -322,7 +322,7 @@ export async function look(
   if (app?.here || locked) {
     missing.desktopApp = { name: app?.name ?? '', why: locked ? 'locked' : app?.why };
   }
-  return { ...missing, looked: folders };
+  return { ...missing, looked: [...folders, ...(app?.looked ?? [])] };
 }
 
 /**

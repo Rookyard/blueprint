@@ -59,7 +59,7 @@ describe('the Claude app on Windows', () => {
     ]);
   });
   test('the app is seen when its Code tab was never opened', async () => {
-    expect(await desktopApp('claude-code', pc({ [`${STORE}\\Settings\\settings.dat`]: 1 }))).toEqual({
+    expect(await desktopApp('claude-code', pc({ [`${STORE}\\Settings\\settings.dat`]: 1 }))).toMatchObject({
       name: 'Claude',
       here: true,
       programs: [],
@@ -91,7 +91,7 @@ describe('the ChatGPT app on Windows', () => {
   });
   test('without a copy, the one inside the app is out of reach', async () => {
     const app = await desktopApp('codex', pc({ [`${CODEX_STORE}\\Settings\\settings.dat`]: 1 }));
-    expect(app).toEqual({ name: 'ChatGPT', here: true, programs: [], why: 'locked' });
+    expect(app).toMatchObject({ name: 'ChatGPT', here: true, programs: [], why: 'locked' });
   });
   test('an older ChatGPT app has no Codex at all', async () => {
     const older = pc({ [`${LOCAL}\\Packages\\OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0\\x.dat`]: 1 });

@@ -18,6 +18,8 @@ export interface DesktopApp {
   programs: string[];
   /** What's the matter when none of them does. */
   why: 'no-program' | 'locked';
+  /** Folders it was looked for in. */
+  looked: string[];
 }
 
 const nothing = async () => [];
@@ -83,7 +85,13 @@ async function claude(computer: Computer): Promise<DesktopApp> {
         ? [join(at, name, 'claude.exe')]
         : [join(at, name, 'claude.app/Contents/MacOS/claude'), join(at, name, 'claude')],
     );
-  return { name: 'Claude', here, programs: await onlyThere(computer, programs), why: 'no-program' };
+  return {
+    name: 'Claude',
+    here,
+    programs: await onlyThere(computer, programs),
+    why: 'no-program',
+    looked: data.map((folder) => join(folder, 'claude-code')),
+  };
 }
 
 /**
@@ -97,15 +105,23 @@ async function codex(computer: Computer): Promise<DesktopApp> {
     const programs = apps.map((app) => path.posix.join(app, 'Contents/Resources/codex'));
     const all = [...apps, ...macApps(computer, 'ChatGPT Classic')];
     const here = (await Promise.all(all.map(list))).some((inside) => inside.length > 0);
-    return { name: 'ChatGPT', here, programs: await onlyThere(computer, programs), why: 'no-program' };
+    return {
+      name: 'ChatGPT',
+      here,
+      programs: await onlyThere(computer, programs),
+      why: 'no-program',
+      looked: programs.map((file) => path.posix.dirname(file)),
+    };
   }
   const { join } = path.win32;
   const { local } = windowsFolders(computer);
   const store = await storeFolders(computer, /^OpenAI\.Codex_/i);
   const older = await storeFolders(computer, /^OpenAI\.ChatGPT/i);
+  const bins = [local, ...store.map((folder) => join(folder, 'LocalCache', 'Local'))].map((folder) =>
+    join(folder, 'OpenAI', 'Codex', 'bin'),
+  );
   const copies = await Promise.all(
-    [local, ...store.map((folder) => join(folder, 'LocalCache', 'Local'))].map(async (folder) => {
-      const at = join(folder, 'OpenAI', 'Codex', 'bin');
+    bins.map(async (at) => {
       const inside = (await list(at)).filter((name) => !name.startsWith('.') && !name.includes('.exe'));
       return onlyThere(computer, [
         join(at, 'codex.exe'),
@@ -124,6 +140,7 @@ async function codex(computer: Computer): Promise<DesktopApp> {
     here: store.length > 0 || older.length > 0,
     programs: [...dated.map((copy) => copy.file), ...(await onlyThere(computer, [plugins]))],
     why: store.length > 0 ? 'locked' : 'no-program',
+    looked: bins,
   };
 }
 
