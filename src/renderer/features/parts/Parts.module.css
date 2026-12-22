@@ -806,6 +806,16 @@
   }
 }
 
+/* One right edge for all pieces on the main wire, however much each of them reaches for. */
+@container apart (min-width: 721px) {
+  .sequence[data-root='true'] > .item > .pieceRow > .box {
+    flex: none;
+    width: min(620px, 100% - 214px);
+  }
+  .sequence[data-root='true'] > .item > .pieceRow > .uses {
+    flex: 1;
+  }
+}
 /* Narrow: what a piece uses goes under it, and branches stack. */
 @container apart (max-width: 720px) {
   .sheet {

@@ -266,8 +266,8 @@ const midSentence = () => {
 };
 /** A panel would cover the code in a small window, and focus mode means no panels at all. */
 const noRoom = () => {
-  const { focusMode } = useWorkspace.getState() as { focusMode?: boolean };
-  return Boolean(focusMode) || (typeof innerWidth === 'number' && innerWidth < 900);
+  const now = useWorkspace.getState();
+  return now.focusMode || (typeof innerWidth === 'number' && fits(innerWidth, now).rightFloats);
 };
 function openByItself(sessionId: string) {
   if (!settingsNow().watch.follow || useWatch.getState().held || !useProject.getState().current) return;

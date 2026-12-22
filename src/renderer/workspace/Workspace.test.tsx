@@ -17,7 +17,7 @@ import { useFileList } from './file-list';
 import { startKeys } from './keys';
 import { commandById, registerPanel, registerView } from './registry';
 import { openFiles } from './Stage';
-import { openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
+import { closeTabs, openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
 import { Workspace } from './Workspace';
 
 vi.mock('../features/files', () => ({ FileOrganizer: () => <p>files</p> }));
@@ -227,6 +227,24 @@ describe('views', () => {
     });
     await waitFor(() => expect(document.activeElement).toBe(message));
   });
+  it('leave the keyboard alone when someone goes back to their message while the view still loads', async () => {
+    act(() => void open('a.ts'));
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    act(() => void commandById('frame.blueprint')?.run());
+    await waitFor(() => expect(document.activeElement?.closest('[data-view]')).toBeTruthy());
+    // Right before the view asks for the keyboard once more.
+    const frame = requestAnimationFrame;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) =>
+      frame((at) => {
+        message.focus();
+        draw(at);
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    vi.unstubAllGlobals();
+    expect(document.activeElement).toBe(message);
+  });
   it('get the keyboard back from a panel that was put away', async () => {
     act(() => void open('a.ts'));
     screen.getByRole('textbox', { name: 'Message' }).focus();
@@ -355,6 +373,48 @@ describe('the command box', () => {
     expect(screen.queryByText('run')).toBeNull();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
+describe('the panel on the right, in a window about 1000px wide', () => {
+  beforeEach(() => {
+    cleanup();
+    Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true });
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, open: true } })));
+    render(
+      <UiProvider>
+        <Workspace />
+      </UiProvider>,
+    );
+  });
+  afterEach(() => Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true }));
+
+  it('starts put away, and sits beside the work for whoever asks for it', () => {
+    const side = () => document.querySelector<HTMLElement>('[data-part="right"]');
+    expect(side()?.hidden).toBe(true);
+    act(() => togglePanel('right', 'chat', true));
+    expect(side()?.dataset.floats).toBe('false');
+    expect(side()?.style.width).toBe('320px');
+    // The width someone had chosen is still there for a wider window.
+    expect(useWorkspace.getState().right.width).toBe(380);
+  });
+  it('goes away when two files side by side need its room, and comes back after', () => {
+    act(() => togglePanel('right', 'chat', true));
+    act(() => void open('a.ts'));
+    act(() => void open('b.ts', { beside: true }));
+    expect(useWorkspace.getState().panes).toHaveLength(2);
+    expect(useWorkspace.getState().right.open).toBe(false);
+    const other = useWorkspace.getState().panes[1];
+    act(() => closeTabs(other?.tabs ?? []));
+    expect(useWorkspace.getState().right.open).toBe(true);
+  });
+  it('keeps messages off the field to write in', () => {
+    const kept = () => document.documentElement.style.getPropertyValue('--panel-on-right');
+    expect(kept()).toBe('0px');
+    act(() => togglePanel('right', 'chat', true));
+    expect(kept()).toBe('328px');
+    cleanup();
+    expect(kept()).toBe('');
   });
 });
 

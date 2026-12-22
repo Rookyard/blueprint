@@ -2,7 +2,8 @@
 import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
 import { MiniMap, useNodes, useViewport, useViewportStore } from '@xyflow/react';
 import { useMemo } from 'react';
-import { IconButton } from '../../ui';
+import { api } from '../../api';
+import { IconButton, toastError } from '../../ui';
 import type { LinkKind } from './model/atlas';
 import { count, type Scene } from './model/scene';
 import { verb } from './model/words';
@@ -17,6 +18,7 @@ interface Props {
   onFit: () => void;
   onList: () => void;
 }
+const DRAWN_WITH = 'https://reactflow.dev';
 const ORDER: LinkKind[] = ['calls', 'renders', 'creates', 'uses', 'extends', 'has'];
 
 /** Some of the sheet is out of sight at this size. Then the small map helps, and the words are in the way. */
@@ -83,38 +85,47 @@ export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
         </ul>
       )}
       <div className={css.block} data-cut={(cut && scene.hidden === 0) || undefined}>
-        <MiniMap
-          className={css.map}
-          pannable
-          zoomable
-          ariaLabel="Small map of this sheet"
-          nodeColor={(n) => kindColor((n.data.box as Scene['boxes'][number]).tint)}
-          nodeBorderRadius={12}
-          bgColor="transparent"
-          maskColor="var(--map-shade)"
-          style={{ width: 132, height: 84 }}
-        />
-        <dl>
-          <dt className="visually-hidden">Sheet</dt>
-          <dd className={css.title} title={title}>
-            {title}
-          </dd>
-          <dd>{count(scene.boxes.length, 'box', 'boxes')}</dd>
-          <dd title={minor > 0 ? 'Point at a box to see all of its wires' : undefined}>
-            {minor > 0
-              ? `${scene.wires.length - minor} of ${count(scene.wires.length, 'wire')}`
-              : count(scene.wires.length, 'wire')}
-          </dd>
-          <dd>
-            {scene.hidden > 0 ? (
-              <button type="button" onClick={onList} title="See them all in the list">
-                {scene.hidden} not shown
-              </button>
-            ) : (
-              'All shown'
+        <div className={css.rows}>
+          <MiniMap
+            className={css.map}
+            pannable
+            zoomable
+            ariaLabel="Small map of this sheet"
+            nodeColor={(n) => kindColor((n.data.box as Scene['boxes'][number]).tint)}
+            nodeBorderRadius={12}
+            bgColor="transparent"
+            maskColor="var(--map-shade)"
+            style={{ width: 132, height: cut || scene.hidden > 0 ? 84 : 64 }}
+          />
+          <dl>
+            <dt className="visually-hidden">Sheet</dt>
+            <dd className={css.title} title={title}>
+              {title}
+            </dd>
+            <dd>{count(scene.boxes.length, 'box', 'boxes')}</dd>
+            <dd data-spare title={minor > 0 ? 'Point at a box to see all of its wires' : undefined}>
+              {minor > 0
+                ? `${scene.wires.length - minor} of ${count(scene.wires.length, 'wire')}`
+                : count(scene.wires.length, 'wire')}
+            </dd>
+            {scene.hidden > 0 && (
+              <dd>
+                <button type="button" onClick={onList} title="See them all in the list">
+                  {scene.hidden} not shown
+                </button>
+              </dd>
             )}
-          </dd>
-        </dl>
+          </dl>
+        </div>
+        <a
+          href={DRAWN_WITH}
+          onClick={(e) => {
+            e.preventDefault();
+            api.app.openExternal(DRAWN_WITH).catch(toastError);
+          }}
+        >
+          Drawn with React Flow
+        </a>
       </div>
     </>
   );
