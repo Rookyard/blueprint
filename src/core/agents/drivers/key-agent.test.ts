@@ -151,7 +151,7 @@ describe.each<Kind>(['anthropic', 'openai', 'ollama'])('a whole turn with %s', (
 
   it('shows the file while it is being written', async () => {
     const t = await setUp(kind);
-    provider.pace = 6;
+    provider.pace = 14;
     provider[kind === 'ollama' ? 'compatible' : kind]({ calls: [EDIT] }, { text: 'Done.' }, {});
     await t.session.send({ text: 'Add a count' });
     const drafts = t.focus.flatMap((f) => (f?.draft !== undefined ? [f] : []));
@@ -338,7 +338,7 @@ describe('stopping', () => {
     expect(await t.read('src/cart.ts')).toBe(FILES['src/cart.ts']);
     provider.openai({ text: 'Okay.' });
     await t.session.send({ text: 'Never mind' });
-    const { input } = provider.asked[1]?.body as { input: Array<{ type?: string }> };
+    const input: Array<{ type?: string }> = provider.asked[1]?.body.input ?? [];
     expect(input.filter((i) => i.type === 'function_call')).toHaveLength(2);
     expect(input.filter((i) => i.type === 'function_call_output')).toHaveLength(2);
   });
@@ -534,12 +534,15 @@ describe('commands', () => {
 });
 
 describe('long conversations', () => {
-  it('forgets old output first, keeps what was asked, and stays within the model', async () => {
+  it.each([
+    [40_000, 'Left out to make room'],
+    [24_000, 'The steps before this were left out'],
+  ])('forgets old steps, keeps what was asked, and stays within a room of %i', async (room, words) => {
     const big = Object.fromEntries(
       Array.from({ length: 12 }, (_, i) => [`src/f${i}.ts`, `// file ${i}\n${'const x = 1;\n'.repeat(700)}`]),
     );
     const t = await setUp('anthropic', { files: big });
-    provider.models = [{ id: 'narrow', display_name: 'Narrow', max_input_tokens: 24_000, max_tokens: 4000 }];
+    provider.models = [{ id: 'narrow', display_name: 'Narrow', max_input_tokens: room, max_tokens: 4000 }];
     const session = await t.driver.start({ ...t.context, agent: { ...t.context.agent, id: 'other' } });
     provider.anthropic(
       ...Object.keys(big).map((path) => ({
@@ -551,7 +554,7 @@ describe('long conversations', () => {
     expect((await session.send({ text: 'REMEMBER THE TASK' })).reason).toBe('done');
     for (const { body } of provider.asked) {
       const sent = JSON.stringify(body);
-      expect(sent.length * 0.3).toBeLessThan(24_000);
+      expect(sent.length * 0.3).toBeLessThan(room);
       expect(sent).toContain('REMEMBER THE TASK');
       const { messages } = body as {
         messages: Array<{
@@ -563,7 +566,7 @@ describe('long conversations', () => {
       const used = blocks.filter((b) => b.type === 'tool_use').map((b) => b.id);
       expect(blocks.filter((b) => b.type === 'tool_result').map((b) => b.tool_use_id)).toEqual(used);
     }
-    const trimmed = provider.asked.find((a) => JSON.stringify(a.body).includes('Left out to make room'));
+    const trimmed = provider.asked.find((a) => JSON.stringify(a.body).includes(words));
     expect(trimmed).toBeDefined();
     // Reasoning from before a cut is not valid after it.
     expect(JSON.stringify(trimmed?.body)).not.toContain('signed-on src/f0.ts');

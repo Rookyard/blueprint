@@ -36,7 +36,7 @@ export function readPartial(text: string): Partial {
       const next = text[at + 1];
       if (next === undefined) {
         at = text.length;
-        return { text: out, closed: false };
+        return { text: withoutHalf(out), closed: false };
       }
       if (next === 'u') {
         const hex = text.slice(at + 2, at + 6);
