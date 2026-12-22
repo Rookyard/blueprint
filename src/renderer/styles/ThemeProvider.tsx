@@ -9,17 +9,19 @@ import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useStat
 import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import type { ThemeId } from '../../shared';
-import { useMotion } from '../app/motion';
+import { useMedia, useMotion } from '../app/motion';
 import { usePhase } from '../app/phase';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
 import { useSky } from './sky-clock';
-import { type Theme, themes, themeVariables } from './themes';
+import { type Theme, themes, themeVariables, windowsContrast } from './themes';
 import { fadeTitleBar } from './title-bar';
 
 /** When the person picks a theme, and when the clock does it by itself. */
 const PICKED_MS = 240;
 const CLOCK_MS = 1600;
+/** On while Windows has a contrast theme. */
+const CONTRAST = '(forced-colors: active)';
 
 interface ThemeContext {
   theme: Theme;
@@ -44,7 +46,9 @@ if (typeof window !== 'undefined') {
 
 function paint(theme: Theme) {
   const root = document.documentElement;
-  for (const [name, value] of Object.entries(themeVariables(theme))) root.style.setProperty(name, value);
+  const theirs = typeof matchMedia === 'function' && matchMedia(CONTRAST).matches;
+  const variables = theirs ? windowsContrast() : themeVariables(theme);
+  for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
   root.style.colorScheme = theme.dark ? 'dark' : 'light';
   root.dataset.theme = theme.id;
 }
@@ -81,8 +85,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const { calm } = useMotion();
   const sky = useSky(hours);
 
-  const auto = choice === 'auto';
-  const wanted = trying ?? (auto ? sky : choice);
+  // A Windows contrast theme brings its own colors. The sky still needs a theme that fits them.
+  const contrast = useMedia(CONTRAST);
+  const dark = useMedia('(prefers-color-scheme: dark)');
+
+  const auto = choice === 'auto' && !contrast;
+  const wanted = contrast ? (dark ? 'contrast' : 'vellum') : (trying ?? (auto ? sky : (choice as ThemeId)));
   const [shown, setShown] = useState<ThemeId>(() => {
     paint(themes[wanted]);
     return wanted;
@@ -108,6 +116,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [wanted, shown, calm, ask]);
 
   const theme = themes[shown];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Windows colors came or went
+  useEffect(() => paint(theme), [contrast]);
   useEffect(() => {
     // The native window buttons sit on the frame in the IDE, and on the top of the sky elsewhere.
     const background = indoors ? theme.colors.frame : (theme.sky.bands[0] ?? theme.colors.frame);

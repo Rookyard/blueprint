@@ -21,7 +21,7 @@ export function Keyboard() {
   const words = use(SearchWords);
   const [changing, setChanging] = useState<Command | null>(null);
   // Areas can add commands at any time, so this reads them again whenever it's drawn.
-  const commands = allCommands().sort((a, b) => a.title.localeCompare(b.title));
+  const commands = allCommands();
   const clashes = findClashes(commands, own);
   const groups = new Map<string, Command[]>();
   for (const command of commands) {

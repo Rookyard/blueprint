@@ -640,3 +640,29 @@ export function themeVariables(theme: Theme): Record<string, string> {
   });
   return vars;
 }
+
+const shade = (share: number, color = 'CanvasText') => `color-mix(in srgb, Canvas ${100 - share}%, ${color})`;
+/**
+ * The same variables in the colors of a Windows contrast theme. The person picked those because they
+ * need them, so ours step aside. Quiet surfaces are a mix of their own background and text.
+ */
+export function windowsContrast(): Record<string, string> {
+  const vars: Record<string, string> = {};
+  // Text and lines, unless said otherwise.
+  for (const name of Object.keys(themeVariables(themes.contrast))) vars[name] = 'CanvasText';
+  const say = (color: string, names: string[]) => {
+    for (const name of names) vars[`--${name}`] = color;
+  };
+  say('Canvas', ['frame', 'panel']);
+  say(shade(8), ['panel-2', 'code-active-line']);
+  say(shade(16), ['frame-hover', 'panel-3', 'added-soft', 'changed-soft', 'removed-soft']);
+  say(shade(28), ['frame-active', 'accent-soft']);
+  say(shade(55), ['line']);
+  say(shade(35, 'Highlight'), ['code-selection', 'code-match']);
+  say('Highlight', ['accent', 'accent-hover']);
+  say('HighlightText', ['accent-ink']);
+  say('LinkText', ['accent-text', 'code-keyword', 'code-tag']);
+  say('ButtonFace', ['box-function', 'box-component', 'box-hook', 'box-class', 'box-value', 'box-file']);
+  say('ButtonText', ['box-ink']);
+  return vars;
+}

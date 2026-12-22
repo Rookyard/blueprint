@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { PRODUCT, type Settings, type TerminalApi } from '../../../shared';
 import { api } from '../../api';
-import { useMotion } from '../../app/motion';
+import { useMedia, useMotion } from '../../app/motion';
 import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
@@ -21,18 +21,23 @@ export function You() {
   useEffect(() => setName(saved), [saved]);
   const keep = () => name.trim() !== saved && save({ name });
   return (
-    <Row label="Your name" help="What greetings call you, and how your changes are signed in the timeline.">
-      <TextField
-        label="Your name"
-        quietLabel
-        value={name}
-        maxLength={40}
-        className={css.text}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={keep}
-        onKeyDown={(e) => e.key === 'Enter' && keep()}
-      />
-    </Row>
+    <>
+      <p className={`${css.hello} voice`} aria-hidden="true">
+        Nice to see you{name.trim() && `, ${name.trim()}`}
+      </p>
+      <Row label="Your name" help="What greetings call you, and how your changes are signed in the timeline.">
+        <TextField
+          label="Your name"
+          quietLabel
+          value={name}
+          maxLength={40}
+          className={css.text}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={keep}
+          onKeyDown={(e) => e.key === 'Enter' && keep()}
+        />
+      </Row>
+    </>
   );
 }
 
@@ -40,10 +45,14 @@ const SCALES = [0.85, 0.9, 1, 1.1, 1.25, 1.4];
 export function Appearance() {
   const { theme, motion, liveArt, opening, uiScale } = useSettings((s) => s.appearance);
   const { calm } = useMotion();
+  const windowsContrast = useMedia('(forced-colors: active)');
   return (
     <>
       <Row
         label="Theme"
+        help={
+          windowsContrast ? 'Windows has a contrast theme on, so its colors come first for now.' : undefined
+        }
         keywords="dark light color mode sunrise day sunset night cyanotype vellum carbon high contrast appearance"
         wide
       >
