@@ -1,6 +1,6 @@
 /** "Watch your agent build": the exact thing an agent is on, not the whole project. */
 import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { AgentSession, ToolKind } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -42,8 +42,14 @@ const mark = (doing: ToolKind): 'write' | 'read' | 'run' | 'think' => {
 export function Watch({ visible, big = false }: { visible: boolean; big?: boolean }) {
   const session = useShownSession();
   const turn = useTurn(session?.id ?? null);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !useWatch.getState().back) return;
+    e.stopPropagation();
+    lookBack(null);
+  };
   return (
-    <div className={cx(css.watch, big && css.big)} data-watch>
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape goes back to now from anywhere inside
+    <div className={cx(css.watch, big && css.big)} data-watch onKeyDown={onKeyDown}>
       <Agents shown={session?.id ?? null} />
       {session && turn && (turn.steps.length > 0 || isBusy(session)) ? (
         <Following key={session.id} session={session} visible={visible} big={big} />
@@ -145,6 +151,7 @@ function Live({
   scene: Scene | null;
   from: Scene | null;
   moves: number;
+  /** Null while it isn't on anything. */
   doing: ToolKind | null;
   asking: boolean;
   passing: number;
@@ -166,7 +173,7 @@ function Live({
     if (away) return sayDone(about);
     if (doing === null) return { verb: 'Working out what’s next', what: '' };
     if (passing > 2) return { verb: 'Looking around quickly', what: '' };
-    return sayNow({ ...about, doing });
+    return sayNow(about);
   };
   const saying = say();
   const pan = scene ? direction(from, scene) : 'none';
@@ -176,7 +183,7 @@ function Live({
       <Headline
         saying={saying}
         place={place}
-        busy={asking || away ? null : doing ? mark(doing) : 'think'}
+        busy={asking || away ? null : scene && doing ? mark(scene.doing) : 'think'}
         color={color}
       >
         <Tools big={big} />
@@ -433,7 +440,7 @@ function AgentTile({ session, shown, chosen }: { session: AgentSession; shown: b
         <span className={css.dot} style={{ background: agent.color }} />
         {agent.name}
       </span>
-      <span className={css.agentDoing}>{doing}</span>
+      <span className={css.agentDoing}>{doing === WAITING ? 'Has a question' : doing}</span>
     </button>
   );
 }
