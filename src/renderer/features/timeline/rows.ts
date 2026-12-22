@@ -1,5 +1,6 @@
 /** Moments as rows down the page: days, stops, and what wires them together. No React here. */
 import type { AgentSession, Moment } from '../../../shared';
+import { dateFormat } from '../../ui/dates';
 
 export type StopKind = 'turn' | 'edit' | 'outside' | 'point' | 'safety' | 'back' | 'start';
 export type Row =
@@ -121,11 +122,11 @@ export function arcs(rows: Row[], lanes = 3): Arc[] {
   return list;
 }
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
-const date = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'long', day: 'numeric' });
-const older = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
+const weekday = dateFormat({ weekday: 'long' });
+const date = dateFormat({ weekday: 'short', month: 'long', day: 'numeric' });
+const older = dateFormat({ month: 'long', day: 'numeric', year: 'numeric' });
+const full = dateFormat({ dateStyle: 'full', timeStyle: 'short' });
 /** "Today, 11:06 AM" */
 export const sayMoment = (at: string) => `${sayDay(at)}, ${sayClock(at)}`;
 export const sayClock = (at: string) => clock.format(new Date(at));

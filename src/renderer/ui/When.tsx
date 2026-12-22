@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { IsoTime } from '../../shared';
+import { dateFormat } from './dates';
 import { Tooltip } from './Tooltip';
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const dayAndYear = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
+const day = dateFormat({ month: 'short', day: 'numeric' });
+const dayAndYear = dateFormat({ month: 'short', day: 'numeric', year: 'numeric' });
+const full = dateFormat({ dateStyle: 'full', timeStyle: 'medium' });
 
 /** "just now", "12 min ago", "2:14 PM", "Yesterday, 2:14 PM", "Dec 3, 2:14 PM". */
 export function sayWhen(at: IsoTime, now = new Date()): string {

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Actor, FileEdit, Focus, IsoTime } from '../../../shared';
 import { baseName, folderOf } from '../../../shared';
 import { useAgents } from '../../state/agents';
-import { cx, sayWhen, Tooltip, useActor, Working } from '../../ui';
+import { cx, dateFormat, sayWhen, Tooltip, useActor, Working } from '../../ui';
 import { About } from '../notes/public';
 import css from './Files.module.css';
 import { fileKind, iconForKind } from './icons';
@@ -213,7 +213,7 @@ function ChangeMark({ last, now, inside }: { last: LastChange; now: number; insi
     </Tooltip>
   );
 }
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
 export function shortWhen(at: IsoTime, now: number): string {
   const minutes = Math.floor((now - Date.parse(at)) / 60_000);
   if (minutes < 1) return 'now';

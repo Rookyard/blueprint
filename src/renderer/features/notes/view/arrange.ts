@@ -1,6 +1,7 @@
 /** Which notes the Notes view shows, and in what order. No React in here. */
 import type { Actor, Note, NoteKind, ProjectGraph, ProjectPath } from '../../../../shared';
 import { baseName, folderOf, nameOfSymbol } from '../../../../shared';
+import { dateFormat } from '../../../ui/dates';
 
 export type Arrange = 'file' | 'newest' | 'writer';
 export interface NoteFilter {
@@ -127,8 +128,8 @@ export const linesOf = (sections: Section[]): Line[] =>
     ),
   ]);
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-const dayAndYear = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+const day = dateFormat({ weekday: 'long', month: 'long', day: 'numeric' });
+const dayAndYear = dateFormat({ month: 'long', day: 'numeric', year: 'numeric' });
 export function sayDay(date: Date, now = new Date()): string {
   if (date.toDateString() === now.toDateString()) return 'Today';
   const yesterday = new Date(now);

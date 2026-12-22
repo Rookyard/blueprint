@@ -5,6 +5,10 @@ export interface AppInfo {
   isPreview: boolean;
   /** Local account name, offered as a starting point when setup asks for a name. */
   suggestedName: string | null;
+  /** The region this computer uses for dates and times, like `nl-NL`. */
+  region?: string;
+  /** What the person picked themselves in Windows: 14:05 or 2:05 PM. Missing when it isn't known. */
+  hours24?: boolean;
 }
 
 export interface WindowState {

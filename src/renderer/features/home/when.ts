@@ -1,9 +1,10 @@
 import type { IsoTime } from '../../../shared';
+import { dateFormat } from '../../ui/dates';
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
-const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const dayAndYear = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
+const weekday = dateFormat({ weekday: 'long' });
+const day = dateFormat({ month: 'short', day: 'numeric' });
+const dayAndYear = dateFormat({ month: 'short', day: 'numeric', year: 'numeric' });
 
 /** Days between two moments as people count them: yesterday evening is one, however few hours ago. */
 export const daysBetween = (from: Date, to: Date): number =>
