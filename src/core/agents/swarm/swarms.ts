@@ -290,7 +290,10 @@ export class Swarms {
     } as const;
     this.updateMember(swarm.id, mine, {
       state: state[result.reason],
-      problem: result.reason === 'done' || result.reason === 'stopped' ? undefined : result.message,
+      problem:
+        result.reason === 'done' || result.reason === 'stopped'
+          ? undefined
+          : [result.message, result.hint].filter(Boolean).join(' ') || undefined,
       ...(momentId ? { momentId } : {}),
     });
     this.wrapUp(swarm.id);

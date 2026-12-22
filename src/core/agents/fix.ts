@@ -4,7 +4,6 @@ import { type AgentFix, AppError } from '../../shared';
 const FIXES: Record<string, AgentFix> = {
   'sign-in': 'sign-in',
   'not-installed': 'install',
-  'too-old': 'install',
   key: 'key',
   'no-key': 'key',
   'locked-key': 'key',
