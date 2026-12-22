@@ -19,12 +19,23 @@ const mix = (a: string, b: string, share: number) => {
   const to = channels(b);
   return toHex(channels(a).map((v, i) => v + ((to[i] ?? v) - v) * share));
 };
-/** Hue in degrees and how colorful it is, in OKLab, where equal steps look equal. */
-function hueOf(hex: string): { hue: number; strength: number } {
-  const [r, g, b] = channels(hex).map((v) => {
+const linear = (hex: string) =>
+  channels(hex).map((v) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as Rgb;
+function contrast(a: string, b: string): number {
+  const [dim = 0, lit = 0] = [a, b]
+    .map((hex) => {
+      const [r, g, blue] = linear(hex);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * blue + 0.05;
+    })
+    .sort((x, y) => x - y);
+  return lit / dim;
+}
+/** Hue in degrees and how colorful it is, in OKLab, where equal steps look equal. */
+function hueOf(hex: string): { hue: number; strength: number } {
+  const [r, g, b] = linear(hex);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -39,28 +50,39 @@ const HUES = { blue: 255, magenta: 335, cyan: 205 } as const;
 
 export function terminalTheme(theme: Theme): Required<Omit<ITheme, 'extendedAnsi' | 'selectionForeground'>> {
   const c = theme.colors;
-  const { selection: _selection, activeLine: _activeLine, match: _match, ...codeInks } = theme.code;
+  const { keyword, string, number, function: called, type, tag } = theme.code;
+  // Some of these fill boxes and are too pale to read as text. Those get as much of the text color as
+  // they need, and are only picked when nothing better points the same way.
+  const readable = (ink: string) => {
+    let share = 0;
+    while (contrast(mix(ink, c.ink, share), c.panel) < 4.6 && share < 1) share += 0.05;
+    return { ink: mix(ink, c.ink, share), hue: hueOf(ink).hue, share };
+  };
   const inks = [
     ...theme.agents,
-    ...Object.values(codeInks),
+    ...[keyword, string, number, called, type, tag],
     c.boxFunction,
     c.boxComponent,
     c.boxHook,
     c.boxClass,
-  ].filter((ink) => hueOf(ink).strength > 0.035);
-  const taken = new Set<string>([c.removed, c.added, c.changed]);
+  ]
+    .filter((ink) => hueOf(ink).strength > 0.06)
+    .map(readable);
+  const red = readable(c.removed).ink;
+  const green = readable(c.added).ink;
+  const yellow = readable(c.changed).ink;
+  const taken = new Set([red, green, yellow]);
   const nearest = (hue: number) => {
-    const free = inks.filter((ink) => !taken.has(ink));
-    const best = (free.length > 0 ? free : inks).reduce((a, b) =>
-      apart(hueOf(b).hue, hue) < apart(hueOf(a).hue, hue) ? b : a,
-    );
-    taken.add(best);
-    return best;
+    const off = (one: (typeof inks)[number]) => apart(one.hue, hue) + one.share * 90;
+    const free = inks.filter((one) => !taken.has(one.ink));
+    const best = (free.length > 0 ? free : inks).reduce((a, b) => (off(b) < off(a) ? b : a));
+    taken.add(best.ink);
+    return best.ink;
   };
   const basic = {
-    red: c.removed,
-    green: c.added,
-    yellow: c.changed,
+    red,
+    green,
+    yellow,
     blue: nearest(HUES.blue),
     magenta: nearest(HUES.magenta),
     cyan: nearest(HUES.cyan),
@@ -80,7 +102,7 @@ export function terminalTheme(theme: Theme): Required<Omit<ITheme, 'extendedAnsi
     overviewRulerBorder: c.panel,
     black: theme.dark ? c.panel3 : c.ink,
     white: theme.dark ? c.ink2 : c.panel3,
-    brightBlack: c.ink3,
+    brightBlack: readable(c.ink3).ink,
     brightWhite: theme.dark ? c.ink : c.panel,
     ...basic,
     brightRed: bright(basic.red),
