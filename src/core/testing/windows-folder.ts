@@ -32,6 +32,9 @@ export class WindowsFolder extends MemoryFolder implements Folder {
   override async makeFolder(path: string) {
     await super.makeFolder(await this.real(path));
   }
+  override async removeEmpty(path: string) {
+    return super.removeEmpty(await this.real(path));
+  }
   override async move(from: string, to: string) {
     // The folder it goes to keeps its spelling. The last part gets the new one.
     const cut = to.lastIndexOf('/');

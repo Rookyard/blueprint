@@ -186,6 +186,15 @@ export class DiskFolder implements Folder {
       throw this.explain(error, relative);
     }
   }
+  async removeEmpty(relative: string): Promise<boolean> {
+    if (toProjectPath(relative) === '') return false;
+    const full = await this.placeFor(relative, 'itself');
+    // The system itself refuses when a file came in at the last moment.
+    return fs.rmdir(full).then(
+      () => true,
+      () => false,
+    );
+  }
   async move(from: string, to: string): Promise<void> {
     // A link is moved itself. What it leads to stays where it is.
     const source = await this.placeFor(from, 'itself');

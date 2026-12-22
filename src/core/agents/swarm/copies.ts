@@ -38,6 +38,7 @@ export class SubFolder implements Folder {
     this.parent.write(this.in(path), bytes, over);
   append = (path: string, bytes: Uint8Array) => this.parent.append(this.in(path), bytes);
   makeFolder = (path: string) => this.parent.makeFolder(this.in(path));
+  removeEmpty = (path: string) => this.parent.removeEmpty(this.in(path));
   move = (from: string, to: string) => this.parent.move(this.in(from), this.in(to));
   remove = (path: string) => this.parent.remove(this.in(path));
 }

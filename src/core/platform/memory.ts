@@ -72,6 +72,10 @@ export class MemoryFolder implements Folder {
   async makeFolder(path: string) {
     this.folders.add(path);
   }
+  async removeEmpty(path: string) {
+    if (path === '' || !this.folders.has(path) || (await this.list(path)).length > 0) return false;
+    return this.folders.delete(path);
+  }
   async move(from: string, to: string) {
     const file = this.files.get(from);
     if (file) {
