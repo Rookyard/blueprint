@@ -59,14 +59,17 @@ export function drawBox(dots: Dots, slot: Slot, side: number, time: number, fold
 /** The solid strip along the top of a box. */
 export const headOf = (side: number) => Math.max(2, Math.round(side * 0.17));
 
-/** The wire lets go in the middle first, loses its corners on the way down and lands on the ground. */
+/**
+ * The wire lets go in the middle first, loses its corners on the way down and lands on the ground.
+ * Where it lies on the ground and the sky is printed, the town has already picked it up.
+ */
 export function drawFalling(
   frame: LayerFrame,
   plan: Plan,
   wire: { stiff: Float32Array; slack: Float32Array },
   time: number,
   line: Ink,
-): boolean {
+) {
   const { dots, ground, inks, printed } = frame;
   const { width } = dots;
   const from = plan.path[0]?.x ?? 0;
@@ -76,7 +79,6 @@ export function drawFalling(
   const x0 = Math.floor(lerp(from, 0, reach));
   const x1 = Math.ceil(lerp(to, width - 1, reach));
   const loose = easeBoth(between(time, BEATS.gather, BEATS.gather + 260));
-  let landed = true;
   let was = -1;
   for (let x = x0; x <= x1; x++) {
     const far = Math.abs(x / width - 0.5) * 2;
@@ -84,16 +86,18 @@ export function drawFalling(
     const t = between(time, start, start + FALL);
     // Falls faster and faster, then lies down softly, so there's no kink where it touches.
     const fall = t * t * (2.2 - 1.2 * t);
-    if (fall < 1) landed = false;
     const hang = lerp(wire.stiff[x] ?? 0, wire.slack[x] ?? 0, loose);
     const y = Math.round(lerp(hang, ground - 1, fall));
     if (was < 0) was = y;
     const top = Math.min(y, y > was ? was + 1 : y);
     const tall = Math.max(1, Math.abs(y - was));
-    for (let row = top; row < top + tall; row++) dots.set(x, row, printed(x, row) ? inks.town : line);
+    for (let row = top; row < top + tall; row++) {
+      const town = printed(x, row);
+      if (!town) dots.set(x, row, line);
+      else if (fall < 1) dots.set(x, row, inks.town);
+    }
     was = y;
   }
-  return landed;
 }
 
 export interface CursorStops {
