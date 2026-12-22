@@ -5,7 +5,7 @@ boxes with wires between them, next to an editor, a terminal and a chat with the
 A timeline keeps every change and who made it, so you can always go back, and going back can be undone
 too.
 
-<!-- The picture goes here: ![The blueprint of a small app, with an agent at work](docs/pictures/blueprint.png) -->
+![The blueprint of a small app, with an agent at work](docs/pictures/blueprint.png)
 
 It's early. There's no release to download yet, and Windows comes first.
 
@@ -25,9 +25,9 @@ when it asks. It follows a script in a small practice project and needs no accou
 
 ## What works
 
-- **The blueprint.** Functions, components and classes as boxes, for TypeScript, JavaScript, Python, Go and
-  Java, and for the scripts in Vue and Svelte files. Walk from the whole project down to one function,
-  open a box to be in its code, or take a long function apart into named steps.
+- **The blueprint.** Functions, components and classes as boxes, for TypeScript, JavaScript, Python, Go, Java
+  and Swift, and for the scripts in Vue and Svelte files. Walk from the whole project down to one
+  function, open a box to be in its code, or take a long function apart into named steps.
 - **Notes.** Agents write down why they built something, on the function it's about. Hover a box to read
   them, with who and when.
 - **The timeline.** Every change by you, an agent or another program. Go back with the whole project, a
@@ -87,6 +87,7 @@ sent anywhere. You can read it, delete it or attach it to an issue.
 - [docs/DESIGN.md](docs/DESIGN.md): how it should look, move and sound
 - [docs/AGENTS.md](docs/AGENTS.md): how each agent is run, and what its maker allows
 - [docs/SECURITY.md](docs/SECURITY.md): what the app protects, what it can't, and how to report a problem
+- [docs/PROGRESS.md](docs/PROGRESS.md): what's done and what comes next
 
 ## License
 

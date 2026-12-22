@@ -254,7 +254,7 @@
   font-size: var(--text-s);
   text-align: left;
 }
-.symbol > .code,
+.symbol > :global(.code),
 .symbol > span:nth-child(2) {
   overflow: hidden;
   text-overflow: ellipsis;
