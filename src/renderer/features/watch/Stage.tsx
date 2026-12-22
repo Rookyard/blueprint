@@ -166,15 +166,26 @@ export function Code({
 }
 
 /** What a command printed. */
-export function Output({ title, text, running }: { title: string; text?: string; running: boolean }) {
+export function Output({
+  title,
+  text,
+  running,
+  waiting,
+}: {
+  title: string;
+  text?: string;
+  running: boolean;
+  /** It hasn't run yet: it needs a yes first. */
+  waiting?: boolean;
+}) {
   return (
     <div className={css.output}>
       <pre className="selectable">
         <b>&gt; {title}</b>
         {text ? `\n${text.slice(-20_000)}` : ''}
       </pre>
-      {running && <Working kind="run" label="Still running" />}
-      {!running && !text && <p className={css.quiet}>It printed nothing.</p>}
+      {running && !waiting && <Working kind="run" label="Still running" />}
+      {!running && !waiting && !text && <p className={css.quiet}>It printed nothing.</p>}
     </div>
   );
 }
