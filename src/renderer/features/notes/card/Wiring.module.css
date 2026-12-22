@@ -113,7 +113,7 @@
 }
 .wires path {
   fill: none;
-  stroke: var(--line-2);
+  stroke: color-mix(in srgb, var(--ink-3) 70%, var(--panel));
   stroke-width: 1;
   transition: stroke var(--fast);
 }

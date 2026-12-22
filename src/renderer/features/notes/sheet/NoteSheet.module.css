@@ -1,14 +1,14 @@
 .sheet {
   position: relative;
-  padding: 11px 12px 9px;
-  border: 1px solid var(--line-2);
+  padding: 11px 12px 8px;
+  border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--panel-2);
 }
 .tape {
   position: absolute;
   top: -5px;
-  left: 12px;
+  left: 14px;
   width: 30px;
   height: 9px;
   rotate: -2deg;
@@ -16,50 +16,88 @@
 .head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
+  gap: 12px;
 }
-.kind[data-kind='careful'] {
-  color: var(--changed);
-}
-.older {
-  color: var(--changed);
-}
-.title {
+.head h4 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: var(--text-m);
-  font-weight: 640;
+  font-weight: 660;
+  text-wrap: pretty;
 }
-.title button {
+.head h4 button {
   padding: 0;
   border: 0;
   background: none;
   font-weight: inherit;
   text-align: left;
 }
-.title button:hover {
+.head h4 button:hover {
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.kind {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.kind[data-kind='careful'],
+.kind[data-kind='todo'] {
+  color: var(--changed);
+}
+.sheet[data-done='true'] .kind {
+  color: var(--added);
 }
 .text {
-  margin-top: 2px;
-  color: var(--ink);
+  margin-top: 3px;
 }
-.sheet[data-small='true'] .text {
+.sheet[data-small='true'] .text p {
   display: -webkit-box;
-  max-height: 5.8em;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
 .foot {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+  margin-top: 7px;
   color: var(--ink-2);
   font-size: var(--text-s);
 }
+.who {
+  color: var(--ink);
+  font-weight: 540;
+}
 .foot time {
+  font-variant-numeric: tabular-nums;
+}
+.on {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.older {
+  color: var(--changed);
+}
+.older::before {
+  margin-right: 5px;
+  color: var(--ink-3);
+  content: '·';
+}
+.more {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+}
+.more:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

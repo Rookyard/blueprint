@@ -95,7 +95,7 @@
   padding: 0 var(--space-3) var(--space-3);
 }
 .inside h4 {
-  margin-bottom: 4px;
+  margin: 0 0 4px;
   color: var(--ink-2);
   font-size: var(--text-s);
   font-weight: 400;
