@@ -47,19 +47,19 @@ it('opened too early, it shows up by itself and never starts over', async () => 
   expect(screen.getByRole('button').textContent).toBe('Still 1');
 });
 
+function Room({ opening }: { opening: boolean }) {
+  useTheRest(!opening);
+  return null;
+}
 it('takes in no code of other screens while the opening plays, and does right after', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     const load = vi.fn(async () => Counter);
     later(load);
-    const App = ({ opening }: { opening: boolean }) => {
-      useTheRest(!opening);
-      return null;
-    };
-    const { rerender } = render(<App opening />);
+    const { rerender } = render(<Room opening />);
     await vi.advanceTimersByTimeAsync(5000);
     expect(load).not.toHaveBeenCalled();
-    rerender(<App opening={false} />);
+    rerender(<Room opening={false} />);
     // The next room is still coming in.
     await vi.advanceTimersByTimeAsync(400);
     expect(load).not.toHaveBeenCalled();
