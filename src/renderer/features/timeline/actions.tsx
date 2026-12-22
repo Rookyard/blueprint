@@ -42,7 +42,9 @@ export async function goBackTo(input: GoBackInput): Promise<Moment | null> {
         no: 'Stay here',
       });
       if (answer !== 'yes') return null;
-      const went = await carryOut((options) => api.history.goBack(plan.id, options));
+      const went = await busy(plan.files.length, () =>
+        carryOut((options) => api.history.goBack(plan.id, options)),
+      );
       if (went === 'outdated') {
         changedMeanwhile = true;
         continue;
@@ -82,6 +84,17 @@ async function carryOut<T>(
   }
 }
 
+/** Hundreds of files take a few seconds. Say so when it isn't done right away. */
+async function busy<T>(files: number, work: () => Promise<T>): Promise<T> {
+  const timer = setTimeout(() => {
+    if (files > 50) toast(`Putting ${files} files back. This takes a moment.`);
+  }, 500);
+  try {
+    return await work();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function offerUndo(went: Moment) {
   pick(went.id);
   toast(went.undid ? 'Taken out. Everything after it is still there.' : 'Done. What you had is saved.', {
@@ -96,7 +109,9 @@ export async function undoGoingBack(went: Moment): Promise<void> {
     if (plan.files.length === 0) return toast('Nothing to undo. The project is already as it was.');
     // Somebody kept working since, so this isn't a plain undo anymore.
     if (plan.yourLaterEdits.length > 0 || plan.skipped.length > 0) return void (await goBackTo(input));
-    const undone = await carryOut((options) => api.history.goBack(plan.id, options));
+    const undone = await busy(plan.files.length, () =>
+      carryOut((options) => api.history.goBack(plan.id, options)),
+    );
     if (undone === 'outdated') return void (await goBackTo(input));
     if (undone) {
       pick(undone.id);
