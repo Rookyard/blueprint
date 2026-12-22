@@ -637,6 +637,7 @@ export class Talk {
       try {
         return await this.writeOnce(path, text);
       } catch (error) {
+        this.home.project.attribution.forget(path);
         // The person saved in that very moment. Look again, and bring both together.
         if (!(error instanceof AppError && error.code === 'changed-on-disk') || tries === 5) throw error;
       }

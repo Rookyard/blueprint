@@ -21,6 +21,9 @@ export class ChangeAttribution implements Attribution {
   expect(path: ProjectPath, actor: Actor) {
     this.expected.set(path, { actor, until: Date.now() + PATIENCE, happened: false });
   }
+  forget(path: ProjectPath) {
+    this.expected.delete(path);
+  }
   /** What the person did here is done in one go, so the announcement is used up. */
   happened(path: ProjectPath) {
     const entry = this.expected.get(path);

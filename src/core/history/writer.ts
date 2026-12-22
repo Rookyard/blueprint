@@ -111,6 +111,7 @@ export class Writer {
     await this.makeWay(path);
     await this.spell(folderOf(path));
     await this.folder.write(path, bytes, over).catch((error) => {
+      this.attribution?.forget(path);
       throw error instanceof AppError && error.code === 'changed-on-disk' ? outdated() : error;
     });
   }
