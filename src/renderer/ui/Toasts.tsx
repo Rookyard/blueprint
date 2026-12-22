@@ -1,4 +1,4 @@
-import { X } from '@phosphor-icons/react';
+import { WarningCircle, X } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { AppError, newId } from '../../shared';
@@ -44,7 +44,8 @@ function ToastCard({ toast: t }: { toast: Toast }) {
     return () => clearTimeout(timer);
   }, [t]);
   return (
-    <div className={css.toast} data-tone={t.tone}>
+    <div className={css.toast}>
+      {t.tone === 'problem' && <WarningCircle size={18} weight="fill" aria-hidden="true" />}
       <p>
         {t.text}
         {t.hint && <small>{t.hint}</small>}
