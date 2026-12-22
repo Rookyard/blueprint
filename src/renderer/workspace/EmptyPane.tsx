@@ -40,11 +40,13 @@ function drawing(steps: number): string {
 export function EmptyPane() {
   const { calm } = useMotion();
   const [steps, setSteps] = useState(calm ? WIRE.length : 0);
+  const drawn = steps === WIRE.length;
   useEffect(() => {
     if (calm) return setSteps(WIRE.length);
+    if (drawn) return;
     const timer = setInterval(() => setSteps((n) => Math.min(n + 1, WIRE.length)), 1000 / 18);
     return () => clearInterval(timer);
-  }, [calm]);
+  }, [calm, drawn]);
   const art = useMemo(() => drawing(steps), [steps]);
   const show = useCommandBox((s) => s.show);
   return (
