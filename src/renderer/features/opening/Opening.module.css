@@ -8,6 +8,14 @@
   position: absolute;
   inset: 0;
 }
+/* The window can be dragged by its top edge while the opening plays. */
+.handle {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: var(--title-bar);
+  -webkit-app-region: drag;
+}
 .stage {
   position: absolute;
   inset: 0;
@@ -36,6 +44,12 @@
   overflow: hidden;
   border: 0;
   background: transparent;
+  animation: curtain var(--normal) var(--ease-out);
+}
+@keyframes curtain {
+  from {
+    opacity: 0;
+  }
 }
 .curtain::backdrop {
   background: transparent;

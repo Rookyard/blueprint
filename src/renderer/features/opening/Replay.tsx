@@ -6,7 +6,7 @@ import { useProject } from '../../state/project';
 import css from './Opening.module.css';
 import { Show } from './Show';
 
-const useReplay = create<{ playing: boolean }>(() => ({ playing: false }));
+export const useReplay = create<{ playing: boolean }>(() => ({ playing: false }));
 
 /** Plays the opening again on top of whatever is open. Nothing underneath closes or changes. */
 export const replayOpening = (): void => useReplay.setState({ playing: true });

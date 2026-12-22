@@ -129,6 +129,7 @@ export class Field {
   private moments = new Uint8Array(0);
   private progress = 1;
   private change = { at: 0, ms: 0 };
+  private ring: { x: number; y: number; reach: number; soft: number } | null = null;
 
   private layer: Layer | null = null;
 
@@ -210,8 +211,8 @@ export class Field {
     this.wake();
   }
   /** Shows one flat ink and nothing else, right away, until the next `setSky`. */
-  setBlank(color: string) {
-    this.blank = ink(color);
+  setBlank(color: string | Ink) {
+    this.blank = typeof color === 'string' ? ink(color) : color;
     this.before = null;
     this.progress = 0;
     this.draw(0);
@@ -304,6 +305,12 @@ export class Field {
       y: Math.round(ground - r * 0.2 - (this.sky?.sunHeight ?? 0.5) * (ground - r * 1.6)),
       r,
     };
+  }
+  /** While a sky spreads from a point: the circle inside which most of it is printed, in dots. */
+  printedCircle(): { x: number; y: number; r: number } | null {
+    if (!this.before || !this.ring) return null;
+    const { x, y, reach, soft } = this.ring;
+    return { x, y, r: Math.max(0, ((this.progress - soft * 0.6) / (1 - soft)) * reach) };
   }
   /** A point in the window (as events give it) as a point in the picture, in CSS pixels. */
   pointFrom(clientX: number, clientY: number): { x: number; y: number } {
@@ -504,6 +511,7 @@ export class Field {
     const reach = Math.hypot(Math.max(ox, width - ox), Math.max(oy, height - oy));
     // How much of the time dots at the same place are apart from each other.
     const soft = wipe === 'fade' ? 1 : wipe === 'print' ? 0.4 : 0.24;
+    this.ring = wipe === 'spread' ? { x: ox, y: oy, reach, soft } : null;
     for (let y = 0; y < height; y++) {
       const row = y * width;
       const down = (y - oy) ** 2;

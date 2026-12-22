@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { PRODUCT } from '../../../shared';
+import { api } from '../../api';
 import { useMotion } from '../../app/motion';
+import { colorTitleBar } from '../../app/title-bar';
 import type { Field } from '../../field';
 import { useTheme } from '../../styles/ThemeProvider';
 import css from './Opening.module.css';
@@ -9,7 +11,8 @@ import { openingInks, type Playing, play } from './play';
 interface Props {
   /** The picture it plays on. Null for the first moment. */
   field: Field | null;
-  onSky?: () => void;
+  /** The very first ink. Without it, the opening starts on its own. */
+  from?: string;
   onDone: () => void;
   onGone: () => void;
 }
@@ -17,25 +20,35 @@ interface Props {
 const only = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock']);
 
 /** The performance itself. Any key, click or tap takes it to the end. */
-export function Show({ field, onSky, onDone, onGone }: Props) {
+export function Show({ field, from, onDone, onGone }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const motion = useMotion();
   const calm = motion.calm || !motion.liveArt;
   // The show keeps the theme and the callbacks it started with.
-  const start = useRef({ theme, calm, onSky, onDone, onGone });
+  const start = useRef({ theme, calm, from, onDone, onGone });
 
   useEffect(() => {
     if (!field || !stage.current) return;
-    const { theme, calm, onSky, onDone, onGone } = start.current;
+    const { theme, calm, from, onDone, onGone } = start.current;
     let gone = false;
+    // After the theme and the backdrop have colored it.
+    const inks = openingInks(theme);
+    const bar = setTimeout(
+      () => void api.app.setTitleBar({ background: inks.paper, symbols: inks.line }),
+      30,
+    );
     const playing: Playing = play({
       stage: stage.current,
       field,
       theme,
       calm,
       name: PRODUCT.name,
-      onSky,
+      from,
+      onSky: () => {
+        clearTimeout(bar);
+        colorTitleBar('sky', theme);
+      },
       onDone,
       onGone: () => {
         gone = true;
@@ -77,6 +90,7 @@ export function Show({ field, onSky, onDone, onGone }: Props) {
     window.addEventListener('keyup', keyUp, true);
     window.addEventListener('pointerdown', press, true);
     return () => {
+      clearTimeout(bar);
       playing.stop();
       if (skippedWith) setTimeout(letGo, 700);
       else letGo();
@@ -85,7 +99,7 @@ export function Show({ field, onSky, onDone, onGone }: Props) {
 
   return (
     <>
-      {!field && <div className={css.paper} style={{ background: openingInks(theme).paper }} />}
+      {!field && <div className={css.paper} style={{ background: from ?? openingInks(theme).paper }} />}
       <div ref={stage} className={css.stage} aria-hidden="true" />
     </>
   );

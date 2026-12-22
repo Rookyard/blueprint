@@ -20,6 +20,9 @@ registerCommands({
   run: replayOpening,
 });
 
+/** The window's ink before anything is drawn. The same one as in index.html and main/window.ts. */
+const WINDOW_INK = '#0e1628';
+
 /** The first room. It hands over to the next one on the same sky, and stays until its last dot is gone. */
 export function Opening({ onDone }: { onDone: () => void }) {
   const { field, setProjects } = useBackdrop();
@@ -50,7 +53,8 @@ export function Opening({ onDone }: { onDone: () => void }) {
   return (
     <div className={css.opening} data-opening="">
       {present && <h1 className="visually-hidden">{PRODUCT.name}</h1>}
-      <Show field={field} onDone={done} onGone={() => setGone(true)} />
+      {present && <div className={css.handle} />}
+      <Show field={field} from={WINDOW_INK} onDone={done} onGone={() => setGone(true)} />
     </div>
   );
 }
