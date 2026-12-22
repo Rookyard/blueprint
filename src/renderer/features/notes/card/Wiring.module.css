@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: end;
+  padding: 0 6px;
 }
 .left,
 .right {

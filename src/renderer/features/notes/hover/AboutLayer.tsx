@@ -3,15 +3,18 @@
  * card never reach them.
  */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
+import { baseName, nameOfSymbol } from '../../../../shared';
 import { AboutBody } from '../card/AboutBody';
 import css from './AboutLayer.module.css';
-import { cardEnter, cardLeave, closeCard, connectHost, useOpenCard } from './controller';
+import { type AboutTarget, cardEnter, cardLeave, closeCard, connectHost, useOpenCard } from './controller';
 import { type Box, placeCard, visiblePart } from './place';
 
 const boxOf = (element: Element): Box => {
   const { left, top, width, height } = element.getBoundingClientRect();
   return { left, top, width, height };
 };
+const nameOf = (target: AboutTarget) =>
+  'symbolId' in target ? nameOfSymbol(target.symbolId) : baseName(target.path);
 const same = (a: Box, b: Box) =>
   Math.abs(a.left - b.left) < 1 &&
   Math.abs(a.top - b.top) < 1 &&
@@ -84,7 +87,7 @@ export function AboutLayer() {
       ref={card}
       className={css.card}
       role="dialog"
-      aria-label="About this"
+      aria-label={`About ${nameOf(target)}`}
       tabIndex={-1}
       data-about-card
       data-swift={open.swift}

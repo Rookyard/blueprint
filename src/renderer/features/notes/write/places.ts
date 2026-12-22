@@ -53,8 +53,10 @@ export function findPlaces(
     const shared = [...mine].filter((w) => w.length > 2 && theirs.has(w)).length;
     return shared / Math.max(mine.size, theirs.size);
   };
+  // People write about what code does more often than about its types and constants.
+  const does = (kind: SymbolKind) => (kind === 'file' ? 0.2 : kind === 'type' || kind === 'value' ? 0 : 0.4);
   const points = (place: Place) =>
-    alike(place) * 2 + (near && place.path === near.path ? 1 : 0) - (place.kind === 'file' ? 0.1 : 0);
+    alike(place) * 2 + (near && place.path === near.path ? 1 : 0) + does(place.kind);
   return places
     .map((place) => ({ place, points: points(place) }))
     .sort((a, b) => b.points - a.points)
