@@ -1,12 +1,15 @@
-/** What other areas may use from chat. v0: the arguments are the promise. */
+/** What other areas may use from chat. */
 import type { PromptInput } from '../../../shared';
 import { togglePanel } from '../../workspace/store';
+import { addToDraft, openSession, useChat } from './store';
 
 /** Opens the chat with something already attached, ready for the person to type. Never sends. */
-export function draftMessage(_input: Partial<PromptInput>): void {
+export function draftMessage(input: Partial<PromptInput>): void {
+  addToDraft(useChat.getState().open, input);
   togglePanel('right', 'chat', true);
 }
 /** Opens one conversation. */
-export function showSession(_sessionId: string): void {
+export function showSession(sessionId: string): void {
+  openSession(sessionId);
   togglePanel('right', 'chat', true);
 }
