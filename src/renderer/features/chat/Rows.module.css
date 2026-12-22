@@ -315,10 +315,7 @@ li[data-status='doing'] .box {
 }
 .askWords {
   max-height: min(420px, 50vh);
-  padding: 6px 8px;
   overflow: auto;
-  border-radius: var(--radius-s);
-  background: var(--panel);
 }
 .askNote {
   color: var(--ink-2);

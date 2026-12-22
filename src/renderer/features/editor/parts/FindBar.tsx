@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, X } from '@phosphor-icons/react';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, TextAa, X } from '@phosphor-icons/react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { Button, IconButton } from '../../../ui';
 import {
@@ -87,7 +87,12 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
       setFind((f) => ({ ...f, [key]: !f[key] }));
     }
   };
-  const way = (key: 'caseSensitive' | 'wholeWord' | 'regexp', mark: string, label: string, keys: string) => (
+  const way = (
+    key: 'caseSensitive' | 'wholeWord' | 'regexp',
+    mark: ReactNode,
+    label: string,
+    keys: string,
+  ) => (
     <button
       type="button"
       className={css.way}
@@ -125,8 +130,13 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
               go(!e.shiftKey);
             }}
           />
-          {way('caseSensitive', 'Aa', 'Match capitals', 'Alt+C')}
-          {way('wholeWord', 'word', 'Whole words only', 'Alt+W')}
+          {way('caseSensitive', <TextAa size={16} aria-hidden="true" />, 'Match capitals', 'Alt+C')}
+          {way(
+            'wholeWord',
+            <span className={css.wholeWord} aria-hidden="true" />,
+            'Whole words only',
+            'Alt+W',
+          )}
           {way('regexp', '.*', 'Use a pattern', 'Alt+R')}
         </div>
         <output className={css.count} data-none={said === 'Not found' || !valid}>

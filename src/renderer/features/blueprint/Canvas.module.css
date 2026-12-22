@@ -92,13 +92,3 @@
 .says[data-side='left'] {
   transform: translate(calc(-100% - 8px), 16px);
 }
-/* The drawing library asks for its name to stay. It gets a quiet spot above the zoom buttons. */
-.canvas :global(.react-flow__attribution) {
-  margin: 0 0 48px 12px;
-  padding: 0;
-  background: none;
-  font-size: 10px;
-}
-.canvas :global(.react-flow__attribution a) {
-  color: var(--ink-3);
-}

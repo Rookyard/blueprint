@@ -164,15 +164,14 @@
   background: var(--panel);
   transform: translate(-50%, -50%) rotate(45deg);
 }
-.nowMark::after {
+/* From the diamond to the line below it, on the same pixels. */
+.now::after {
   position: absolute;
-  top: 7px;
-  left: 7px;
-  width: 1.5px;
-  height: 18px;
+  top: calc(50% + 6px);
+  bottom: 0;
+  left: 37px;
+  width: 2px;
   background: var(--line-2);
-  transform: rotate(-45deg);
-  transform-origin: top left;
   content: '';
 }
 .day {

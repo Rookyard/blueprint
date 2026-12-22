@@ -435,7 +435,7 @@
 }
 section.licenses,
 div.licenses {
-  width: min(760px, calc(100vw - 48px));
+  width: min(800px, calc(100vw - 48px));
 }
 .licenses pre {
   max-height: 60vh;
@@ -460,7 +460,7 @@ div.dialog > .frame {
   flex: 1;
 }
 div.themeDialog {
-  width: min(760px, calc(100vw - 48px));
+  width: min(800px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;
 }

@@ -6,12 +6,12 @@ import { AgentsAloud } from '../features/chat/public';
 import { Splitter } from '../ui';
 import { focusSettles } from './focus';
 import { Panels } from './Panels';
-import { useRoom } from './room';
+import { GAP, useRoom } from './room';
 import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
 import { Switcher } from './Switcher';
-import { activeTab, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
+import { activeTab, RIGHT_WIDTH, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
 import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
@@ -54,7 +54,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const { calm } = useMotion();
   const drawn = useDrawn();
   const body = useRef<HTMLDivElement>(null);
-  const { sidebarFloats, rightFloats } = useRoom(body);
+  const { sidebarFloats, rightFloats, sidebarWidth, rightWidth } = useRoom(body);
   const sidebarOpen = sidebar.open && !focusMode;
   const rightOpen = right.open && !focusMode;
   const aside = useRef<HTMLElement>(null);
@@ -73,6 +73,13 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
     const onTop = rightOpen && rightFloats ? rightSide : sidebarOpen && sidebarFloats ? aside : null;
     focusSettles(onTop?.current ?? null);
   }, [sidebarOpen, rightOpen, bottomOpen, right.panel, bottom.panel]);
+
+  // Messages come up over the work, not over the field where someone is writing to an agent.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty('--panel-on-right', `${rightOpen ? rightWidth + GAP : 0}px`);
+    return () => void style.removeProperty('--panel-on-right');
+  }, [rightOpen, rightWidth]);
 
   // The two buttons at the side of a mouse, as in a browser.
   useEffect(() => {
@@ -94,13 +101,13 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
       exit="gone"
       onAnimationComplete={(name) => name === 'here' && onArrived?.()}
     >
-      <TitleBar sidebarFloats={sidebarFloats} />
+      <TitleBar sidebarFloats={sidebarFloats} sidebarWidth={sidebarWidth} />
       <div ref={body} className={css.body}>
         {!sidebarOpen && <div className={css.edge} onPointerEnter={peek} aria-hidden="true" />}
         <motion.aside
           ref={aside}
           className={`${css.sidebar} on-frame`}
-          style={{ width: sidebar.width }}
+          style={{ width: sidebarWidth }}
           variants={calm ? undefined : card}
           custom={0}
           hidden={!sidebarOpen && !peeking}
@@ -114,7 +121,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           <Splitter
             axis="x"
             label="Sidebar width"
-            size={sidebar.width}
+            size={sidebarWidth}
             min={200}
             max={460}
             grows="forward"
@@ -149,17 +156,17 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           <Splitter
             axis="x"
             label="Width of the panel on the right"
-            size={right.width}
+            size={rightWidth}
             min={280}
             max={680}
             grows="backward"
-            onResize={(width) => useWorkspace.setState((s) => ({ right: { ...s.right, width } }))}
+            onResize={pullRight}
           />
         )}
         <motion.div
           ref={rightSide}
           className={css.right}
-          style={{ width: right.width }}
+          style={{ width: rightWidth }}
           variants={calm ? undefined : card}
           custom={2}
           hidden={!rightOpen}
@@ -220,6 +227,12 @@ function usePeek(aside: RefObject<HTMLElement | null>, allowed: boolean): [boole
     );
   };
   return [peeking && allowed, peek];
+}
+
+/** Pulled to exactly the width it starts with still counts as chosen by hand. */
+function pullRight(size: number) {
+  const width = size === RIGHT_WIDTH ? size + 1 : size;
+  useWorkspace.setState((s) => ({ right: { ...s.right, width } }));
 }
 
 /** Everything is on the page and painted once. Moving before that would skip the start. */

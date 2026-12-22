@@ -27,6 +27,37 @@ describe('the camera', () => {
     expect(camera.zoom).toBeGreaterThanOrEqual(0.7);
     expect(onScreen(camera, 1240, 0).x).toBeLessThanOrEqual(1000);
   });
+  it('opens a small project whole in a small window', () => {
+    // The practice project, about as wide as a small project gets, beside a chat in a 1152px window.
+    const practice = { x: 0, y: 0, width: 720, height: 540 };
+    const beside = { width: 520, height: 640 };
+    const camera = fitCamera(practice, beside);
+    expect(onScreen(camera, 0, 0).x).toBeGreaterThanOrEqual(0);
+    expect(onScreen(camera, 720, 0).x).toBeLessThanOrEqual(520);
+    // The names on boxes are 13px, and stay about 9.
+    expect(camera.zoom * 13).toBeGreaterThan(8.5);
+    // A little more room never makes it smaller.
+    const zooms = [520, 560, 600, 640, 700, 800].map(
+      (width) => fitCamera(practice, { ...beside, width }).zoom,
+    );
+    expect([...zooms].sort((a, b) => a - b)).toEqual(zooms);
+  });
+  it('cuts a small project between its boxes when it has to cut', () => {
+    const practice = { x: 0, y: 0, width: 720, height: 540 };
+    const boxes = [
+      { x: 0, y: 200, width: 176, height: 110 },
+      { x: 255, y: 0, width: 176, height: 150 },
+      { x: 509, y: 90, width: 210, height: 90 },
+      { x: 509, y: 210, width: 176, height: 190 },
+    ];
+    const beside = { width: 440, height: 520 };
+    // At the usual size, a few pixels of the last two would stand at the edge.
+    const plain = fitCamera(practice, beside);
+    expect(onScreen(plain, 509, 0).x).toBeLessThan(440);
+    const camera = fitCamera(practice, beside, false, undefined, boxes);
+    expect(onScreen(camera, 509, 0).x).toBeGreaterThanOrEqual(440);
+    expect(onScreen(camera, 431, 0).x).toBeLessThan(440);
+  });
   it('keeps the box it is about in sight', () => {
     const camera = fitCamera({ x: 0, y: 0, width: 6000, height: 6000 }, pane, false, {
       x: 3000,

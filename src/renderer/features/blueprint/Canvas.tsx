@@ -68,6 +68,8 @@ export interface CanvasHandle {
   /** Puts the keyboard on the drawing, so the arrow keys and Escape work there. */
   wake: () => void;
 }
+/** The credit is on the title block already. */
+const PRO = { hideAttribution: true };
 interface CanvasProps {
   scope: Scope;
   scene: Scene;
@@ -240,6 +242,7 @@ export function Canvas(props: CanvasProps) {
         all,
         // What's picked stays in sight, also when the code opens beside the picture.
         rect(value.layout, hot.getState().selected) ?? rect(value.layout, start) ?? undefined,
+        value.scene.boxes.flatMap((box) => rect(value.layout, box.id) ?? []),
       );
     },
     [hot],
@@ -551,7 +554,8 @@ export function Canvas(props: CanvasProps) {
         multiSelectionKeyCode={null}
         panActivationKeyCode={null}
         zoomActivationKeyCode={null}
-        attributionPosition="bottom-left"
+        // Its credit is on the title block, with the rest of what a drawing says about itself.
+        proOptions={PRO}
       >
         <Background
           id="dots"

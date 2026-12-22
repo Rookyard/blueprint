@@ -24,11 +24,11 @@
   position: absolute;
   z-index: 6;
   bottom: 12px;
-  left: 134px;
+  left: 138px;
   display: flex;
   align-items: center;
   gap: 0 14px;
-  max-width: calc(100% - 134px - 278px);
+  max-width: calc(100% - 138px - 278px);
   height: 28px;
   overflow: hidden;
   padding: 0 11px;
@@ -50,13 +50,32 @@
 .block {
   right: 12px;
   bottom: 12px;
-  display: flex;
   border-radius: var(--radius-s);
+}
+.rows {
+  display: flex;
+}
+.block a {
+  display: block;
+  padding: 0 8px;
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-3);
+  font-size: 10px;
+  line-height: 19px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.block a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .block dl {
   display: grid;
-  grid-template-rows: 24px repeat(3, 20px);
-  width: 118px;
+  flex: 1;
+  grid-template-rows: 24px;
+  grid-auto-rows: 20px;
+  min-width: 118px;
   margin: 0;
   border-left: 1px solid var(--line-2);
   color: var(--ink-2);
@@ -108,7 +127,18 @@
   }
 }
 @container sheet (max-width: 560px) {
-  .map:global(.react-flow__minimap) {
+  /* When some of the sheet is out of sight, the map is what says so. */
+  .block:not([data-cut]) .map:global(.react-flow__minimap) {
+    display: none;
+  }
+  .block dl {
+    border-left: 0;
+  }
+}
+/* In a short pane it stays below the boxes. */
+@container sheet (max-height: 520px) {
+  .block:not([data-cut]) .map:global(.react-flow__minimap),
+  .block dd[data-spare] {
     display: none;
   }
   .block dl {
@@ -120,7 +150,7 @@
     display: none;
   }
 }
-@container sheet (max-width: 280px) {
+@container sheet (max-width: 320px) {
   .block {
     display: none;
   }

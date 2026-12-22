@@ -112,7 +112,8 @@
 .toasts {
   position: fixed;
   z-index: 70;
-  right: var(--space-4);
+  /* The workspace says how wide its panel is, so a message never covers the field to write in there. */
+  right: min(var(--panel-on-right, 0px) + var(--space-4), 100vw - 356px);
   bottom: var(--space-4);
   display: flex;
   flex-direction: column;
@@ -131,6 +132,8 @@
 }
 .toast p {
   flex: 1;
+  /* One line sits level with the button beside it. */
+  align-self: center;
 }
 .toast small {
   display: block;
