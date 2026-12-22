@@ -341,7 +341,7 @@ export function NamesHere({
   return (
     <>
       {names.slice(0, most).map(({ name, kind }) => (
-        <span key={`${kind}:${name}`} className={css.name} data-current={kind === 'mine'} title={name}>
+        <span key={`${kind}:${name}`} className={css.name} data-kind={kind} title={name}>
           {kind === 'tag' ? (
             <Tag size={10} weight="fill" aria-label="Tag" />
           ) : (
