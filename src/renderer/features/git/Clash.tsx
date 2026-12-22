@@ -90,7 +90,8 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   const text = content?.text ?? null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another text has other pieces
   useEffect(() => setSettled({}), [text]);
-  const parts = useMemo(() => (text === null ? null : clashParts(text)), [text]);
+  const moving = git.middle?.of === 'rebase';
+  const parts = useMemo(() => (text === null ? null : clashParts(text, moving)), [text, moving]);
   if (!content) return <Slow label="Reading both sides" />;
   const file = git.files.find((f) => f.path === path);
   if (!file) return null;
@@ -143,8 +144,10 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
       setBusy(false);
     }
   };
-  const mine = git.branch ?? 'here';
-  const theirs = git.middle?.theirs ?? pieces[0]?.there ?? 'the other side';
+  const mine = git.branch ? `on ${git.branch}` : 'in your commits';
+  const [first] = pieces;
+  // Without a merge or a move it can only come from the shelf.
+  const theirs = git.middle ? (git.middle.theirs ?? (first?.there || 'the other side')) : 'the shelf';
   return (
     <>
       <p className={css.says}>
@@ -297,7 +300,7 @@ function Choose({
         <div className={css.sideBox}>
           <header className={css.sideHead}>
             <span>
-              <b>Yours</b> on {mine}
+              <b>Yours</b> {mine}
             </span>
             <Button onClick={() => onSettle('ours')}>Keep yours</Button>
           </header>

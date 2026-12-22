@@ -28,7 +28,7 @@ async function tried(run: () => Promise<unknown>): Promise<boolean> {
     return true;
   } catch (error) {
     // Whoever pressed Stop knows.
-    if (error instanceof AppError && error.code === 'stopped') toast(error.message);
+    if (isOne(error, 'stopped', 'cancelled')) toast((error as AppError).message);
     else toastError(error);
     return false;
   }
@@ -201,7 +201,7 @@ export async function pushNow(options: { replace?: boolean } = {}): Promise<void
     });
     toast(`The server has ${git.branch ?? 'it'} now.`);
   } catch (error) {
-    if (isOne(error, 'stopped')) toast((error as AppError).message);
+    if (isOne(error, 'stopped', 'cancelled')) toast((error as AppError).message);
     else if (isOne(error, 'behind', 'rejected')) {
       const answer = await askPerson({
         title: 'The server has commits you don’t have',
