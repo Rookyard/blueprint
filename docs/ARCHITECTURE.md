@@ -27,6 +27,13 @@ whoever made it, and hearing about the same change twice does nothing.
 When the change shows up, that decides whose it is. An unannounced change while exactly one agent is
 working counts as that agent's. Everything else is "another program".
 
+**Speed.** The TypeScript compiler is only ever loaded by the code reader, a process of its own that also
+works out which functions a change touched. A big project shows before the timeline has read all of it
+(`project.begin()`): saving, going back and agents' turns wait for `caughtUp`, so nothing changes without
+a version to go back to. In the window, screens that the first picture doesn't need are registered with
+`later(() => import(...))`, and words from agents are drawn together about thirty times a second.
+`tests/node/weight.test.ts` notices when something heavy sneaks into the start.
+
 **Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A
 driver (`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has
 (Claude Code, Codex, Gemini CLI...) run as their own unmodified programs with their own sign-in.
