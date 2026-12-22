@@ -60,12 +60,12 @@ Without a certificate it signs without a name ("ad hoc"), because Apple silicon 
 
 The code is ready for it, and only these environment variables change:
 
-| Variable | What it is |
-| --- | --- |
-| `CSC_LINK` | The "Developer ID Application" certificate as a `.p12` file, or the same in base64 |
-| `CSC_KEY_PASSWORD` | Its password |
-| `APPLE_API_KEY` | The path of an App Store Connect API key, a `.p8` file |
-| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Which key that is, and whose |
+| Variable                               | What it is                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `CSC_LINK`                             | The "Developer ID Application" certificate as a `.p12` file, or the same in base64 |
+| `CSC_KEY_PASSWORD`                     | Its password                                                                       |
+| `APPLE_API_KEY`                        | The path of an App Store Connect API key, a `.p8` file                             |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Which key that is, and whose                                                       |
 
 It takes a membership of the Apple Developer Program. With it:
 
