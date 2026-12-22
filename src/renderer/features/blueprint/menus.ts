@@ -1,9 +1,10 @@
 /** What the right mouse button offers, on a box and on the paper. */
 import {
   ArrowBendUpLeft,
+  ArrowsOutLineVertical,
   BoundingBox,
   Broom,
-  ChatCircleDots,
+  ChatCircle,
   ClockCounterClockwise,
   Code,
   CornersOut,
@@ -14,7 +15,6 @@ import {
   ListBullets,
   Note,
   NotePencil,
-  PuzzlePiece,
   SidebarSimple,
   SignIn,
 } from '@phosphor-icons/react';
@@ -84,7 +84,8 @@ export function boxMenu(
   if (box.look !== 'file' && !(go.scope.at === 'box' && go.scope.id === box.id)) {
     items.push({ label: 'Focus on this', icon: CrosshairSimple, keys: 'F', run: () => go.focusOn(box.id) });
   }
-  if (!isFile) items.push({ label: 'Take it apart', icon: PuzzlePiece, run: () => takeApart(box.id) });
+  if (!isFile)
+    items.push({ label: 'Take it apart', icon: ArrowsOutLineVertical, run: () => takeApart(box.id) });
   items.push('divider');
   const first = notes[0];
   if (first) {
@@ -98,7 +99,7 @@ export function boxMenu(
     { label: 'Write a note', icon: NotePencil, run: () => writeNote(target) },
     {
       label: 'Ask an agent about this',
-      icon: ChatCircleDots,
+      icon: ChatCircle,
       run: () =>
         draftMessage({ attach: [isFile ? { kind: 'file', path } : { kind: 'symbol', symbolId: box.id }] }),
     },

@@ -1,10 +1,10 @@
 /** Small buttons under the box that's picked. They keep their size at any zoom. */
 import {
-  ChatCircleDots,
+  ArrowsOutLineVertical,
+  ChatCircle,
   Code,
   CrosshairSimple,
   NotePencil,
-  PuzzlePiece,
   SidebarSimple,
 } from '@phosphor-icons/react';
 import { cx, IconButton } from '../../ui';
@@ -40,14 +40,16 @@ export function BoxTools({ id, focused, onFocusOn, onPeek }: Props) {
       {!focused && (
         <IconButton icon={CrosshairSimple} label="Focus on this" keys="F" onClick={() => onFocusOn(id)} />
       )}
-      {symbol && <IconButton icon={PuzzlePiece} label="Take it apart" onClick={() => takeApart(id)} />}
+      {symbol && (
+        <IconButton icon={ArrowsOutLineVertical} label="Take it apart" onClick={() => takeApart(id)} />
+      )}
       <IconButton
         icon={NotePencil}
         label="Write a note"
         onClick={() => writeNote(symbol ? { symbolId: id } : { path: id })}
       />
       <IconButton
-        icon={ChatCircleDots}
+        icon={ChatCircle}
         label="Ask an agent about this"
         onClick={() =>
           draftMessage({ attach: [symbol ? { kind: 'symbol', symbolId: id } : { kind: 'file', path: id }] })

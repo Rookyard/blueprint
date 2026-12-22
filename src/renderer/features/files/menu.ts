@@ -10,7 +10,6 @@ import {
   FilePlus,
   FolderOpen,
   FolderPlus,
-  GitFork,
   LinkSimple,
   MagnifyingGlass,
   NotePencil,
@@ -19,6 +18,7 @@ import {
   StackSimple,
   Trash,
   TreeStructure,
+  TreeView,
 } from '@phosphor-icons/react';
 import { api } from '../../api';
 import { useGraph } from '../../state/graph';
@@ -119,7 +119,7 @@ export function menuFor(
     { label: 'Copy path', icon: LinkSimple, run: () => void copyPath(path, true) },
     ...(arrange === 'folders' && !isFinding
       ? []
-      : [{ label: 'Show in folders', icon: TreeStructure, run: afterMenu(() => revealInTree(path)) }]),
+      : [{ label: 'Show in folders', icon: TreeView, run: afterMenu(() => revealInTree(path)) }]),
     ...inWindows,
   ];
   if (row.kind === 'folder') {
@@ -141,7 +141,7 @@ export function menuFor(
   }
   const inBlueprint: MenuItem[] = useGraph.getState().graph.files[path]
     ? [
-        { label: 'Show in the blueprint', icon: GitFork, run: () => goTo({ blueprint: path }) },
+        { label: 'Show in the blueprint', icon: TreeStructure, run: () => goTo({ blueprint: path }) },
         { label: 'Take it apart', icon: StackSimple, run: () => takeApart(path) },
       ]
     : [];
