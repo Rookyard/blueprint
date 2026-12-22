@@ -7,7 +7,7 @@ too.
 
 ![The blueprint of a small app, with an agent at work](docs/pictures/blueprint.png)
 
-It's early. There's no release to download yet, and Windows comes first.
+It's early, and Windows comes first. There's no download page yet, so you make the installer yourself, below.
 
 ## Try it
 
