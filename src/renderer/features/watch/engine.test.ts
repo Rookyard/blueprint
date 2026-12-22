@@ -167,7 +167,7 @@ test('opens the panel by itself once per request, and stays closed when closed',
 });
 
 test('never opens over the code in a window where it would float', async () => {
-  Object.assign(window, { innerWidth: 1000 });
+  Object.assign(window, { innerWidth: 900 });
   togglePanel('right', 'chat', false);
   ask('a', 1);
   focus('a', { path: app, draft: `${disk[app]}\n` });
