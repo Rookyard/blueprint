@@ -87,24 +87,29 @@ export function isChanged(command: Pick<Command, 'id' | 'keys'>, own: OwnKeys): 
   return keysOf(command, own) !== keysOf(command, {});
 }
 
-/** For each command, the others that answer to the same keys. Commands without a clash aren't in it. */
-export function findClashes<C extends Pick<Command, 'id' | 'keys'>>(
+export interface Clash<C> {
+  /** The other commands with the same keys. */
+  others: C[];
+  /** They came that way, and each only works in its own place, like finding in a file or in the blueprint. */
+  meant: boolean;
+}
+/** Commands that answer to the same keys. Commands without a clash aren't in it. */
+export function findClashes<C extends Pick<Command, 'id' | 'keys' | 'when'>>(
   commands: C[],
   own: OwnKeys,
-): Map<string, C[]> {
+): Map<string, Clash<C>> {
   const byKeys = new Map<string, C[]>();
   for (const command of commands) {
     const keys = keysOf(command, own);
     if (keys) byKeys.set(keys, [...(byKeys.get(keys) ?? []), command]);
   }
-  const clashes = new Map<string, C[]>();
+  const clashes = new Map<string, Clash<C>>();
   for (const group of byKeys.values()) {
     if (group.length < 2) continue;
-    for (const command of group)
-      clashes.set(
-        command.id,
-        group.filter((c) => c !== command),
-      );
+    const meant = group.every((c) => c.when && !isChanged(c, own));
+    for (const command of group) {
+      clashes.set(command.id, { others: group.filter((c) => c !== command), meant });
+    }
   }
   return clashes;
 }

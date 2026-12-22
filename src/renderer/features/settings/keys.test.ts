@@ -68,9 +68,17 @@ describe('own keys', () => {
   it('finds clashes, whoever caused them', () => {
     expect(findClashes([save, close, plain], {}).size).toBe(0);
     const clashes = findClashes([save, close, plain], { plain: 'ctrl+w' });
-    expect(clashes.get('close')).toEqual([plain]);
-    expect(clashes.get('plain')).toEqual([close]);
+    expect(clashes.get('close')).toEqual({ others: [plain], meant: false });
+    expect(clashes.get('plain')).toEqual({ others: [close], meant: false });
     expect(clashes.has('save')).toBe(false);
     expect(findClashes([save, close], { save: null, close: null }).size).toBe(0);
+  });
+  it('knows keys that are shared on purpose, until the person changes one', () => {
+    const inFile = { id: 'find.file', keys: 'Ctrl+F', when: () => true };
+    const inBlueprint = { id: 'find.box', keys: 'Ctrl+F', when: () => false };
+    expect(findClashes([inFile, inBlueprint], {}).get('find.box')?.meant).toBe(true);
+    expect(findClashes([inFile, { ...inBlueprint, when: undefined }], {}).get('find.box')?.meant).toBe(false);
+    const other = { id: 'other', keys: 'Ctrl+G', when: () => true };
+    expect(findClashes([inFile, other], { other: 'Ctrl+F' }).get('other')?.meant).toBe(false);
   });
 });
