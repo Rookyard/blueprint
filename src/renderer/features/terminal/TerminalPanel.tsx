@@ -36,13 +36,13 @@ import {
 export function TerminalPanel({ visible }: { visible: boolean }) {
   const { theme } = useTheme();
   const fontSize = useSettings((s) => s.terminal.fontSize);
-  const scale = useSettings((s) => s.appearance.uiScale);
+  const scale = usePageZoom();
   const active = useTerminals((s) => s.active);
   const finding = useTerminals((s) => s.finding);
   const problem = useTerminals((s) => s.problem);
   const empty = useTerminals((s) => s.list.length === 0);
 
-  // The terminal undoes the interface scale and grows its letters instead, so clicks land on the right cell.
+  // The terminal undoes a zoomed page and grows its letters instead, so clicks land on the right cell.
   useEffect(
     () => setLook({ theme: terminalTheme(theme), fontSize: fontSize * scale }),
     [theme, fontSize, scale],
@@ -75,6 +75,19 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
       <LinkHint />
     </div>
   );
+}
+
+/** How much the page itself is zoomed with CSS. A zoomed window doesn't count: it needs no help. */
+function usePageZoom(): number {
+  const chosen = useSettings((s) => s.appearance.uiScale);
+  const [zoom, setZoom] = useState(1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice is what changes the zoom
+  useEffect(() => {
+    // The theme sets it after this runs.
+    const frame = requestAnimationFrame(() => setZoom(document.documentElement.currentCSSZoom ?? 1));
+    return () => cancelAnimationFrame(frame);
+  }, [chosen]);
+  return zoom;
 }
 
 function ScreenHost({ id, scale }: { id: string; scale: number }) {
