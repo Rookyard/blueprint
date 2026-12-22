@@ -134,10 +134,12 @@ export function cursorAt(time: number, plan: Plan, stops: CursorStops, height: n
   const y = low
     ? lerp(word.y, sun.y, t ** 1.7) - Math.sin(Math.PI * t ** 0.8) * height * 0.2
     : lerp(word.y, sun.y, easeOut(t));
+  // On its way down it swings out around the end of the word instead of falling through it.
+  const swing = low ? Math.sin(Math.PI * t) * sun.r * 2.3 : 0;
   const grow = easeOut(t * 1.15);
   const stretch = Math.sin(Math.PI * Math.min(1, t * 1.5)) * 0.16;
   return {
-    x: lerp(word.x, sun.x, across),
+    x: lerp(word.x, sun.x, across) + swing,
     y,
     w: lerp(word.w, sun.r, grow) * (1 - stretch),
     h: lerp(word.h * 0.76, sun.r, grow) * (1 + stretch),
