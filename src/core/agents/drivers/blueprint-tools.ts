@@ -13,6 +13,7 @@ import {
   type SymbolNode,
   toProjectPath,
 } from '../../../shared';
+import { toText } from '../../platform';
 import type { DriverContext } from '../../ports';
 
 /** A tool as an agent sees it. `input` is JSON Schema. */
@@ -111,7 +112,9 @@ export async function runBlueprintTool(
     const path = projectPathOf(context.root, text(input, 'path'));
     if (name === 'leave_note') return await leave(context, path, input);
     if (name === 'read_notes') return ok(describeNotes(path, (await context.notes?.()) ?? []));
-    return ok(describeConnections(await context.graph(), path, optional(input, 'function')));
+    const wanted = optional(input, 'function');
+    if (wanted && (await context.graph()).files[path]) await findSymbolSoon(context, path, wanted);
+    return ok(describeConnections(await context.graph(), path, wanted));
   } catch (error) {
     return bad(error instanceof Error ? error.message : 'That did not work.');
   }
@@ -168,6 +171,35 @@ export function findSymbol(graph: ProjectGraph, path: ProjectPath, wanted: strin
   );
 }
 
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/**
+ * The blueprint is drawn a moment after a file is written. When the name is in the file but not in
+ * the blueprint yet, this waits for it.
+ */
+export async function findSymbolSoon(
+  context: Pick<DriverContext, 'graph' | 'folder'>,
+  path: ProjectPath,
+  wanted: string,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<SymbolNode> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return findSymbol(await context.graph(), path, wanted);
+    } catch (error) {
+      const name = /[\w$]+(?=\W*$)/.exec(wanted.replace(/\(.*$/s, ''))?.[0];
+      const bytes = tries < 8 && name ? await context.folder.read(path) : null;
+      if (
+        !bytes ||
+        !name ||
+        !new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(toText(bytes))
+      ) {
+        throw error;
+      }
+      await wait(350);
+    }
+  }
+}
+
 async function leave(
   context: BlueprintContext,
   path: ProjectPath,
@@ -181,7 +213,7 @@ async function leave(
   const stat = await context.folder.stat(path);
   if (stat?.kind !== 'file') return bad(`There is no file ${path} in the project.`);
   const wanted = optional(input, 'function');
-  const symbol = wanted ? findSymbol(await context.graph(), path, wanted) : null;
+  const symbol = wanted ? await findSymbolSoon(context, path, wanted) : null;
   const symbolId = symbol?.id ?? null;
   const same = (await context.notes?.())?.find(
     (n) => n.path === path && n.symbolId === symbolId && n.title === title && n.state !== 'lost',

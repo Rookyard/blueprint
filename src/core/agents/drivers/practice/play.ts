@@ -11,7 +11,7 @@ import {
   type ToolKind,
 } from '../../../../shared';
 import type { DriverContext, TurnResult } from '../../../ports';
-import { describeConnections, findSymbol } from '../blueprint-tools';
+import { describeConnections, findSymbolSoon } from '../blueprint-tools';
 import { Desk, type TextFile } from '../key/desk';
 import { plan, type State } from './edits';
 import type { Script, ScriptFile, ScriptNote } from './scripts';
@@ -160,6 +160,7 @@ export class Player {
     await this.say(
       `${who} ${finished > 0 ? 'A part of this is already here, so I pick up from there.' : script.opening}`,
     );
+    await this.rest(700);
     const steps: Steps = [
       { text: 'Look at how it works now', status: 'doing' },
       ...script.files(first).map((file) => ({ text: file.step, status: 'todo' as const })),
@@ -176,6 +177,7 @@ export class Player {
     for (const read of script.reads) await this.read(read.path, read.function);
     await this.lookUp(script.asksBlueprint.path, script.asksBlueprint.function);
     if (finished === 0) await this.say(script.found);
+    await this.rest(500);
 
     const choice = await this.ask(script);
     if (choice === null) {
@@ -268,20 +270,25 @@ export class Player {
     });
   }
 
+  /** The blueprint may still be busy with what was just written. */
+  private find(path: ProjectPath, name: string) {
+    return findSymbolSoon(this.context, path, name, (ms) => this.rest(ms));
+  }
+
   /** Asks the real blueprint, and shows what it said. */
   private async lookUp(path: ProjectPath, name: string): Promise<string> {
     const title = `Read what ${name} connects to`;
     return this.during(['read', title, path], async () => {
-      const graph = await this.context.graph();
       let words: string;
       try {
-        const symbol = findSymbol(graph, path, name);
+        const symbol = await this.find(path, name);
         this.context.focus({ doing: 'read', title, path, symbolId: symbol.id, range: symbol.range });
-        words = describeConnections(graph, path, name);
+        await this.rest(1300);
+        words = describeConnections(await this.context.graph(), path, name);
       } catch (error) {
+        if (error instanceof Stopped) throw error;
         words = error instanceof AppError ? error.message : 'The blueprint is still being drawn.';
       }
-      await this.rest(1300);
       return { value: words, show: { output: words } };
     });
   }
@@ -356,14 +363,14 @@ export class Player {
   private async leaveNotes(path: ProjectPath, notes: ScriptNote[]) {
     if (this.context.wantsNotes() !== 'always') return;
     for (const note of notes) {
-      const graph = await this.context.graph();
       let id: string;
       let line: number;
       try {
-        const symbol = findSymbol(graph, path, note.function);
+        const symbol = await this.find(path, note.function);
         id = symbol.id;
         line = symbol.nameRange.start.line;
-      } catch {
+      } catch (error) {
+        if (error instanceof Stopped) throw error;
         // The person may have taken it out again already.
         continue;
       }
