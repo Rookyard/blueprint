@@ -162,7 +162,7 @@ const SCENES: Scene[] = [
     name: 'setup',
     go: async (app) => {
       await app.call('projects', 'close');
-      await app.call('settings', 'update', { setupDone: false });
+      await app.call('settings', 'update', { setupDone: false, setupStep: 'name', appearance: calm });
       await app.page.reload();
       await expect(screens.setup(app.page).name).toBeVisible();
     },
