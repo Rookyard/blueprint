@@ -106,7 +106,8 @@ export const basics = (session: Session): Extension => [
   EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, '\n')),
   EditorState.allowMultipleSelections.of(true),
   look,
-  highlightSpecialChars(),
+  // Its own list misses some letters that turn code around.
+  highlightSpecialChars({ addSpecialChars: /[\u202a-\u202c\u2060-\u2069]/gu }),
   dropCursor(),
   indentOnInput(),
   bracketMatching(),
