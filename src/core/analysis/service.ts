@@ -42,7 +42,7 @@ import { type TreeFiles, treeLanguages } from './trees';
 import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
-import { type ParsedScript, readLibraries, ScriptProject } from './typescript/project';
+import { type ParsedScript, ScriptProject } from './typescript/project';
 import { isConfigFile, type OutsideFiles } from './typescript/resolve';
 import { isSingleFile, singleOf } from './typescript/single';
 
@@ -131,13 +131,6 @@ export class GraphService implements GraphReader {
 
   // Keeping up
 
-  /** For the time before the first question: what every project with scripts in it needs. */
-  warmUp() {
-    void this.assets
-      .typeLibraries()
-      .then(readLibraries)
-      .catch(() => {});
-  }
   /** Resolves when the whole project has been read. Until then, updates arrive as events. */
   async get() {
     await this.settle();
