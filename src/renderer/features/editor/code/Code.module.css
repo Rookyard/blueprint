@@ -1,0 +1,197 @@
+/* Code that isn't being edited: boxes and diffs. Rows are plain blocks, so thirty of these stay light. */
+.box {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+.box[data-fit='true'] {
+  height: auto;
+}
+.scroll {
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--code-size, 12px);
+  line-height: var(--code-line, 1.6);
+  tab-size: var(--code-tab, 2);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.box[data-fit='true'] .scroll {
+  height: auto;
+  overflow: auto hidden;
+}
+.scroll code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 6px 0;
+}
+.wrap code {
+  width: auto;
+}
+.row {
+  display: flex;
+  min-height: calc(1em * var(--code-line, 1.6));
+  padding-right: 16px;
+}
+.row > span:last-child {
+  flex: 1;
+  white-space: pre;
+}
+.wrap .row > span:last-child {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Numbers come from CSS, so copying takes the code and nothing else. */
+.number {
+  flex: none;
+  width: calc(var(--digits, 3) * 1ch + 16px);
+  padding-right: 8px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+.number::before {
+  content: attr(data-n);
+}
+.sign {
+  flex: none;
+  width: 2ch;
+  color: var(--ink-3);
+  user-select: none;
+}
+.sign::before {
+  content: attr(data-sign);
+}
+.added {
+  background: var(--added-soft);
+}
+.changed {
+  background: var(--changed-soft);
+}
+.removed {
+  background: var(--removed-soft);
+}
+.focus {
+  background: var(--accent-soft);
+}
+.added .sign {
+  color: var(--added);
+}
+.changed .sign {
+  color: var(--changed);
+}
+.removed .sign {
+  color: var(--removed);
+}
+.focus .sign {
+  color: var(--accent-text);
+}
+.added .number,
+.changed .number,
+.removed .number,
+.focus .number {
+  color: var(--ink-2);
+}
+/* The words that changed inside a changed line. */
+.word {
+  border-radius: 2px;
+}
+.added .word {
+  background: color-mix(in srgb, var(--added) 26%, var(--added-soft));
+}
+.removed .word {
+  background: color-mix(in srgb, var(--removed) 26%, var(--removed-soft));
+}
+.caret {
+  display: inline-block;
+  width: 0.6ch;
+  height: 1.15em;
+  margin-left: 1px;
+  background: var(--accent);
+  vertical-align: text-bottom;
+}
+.jump {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--panel);
+  opacity: 0;
+}
+.box:hover .jump,
+.jump:focus-visible {
+  opacity: 1;
+}
+.message {
+  padding: 8px 12px;
+  color: var(--ink-3);
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  background: var(--panel-2);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: left;
+}
+.fold > span {
+  position: sticky;
+  left: 0;
+  padding-left: calc(var(--digits, 3) * 2ch + 34px);
+  --mono: 0;
+}
+.fold:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.fold:focus-visible {
+  outline-offset: -2px;
+}
+.more {
+  margin: 8px 16px;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  font-size: var(--code-size, 12px);
+  line-height: var(--code-line, 1.6);
+  tab-size: var(--code-tab, 2);
+  margin: 0;
+  padding: 6px 0;
+  color: var(--ink);
+}
+.sides .row {
+  padding-right: 8px;
+}
+.sides [data-column='right'] {
+  border-left: 1px solid var(--line);
+}
+.sides .row > span:last-child {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sides .fold {
+  grid-column: 1 / -1;
+}
+.sides .fold > span {
+  padding-left: calc(var(--digits, 3) * 1ch + 16px + 2ch);
+}
+/* Selecting in one column leaves the other one alone. */
+.sides[data-side='left'] [data-column='right'],
+.sides[data-side='right'] [data-column='left'] {
+  user-select: none;
+}
+.empty {
+  background: var(--panel-2);
+}
