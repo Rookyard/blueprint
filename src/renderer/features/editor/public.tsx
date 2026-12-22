@@ -1,4 +1,4 @@
-/** What other areas may use from the editor. The props are the promise. */
+/** What other features may use from the editor. The props are the promise. */
 import type { ProjectPath } from '../../../shared';
 import { saveFile as save, unsaved } from './buffers';
 

@@ -1,4 +1,4 @@
-/** What other areas may use from connecting agents. */
+/** What other features may use from connecting agents. */
 import { Tooltip } from 'radix-ui';
 import { createRoot } from 'react-dom/client';
 import type { ConnectedAgent } from '../../../shared';

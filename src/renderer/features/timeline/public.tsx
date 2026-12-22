@@ -1,4 +1,4 @@
-/** What other areas may use from the timeline. */
+/** What other features may use from the timeline. */
 import type { ProjectPath, SymbolId } from '../../../shared';
 import { openView } from '../../workspace/store';
 

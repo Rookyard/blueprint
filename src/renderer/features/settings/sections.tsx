@@ -1,4 +1,4 @@
-/** What each part of settings holds. Other areas add their own with `registerSettings`. */
+/** What each part of settings holds. Other features add their own with `registerSettings`. */
 import { useEffect, useState } from 'react';
 import { PRODUCT, type Settings, type TerminalApi } from '../../../shared';
 import { api } from '../../api';

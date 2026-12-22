@@ -1,4 +1,4 @@
-/** What other areas may use from the blueprint. The props are the promise, the insides are not. */
+/** What other features may use from the blueprint. The props are the promise, the insides are not. */
 import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SymbolId } from '../../../shared';
 import { nameOfSymbol } from '../../../shared';

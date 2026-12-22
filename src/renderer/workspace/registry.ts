@@ -1,4 +1,4 @@
-/** Where areas plug their screens and commands into the app. Nothing here knows any area. */
+/** Where features plug their screens and commands into the app. Nothing here knows any of them. */
 import type { Icon } from '@phosphor-icons/react';
 import type { ComponentType } from 'react';
 

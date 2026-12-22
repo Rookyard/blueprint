@@ -1,4 +1,4 @@
-/** What other areas may use from chat. */
+/** What other features may use from chat. */
 import type { ReactNode } from 'react';
 import type { Actor, PromptInput } from '../../../shared';
 import { useAgents } from '../../state/agents';
