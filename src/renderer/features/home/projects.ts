@@ -135,7 +135,12 @@ export async function pick(pickFor: PickFor): Promise<string | null> {
   try {
     return await api.projects.pickFolder(pickFor);
   } catch (error) {
-    toastError(error);
+    if (error instanceof AppError && error.code === 'preview') {
+      toast(error.message, {
+        hint: 'The installed app opens any folder.',
+        action: { label: 'Open the practice project', run: () => void openPractice() },
+      });
+    } else toastError(error);
     return null;
   } finally {
     picking = false;

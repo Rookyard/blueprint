@@ -47,8 +47,13 @@ export function applyDelta(graph: ProjectGraph, delta: GraphDelta): ProjectGraph
 export const useSymbol = (id: SymbolId | null | undefined): SymbolNode | undefined =>
   useGraph((s) => (id ? s.graph.symbols[id] : undefined));
 
+/** Goes up with every project and every question, so a late answer about another project is dropped. */
+let asked = 0;
 async function reload() {
-  useGraph.setState(indexed(await api.graph.get()));
+  const mine = ++asked;
+  const graph = await api.graph.get();
+  // The whole graph takes as long as the reading does. Updates that came meanwhile can be newer.
+  if (mine === asked && graph.version >= useGraph.getState().graph.version) useGraph.setState(indexed(graph));
 }
 export function startGraph(): void {
   api.on('graph:changed', (delta) => {
@@ -58,6 +63,9 @@ export function startGraph(): void {
     else useGraph.setState(indexed(applyDelta(graph, delta)));
   });
   api.on('projects:opened', () => void reload());
-  api.on('projects:closed', () => useGraph.setState(indexed(empty)));
+  api.on('projects:closed', () => {
+    asked++;
+    useGraph.setState(indexed(empty));
+  });
   void api.projects.current().then((project) => (project ? reload() : undefined));
 }

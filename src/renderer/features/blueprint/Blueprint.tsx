@@ -352,7 +352,9 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
           />
           <div className={css.body}>
             <div className={css.stage}>
-              {asList ? (
+              {scene.boxes.length === 0 ? (
+                <NothingHere scope={scope} onProject={() => go(PROJECT)} />
+              ) : asList ? (
                 <ListView
                   scope={scope}
                   atlas={atlas}
@@ -363,8 +365,6 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
                     go({ at: 'box', id });
                   }}
                 />
-              ) : scene.boxes.length === 0 ? (
-                <NothingHere scope={scope} onProject={() => go(PROJECT)} />
               ) : (
                 <RightClickMenu items={menu}>
                   <div
