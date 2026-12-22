@@ -9,8 +9,9 @@ dots, big friendly words. The inside (the IDE) is a calm, precise drafting table
 fun. The inside must be fast, quiet and exact, with small moments of the outside in empty screens and
 progress marks.
 
-The owner's words: creative, modern, fun, a great opening animation in the spirit of the Arc and Dia
-browsers, terminal-style character animation, and it "shouldn't scream AI: no glow elements".
+What it was asked to be, in the words of the person who started it: creative, modern, fun, with an opening
+in the spirit of the Arc and Dia browsers and the character animation of a terminal, and it "shouldn't
+scream AI: no glow elements".
 
 Things that make software look generic or AI-made, and that this app never does:
 
@@ -57,7 +58,6 @@ Color is never the only sign: added, changed and removed also differ by mark or 
   line runs straight across the window. No second header in a different size.
 - Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
 - Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
-- Every view and panel has one strip at the top, `--view-bar` high, so their lines meet across the gaps.
 - Things that float (menus, dialogs) use `--lift`: a hard edge, never a soft shadow.
 - Icons: Phosphor, regular weight, 14 to 20px. Filled when pressed. Every icon button has a label.
 
@@ -85,8 +85,7 @@ Written like a friend who's good at this: short, plain, and never cute when some
 - Buttons say what happens: "Go back to here", "Move to Recycle Bin". Never "OK" or "Submit".
 - Errors say what happened and what to do next. Never "Oops".
 - Say box, wire, blueprint, timeline, point, notes, agent, swarm, "go back". A point is what the code
-  calls a `Moment`. Don't say node, edge,
-  graph, snapshot, checkpoint hash, revert, instance, entity.
+  calls a `Moment`. Don't say node, edge, graph, snapshot, checkpoint, revert, instance or entity.
 - No exclamation marks outside greetings. No dashes as punctuation. No emoji.
 - The person has a name (`settings.name`). Agents are called by the name the person gave them.
 - Never promise what isn't built. The practice agent always says it follows a script.

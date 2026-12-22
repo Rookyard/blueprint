@@ -2,7 +2,7 @@
 
 A desktop IDE that shows you what your coding agents are building. Windows first.
 Read `docs/DESIGN.md` before touching a screen and `docs/ARCHITECTURE.md` before touching anything else.
-`docs/AREAS.md` says which folder holds what. `docs/PROGRESS.md` says where things stand.
+`CONTRIBUTING.md` says how to run, test and look at it. The README says what doesn't work yet.
 
 ## Commands
 
@@ -19,7 +19,7 @@ Read `docs/DESIGN.md` before touching a screen and `docs/ARCHITECTURE.md` before
 - Every animation asks `useMotion()` and has a calm version.
 - Every button does something real. Unfinished parts are left out, not shown disabled.
 - `src/core` has no Electron, Node or React imports. The system comes in through `core/platform`.
-- One area imports another only through that area's `public.tsx`, `src/renderer/state` or `src/shared`.
+- One feature imports another only through that feature's `public.tsx`, `src/renderer/state` or `src/shared`.
 - API keys never reach the renderer, a log, an error message or a file other than the encrypted store.
 - Code never leaves the computer except to the agent the person connected.
 - Going back must never lose work. Changes to `src/core/history` need tests that try to break it.
