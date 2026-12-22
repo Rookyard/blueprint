@@ -35,8 +35,8 @@ import { showInFiles } from '../features/files/public';
 import { toast } from '../ui';
 import { useCommandBox } from './box-state';
 import { focusNextPart, focusSide } from './focus';
-import { STAND_IN } from './keys';
-import { allPanels, allTiles, type Command, registerCommands } from './registry';
+import { normalKeys, ownCommandFor, STAND_IN } from './keys';
+import { allCommands, allPanels, allTiles, type Command, registerCommands } from './registry';
 import { switchTab } from './Switcher';
 import {
   activeTab,
@@ -452,9 +452,29 @@ export function commandsForAreas(): Command[] {
 const PANEL_KEYS: Record<string, string> = { terminal: 'Ctrl+`', chat: 'Ctrl+Shift+J' };
 
 let registered = false;
-/** Called once every area has registered its views and panels. */
+/** Called once every area has registered its views, panels and commands. */
 export function registerFrameCommands() {
   if (registered) return;
   registered = true;
-  registerCommands(...frameCommands, ...commandsForAreas());
+  registerCommands(...withoutDoubles([...frameCommands, ...commandsForAreas()]));
+}
+/**
+ * One command per thing. Where an area has its own for a view or panel, that one stays, and gets
+ * the shortcut and the reach ours would have had if it came without.
+ */
+export function withoutDoubles(ours: Command[]): Command[] {
+  const theirs = allCommands();
+  const keysOfTheirs = new Set(theirs.map((c) => c.keys && normalKeys(c.keys)));
+  const titles = new Set(theirs.map((c) => c.title.toLowerCase()));
+  return ours.filter((command) => {
+    if (!command.id.startsWith(STAND_IN)) return true;
+    const own = ownCommandFor(command.id.slice(STAND_IN.length));
+    if (own) {
+      own.keys ??= command.keys;
+      own.anywhere ??= command.anywhere;
+      return false;
+    }
+    if (titles.has(command.title.toLowerCase())) return false;
+    return !command.keys || !keysOfTheirs.has(normalKeys(command.keys));
+  });
 }

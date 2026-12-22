@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCT } from '../../shared';
 import { api } from '../api';
 import { Home } from '../features/home';
@@ -43,17 +43,20 @@ function useStartup() {
     };
   }, []);
 }
-/** The native window buttons sit on the sky in every room but the workspace. */
+/**
+ * The native window buttons sit on the sky in every room but the workspace. Their colors come from
+ * the theme (`ThemeProvider` sends those), their height follows the interface scale.
+ */
 function useTitleBar(onSky: boolean) {
   const { theme } = useTheme();
   const scale = useSettings((s) => s.appearance.uiScale);
-  const { frame, frameInk } = theme.colors;
+  const colors = useRef(theme.colors);
+  colors.current = theme.colors;
   useEffect(() => {
+    const { frame: background, frameInk: symbols } = colors.current;
     const height = Math.round(40 * scale);
-    void api.app
-      .setTitleBar({ background: frame, symbols: frameInk, height, seeThrough: onSky })
-      .catch(() => {});
-  }, [frame, frameInk, scale, onSky]);
+    void api.app.setTitleBar({ background, symbols, height, seeThrough: onSky }).catch(() => {});
+  }, [scale, onSky]);
 }
 
 export function App() {
