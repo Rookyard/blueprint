@@ -62,6 +62,12 @@ export interface LayerFrame {
   printed: (x: number, y: number) => boolean;
 }
 
+export interface Layer {
+  /** Before the picture is drawn: move things. Gets the milliseconds since the last frame. */
+  move?: (delta: number) => void;
+  draw: (frame: LayerFrame) => void;
+}
+
 interface Ripple {
   x: number;
   y: number;
@@ -124,11 +130,12 @@ export class Field {
   private progress = 1;
   private change = { at: 0, ms: 0 };
 
-  private layer: ((frame: LayerFrame) => void) | null = null;
+  private layer: Layer | null = null;
 
   private running = false;
   private held = false;
   private drawn = false;
+  private drawing = false;
   private time = 0;
   private lastNow = 0;
   private frame = 0;
@@ -196,9 +203,11 @@ export class Field {
     const visible = this.blank !== null || (this.sky !== null && this.drawn);
     if (visible && wipe !== 'none') this.beginWipe(this.calm ? { ...change, wipe: 'fade', ms: 260 } : change);
     this.blank = null;
-    this.sky = sky;
-    this.inks = skyInks(sky);
-    this.paint();
+    if (this.sky !== sky) {
+      this.sky = sky;
+      this.inks = skyInks(sky);
+      this.paint();
+    }
     this.wake();
   }
   /** Shows one flat ink and nothing else, right away, until the next `setSky`. */
@@ -273,7 +282,7 @@ export class Field {
   }
 
   /** Lets someone else draw on top of the picture, at full speed, until they hand back null. */
-  setLayer(layer: ((frame: LayerFrame) => void) | null) {
+  setLayer(layer: Layer | null) {
     this.layer = layer;
     this.wake();
   }
@@ -340,7 +349,8 @@ export class Field {
     this.timer = 0;
   }
   private wake = () => {
-    if (!this.running || this.held) return;
+    // While a frame is being drawn, the tick decides what comes next.
+    if (!this.running || this.held || this.drawing) return;
     if (document.hidden) {
       this.sleep();
       return;
@@ -356,7 +366,7 @@ export class Field {
     if (!this.running || this.held || document.hidden) return;
     this.draw(this.lastNow ? Math.min(LONGEST_STEP, Math.max(0, now - this.lastNow)) : 16);
     this.lastNow = now;
-    if (!this.running) return;
+    if (!this.running || this.held) return;
     if (this.lively()) this.frame = requestAnimationFrame(this.tick);
     else if (!this.calm) this.timer = window.setTimeout(() => this.tick(performance.now()), FRAME);
   };
@@ -487,14 +497,16 @@ export class Field {
     // How much of the time dots at the same place are apart from each other.
     const soft = wipe === 'fade' ? 1 : wipe === 'print' ? 0.4 : 0.24;
     for (let y = 0; y < height; y++) {
+      const row = y * width;
+      const down = (y - oy) ** 2;
       for (let x = 0; x < width; x++) {
         const place =
           wipe === 'spread'
-            ? Math.hypot(x - ox, y - oy) / reach
+            ? Math.sqrt((x - ox) * (x - ox) + down) / reach
             : wipe === 'rise'
               ? 1 - y / height
               : threshold(x >> 3, y >> 3);
-        this.moments[y * width + x] = (place * (1 - soft) + threshold(x, y) * soft) * 254;
+        this.moments[row + x] = (place * (1 - soft) + threshold(x, y) * soft) * 254;
       }
     }
   }
@@ -502,14 +514,24 @@ export class Field {
   // Drawing one frame
 
   private draw(delta: number) {
+    if (this.drawing) return;
+    this.drawing = true;
+    try {
+      this.drawFrame(delta);
+    } finally {
+      this.drawing = false;
+    }
+  }
+  private drawFrame(delta: number) {
     this.time += delta;
+    this.layer?.move?.(delta);
     const { dots, inks } = this;
     if (!inks && this.blank === null) return;
     if (this.blank !== null) dots.data.fill(this.blank);
     else if (inks) this.drawPicture(inks);
     if (this.layer) {
       const { width } = dots;
-      this.layer({
+      this.layer.draw({
         dots,
         time: this.time,
         delta,

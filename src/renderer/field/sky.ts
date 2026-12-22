@@ -111,8 +111,10 @@ export function makeClouds(width: number, sky: number, inks: SkyInks, low: boole
   return Array.from({ length: count }, (_, i) => {
     const near = i % 2 === 0;
     const stamp = heap((near ? 15 + random() * 8 : 7 + random() * 4) * scale, inks, random);
+    // The low ones start at the sides, so they aren't behind the big word of the opening.
+    const side = i % 4 === 1 ? random() * 0.2 : 0.8 + random() * 0.2;
     return {
-      x: (i + random() * 0.7) / count,
+      x: near ? (i + random() * 0.7) / count : side,
       y: near ? 0.05 + random() * 0.1 : (low ? 0.54 : 0.58) + random() * 0.12,
       speed: near ? 0.9 + random() * 0.5 : 0.35 + random() * 0.2,
       stamp,

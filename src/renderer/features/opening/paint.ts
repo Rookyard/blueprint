@@ -80,8 +80,10 @@ export function drawFalling(
   let was = -1;
   for (let x = x0; x <= x1; x++) {
     const far = Math.abs(x / width - 0.5) * 2;
-    const start = BEATS.gather + 40 + far ** 1.7 * 340;
-    const fall = between(time, start, start + FALL) ** 2;
+    const start = BEATS.gather + far ** 1.7 * 360;
+    const t = between(time, start, start + FALL);
+    // Falls faster and faster, then lies down softly, so there's no kink where it touches.
+    const fall = t * t * (2.2 - 1.2 * t);
     if (fall < 1) landed = false;
     const hang = lerp(wire.stiff[x] ?? 0, wire.slack[x] ?? 0, loose);
     const y = Math.round(lerp(hang, ground - 1, fall));
@@ -101,7 +103,7 @@ export interface CursorStops {
 }
 /** One actor, four jobs: a terminal cursor, a pen, the end of the word, and then the sun. */
 export function cursorAt(time: number, plan: Plan, stops: CursorStops, height: number): Shape {
-  const small = { w: Math.max(1, Math.round(plan.box * 0.1)), h: Math.max(3, Math.round(plan.box * 0.24)) };
+  const small = { w: Math.max(1, Math.round(plan.box * 0.13)), h: Math.max(3, Math.round(plan.box * 0.27)) };
   const { word, sun } = stops;
   if (time < BEATS.gather) {
     const tip = pointAt(plan.path, penEase(between(time, BEATS.draw, BEATS.drawn)) * plan.length);
