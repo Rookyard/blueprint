@@ -243,15 +243,20 @@ export function DragGhost() {
   const { id, x, y, drop } = useDrag();
   const tab = useWorkspace((s) => (id ? s.tabs[id] : undefined));
   if (!id || !tab) return null;
+  // The pointer is in screen pixels, this layer is drawn before the interface scale.
+  const scale = document.body.currentCSSZoom || 1;
   return (
     <div className={css.dragLayer} aria-hidden="true">
       {drop?.kind === 'list' && (
         <div
           className={css.gap}
-          style={{ translate: `${drop.line.x}px ${drop.line.y - 1}px`, width: drop.line.width - 8 }}
+          style={{
+            translate: `${drop.line.x / scale}px ${drop.line.y / scale - 1}px`,
+            width: drop.line.width / scale - 8,
+          }}
         />
       )}
-      <div className={css.ghost} style={{ translate: `${x + 10}px ${y + 8}px` }}>
+      <div className={css.ghost} style={{ translate: `${x / scale + 10}px ${y / scale + 8}px` }}>
         <TabIcon tab={tab} />
         {titleOf(tab)}
       </div>
