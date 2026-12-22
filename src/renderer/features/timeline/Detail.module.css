@@ -319,6 +319,37 @@
   min-height: 0;
   overflow: auto;
 }
+/* The width of a small blueprint, so wires stay short on a wide screen. */
+.touched {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  padding: 0 var(--space-5);
+}
+.touched > section {
+  padding: var(--space-4) 0;
+}
+.touched > section + section {
+  border-top: 1px solid var(--line);
+}
+.touched p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+.touched > section > p {
+  margin-bottom: var(--space-3);
+}
+.touched > section > p > span {
+  color: var(--ink);
+}
+.touched > p {
+  padding: var(--space-3) 0 var(--space-4);
+}
+.touched > button {
+  align-self: flex-start;
+}
 .parts {
   height: 100%;
   overflow: auto;

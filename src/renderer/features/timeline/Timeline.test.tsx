@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Actor, ApiClient, Moment } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
+import { useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { useSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
@@ -172,5 +173,20 @@ test('a name gives a point a flag and keeps it', async () => {
       pinned: true,
       label: 'Strong enough',
     }),
+  );
+});
+
+test('shows every function a change touched, and which are gone since', async () => {
+  await save(steep, (t) => `${t}\nexport function sipSlowly() {\n  return 'ahh';\n}\n`);
+  show();
+  await reload();
+  await userEvent.click(await stop(/Changed steep/));
+  await userEvent.click(screen.getByRole('radio', { name: 'What it touched' }));
+  const graph = await client.graph.get();
+  act(() => useGraph.setState({ graph: { ...graph, symbols: {} } }));
+  expect(screen.getByText(/aren't in the project anymore/)).toBeTruthy();
+  act(() => useGraph.setState({ graph }));
+  expect((await screen.findByRole('region', { name: 'sipSlowly' })).textContent).toMatch(
+    /Added sipSlowly in steep\.ts/,
   );
 });
