@@ -1,4 +1,4 @@
-/** What other areas may use from settings. */
+/** What other features may use from settings. */
 import { usePhase } from '../../app/phase';
 import { openView } from '../../workspace/store';
 import { useSettingsDialog } from './store';

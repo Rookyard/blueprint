@@ -23,7 +23,7 @@ export function Keyboard() {
   const own = useSettings((s) => s.keys);
   const words = use(SearchWords);
   const [changing, setChanging] = useState<Command | null>(null);
-  // Areas can add commands at any time, so this reads them again whenever it's drawn.
+  // Features can add commands at any time, so this reads them again whenever it's drawn.
   const commands = allCommands();
   const clashes = findClashes(commands, own);
   const groups = new Map<string, Command[]>();

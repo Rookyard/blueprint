@@ -1,4 +1,4 @@
-/** What other areas may use from projects: opening, switching and making them. */
+/** What other features may use from projects: opening, switching and making them. */
 import { type Arrival, openRoot, pickAndOpen, showDialog } from './projects';
 
 /** Asks for a folder and opens it. Settles unsaved work first and explains what goes wrong. */

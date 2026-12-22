@@ -1,4 +1,4 @@
-/** What other areas may use from notes. */
+/** What other features may use from notes. */
 import { AboutBody } from './card/AboutBody';
 import type { AboutProps } from './hover/About';
 

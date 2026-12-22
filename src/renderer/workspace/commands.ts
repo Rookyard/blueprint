@@ -405,7 +405,7 @@ export function moveToOtherSide(id: string) {
   else moveTab(id, { beside: 'right' });
 }
 
-/** Commands for the views and panels that areas registered: made here so every one has a shortcut. */
+/** Commands for the views and panels that features registered: made here so every one has a shortcut. */
 export function commandsForAreas(): Command[] {
   const views = allTiles().map(
     (view, index): Command => ({
@@ -441,14 +441,14 @@ export function commandsForAreas(): Command[] {
 const PANEL_KEYS: Record<string, string> = { terminal: 'Ctrl+`', chat: 'Ctrl+Shift+J' };
 
 let registered = false;
-/** Called once every area has registered its views, panels and commands. */
+/** Called once every feature has registered its views, panels and commands. */
 export function registerFrameCommands() {
   if (registered) return;
   registered = true;
   registerCommands(...withoutDoubles([...frameCommands, ...commandsForAreas()]));
 }
 /**
- * One command per thing. Where an area has its own for a view or panel, that one stays, and gets
+ * One command per thing. Where a feature has its own for a view or panel, that one stays, and gets
  * the shortcut and the reach ours would have had if it came without.
  */
 export function withoutDoubles(ours: Command[]): Command[] {

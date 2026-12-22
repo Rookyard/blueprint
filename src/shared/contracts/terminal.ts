@@ -5,7 +5,7 @@ export interface TerminalInfo {
   cwd: string;
   running: boolean;
   exitCode?: number;
-  /** The person, or the area that opened it, chose the title. Otherwise the running program may. */
+  /** The person, or the feature that opened it, chose the title. Otherwise the running program may. */
   named?: boolean;
   /** It was closed and is off the list. */
   closed?: true;

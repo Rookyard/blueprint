@@ -1,4 +1,4 @@
-/** What other areas may use from "take it apart". The props are the promise. */
+/** What other features may use from "take it apart". The props are the promise. */
 import type { SymbolId, SymbolNode } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { openView } from '../../workspace/store';
