@@ -44,7 +44,7 @@ import {
   useTree,
 } from './tree';
 
-export const ARRANGEMENTS: Array<{ value: Arrange; label: string; icon: typeof TreeStructure }> = [
+const ARRANGEMENTS: Array<{ value: Arrange; label: string; icon: typeof TreeStructure }> = [
   { value: 'folders', label: 'Folders', icon: TreeStructure },
   { value: 'areas', label: 'By what they are', icon: Shapes },
   { value: 'recent', label: 'Recently changed', icon: ClockCounterClockwise },

@@ -24,7 +24,7 @@ import {
   useSearch,
 } from './searchState';
 
-export interface SearchParams {
+interface SearchParams {
   text?: string;
   /** A folder or pattern to look in. */
   include?: string;

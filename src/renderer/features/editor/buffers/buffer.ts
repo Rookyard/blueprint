@@ -58,11 +58,11 @@ const fresh: BufferInfo = {
   movedTo: null,
   restored: null,
 };
-export const useBuffers = create<Record<ProjectPath, BufferInfo>>(() => ({}));
+const useBuffers = create<Record<ProjectPath, BufferInfo>>(() => ({}));
 export const useBufferInfo = (path: ProjectPath): BufferInfo => useBuffers((s) => s[path]) ?? fresh;
 
 /** Set on changes that came from the buffer, so a view doesn't send them back. */
-export const fromBuffer = Annotation.define<true>();
+const fromBuffer = Annotation.define<true>();
 /** Someone else changed these parts. The editor marks them for a while. */
 export const changedByOther = StateEffect.define<{ actor: Actor; at: number; edits: Edit[] }>();
 

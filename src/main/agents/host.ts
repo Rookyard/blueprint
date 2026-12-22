@@ -27,7 +27,7 @@ import { look, type Program, prepare, programs, signInCommand } from './programs
 import { trustBook } from './trust';
 
 /** Opens a terminal the person can see. `main/terminal` has this as `start`. */
-export interface SignInTerminal {
+interface SignInTerminal {
   start(input: {
     command: string;
     title: string;

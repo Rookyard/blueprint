@@ -1,7 +1,7 @@
 /** Small changes to a file that are found again by their surroundings, not by line number. */
 
 /** One place where something gets typed. */
-export interface Typed {
+interface Typed {
   /** Where the hand starts, in the text as it is at that moment. */
   at: number;
   /** Characters that are selected and typed over. */

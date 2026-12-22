@@ -4,7 +4,7 @@ import { toBytes } from '../../platform';
 import type { AskInput, DriverContext } from '../../ports';
 import { openMemoryProject } from '../../testing/project';
 
-export type Tool = Extract<ChatItem, { type: 'tool' }>;
+type Tool = Extract<ChatItem, { type: 'tool' }>;
 
 export interface Bench {
   context: DriverContext;

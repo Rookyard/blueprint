@@ -57,7 +57,7 @@ const stored = z.looseObject({
 /** A note as it's kept: what the app shows, plus what helps to find the code again. */
 export type StoredNote = Omit<Note, 'state'> & z.infer<typeof stored>;
 /** Remembers that a note was removed, so an old copy of the file can't bring it back. */
-export interface Gone {
+interface Gone {
   id: string;
   at: number;
 }

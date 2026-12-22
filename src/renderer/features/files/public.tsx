@@ -4,8 +4,6 @@ import type { ProjectPath } from '../../../shared';
 import { fileKind, iconForKind } from './icons';
 import { revealInTree } from './tree';
 
-export { fileTint } from './icons';
-
 /**
  * The icon for a file, by its name, already in its quiet color:
  * `const Icon = fileIcon(path)`, then `<Icon size={15} aria-hidden="true" />`.

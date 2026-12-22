@@ -229,7 +229,7 @@ interface Said {
   waitMs?: number;
 }
 /** Every provider words its errors a little differently. */
-export function readError(text: string): Said {
+function readError(text: string): Said {
   let body: unknown;
   try {
     body = JSON.parse(text);

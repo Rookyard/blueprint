@@ -3,7 +3,7 @@ import ignore, { type Ignore } from 'ignore';
 import { AppError, joinPath, PRODUCT, type ProjectPath } from '../../../../shared';
 import { isShortName, looksPrivate } from '../../../files/guarded';
 import { decode } from '../../../files/text';
-import { type Folder, toBytes, toText } from '../../../platform';
+import { type Folder, toText } from '../../../platform';
 import { projectPathOf } from '../blueprint-tools';
 
 export { looksPrivate };
@@ -167,4 +167,3 @@ function hasMatch(line: string, wanted: string, wholeWord: boolean): boolean {
   }
   return false;
 }
-export const sizeOf = (text: string) => toBytes(text).length;

@@ -36,7 +36,7 @@ const placeNow = (view: EditorView, id: SymbolId): Location | null => {
 };
 
 /** Where the thing at a position is made. Falls back to the project's wires when the helpers don't know. */
-export async function definitionsAt(view: EditorView, offset: number): Promise<Location[]> {
+async function definitionsAt(view: EditorView, offset: number): Promise<Location[]> {
   const session = sessionOf(view.state);
   if (!session) return [];
   const wired = wiredAt(view.state, offset);

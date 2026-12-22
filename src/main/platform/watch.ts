@@ -39,7 +39,7 @@ const AT_ONCE = 48;
 const quickStat = promisify(lstat);
 
 /** Where hints come from. `null` means that some were lost. */
-export interface Source {
+interface Source {
   /** For systems where each folder needs its own watch. */
   follow?(folder: ProjectPath): void;
   leave?(folder: ProjectPath): void;

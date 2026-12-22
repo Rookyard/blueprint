@@ -5,7 +5,7 @@ import css from './Code.module.css';
 import type { TokenLine } from './tokens';
 
 export type Tone = 'added' | 'changed' | 'removed' | 'focus';
-export const SIGN: Record<Tone, string> = { added: '+', changed: '~', removed: '−', focus: '›' };
+const SIGN: Record<Tone, string> = { added: '+', changed: '~', removed: '−', focus: '›' };
 
 export const Pieces = memo(function Pieces({ line }: { line: TokenLine }) {
   return line.map((token, index) =>

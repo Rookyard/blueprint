@@ -8,7 +8,7 @@ import { withPlainEndings } from './text';
 const SHOWN = 300;
 const LETTER = '[\\p{L}\\p{N}_]';
 
-export interface Match {
+interface Match {
   start: number;
   end: number;
   /** What it would become, when the query has a replacement. */

@@ -11,7 +11,7 @@ import { type Computer, findShells, type Shell, thisComputer } from './shells';
 
 const MOST = 24;
 
-export interface StartInput {
+interface StartInput {
   shell?: string;
   /** Typed into the shell once it's ready, where the person can see it. */
   command?: string;

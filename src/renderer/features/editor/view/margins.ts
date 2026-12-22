@@ -165,7 +165,7 @@ const aboutGutter = gutter({
 
 // The quiet line above a function
 
-export const setHovered = StateEffect.define<SymbolId | null>();
+const setHovered = StateEffect.define<SymbolId | null>();
 const hoveredField = StateField.define<SymbolId | null>({
   create: () => null,
   update(value, tr) {
