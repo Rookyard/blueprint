@@ -48,6 +48,17 @@ afterEach(() => {
 });
 
 describe('settings', () => {
+  it('starts setup or the opening from the first page, and gets out of their way', async () => {
+    await start();
+    const run = vi.fn();
+    registerCommands({ id: 'setup.again', title: 'Go through setup again', group: 'Help', run });
+    usePhase.setState({ phase: 'home' });
+    draw(<SettingsDialog />);
+    openSettings('you');
+    await userEvent.click(await screen.findByRole('button', { name: 'Go through it again' }));
+    expect(run).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
   it('changes right away and saves without a button', async () => {
     await start();
     openSection('editor');
