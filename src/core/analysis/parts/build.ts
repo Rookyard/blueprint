@@ -188,7 +188,7 @@ class Builder {
     if (makes.length > 0 && group.every((d) => d.makes))
       return `Work out ${listed([...new Set(makes)].map(words))}`;
     // What is done says more than what is prepared for it.
-    const doing = [...new Set(group.filter((d) => !d.makes).map((d) => d.label))];
+    const doing = [...new Set(group.filter((d) => !d.vague).map((d) => d.label))];
     if (doing.length === 0) return first?.label ?? '';
     if (doing.length === 1) return doing[0] ?? '';
     const [one = '', two = ''] = doing;
@@ -362,7 +362,7 @@ class Builder {
     if (said) return said;
     const list = wordsIn(name);
     const [first = '', ...rest] = list;
-    if ((first === 'handle' || first === 'on') && rest.length > 0) return `When: ${rest.join(' ')}`;
+    if ((first === 'handle' || first === 'on') && rest.length > 0) return `On ${rest.join(' ')}`;
     if (this.subject.kind === 'function') return `Helper: ${words(name)}`;
     return capital(words(name));
   }
@@ -449,7 +449,7 @@ class Builder {
   ): Draft {
     const inner = this.callback(fn.body);
     const main =
-      inner.find((d) => d.kind !== 'check' && d.kind !== 'output' && !d.makes) ?? inner[inner.length - 1];
+      inner.find((d) => d.kind !== 'check' && d.kind !== 'output' && !d.vague) ?? inner[inner.length - 1];
     const deps = call.args.find((arg) => arg.t === 'list');
     let when = 'After every update';
     if (deps?.t === 'list') {
@@ -582,7 +582,8 @@ class Builder {
           },
         ];
       }
-      const phrase = action(from, this.known);
+      const isMath = /^(sum|min|max|len|round|abs|floor|ceil|sqrt|pow|avg|mean|count|size)$/i.test(call);
+      const phrase = isMath ? '' : action(from, this.known);
       const [verb] = wordsIn(call);
       // `const brews = loadBrews()` says it all. `const x = parse(y)` needs its name.
       const words_ = phrase.toLowerCase();
@@ -595,9 +596,11 @@ class Builder {
         const isSaid = named.some((n) => wordsIn(n).some((w) => words_.includes(w)));
         if (isSaid || !isTelling(named[0] ?? '')) return [{ kind: 'step', label: phrase, ...base }];
         if (phrase.length + said.length < 46 && !/^(Find|Get|Pick|Work)/.test(phrase)) {
-          const isPlain = /^(Read from storage|Read the JSON|Fetch)/.test(phrase);
-          const joiner = phrase.startsWith('Split') ? 'into' : 'as';
-          return [{ kind: 'step', label: isPlain ? phrase : `${phrase} ${joiner} ${said}`, ...base }];
+          const isPlain =
+            /^(Read from storage|Read the JSON|Fetch)/.test(phrase) ||
+            isVerb(wordsIn(named[0] ?? '')[0] ?? '');
+          const joiner = phrase.startsWith('Split') ? ' into' : phrase.includes(' ') ? ' as' : ' and keep';
+          return [{ kind: 'step', label: isPlain ? phrase : `${phrase}${joiner} ${said}`, ...base }];
         }
       }
     }

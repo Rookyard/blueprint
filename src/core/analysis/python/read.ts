@@ -351,7 +351,9 @@ class Reader {
     const first = isMethod && !isStatic ? params.shift() : undefined;
     const returnType = field(node, 'return_type');
     const returns = returnType ? this.flat(returnType) : undefined;
-    const shown = list.slice(first ? 1 : 0).map((child) => this.flat(child));
+    const shown = (parameters?.children ?? [])
+      .filter((child) => child.type !== 'comment' && !(first && child === list[0]))
+      .map((child) => this.flat(child));
     const box = this.add({
       whole,
       name: nameNode,

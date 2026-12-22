@@ -76,18 +76,12 @@ export function listed(items: string[], most = 3): string {
   return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
 }
 
-const isPlural = (word: string) =>
-  /[^s]s$/.test(word) &&
-  !/(us|is|ss|as|os)$/.test(word) &&
-  !['news', 'this', 'has', 'was', 'always'].includes(word);
-const singular = (word: string) =>
-  /ies$/.test(word) && word.length > 4
-    ? word.replace(/ies$/, 'y')
-    : /(ch|sh|x|ss)es$/.test(word)
-      ? word.replace(/es$/, '')
-      : isPlural(word)
-        ? word.slice(0, -1)
-        : word;
+const NOT_PLURAL = new Set(
+  'alias atlas bias canvas chaos class does focus gas has is its news pos status this was yes always'.split(
+    ' ',
+  ),
+);
+const isPlural = (word: string) => /[^s]s$/.test(word) && !/(us|is)$/.test(word) && !NOT_PLURAL.has(word);
 
 /** Is this name worth saying, or only a stand-in like `x`, `i` or `el`? */
 export const isTelling = (name: string) =>
@@ -126,7 +120,7 @@ export function thing(say: Say | undefined): string {
         if (say.at.value === '0') return `the first of ${of}`;
         if (say.at.value === '-1') return `the last of ${of}`;
       }
-      return of;
+      return isPlural(of.split(' ').pop() ?? '') ? `one of ${of}` : of;
     }
     case 'call': {
       const { fn, args } = say;
@@ -327,10 +321,17 @@ function stated(name: string, of: string, isNot: boolean): string {
     }
   }
   const last = list[list.length - 1] ?? '';
+  if (
+    !of &&
+    list.length === 1 &&
+    /^(chosen|selected|picked|found|matched|checked|pressed|highlighted|hovered)$/.test(last)
+  ) {
+    return `${isNot ? 'nothing' : 'something'} is ${last}`;
+  }
   const isState = STATES.has(last) || (/(ed|ing)$/.test(last) && last.length > 4 && !STATE_NOUNS.has(last));
   if (isState) {
     const subject = list.length > 1 ? list.slice(0, -1).join(' ') : who;
-    return `${subject}${of && list.length > 1 ? '' : ''} ${isNot ? "isn't" : 'is'} ${last}`;
+    return `${subject} ${isNot ? "isn't" : 'is'} ${last}`;
   }
   const full = list.join(' ');
   if (of)
@@ -485,7 +486,7 @@ export function verbPhrase(name: string): string {
 
 /** `the timer`, but `"a text"`, `5`, `onDone` and `the first of rows` as they are. */
 export const withThe = (text: string) =>
-  /^["\d(]|^(an?|the|this|nothing|true|false|now) ?\b|^on[A-Z]/.test(text) || text === ''
+  /^["\d(]|^(an?|the|this|one|nothing|true|false|now) ?\b|^on[A-Z]/.test(text) || text === ''
     ? text
     : `the ${text}`;
 
@@ -622,7 +623,14 @@ export function action(input: Say, known: Known): string {
         );
       if (takes && first && args[0]?.t !== 'object' && args[0]?.t !== 'function')
         return `${capital(name)} ${withThe(first)}`;
-      if (!target) return first && isTelling(first) ? `${capital(name)} ${withThe(first)}` : '';
+      if (!target) {
+        if (whole === 'this' && !first) return capital(name);
+        return first && isTelling(first)
+          ? `${capital(name)} ${withThe(first)}`
+          : whole === 'this'
+            ? capital(name)
+            : '';
+      }
       if (/^(replace|replaceAll|sub)$/.test(name)) return `Replace parts of ${target}`;
       return `${capital(name)} ${withThe(target)}`;
     }
@@ -632,7 +640,12 @@ export function action(input: Say, known: Known): string {
   if (/^(is|has|can|should)[A-Z_]/.test(name)) return `Check if ${called(say, false)}`;
   const phrase = verbPhrase(name);
   if (phrase) {
-    if (!phrase.includes(' ') && first && args[0]?.t !== 'object') {
+    if (
+      !phrase.includes(' ') &&
+      !/^(listen|go|wait|look|sleep)$/i.test(phrase) &&
+      first &&
+      args[0]?.t !== 'object'
+    ) {
       return `${phrase} ${withThe(first)}`;
     }
     return phrase;

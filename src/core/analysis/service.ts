@@ -29,7 +29,8 @@ import { readPython } from './python/read';
 import { loadPython, type ReadPython } from './python/tree';
 import { Slice } from './slices';
 import { GraphStore } from './store';
-import { contains } from './text';
+import { contains, sameRange } from './text';
+import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
 import { ScriptProject } from './typescript/project';
@@ -59,12 +60,12 @@ const BEAT = 120;
 export class GraphService implements GraphReader {
   private store = new GraphStore();
   private scripts: ScriptProject;
+  private helpers: ScriptHelpers;
   private python = new PythonProject();
   private parsePython: ReadPython | undefined;
   private configs = new Map<ProjectPath, string>();
   private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
   private assets: AnalysisAssets;
-  private drafts = new Map<ProjectPath, string>();
   private draftBoxes = new Map<ProjectPath, SymbolNode[]>();
 
   /** Set when everything has to be read from the start. */
@@ -88,6 +89,7 @@ export class GraphService implements GraphReader {
   ) {
     this.assets = options.assets ?? builtInAssets;
     this.scripts = new ScriptProject(options.root ?? '/project', options.outside);
+    this.helpers = new ScriptHelpers(this.scripts);
     this.allRead = new Promise((resolve) => {
       this.sayAllRead = resolve;
     });
@@ -492,7 +494,8 @@ export class GraphService implements GraphReader {
 
   async parts(id: SymbolId): Promise<Part[]> {
     const path = pathOfSymbol(id);
-    await this.known(path);
+    // What a part leads to is only known when everything was followed.
+    await this.settle();
     const file = this.store.files.get(path);
     if (!file) return [];
     const around = {
@@ -507,12 +510,8 @@ export class GraphService implements GraphReader {
   }
 
   async symbolAt(path: ProjectPath, line: number, column: number): Promise<SymbolId | null> {
-    let boxes = this.draftBoxes.get(path);
-    if (!boxes) {
-      await this.known(path);
-      const file = this.store.files.get(path);
-      boxes = (file?.symbols ?? []).flatMap((id) => this.store.symbols.get(id) ?? []);
-    }
+    if (!this.draftBoxes.has(path)) await this.known(path);
+    const boxes = this.boxesOf(path);
     const at = { line, column };
     let best: SymbolNode | null = null;
     for (const box of boxes) {
@@ -534,27 +533,122 @@ export class GraphService implements GraphReader {
 
   async setDraft(path: ProjectPath, text: string | null) {
     if (text === null) {
-      this.drafts.delete(path);
       this.draftBoxes.delete(path);
+      this.helpers.setDraft(path, null);
       return;
     }
-    this.drafts.set(path, text);
+    if (isScript(path)) this.helpers.setDraft(path, text);
     this.draftBoxes.set(path, await this.parseText(path, text));
   }
 
-  async hover(_path: ProjectPath, _line: number, _column: number): Promise<HoverInfo | null> {
-    return null;
+  async hover(path: ProjectPath, line: number, column: number): Promise<HoverInfo | null> {
+    await this.ready(path);
+    const found = this.helpers.hover(path, line, column);
+    const [made] = await this.definition(path, line, column);
+    const symbolId = made && this.boxNamedAt(made);
+    if (found) return { ...found, symbolId };
+    if (!symbolId || !made) return null;
+    const box = this.store.symbols.get(symbolId);
+    const range = this.wordAt(path, line, column);
+    return range && box ? { range, code: box.signature, doc: box.doc, symbolId } : null;
   }
-  async definition(_path: ProjectPath, _line: number, _column: number): Promise<Location[]> {
-    return [];
+
+  async definition(path: ProjectPath, line: number, column: number): Promise<Location[]> {
+    await this.ready(path);
+    if (isScript(path)) return this.helpers.definition(path, line, column);
+    const at = { line, column };
+    const size = (site: Location['range']) =>
+      (site.end.line - site.start.line) * 1000 + site.end.column - site.start.column;
+    const found = this.store.wiresFrom(path).flatMap((wire) => {
+      const site = wire.sites.find((s) => contains(s, at));
+      return site ? [{ wire, size: size(site) }] : [];
+    });
+    // In `Shop().add()`, a pointer on `Shop` means the class.
+    const smallest = Math.min(...found.map((f) => f.size));
+    const places = found.filter((f) => f.size === smallest).flatMap((f) => this.placeOf(f.wire.to) ?? []);
+    if (places.length > 0) return places;
+    const own = this.boxesOf(path).find((box) => contains(box.nameRange, at));
+    return own ? [{ path, range: own.nameRange }] : [];
   }
-  async references(_path: ProjectPath, _line: number, _column: number): Promise<Location[]> {
-    return [];
+
+  async references(path: ProjectPath, line: number, column: number): Promise<Location[]> {
+    await this.ready(path);
+    await this.settle();
+    const places = isScript(path) ? this.helpers.references(path, line, column) : [];
+    const [made] = await this.definition(path, line, column);
+    const id = made && this.boxNamedAt(made);
+    if (made && id) {
+      if (places.length === 0) places.push(made);
+      // Other packages have their own settings, and the graph knows about them too.
+      for (const wire of this.store.wires.values()) {
+        if (wire.to !== id) continue;
+        const from = pathOfSymbol(wire.from);
+        for (const site of wire.sites) {
+          const range = isScript(from) && isScript(path) ? this.lastName(from, site) : site;
+          const isKnown = places.some(
+            (p) => p.path === from && (sameRange(p.range, range) || contains(site, p.range.start)),
+          );
+          if (!isKnown) places.push({ path: from, range });
+        }
+      }
+    }
+    return places;
   }
-  async complete(_path: ProjectPath, _line: number, _column: number): Promise<Completion[]> {
-    return [];
+
+  async complete(path: ProjectPath, line: number, column: number): Promise<Completion[]> {
+    if (!isScript(path)) return [];
+    await this.ready(path);
+    return this.helpers.complete(path, line, column);
   }
-  async diagnostics(_path: ProjectPath): Promise<Diagnostic[]> {
-    return [];
+
+  async diagnostics(path: ProjectPath): Promise<Diagnostic[]> {
+    await this.ready(path);
+    if (isScript(path)) return this.helpers.diagnostics(path);
+    const problem = this.store.files.get(path)?.problem;
+    const line = Number(/^Line (\d+)/.exec(problem ?? '')?.[1] ?? 0);
+    if (!problem || line === 0) return [];
+    const range = { start: { line, column: 0 }, end: { line, column: 200 } };
+    return [
+      { path, range, severity: 'error', message: problem.replace(/^Line \d+: /, ''), source: 'Python' },
+    ];
+  }
+
+  /** The language helpers need every file, because types come from anywhere. */
+  private async ready(path: ProjectPath) {
+    void this.settle();
+    await this.allRead;
+    if (this.toRead.has(path)) await this.settle();
+    if (!this.scripts.hasLibraries && isScript(path)) {
+      this.scripts.setLibraries(await this.assets.typeLibraries().catch(() => new Map()));
+    }
+  }
+  private boxesOf(path: ProjectPath): SymbolNode[] {
+    const file = this.store.files.get(path);
+    return (
+      this.draftBoxes.get(path) ?? (file?.symbols ?? []).flatMap((id) => this.store.symbols.get(id) ?? [])
+    );
+  }
+  private placeOf(id: SymbolId): Location | undefined {
+    const box = this.store.symbols.get(id);
+    return box && { path: box.path, range: box.nameRange };
+  }
+  private boxNamedAt({ path, range }: Location): SymbolId | undefined {
+    return this.boxesOf(path).find((box) => contains(box.nameRange, range.start))?.id;
+  }
+  private wordAt(path: ProjectPath, line: number, column: number) {
+    const at = { line, column };
+    const sites = this.store.wiresFrom(path).flatMap((wire) => wire.sites.filter((s) => contains(s, at)));
+    sites.sort((a, b) => (contains(a, b.start) && contains(a, b.end) ? 1 : -1));
+    if (sites[0]) return sites[0];
+    return this.boxesOf(path).find((box) => contains(box.nameRange, at))?.nameRange;
+  }
+  /** `add` in `cart.add`, because that's the name someone looks for. */
+  private lastName(path: ProjectPath, site: Location['range']): Location['range'] {
+    const text = this.scripts.files.get(path)?.source.text;
+    if (!text || site.start.line !== site.end.line) return site;
+    const said = (text.split('\n')[site.start.line - 1] ?? '').slice(site.start.column, site.end.column);
+    const name = /[\p{L}\p{N}_$]+$/u.exec(said)?.[0];
+    if (!name) return site;
+    return { start: { line: site.end.line, column: site.end.column - name.length }, end: site.end };
   }
 }

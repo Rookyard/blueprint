@@ -13,6 +13,8 @@ export interface OutsideFiles {
   read(path: string): string | undefined;
   fileExists(path: string): boolean;
   folderExists(path: string): boolean;
+  /** Names of the folders right inside a folder. */
+  folders(path: string): string[];
   realPath(path: string): string;
 }
 
@@ -62,6 +64,11 @@ export class Resolver {
     readonly outside?: OutsideFiles,
   ) {}
 
+  get jsxSource(): string {
+    for (const { options } of this.configs.values())
+      if (options.jsxImportSource) return options.jsxImportSource;
+    return 'react';
+  }
   setFiles(paths: Iterable<ProjectPath>) {
     this.files = new Set(paths);
     this.cache.clear();

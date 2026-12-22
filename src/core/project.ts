@@ -1,6 +1,6 @@
 /** One open project: its folder and the services that look after it. */
 import type { FileChange } from '../shared';
-import { GraphService } from './analysis/service';
+import { type GraphReader, GraphService } from './analysis/service';
 import { ChangeAttribution } from './attribution';
 import type { Emitter } from './emitter';
 import { FilesService } from './files/service';
@@ -18,6 +18,8 @@ export interface OpenProjectOptions {
   hide: () => string[];
   /** Moves to the Recycle Bin on the desktop. */
   trash: (paths: string[]) => Promise<void>;
+  /** Reads the code somewhere else than in this thread. The desktop uses a process of its own. */
+  readGraph?: (listFiles: () => Promise<string[]>, emitter: Emitter) => GraphReader;
 }
 
 export class OpenProject {
@@ -27,7 +29,7 @@ export class OpenProject {
   readonly folder: Folder;
   readonly attribution = new ChangeAttribution();
   readonly files: FilesService;
-  readonly graph: GraphService;
+  readonly graph: GraphReader;
   readonly history: HistoryService;
   readonly notes: NotesService;
 
@@ -46,7 +48,7 @@ export class OpenProject {
       changed: (changes) => this.changed(changes),
     });
     const list = () => this.files.all();
-    this.graph = new GraphService(options.folder, list, emitter);
+    this.graph = options.readGraph?.(list, emitter) ?? new GraphService(options.folder, list, emitter);
     this.history = new HistoryService(options.folder, list, emitter);
     this.notes = new NotesService(emitter);
   }
@@ -54,7 +56,9 @@ export class OpenProject {
   async start() {
     await this.history.start();
   }
-  async stop() {}
+  async stop() {
+    await this.graph.stop();
+  }
 
   /**
    * The one door for "files changed on disk". The person's saves, agents and the folder

@@ -8,6 +8,7 @@ import type { Emitter } from '../../core/emitter';
 import type { Folder } from '../../core/platform';
 import { OpenProject } from '../../core/project';
 import { AppError, type Project, type ProjectsApi, type RecentProject, type Settings } from '../../shared';
+import { GraphProcess } from '../analysis';
 import { JsonFile } from '../json-file';
 import { DiskFolder } from '../platform/disk';
 import { watchFolder } from '../platform/watch';
@@ -108,6 +109,7 @@ export class ProjectsService implements ProjectsApi {
         trash: async (paths) => {
           for (const p of paths) await shell.trashItem(path.join(root, ...p.split('/')));
         },
+        readGraph: (listFiles, emitter) => new GraphProcess(root, listFiles, emitter),
       },
       this.emitter,
     );
