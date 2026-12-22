@@ -252,10 +252,13 @@ export async function showEarlierChanges(view: EditorView): Promise<void> {
   if (before?.text == null || view.state.doc !== doc || view.state.field(changesField).marks.length > 0)
     return;
   let shift = 0;
-  const marks = editsBetween(before.text, doc.toString()).map(({ from, to, insert }): ChangeMark => {
-    const start = from + shift;
-    shift += insert.length - (to - from);
-    return markFor(doc, start, insert, actor, at);
-  });
+  // The timeline gives the file as it was on disk, with the line endings Windows uses.
+  const marks = editsBetween(before.text.replace(/\r\n?/g, '\n'), doc.toString()).map(
+    ({ from, to, insert }): ChangeMark => {
+      const start = from + shift;
+      shift += insert.length - (to - from);
+      return markFor(doc, start, insert, actor, at);
+    },
+  );
   if (marks.length > 0) view.dispatch({ effects: seed.of(marks) });
 }
