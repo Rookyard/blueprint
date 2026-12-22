@@ -1,44 +1,101 @@
 /** Opening, closing and remembering projects. Owned by the `home` area. */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { app, dialog, shell } from 'electron';
 import { z } from 'zod';
 import type { Emitter } from '../../core/emitter';
 import type { Folder } from '../../core/platform';
 import { OpenProject } from '../../core/project';
-import { AppError, type Project, type ProjectsApi, type RecentProject, type Settings } from '../../shared';
+import {
+  AppError,
+  type OpenOptions,
+  type PickFor,
+  PRODUCT,
+  type Project,
+  type ProjectsApi,
+  type RecentProject,
+  type Settings,
+} from '../../shared';
 import { JsonFile } from '../json-file';
 import { DiskFolder } from '../platform/disk';
 import { watchFolder } from '../platform/watch';
+import {
+  cleanRoot,
+  driveOf,
+  folderNameProblem,
+  isNetwork,
+  isTooLong,
+  nameOf,
+  rootKey,
+  tooBroad,
+} from './project-paths';
+import { electronSystem, type ProjectSystem } from './project-system';
 
-const recentSchema = z
-  .array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      root: z.string(),
-      lastOpenedAt: z.string(),
-      fileCount: z.number(),
-      isSample: z.boolean(),
-      pinned: z.boolean(),
-    }),
-  )
-  .default([]);
-type Saved = z.infer<typeof recentSchema>;
+const entrySchema = z.object({
+  id: z.string().regex(/^[\w-]+$/),
+  name: z.string(),
+  root: z.string().min(1),
+  lastOpenedAt: z.string(),
+  fileCount: z.number().catch(0),
+  isSample: z.boolean().catch(false),
+  pinned: z.boolean().catch(false),
+});
+type Entry = z.infer<typeof entrySchema>;
+
+/** One damaged line loses that line, not the whole list. */
+const entries = z.array(z.unknown()).transform((items) =>
+  items.flatMap((item) => {
+    const entry = entrySchema.safeParse(item);
+    return entry.success ? [entry.data] : [];
+  }),
+);
+const savedSchema = z.preprocess(
+  // The first version of this file was only the list.
+  (raw) => (Array.isArray(raw) ? { recent: raw } : (raw ?? {})),
+  z.object({
+    recent: entries.default([]),
+    /** Projects that moved keep their id, and so their timeline: key of the new place to id. */
+    moved: z.record(z.string(), z.string()).catch({}).default({}),
+    /** Where the last new project was made. */
+    newIn: z.string().optional().catch(undefined),
+  }),
+);
+type Saved = z.infer<typeof savedSchema>;
+
+interface Open {
+  info: Project;
+  project: OpenProject;
+  stopWatching: () => Promise<void>;
+  counting: NodeJS.Timeout | null;
+}
+
+const REMEMBER = 40;
+/** A network drive that's asleep can take half a minute to answer. Lists don't wait for that. */
+const PATIENCE = 700;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException)?.code ?? '';
+const isFolder = (at: string) =>
+  fs.stat(at).then(
+    (stat) => stat.isDirectory(),
+    () => false,
+  );
 
 export class ProjectsService implements ProjectsApi {
-  private open_: { info: Project; project: OpenProject; stopWatching: () => Promise<void> } | null = null;
+  private open_: Open | null = null;
   private file: JsonFile<Saved>;
-  private saved: Saved = [];
+  private saved: Saved = { recent: [], moved: {} };
+  private queue: Promise<unknown> = Promise.resolve();
+  private reopening: Promise<void> | null = null;
 
   constructor(
     data: Folder,
     private dataRoot: string,
     private emitter: Emitter,
     private settings: () => Settings,
+    private system: ProjectSystem = electronSystem(),
+    private timing = { countAfter: 1200, watchFor: 1500, reopenFor: 900 },
   ) {
-    this.file = new JsonFile(data, 'projects.json', (raw) => recentSchema.parse(raw));
+    this.file = new JsonFile(data, 'projects.json', (raw) => savedSchema.parse(raw));
   }
   async load() {
     this.saved = await this.file.read();
@@ -51,158 +108,423 @@ export class ProjectsService implements ProjectsApi {
     return this.open_.project;
   }
 
+  /** Opening, closing and moving happen one after the other, however fast someone clicks. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(work, work);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+  private key = (root: string) => rootKey(root, this.system.platform);
+
+  // What's there
+
+  /** The first question the window asks. With "reopen last project" on, that starts here. */
   async current() {
+    this.reopening ??= this.reopenLast().catch((error) =>
+      console.error('[projects] the last project stayed closed:', codeOf(error) || String(error)),
+    );
+    // A big project keeps opening in the background, and `projects:opened` tells the window.
+    await Promise.race([this.reopening, wait(this.timing.reopenFor)]);
     return this.open_?.info ?? null;
   }
+  private async reopenLast() {
+    const { setupDone, home } = this.settings();
+    if (!setupDone || !home.reopenLastProject || this.open_) return;
+    const last = this.saved.recent.toSorted((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))[0];
+    if (last) await this.open(last.root);
+  }
+
   async recent(): Promise<RecentProject[]> {
-    const list = await Promise.all(
-      this.saved.map(async (p) => ({
-        ...p,
-        exists: await fs.stat(p.root).then(
-          (s) => s.isDirectory(),
-          () => false,
-        ),
-      })),
-    );
+    const list = await Promise.all(this.saved.recent.map((entry) => this.lookAt(entry)));
     return list.sort(
       (a, b) => Number(b.pinned) - Number(a.pinned) || b.lastOpenedAt.localeCompare(a.lastOpenedAt),
     );
   }
-  async pickFolder() {
-    const result = await dialog.showOpenDialog({
-      title: 'Open a project',
-      buttonLabel: 'Open',
-      properties: ['openDirectory', 'createDirectory'],
-    });
-    return result.canceled ? null : (result.filePaths[0] ?? null);
+  private async lookAt(entry: Entry): Promise<RecentProject> {
+    // No answer in time means "we don't know", and nobody should read "it's gone" then.
+    const exists = await Promise.race([isFolder(entry.root), wait(PATIENCE).then(() => true)]);
+    if (exists) return { ...entry, exists };
+    const drive = path.parse(entry.root).root;
+    const driveThere = await Promise.race([isFolder(drive), wait(PATIENCE).then(() => false)]);
+    return { ...entry, exists, missing: driveThere ? 'folder' : 'drive' };
   }
-  async open(input: string) {
-    const root = path.resolve(input);
-    const stat = await fs.stat(root).catch(() => null);
-    if (!stat?.isDirectory()) {
+
+  async pickFolder(pickFor: PickFor = 'open') {
+    const words = {
+      open: { title: 'Open a project', button: 'Open' },
+      new: { title: 'Where should the new project go?', button: 'Put it here' },
+      find: { title: 'Where did the folder go?', button: "It's this one" },
+    }[pickFor];
+    const startIn = pickFor === 'new' ? await this.newProjectPlace() : undefined;
+    return this.system.pick({ ...words, startIn });
+  }
+  async newProjectPlace() {
+    const { newIn } = this.saved;
+    const known = newIn ? await Promise.race([isFolder(newIn), wait(PATIENCE).then(() => false)]) : false;
+    return known && newIn ? newIn : this.system.documents();
+  }
+
+  // Opening
+
+  open(root: string, options?: OpenOptions) {
+    return this.inTurn(() => this.openNow(root, options));
+  }
+  private async openNow(input: string, { force = false }: OpenOptions = {}): Promise<Project> {
+    const root = await this.asWritten(cleanRoot(input, this.system.platform));
+    const key = this.key(root);
+    if (this.open_ && this.key(this.open_.info.root) === key) return this.open_.info;
+    // Everything that can go wrong is checked before the project that's open now is closed.
+    await this.checkFolder(root);
+    const known = this.saved.recent.find((entry) => this.key(entry.root) === key);
+    if (!force && !known) {
+      const problem = tooBroad(root, this.system.places(), this.system.platform);
+      if (problem) {
+        throw new AppError(
+          'too-broad',
+          problem,
+          'A project works best in a folder of its own. In one this big, everything takes longer and agents can reach files you may not mean to share.',
+        );
+      }
+    }
+    await this.closeNow();
+    return this.start(root, known?.id ?? this.idFor(key), known?.isSample ?? false);
+  }
+
+  /** The folder's name the way it's written on disk, when only letter case is different. */
+  private async asWritten(root: string): Promise<string> {
+    if (this.system.platform !== 'win32') return root;
+    const real = await Promise.race([
+      fs.realpath(root).catch(() => root),
+      wait(this.timing.watchFor).then(() => root),
+    ]);
+    return this.key(real) === this.key(root) ? real : root;
+  }
+  private async checkFolder(root: string) {
+    const { platform } = this.system;
+    if (isTooLong(root, platform)) {
       throw new AppError(
-        'no-folder',
-        "That folder isn't there anymore.",
-        'Pick it again from its new place.',
+        'path-too-long',
+        "That folder's address is too long for the terminal and for agents to work in.",
+        'Move it closer to the top of the drive, for example into C:\\code.',
       );
     }
-    if (this.open_?.info.root === root) return this.open_.info;
-    await this.close();
-    const id = createHash('sha256')
-      .update(process.platform === 'win32' ? root.toLowerCase() : root)
-      .digest('hex')
-      .slice(0, 16);
-    const isSample = this.saved.find((p) => p.id === id)?.isSample ?? false;
-    return this.start(root, id, isSample);
+    const drive = driveOf(root, platform);
+    try {
+      const stat = await fs.stat(root);
+      if (!stat.isDirectory()) {
+        throw new AppError('no-folder', `${nameOf(root, platform)} is a file.`, 'Open the folder it is in.');
+      }
+      // Listing it is the real test. Windows can show a folder and still refuse to open it.
+      const folder = await fs.opendir(root);
+      await folder.read().finally(() => folder.close());
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      const code = codeOf(error);
+      if (['EACCES', 'EPERM'].includes(code)) {
+        throw new AppError(
+          'no-access',
+          `You don't have permission to look inside ${nameOf(root, platform)}.`,
+          'Change its permissions, or ask whoever looks after this computer.',
+        );
+      }
+      if (code === 'ENAMETOOLONG') {
+        throw new AppError('path-too-long', "That folder's address is too long.", 'Move it higher up.');
+      }
+      const gone = code === 'ENOENT' || code === 'ENOTDIR';
+      if (isNetwork(root, platform) && !(await isFolder(path.parse(root).root))) {
+        throw new AppError(
+          'offline',
+          `${drive} isn't answering.`,
+          'Check that you are on the same network, then try again.',
+        );
+      }
+      if (gone && platform === 'win32' && !(await isFolder(path.parse(root).root))) {
+        throw new AppError('offline', `The ${drive} drive isn't connected.`, 'Plug it in, then try again.');
+      }
+      if (gone) {
+        throw new AppError(
+          'no-folder',
+          `${nameOf(root, platform)} isn't there anymore.`,
+          'It may have been moved or renamed. Pick it again from its new place.',
+        );
+      }
+      throw new AppError(
+        'no-access',
+        `${nameOf(root, platform)} can't be opened.`,
+        code ? `The system said ${code}.` : undefined,
+      );
+    }
   }
-  private async start(root: string, id: string, isSample: boolean) {
-    const folder = new DiskFolder(root);
+  /** The same folder always gets the same id. A project that moved keeps the one it had. */
+  private idFor(key: string): string {
+    const moved = this.saved.moved[key];
+    if (moved) return moved;
+    const taken = new Set([
+      ...this.saved.recent.map((entry) => entry.id),
+      ...Object.values(this.saved.moved),
+    ]);
+    for (let n = 0; ; n++) {
+      const id = createHash('sha256')
+        .update(n === 0 ? key : `${key}\n${n}`)
+        .digest('hex')
+        .slice(0, 16);
+      if (!taken.has(id)) return id;
+    }
+  }
+
+  private async start(root: string, id: string, isSample: boolean): Promise<Project> {
     const project = new OpenProject(
       {
         id,
         root,
         isSample,
-        folder,
+        folder: new DiskFolder(root),
         data: new DiskFolder(await this.dataFolder(id)),
         hide: () => this.settings().files.hide,
         trash: async (paths) => {
-          for (const p of paths) await shell.trashItem(path.join(root, ...p.split('/')));
+          for (const p of paths) await this.system.trash(path.join(root, ...p.split('/')));
         },
       },
       this.emitter,
     );
-    await project.start();
-    const stopWatching = await watchFolder(
-      root,
-      () => this.settings().files.hide,
-      async (changes) => {
-        await project.changed(changes.map((c) => ({ ...c, actor: project.attribution.actorFor(c.path) })));
-      },
-    );
+    const watching = this.watch(project, root);
+    try {
+      await project.start();
+    } catch (error) {
+      void watching.then((stop) => stop());
+      await project.stop().catch(() => {});
+      throw error;
+    }
+    // Watching a huge folder takes a moment to begin. The person doesn't wait for all of it.
+    await Promise.race([watching, wait(this.timing.watchFor)]);
+
     const now = new Date().toISOString();
+    const old = this.saved.recent.find((entry) => entry.id === id);
     const info: Project = {
       id,
-      name: path.basename(root),
+      name: nameOf(root, this.system.platform),
       root,
       openedAt: now,
-      fileCount: (await project.files.all()).length,
+      // Last time's number. The real one follows once the project is on screen.
+      fileCount: old?.fileCount ?? 0,
       isSample,
     };
-    this.open_ = { info, project, stopWatching };
-    const old = this.saved.find((p) => p.id === id);
+    const open: Open = {
+      info,
+      project,
+      stopWatching: async () => (await watching)(),
+      counting: null,
+    };
+    this.open_ = open;
+    const { name, fileCount } = info;
     await this.remember([
-      {
-        id,
-        name: info.name,
-        root,
-        lastOpenedAt: now,
-        fileCount: info.fileCount,
-        isSample,
-        pinned: old?.pinned ?? false,
-      },
-      ...this.saved.filter((p) => p.id !== id),
+      { id, name, root, lastOpenedAt: now, fileCount, isSample, pinned: old?.pinned ?? false },
+      ...this.saved.recent.filter((entry) => entry.id !== id),
     ]);
     this.emitter.emit('projects:opened', info);
+    open.counting = setTimeout(() => void this.count(open), this.timing.countAfter);
     return info;
+  }
+  private async watch(project: OpenProject, root: string): Promise<() => Promise<void>> {
+    try {
+      return await watchFolder(
+        root,
+        () => this.settings().files.hide,
+        async (changes) => {
+          await project.changed(changes.map((c) => ({ ...c, actor: project.attribution.actorFor(c.path) })));
+        },
+      );
+    } catch (error) {
+      console.error('[projects] this folder is not being watched:', codeOf(error) || String(error));
+      return async () => {};
+    }
+  }
+  /** Decides how big the building is. Never worth waiting for. */
+  private async count(open: Open) {
+    try {
+      const { length } = await open.project.files.all();
+      if (this.open_ !== open || open.info.fileCount === length) return;
+      open.info.fileCount = length;
+      await this.remember(
+        this.saved.recent.map((entry) =>
+          entry.id === open.info.id ? { ...entry, fileCount: length } : entry,
+        ),
+      );
+    } catch (error) {
+      console.error('[projects] files not counted:', codeOf(error) || String(error));
+    }
   }
   private async dataFolder(id: string) {
     const folder = path.join(this.dataRoot, 'projects', id);
     await fs.mkdir(folder, { recursive: true });
     return folder;
   }
-  private async remember(next: Saved) {
-    this.saved = next.slice(0, 30);
-    await this.file.write(this.saved);
-    this.emitter.emit('projects:recent-changed', await this.recent());
+
+  // The list
+
+  private async remember(recent: Entry[], rest: Partial<Omit<Saved, 'recent'>> = {}) {
+    const byTime = recent.toSorted((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt));
+    const kept = new Set(byTime.filter((entry) => !entry.pinned).slice(0, REMEMBER));
+    this.saved = {
+      ...this.saved,
+      ...rest,
+      recent: byTime.filter((entry) => entry.pinned || kept.has(entry)),
+    };
+    // A full disk is no reason to keep someone out of their project.
+    await this.file.write(this.saved).catch((error) => console.error('[projects] list not saved:', error));
+    void this.recent().then((list) => this.emitter.emit('projects:recent-changed', list));
   }
-  async create({ parent, name }: { parent: string; name: string }) {
-    const clean = name.trim();
-    if (!clean || /[<>:"/\\|?*]/.test(clean) || /[. ]$/.test(clean)) {
-      throw new AppError(
-        'bad-name',
-        "Windows doesn't allow that name.",
-        'Try letters, numbers, spaces and dashes.',
+  private entry(id: string): Entry {
+    const entry = this.saved.recent.find((p) => p.id === id);
+    if (!entry) throw new AppError('not-listed', "That project isn't on the list anymore.");
+    return entry;
+  }
+  async forget(id: string) {
+    await this.remember(this.saved.recent.filter((entry) => entry.id !== id));
+  }
+  async pin(id: string, pinned: boolean) {
+    this.entry(id);
+    await this.remember(this.saved.recent.map((entry) => (entry.id === id ? { ...entry, pinned } : entry)));
+  }
+  async show(id: string) {
+    const { root, name } = this.entry(id);
+    if (!(await isFolder(root))) {
+      throw new AppError('no-folder', `${name} isn't there anymore.`, 'It may have been moved or renamed.');
+    }
+    this.system.showInExplorer(root);
+  }
+  relink(id: string, input: string) {
+    return this.inTurn(async () => {
+      const entry = this.entry(id);
+      const root = await this.asWritten(cleanRoot(input, this.system.platform));
+      const key = this.key(root);
+      const other = this.saved.recent.find((p) => p.id !== id && this.key(p.root) === key);
+      if (other) {
+        throw new AppError(
+          'already-listed',
+          `That folder is already on your list as ${other.name}.`,
+          `Open ${other.name}, and take the old ${entry.name} off the list.`,
+        );
+      }
+      await this.checkFolder(root);
+      const broad = tooBroad(root, this.system.places(), this.system.platform);
+      if (broad) throw new AppError('too-broad', broad, `Pick the folder of ${entry.name} itself.`);
+      await this.closeNow();
+      const name = nameOf(root, this.system.platform);
+      await this.remember(
+        this.saved.recent.map((p) => (p.id === id ? { ...p, root, name } : p)),
+        { moved: { ...this.saved.moved, [key]: id } },
       );
-    }
-    const root = path.join(parent, clean);
-    await fs.mkdir(root).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'EEXIST')
-        throw new AppError('name-taken', `There's already a folder called ${clean} there.`);
-      throw error;
+      return this.start(root, id, entry.isSample);
     });
-    return this.open(root);
   }
-  async openSample() {
-    const root = path.join(app.getPath('documents'), 'Kettle');
-    const source = path.join(
-      app.isPackaged ? process.resourcesPath : app.getAppPath(),
-      app.isPackaged ? 'sample' : 'resources/sample',
-      'kettle',
-    );
-    if (!(await fs.stat(root).catch(() => null))) {
-      await fs.cp(source, root, { recursive: true });
-      await fs.rename(path.join(root, 'gitignore.txt'), path.join(root, '.gitignore'));
+
+  // New ones
+
+  create({ parent, name }: { parent: string; name: string }) {
+    return this.inTurn(async () => {
+      const clean = name.trim();
+      const problem = folderNameProblem(clean);
+      if (problem) throw new AppError('bad-name', problem.message, problem.hint);
+      const place = cleanRoot(parent, this.system.platform);
+      const root = path.join(place, clean);
+      if (isTooLong(root, this.system.platform)) {
+        throw new AppError('path-too-long', "That folder's address gets too long.", 'Pick a higher folder.');
+      }
+      await fs.mkdir(root).catch((error) => {
+        const code = codeOf(error);
+        if (code === 'EEXIST') {
+          throw new AppError(
+            'name-taken',
+            `There's already a folder called ${clean} there.`,
+            'Use another name, or open that folder instead.',
+          );
+        }
+        if (code === 'ENOENT') {
+          throw new AppError('no-folder', "The place for it isn't there anymore.", 'Pick another place.');
+        }
+        if (['EACCES', 'EPERM', 'EROFS'].includes(code)) {
+          throw new AppError('no-access', "You can't make folders there.", 'Pick another place.');
+        }
+        if (code === 'ENOSPC') {
+          throw new AppError('disk-full', 'That drive is full.', 'Make some room, or pick another drive.');
+        }
+        throw error;
+      });
+      this.saved = { ...this.saved, newIn: place };
+      return this.openNow(root, { force: true });
+    });
+  }
+
+  openSample() {
+    return this.inTurn(async () => {
+      const known = this.saved.recent.find((entry) => entry.isSample);
+      const root = known && (await isFolder(known.root)) ? known.root : await this.copySample();
+      const key = this.key(root);
+      if (this.open_ && this.key(this.open_.info.root) === key) return this.open_.info;
+      await this.closeNow();
+      const listed = this.saved.recent.find((entry) => this.key(entry.root) === key);
+      return this.start(root, listed?.id ?? this.idFor(key), true);
+    });
+  }
+  /** Makes a copy to play with, in Documents or, when Windows guards that, in the app's own folder. */
+  private async copySample(): Promise<string> {
+    const problems: unknown[] = [];
+    for (const parent of [this.system.documents(), path.join(this.dataRoot, 'practice')]) {
+      try {
+        await fs.mkdir(parent, { recursive: true });
+        for (let n = 1; n < 50; n++) {
+          const root = path.join(parent, n === 1 ? 'Kettle' : `Kettle ${n}`);
+          const taken = await fs.stat(root).catch(() => null);
+          if (taken && !(await this.isSampleCopy(root))) continue;
+          if (taken) return root;
+          // Under another name until it's complete, so half a copy is never mistaken for a whole one.
+          const half = path.join(parent, `.kettle-${randomBytes(4).toString('hex')}`);
+          try {
+            await fs.cp(this.system.sample(), half, { recursive: true });
+            await fs.rename(path.join(half, 'gitignore.txt'), path.join(half, '.gitignore'));
+            await fs.rename(half, root);
+          } catch (error) {
+            await fs.rm(half, { recursive: true, force: true }).catch(() => {});
+            throw error;
+          }
+          return root;
+        }
+      } catch (error) {
+        problems.push(error);
+      }
     }
-    const id = createHash('sha256')
-      .update(process.platform === 'win32' ? root.toLowerCase() : root)
-      .digest('hex')
-      .slice(0, 16);
-    if (this.open_?.info.id === id) return this.open_.info;
-    await this.close();
-    return this.start(root, id, true);
+    console.error('[projects] practice project not copied', ...problems);
+    throw new AppError(
+      'no-sample',
+      "The practice project couldn't be copied to your computer.",
+      `Check that there is room on the drive and that Windows lets ${PRODUCT.name} write in Documents.`,
+    );
   }
-  async close() {
+  /** Someone may well have a Kettle folder of their own. */
+  private async isSampleCopy(root: string): Promise<boolean> {
+    const nameIn = async (folder: string) =>
+      JSON.parse(await fs.readFile(path.join(folder, 'package.json'), 'utf8')).name as string;
+    try {
+      return (await nameIn(root)) === (await nameIn(this.system.sample()));
+    } catch {
+      return false;
+    }
+  }
+
+  // Closing
+
+  close() {
+    return this.inTurn(() => this.closeNow());
+  }
+  private async closeNow() {
     const open = this.open_;
     if (!open) return;
     this.open_ = null;
-    await open.stopWatching();
-    await open.project.stop();
+    if (open.counting) clearTimeout(open.counting);
+    // Closing always works, even when the folder was pulled out from under it.
+    await open.project.stop().catch((error) => console.error('[projects] closing', error));
+    void open.stopWatching().catch((error) => console.error('[projects] closing', error));
     this.emitter.emit('projects:closed', { id: open.info.id });
-  }
-  async forget(id: string) {
-    await this.remember(this.saved.filter((p) => p.id !== id));
-  }
-  async pin(id: string, pinned: boolean) {
-    await this.remember(this.saved.map((p) => (p.id === id ? { ...p, pinned } : p)));
   }
 }
