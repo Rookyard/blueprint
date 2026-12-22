@@ -288,6 +288,7 @@ const handlers = {
   async 'session/load'(params) {
     if (mode === 'forgets') throw { code: -32002, message: `Session not found: ${params.sessionId}` };
     cwd = params.cwd;
+    servers = params.mcpServers;
     words('Old words, played back');
     return { configOptions: configOptions() };
   },
