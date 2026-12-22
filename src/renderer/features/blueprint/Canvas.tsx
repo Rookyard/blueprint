@@ -42,8 +42,10 @@ import { type DrawnWire, Wires } from './Wires';
 export interface CanvasHandle {
   fit: (all?: boolean) => void;
   zoom: (factor: number) => void;
-  /** Puts the keyboard on a box and brings it into sight. */
+  /** Picks a box and brings it into sight. The keyboard goes there too, when it's what's being used. */
   focus: (id: string) => void;
+  /** Puts the keyboard on the drawing, so the arrow keys and Escape work there. */
+  wake: () => void;
 }
 interface CanvasProps {
   scope: Scope;
@@ -231,10 +233,16 @@ export function Canvas(props: CanvasProps) {
         void flow.setViewport(scaleCamera(flow.getViewport(), pane.current, factor), { duration: smooth });
       },
       focus: focusBox,
+      wake: () => frame.current?.focus({ preventScroll: true }),
     }),
     [flow, fitted, smooth, focusBox],
   );
 
+  const selected = useHot((h) => h.selected);
+  const tabStop =
+    selected && shown.layout.places.has(selected)
+      ? selected
+      : (shown.scene.center ?? firstBox(shown.scene, shown.layout));
   const onKeyDown = (e: KeyboardEvent) => {
     const boxId = (e.target as HTMLElement).closest<HTMLElement>('[data-box]')?.dataset.box;
     const box = shown.scene.boxes.find((b) => b.id === boxId);
@@ -261,7 +269,14 @@ export function Canvas(props: CanvasProps) {
       void flow.setViewport(fitted(shownNow.current, true), { duration: smooth });
       return;
     }
-    if (!box) return;
+    if (!box) {
+      // Nothing has the keyboard yet: start at the box that's picked, or the first one.
+      if (e.target === frame.current && tabStop && (e.key.startsWith('Arrow') || e.key === 'Enter')) {
+        handled();
+        focusBox(tabStop);
+      }
+      return;
+    }
     if (e.key.startsWith('Arrow')) {
       handled();
       const id = neighbor(shown, box.id, e.key as Arrow);
@@ -291,11 +306,6 @@ export function Canvas(props: CanvasProps) {
     [project, show],
   );
 
-  const selected = useHot((h) => h.selected);
-  const tabStop =
-    selected && shown.layout.places.has(selected)
-      ? selected
-      : (shown.scene.center ?? firstBox(shown.scene, shown.layout));
   const nodes = useMemo(
     () =>
       shown.scene.boxes.map((box): BoxNode => {
@@ -330,7 +340,7 @@ export function Canvas(props: CanvasProps) {
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: keys pressed on boxes bubble up to here
-    <div ref={frame} className={css.canvas} data-phase={phase} onKeyDown={onKeyDown}>
+    <div ref={frame} className={css.canvas} data-phase={phase} tabIndex={-1} onKeyDown={onKeyDown}>
       <ReactFlow<BoxNode>
         nodes={nodes}
         nodeTypes={nodeTypes}
@@ -379,7 +389,12 @@ export function Canvas(props: CanvasProps) {
         {children}
       </ReactFlow>
       {hover && (
-        <div className={css.says} style={{ left: hover.x, top: hover.y }} aria-hidden="true">
+        <div
+          className={css.says}
+          style={{ left: hover.x, top: hover.y }}
+          data-side={hover.x < 170 ? 'right' : hover.x > pane.current.width - 170 ? 'left' : undefined}
+          aria-hidden="true"
+        >
           {sayWire(hover.wire, names, atlas)}
         </div>
       )}

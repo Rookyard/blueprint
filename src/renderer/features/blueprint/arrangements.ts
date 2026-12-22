@@ -12,6 +12,8 @@ interface Kept {
   layout: Layout;
   scene: Scene;
   result: Arranged;
+  /** Boxes were dragged or squeezed in, so a fresh drawing would look different. */
+  untidy: boolean;
 }
 const kept = new Map<string, Kept>();
 const storageKey = (project: string) => `blueprint.places.${project}`;
@@ -61,7 +63,9 @@ export function layoutFor(project: string, scene: Scene, shape: string, anchor?:
     layout = keepArranged(scene, before.layout);
   }
   const result = { layout, redrawn, arrived };
-  kept.set(id, { shape, layout, scene, result });
+  const moved = Object.keys(readMoved(project)[scene.key] ?? {}).length > 0;
+  const untidy = moved || (!redrawn && (arrived.size > 0 || Boolean(before?.untidy)));
+  kept.set(id, { shape, layout, scene, result, untidy });
   return result;
 }
 
@@ -88,6 +92,7 @@ export function dragged(project: string, scene: Scene, box: string, place: Point
   move(layout, box, place, scene);
   entry.layout = layout;
   entry.result = { ...entry.result, layout };
+  entry.untidy = true;
   return layout;
 }
 export function rememberMoved(project: string, scene: Scene, box: string) {
@@ -97,8 +102,8 @@ export function rememberMoved(project: string, scene: Scene, box: string) {
   moved[scene.key] = { ...moved[scene.key], [box]: [Math.round(place.x), Math.round(place.y)] };
   writeMoved(project, moved);
 }
-export const wasMoved = (project: string, scene: Scene) =>
-  Object.keys(readMoved(project)[scene.key] ?? {}).length > 0;
+export const isUntidy = (project: string, scene: Scene): boolean =>
+  kept.get(`${project} ${scene.key}`)?.untidy ?? false;
 /** Back to the drawing the app would make itself. */
 export function tidy(project: string, scene: Scene) {
   const moved = readMoved(project);

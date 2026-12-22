@@ -31,6 +31,9 @@
 .canvas[data-phase='moving'] svg[data-wires] {
   opacity: 0;
 }
+.canvas:focus {
+  outline: none;
+}
 .says {
   position: absolute;
   z-index: 6;
@@ -43,6 +46,12 @@
   pointer-events: none;
   transform: translate(-50%, calc(-100% - 12px));
   white-space: nowrap;
+}
+.says[data-side='right'] {
+  transform: translate(-8px, calc(-100% - 12px));
+}
+.says[data-side='left'] {
+  transform: translate(calc(-100% + 8px), calc(-100% - 12px));
 }
 /* The drawing library asks for its name to stay. It gets a quiet spot above the zoom buttons. */
 .canvas :global(.react-flow__attribution) {

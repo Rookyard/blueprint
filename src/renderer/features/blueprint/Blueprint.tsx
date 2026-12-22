@@ -9,7 +9,7 @@ import { useProject } from '../../state/project';
 import { Button, Empty, RightClickMenu, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { goTo } from '../../workspace/store';
-import { tidy, wasMoved } from './arrangements';
+import { isUntidy, tidy } from './arrangements';
 import css from './Blueprint.module.css';
 import { BoxTools } from './BoxTools';
 import { Canvas, type CanvasHandle } from './Canvas';
@@ -193,6 +193,16 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
     return () => clearTimeout(timer);
   }, [scene, visible]);
 
+  // The box that had the keyboard is gone after a move. The drawing takes over.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each move to another place
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) canvas.current?.wake();
+    }, 420);
+    return () => clearTimeout(timer);
+  }, [key, visible]);
+
   useEffect(() => {
     if (!visible) return;
     const handle: OpenBlueprint = {
@@ -247,7 +257,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
           setExtra((all) => new Set(all));
           setRound((r) => r + 1);
         },
-        moved: wasMoved(project?.id ?? '', scene),
+        moved: isUntidy(project?.id ?? '', scene),
         scene,
         name: sayScope(scope, atlas, name),
         project: project?.id ?? '',
@@ -318,7 +328,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
                       live={live}
                       visible={visible}
                       onWire={onWire}
-                      onOut={goOut}
+                      onOut={() => (drawer ? setDrawer(null) : goOut())}
                       onFocusOn={focusOn}
                       onPeek={peek}
                       tools={tools}
