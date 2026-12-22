@@ -3,6 +3,9 @@
 const LONGEST = 255;
 const deviceNames = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)$/i;
 
+/** Windows opens a device for these instead of a file, and reading one can wait forever. */
+export const isDevice = (name: string): boolean => deviceNames.test(name.replace(/[. ]+$/, ''));
+
 /** Null when the name is fine, or one sentence about what's wrong with it. */
 export function problemWithName(name: string): string | null {
   if (name.trim() === '') return 'Type a name first.';

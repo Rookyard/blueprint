@@ -59,6 +59,8 @@ export async function openBridge(extras: Extras, context: DriverContext): Promis
 const now = () => new Date().toISOString();
 /** Longest output of one step that is kept. The end matters most, and the start says what it was. */
 const OUTPUT_MOST = 200_000;
+/** Nobody reads a longer file in a conversation, and it all has to fit in memory. */
+const TEXT_MOST = 32 * 1024 * 1024;
 export function trimOutput(text: string): string {
   if (text.length <= OUTPUT_MOST) return text;
   const part = OUTPUT_MOST / 2;
@@ -304,7 +306,7 @@ export class Conversation {
     return clean;
   }
   async read(path: ProjectPath): Promise<string | null> {
-    const bytes = await this.context.folder.read(path).catch(() => null);
+    const bytes = await this.context.folder.read(path, TEXT_MOST).catch(() => null);
     return bytes ? toText(bytes) : null;
   }
 

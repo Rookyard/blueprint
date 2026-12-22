@@ -31,6 +31,14 @@ const failing = (code: string, times: number, then = fs.rename) => {
   });
 };
 
+it('never opens what Windows takes for a device', async () => {
+  await fs.writeFile(at('aux'), 'x');
+  await fs.writeFile(at('aux.ts'), 'code');
+  const windows = new DiskFolder(root, { windows: true });
+  for (const name of ['aux', 'AUX', 'con', 'nul.', 'COM1']) expect(await windows.read(name)).toBeNull();
+  expect(await windows.read('aux.ts')).not.toBeNull();
+});
+
 describe('writing', () => {
   it('makes folders on the way and leaves nothing else behind', async () => {
     await disk.write('a/b/c.txt', toBytes('hello'));
