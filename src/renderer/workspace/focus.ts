@@ -26,7 +26,9 @@ export function focusFront(tries = 12, from = document.activeElement) {
     if (tries > 0 && !view?.querySelector('.cm-content, [data-first-focus]')) {
       setTimeout(() => {
         const at = document.activeElement;
-        if (!at || at === document.body || at === view || at === from) focusFront(tries - 1, from);
+        // Whoever went elsewhere meanwhile stays there. Before the view is drawn, that's not `from`.
+        const waiting = at === view || (!view && at === from);
+        if (!at || at === document.body || waiting) focusFront(tries - 1, from);
       }, 30);
     }
   });
