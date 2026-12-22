@@ -89,12 +89,14 @@ export function NameStep({ input, labelledBy, name, onName, onContinue, onSkip }
         <span>It's for greetings, and it stays on this computer.</span>
       </p>
       <div className={css.actions}>
-        <Button look="primary" size="l" type="submit">
-          Continue
-        </Button>
-        <Button size="l" className={css.quiet} onClick={onSkip}>
-          Skip
-        </Button>
+        <div className={css.buttons}>
+          <Button look="primary" size="l" type="submit">
+            Continue
+          </Button>
+          <Button size="l" className={css.quiet} onClick={onSkip}>
+            Skip
+          </Button>
+        </div>
       </div>
     </form>
   );
