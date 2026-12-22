@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, CaretDown, DotsThree, MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { TerminalInfo } from '../../../shared';
+import { isMac } from '../../../shared';
 import { api } from '../../api';
 import { changeSettings, useSettings } from '../../state/settings';
 import { useTheme } from '../../styles/ThemeProvider';
@@ -14,7 +15,7 @@ import {
   Tooltip,
   toastError,
 } from '../../ui';
-import { useKeysOf } from '../../workspace/keys';
+import { isDelete, useKeysOf } from '../../workspace/keys';
 import { terminalTheme } from './colors';
 import css from './Terminal.module.css';
 import {
@@ -77,6 +78,9 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
     </div>
   );
 }
+
+/** Control is the shell's on a Mac, so there Command doesn't need Shift with it. */
+const FIND_KEYS = isMac ? 'Ctrl+F' : 'Ctrl+Shift+F';
 
 /** How much the page itself is zoomed with CSS. A zoomed window doesn't count: it needs no help. */
 function usePageZoom(): number {
@@ -149,7 +153,7 @@ function Bar() {
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(list.length - 1);
     else if (event.key === 'F2') setRenaming(active);
-    else if (event.key === 'Delete' && active) {
+    else if (isDelete(event) && active) {
       event.preventDefault();
       void closeTerminal(active);
     }
@@ -189,7 +193,7 @@ function Bar() {
             icon={MagnifyingGlass}
             size="s"
             label="Find in this terminal"
-            keys="Ctrl+Shift+F"
+            keys={FIND_KEYS}
             pressed={finding}
             onClick={() => setFinding(!finding)}
           />
@@ -234,7 +238,7 @@ function Tab({
             id={`tab-${info.id}`}
             aria-selected={active}
             aria-controls="terminal-screen"
-            aria-keyshortcuts="Delete F2"
+            aria-keyshortcuts={isMac ? 'Backspace F2' : 'Delete F2'}
             tabIndex={active ? 0 : -1}
             onClick={() => {
               showOne(info.id);
@@ -339,9 +343,13 @@ function MoreMenu({ onRename }: { onRename: () => void }) {
         run: () => screen?.copy(),
       },
       { label: 'Paste', keys: 'Ctrl+V', run: () => void screen?.pasteFromClipboard() },
-      { label: 'Select everything', keys: 'Ctrl+Shift+A', run: () => screen?.term.selectAll() },
+      {
+        label: 'Select everything',
+        keys: isMac ? 'Ctrl+A' : 'Ctrl+Shift+A',
+        run: () => screen?.term.selectAll(),
+      },
       'divider',
-      { label: 'Clear', run: () => screen?.term.clear() },
+      { label: 'Clear', keys: isMac ? 'Ctrl+K' : undefined, run: () => screen?.term.clear() },
       { label: 'Rename', run: () => setTimeout(onRename) },
       { label: 'Close', run: () => id && void closeTerminal(id) },
     ];

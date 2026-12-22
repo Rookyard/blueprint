@@ -9,6 +9,8 @@ export interface AppInfo {
   region?: string;
   /** What the person picked themselves in Windows: 14:05 or 2:05 PM. Missing when it isn't known. */
   hours24?: boolean;
+  /** The person's own folder, like `/Users/sam`. A Mac writes addresses in it as `~/Projects/kettle`. */
+  home?: string;
 }
 
 export interface WindowState {

@@ -12,6 +12,7 @@ import {
   AppError,
   type ConnectedAgent,
   type Detected,
+  system,
   type TerminalInfo,
 } from '../../shared';
 import { JsonFile } from '../json-file';
@@ -178,7 +179,7 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
         throw new AppError(
           'no-terminal',
           "The terminal can't be opened from here.",
-          `Open PowerShell, run ${command}, then come back.`,
+          `Open ${system.terminal}, run ${command}, then come back.`,
         );
       }
       const { id } = await parts.terminal.start({

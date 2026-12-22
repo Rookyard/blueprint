@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react';
 import type { AgentKindInfo, ConnectedAgent } from '../../../shared';
-import { AppError } from '../../../shared';
+import { AppError, system } from '../../../shared';
 import { Button, Select, TextField } from '../../ui';
 import css from './Agents.module.css';
 import { WebLink } from './Copy';
@@ -101,7 +101,7 @@ export function KeyForm({
       />
       <p id={where} className={css.quiet}>
         {needsKey
-          ? 'The key is encrypted by Windows and stays on this computer. It only goes to the provider, and they charge you for what you use.'
+          ? `The key is encrypted by ${system.keeper} and stays on this computer. It only goes to the provider, and they charge you for what you use.`
           : 'Your code goes to this server and nowhere else.'}
       </p>
       {problem?.field === 'all' && (
