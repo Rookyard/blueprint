@@ -1,0 +1,40 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: var(--space-5);
+  overflow: auto;
+}
+.empty pre {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-m);
+  line-height: 1.2;
+}
+.empty ul {
+  width: 268px;
+}
+.empty button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink-2);
+}
+.empty button:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+@media (height < 640px) {
+  .empty pre {
+    display: none;
+  }
+}

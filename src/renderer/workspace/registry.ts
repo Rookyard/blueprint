@@ -41,6 +41,15 @@ export interface Command {
   icon?: Icon;
   run: () => void | Promise<void>;
   when?: () => boolean;
+  /**
+   * Its keys work even while the code editor or the terminal has the keyboard.
+   * Only for getting around the app: these keys are lost to whatever has the focus.
+   */
+  anywhere?: boolean;
+  /** Also works on the home screen, with no project open. */
+  home?: boolean;
+  /** Runs again and again while the keys are held. */
+  repeats?: boolean;
 }
 export interface SettingsSection {
   id: string;

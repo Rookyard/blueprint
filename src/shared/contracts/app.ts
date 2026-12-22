@@ -16,6 +16,10 @@ export interface WindowState {
 export interface TitleBarColors {
   background: string;
   symbols: string;
+  /** In CSS pixels before zoom. Stays as it was when left out. */
+  height?: number;
+  /** Let the picture behind show through, as on the home screen. Stays as it was when left out. */
+  seeThrough?: boolean;
 }
 
 export interface AppApi {

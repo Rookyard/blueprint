@@ -24,7 +24,9 @@ export function Splitter({
   const start = useRef<{ at: number; size: number } | null>(null);
   const sign = grows === 'forward' ? 1 : -1;
   const clamp = (n: number) => Math.round(Math.max(min, Math.min(max, n)));
-  const point = (e: PointerEvent) => (axis === 'x' ? e.clientX : e.clientY);
+  // The pointer moves in screen pixels, sizes are before the interface scale.
+  const point = (e: PointerEvent) =>
+    (axis === 'x' ? e.clientX : e.clientY) / (e.currentTarget.currentCSSZoom || 1);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowLeft: -16, ArrowUp: -16, ArrowRight: 16, ArrowDown: 16 }[e.key];

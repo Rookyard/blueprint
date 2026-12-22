@@ -1,179 +1,251 @@
-/** The IDE around the panels. v0, owned by the `workspace` area. */
-import { SidebarSimple } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
-import { type ReactNode, useEffect } from 'react';
-import { api } from '../api';
-import { Logo } from '../app/Logo';
-import { FileOrganizer } from '../features/files';
-import { useProject } from '../state/project';
-import { IconButton, Splitter } from '../ui';
-import { PaneView } from './PaneView';
-import { allPanels, allTiles, viewType } from './registry';
-import { closeTab, openView, showTab, togglePanel, toggleSidebar, useWorkspace } from './store';
+/** The IDE around the work: the window's frame, the sidebar on it, and cards for everything else. */
+import { motion, type Variants } from 'motion/react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useMotion } from '../app/motion';
+import { Splitter } from '../ui';
+import { Panels } from './Panels';
+import { useRoom } from './room';
+import { Safe } from './Safe';
+import { Sidebar } from './Sidebar';
+import { Stage } from './Stage';
+import { Switcher } from './Switcher';
+import { activeTab, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
+import { DragGhost } from './TabList';
+import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
 
-export function Workspace() {
-  const project = useProject((s) => s.current);
-  const { sidebar, right, bottom, panes } = useWorkspace();
+const OUT = [0.22, 0.9, 0.24, 1] as const;
+const BOTH = [0.5, 0, 0.2, 1] as const;
+/**
+ * The workspace is a sheet of paper pulled up over the view from the window, and going home lets it
+ * slide down again. The sky and the town stay where they are the whole time.
+ */
+const sheet: Variants = {
+  // As `transform`, so the browser moves it by itself and a busy moment can't make it stutter.
+  away: { transform: 'translateY(100%)' },
+  here: {
+    transform: 'translateY(0%)',
+    transition: { duration: 0.36, ease: OUT },
+    transitionEnd: { transform: 'none' },
+  },
+  gone: { transform: 'translateY(101%)', transition: { duration: 0.3, ease: BOTH } },
+};
+const card: Variants = {
+  away: { y: 56 },
+  here: (order: number) => ({
+    y: 0,
+    transition: { duration: 0.32, delay: 0.03 + order * 0.03, ease: OUT },
+  }),
+  gone: {},
+};
+const calmSheet: Variants = {
+  away: { opacity: 0 },
+  here: { opacity: 1, transition: { duration: 0.12 } },
+  gone: { opacity: 0, transition: { duration: 0.1 } },
+};
 
+export function Workspace({ onArrived }: { onArrived?: () => void }) {
+  const sidebar = useWorkspace((s) => s.sidebar);
+  const right = useWorkspace((s) => s.right);
+  const bottom = useWorkspace((s) => s.bottom);
+  const focusMode = useWorkspace((s) => s.focusMode);
+  const { calm } = useMotion();
+  const drawn = useDrawn();
+  const body = useRef<HTMLDivElement>(null);
+  const { sidebarFloats, rightFloats } = useRoom(body);
+  const sidebarOpen = sidebar.open && !focusMode;
+  const rightOpen = right.open && !focusMode;
+  const aside = useRef<HTMLElement>(null);
+  const [peeking, peek] = usePeek(aside, !sidebarOpen);
+  const bottomOpen = bottom.open && !focusMode;
+
+  // The two buttons at the side of a mouse, as in a browser.
   useEffect(() => {
-    if (Object.keys(useWorkspace.getState().tabs).length === 0) openView('blueprint', { focus: null });
+    const press = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      retrace(e.button === 3 ? -1 : 1);
+    };
+    addEventListener('mouseup', press);
+    return () => removeEventListener('mouseup', press);
   }, []);
 
-  const rightPanels = allPanels('right');
-  const bottomPanels = allPanels('bottom');
   return (
     <motion.div
       className={css.window}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      variants={calm ? calmSheet : sheet}
+      initial="away"
+      animate={drawn ? 'here' : 'away'}
+      exit="gone"
+      onAnimationComplete={(name) => name === 'here' && onArrived?.()}
     >
-      <header className={`${css.titleBar} on-frame`}>
-        <button
-          type="button"
-          className={css.home}
-          onClick={() => void api.projects.close()}
-          aria-label="Back to the home screen"
+      <TitleBar sidebarFloats={sidebarFloats} />
+      <div ref={body} className={css.body}>
+        {!sidebarOpen && <div className={css.edge} onPointerEnter={peek} aria-hidden="true" />}
+        <motion.aside
+          ref={aside}
+          className={`${css.sidebar} on-frame`}
+          style={{ width: sidebar.width }}
+          variants={calm ? undefined : card}
+          custom={0}
+          hidden={!sidebarOpen && !peeking}
+          data-floats={sidebarFloats || !sidebarOpen}
+          data-peeking={peeking}
+          aria-label="Sidebar"
         >
-          <Logo size={18} />
-        </button>
-        <IconButton
-          icon={SidebarSimple}
-          label={sidebar.open ? 'Hide the sidebar' : 'Show the sidebar'}
-          keys="Ctrl+B"
-          onFrame
-          onClick={toggleSidebar}
-        />
-        <strong>{project?.name}</strong>
-        <div className={css.drag} />
-        {[...bottomPanels, ...rightPanels].map((panel) => (
-          <IconButton
-            key={panel.id}
-            icon={panel.icon}
-            label={panel.title}
-            onFrame
-            pressed={
-              panel.side === 'right'
-                ? right.open && right.panel === panel.id
-                : bottom.open && bottom.panel === panel.id
-            }
-            onClick={() => togglePanel(panel.side, panel.id)}
+          <Sidebar />
+        </motion.aside>
+        {sidebarOpen && !sidebarFloats && (
+          <Splitter
+            axis="x"
+            label="Sidebar width"
+            size={sidebar.width}
+            min={200}
+            max={460}
+            grows="forward"
+            onResize={(width) => useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, width } }))}
           />
-        ))}
-        <div className={css.windowButtons} />
-      </header>
-      <div className={css.body}>
-        {sidebar.open && (
-          <>
-            <aside className={`${css.sidebar} on-frame`} style={{ width: sidebar.width }}>
-              <Tiles />
-              <OpenTabs />
-              <FileOrganizer />
-            </aside>
-            <Splitter
-              axis="x"
-              label="Sidebar width"
-              size={sidebar.width}
-              min={200}
-              max={460}
-              grows="forward"
-              onResize={(width) => useWorkspace.setState({ sidebar: { open: true, width } })}
-            />
-          </>
         )}
-        <main className={css.stage}>
-          <div className={css.panes}>
-            {panes.map((pane) => (
-              <PaneView key={pane.id} pane={pane} />
-            ))}
-          </div>
-          {bottom.open && (
-            <>
-              <Splitter
-                axis="y"
-                label="Bottom panel height"
-                size={bottom.height}
-                min={120}
-                max={620}
-                grows="backward"
-                onResize={(height) => useWorkspace.setState({ bottom: { ...bottom, height } })}
-              />
-              <Panel style={{ height: bottom.height }}>
-                {bottomPanels.map((p) => p.id === bottom.panel && <p.component key={p.id} visible />)}
-              </Panel>
-            </>
-          )}
-        </main>
-        {right.open && (
-          <>
+        <motion.main className={css.middle} variants={calm ? undefined : card} custom={1}>
+          <Safe name="This part">
+            <Stage />
+          </Safe>
+          {bottomOpen && (
             <Splitter
-              axis="x"
-              label="Right panel width"
-              size={right.width}
-              min={280}
-              max={680}
+              axis="y"
+              label="Height of the panel at the bottom"
+              size={bottom.height}
+              min={120}
+              max={620}
               grows="backward"
-              onResize={(width) => useWorkspace.setState({ right: { ...right, width } })}
+              onResize={(height) => useWorkspace.setState((s) => ({ bottom: { ...s.bottom, height } }))}
             />
-            <Panel style={{ width: right.width }}>
-              {rightPanels.map((p) => p.id === right.panel && <p.component key={p.id} visible />)}
-            </Panel>
-          </>
+          )}
+          <div
+            className={css.bottom}
+            style={{ height: bottom.height }}
+            hidden={!bottomOpen}
+            data-part="bottom"
+          >
+            <Panels side="bottom" open={bottomOpen} />
+          </div>
+        </motion.main>
+        {rightOpen && !rightFloats && (
+          <Splitter
+            axis="x"
+            label="Width of the panel on the right"
+            size={right.width}
+            min={280}
+            max={680}
+            grows="backward"
+            onResize={(width) => useWorkspace.setState((s) => ({ right: { ...s.right, width } }))}
+          />
+        )}
+        <motion.div
+          className={css.right}
+          style={{ width: right.width }}
+          variants={calm ? undefined : card}
+          custom={2}
+          hidden={!rightOpen}
+          data-floats={rightFloats}
+          data-part="right"
+        >
+          <Panels side="right" open={rightOpen} />
+        </motion.div>
+        {sidebarOpen && sidebarFloats && <PutAway inside={css.sidebar} onAway={toggleSidebar} />}
+        {rightOpen && rightFloats && (
+          <PutAway inside={css.right} onAway={() => togglePanel('right', undefined, false)} />
         )}
       </div>
+      <DragGhost />
+      <Switcher />
     </motion.div>
   );
 }
 
-const Panel = ({ children, style }: { children: ReactNode; style: { width?: number; height?: number } }) => (
-  <section className={css.panel} style={style}>
-    {children}
-  </section>
-);
-
-function Tiles() {
-  const { tabs, panes, activePane } = useWorkspace();
-  const active = panes.find((p) => p.id === activePane)?.active;
-  return (
-    <nav className={css.tiles} aria-label="Views">
-      {allTiles().map((view) => (
-        <IconButton
-          key={view.type}
-          icon={view.icon}
-          label={view.tile?.label ?? view.type}
-          size="l"
-          onFrame
-          pressed={Boolean(active && tabs[active]?.type === view.type)}
-          onClick={() => openView(view.type, view.tile?.params)}
-        />
-      ))}
-    </nav>
-  );
+/**
+ * With the sidebar put away, resting the pointer at the window's left edge brings it out for a look.
+ * It goes back when the pointer moves off, unless a menu or a text field in it is still in use.
+ */
+function usePeek(aside: RefObject<HTMLElement | null>, allowed: boolean): [boolean, () => void] {
+  const [peeking, setPeeking] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => {
+    if (!allowed) setPeeking(false);
+    return () => clearTimeout(timer.current);
+  }, [allowed]);
+  useEffect(() => {
+    if (!peeking) return;
+    const move = (e: PointerEvent) => {
+      const box = aside.current?.getBoundingClientRect();
+      const inUse = aside.current?.querySelector('[data-state="open"], input:focus, textarea:focus');
+      if (!box || e.clientX < box.right + 20 || inUse || e.buttons > 0) return;
+      setPeeking(false);
+    };
+    const leave = () => setPeeking(false);
+    addEventListener('pointermove', move);
+    document.addEventListener('pointerleave', leave);
+    return () => {
+      removeEventListener('pointermove', move);
+      document.removeEventListener('pointerleave', leave);
+    };
+  }, [peeking, aside]);
+  const peek = () => {
+    clearTimeout(timer.current);
+    // Long enough that throwing the pointer at the edge by accident does nothing.
+    timer.current = window.setTimeout(() => setPeeking(true), 140);
+    addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.clientX > 12) clearTimeout(timer.current);
+      },
+      { once: true },
+    );
+  };
+  return [peeking && allowed, peek];
 }
-function OpenTabs() {
-  const { tabs, panes, activePane } = useWorkspace();
-  const active = panes.find((p) => p.id === activePane)?.active;
-  return (
-    <section className={css.tabs} aria-label="Open tabs">
-      {panes.flatMap((p) =>
-        p.tabs.map((id) => {
-          const tab = tabs[id];
-          const view = tab && viewType(tab.type);
-          if (!tab || !view) return null;
-          return (
-            <div key={id} className={css.tab} data-active={id === active} data-preview={tab.preview}>
-              <button type="button" onClick={() => showTab(id)}>
-                <view.icon size={15} aria-hidden="true" />
-                <span>{view.title(tab.params)}</span>
-              </button>
-              <button type="button" className={css.close} aria-label="Close tab" onClick={() => closeTab(id)}>
-                ×
-              </button>
-            </div>
-          );
-        }),
-      )}
-    </section>
-  );
+
+/** Everything is on the page and painted once. Moving before that would skip the start. */
+function useDrawn(): boolean {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setDrawn(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return drawn;
+}
+
+/**
+ * A floating panel goes away on Escape, when the person goes back to the work beside it, and when
+ * something they clicked in it opened there.
+ */
+function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () => void }) {
+  const away = useRef(onAway);
+  away.current = onAway;
+  useEffect(() => {
+    let pressed = 0;
+    const press = (e: PointerEvent) => {
+      const target = e.target as Element;
+      if (target.closest(`.${CSS.escape(inside ?? '')}`)) pressed = e.timeStamp;
+      // Only the work itself counts: menus and the title bar have their own business.
+      else if (target.closest('[data-stage]')) away.current();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) away.current();
+    };
+    addEventListener('pointerdown', press);
+    addEventListener('keydown', key);
+    const stop = useWorkspace.subscribe((s, before) => {
+      const moved = activeTab(s)?.id !== activeTab(before)?.id || s.reveals !== before.reveals;
+      if (moved && performance.now() - pressed < 600) away.current();
+    });
+    return () => {
+      removeEventListener('pointerdown', press);
+      removeEventListener('keydown', key);
+      stop();
+    };
+  }, [inside]);
+  return null;
 }
