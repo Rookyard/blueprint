@@ -162,8 +162,15 @@ export function Setup({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (shown.current === theme) return;
     shown.current = theme;
-    const spot = document.activeElement?.getBoundingClientRect();
-    if (!field || !spot || target.current !== 'look') return;
+    if (!field || target.current !== 'look') return;
+    // Under the pointer first: some choices already show themselves while it rests on them.
+    const choices = [...(scroller.current?.querySelectorAll('[role="radio"]') ?? [])];
+    const choice =
+      choices.find((c) => c.matches(':hover')) ??
+      choices.find((c) => c === document.activeElement) ??
+      choices.find((c) => c.getAttribute('aria-checked') === 'true');
+    if (!choice) return;
+    const spot = choice.getBoundingClientRect();
     field.setSky(theme.sky, {
       wipe: 'spread',
       origin: {
