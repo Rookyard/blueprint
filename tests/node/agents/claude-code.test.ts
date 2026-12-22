@@ -71,6 +71,14 @@ const flags = async ({ b, say }: Awaited<ReturnType<typeof begin>>) => {
 };
 
 describe.skipIf(process.platform === 'win32')('Claude Code', () => {
+  test('says which model and mode it uses, and when it stops planning by itself', async () => {
+    const uses: unknown[] = [];
+    const { session, say } = await begin({ extra: { uses: (now) => void uses.push(now) } });
+    expect(uses).toEqual([{ model: 'default', mode: 'default' }]);
+    await session.setMode?.('plan');
+    await say('plan');
+    expect(uses.slice(1)).toEqual([{ model: 'default', mode: 'plan' }, { mode: 'default' }]);
+  });
   test('thoughts and words, streamed once and not repeated', async () => {
     const { b, say } = await begin();
     expect(await say('hello')).toEqual({ reason: 'done', usage: { input: 15, output: 7 } });
