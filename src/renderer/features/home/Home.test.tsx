@@ -14,6 +14,8 @@ import { Home } from './index';
 import { closeDialog, useProjects } from './projects';
 
 let api: ReturnType<typeof createMemoryApi>;
+/** What one test's app listens to must not reach the next one: they share the stores. */
+let listening: Array<() => void> = [];
 async function atHome(
   options: { recent?: RecentProject[]; settings?: SettingsPatch } & MemoryApiOptions = {},
 ) {
@@ -21,6 +23,12 @@ async function atHome(
     ...options,
     settings: { name: 'Sam', setupDone: true, appearance: { motion: 'calm' }, ...options.settings },
   });
+  const { on } = api;
+  api.on = (event, listener) => {
+    const stop = on(event, listener);
+    listening.push(stop);
+    return stop;
+  };
   connectApi(api);
   await Promise.all([startSettings(), startProject()]);
   enter('home');
@@ -32,6 +40,12 @@ async function atHome(
 }
 const words = () =>
   document.querySelector('[data-turn]:last-child')?.textContent?.replace(/\s+/g, ' ').trim();
+/** By tag and not by label: the test window's search now and then loses which label belongs to which. */
+function fieldIn(dialog: HTMLElement): HTMLInputElement {
+  const field = dialog.querySelector('input');
+  if (!field) throw new Error('No field in this dialog.');
+  return field;
+}
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 // The test window's own animations report every cancel as an error. These just never finish.
@@ -45,15 +59,19 @@ Element.prototype.animate = () =>
     commitStyles() {},
   }) as unknown as Animation;
 beforeEach(() => localStorage.clear());
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
   vi.useRealTimers();
+  // A project that's still opening finishes first.
+  await vi.waitFor(() => expect(useProjects.getState().opening).toBeNull());
+  for (const stop of listening) stop();
+  listening = [];
+  cleanup();
   vi.restoreAllMocks();
   act(() => {
     closeDialog();
-    useProjects.setState({ opening: null });
-    useProject.setState({ current: null });
+    useProject.setState({ current: null, recent: [] });
   });
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 });
 
 test('says welcome the first time, and reads out only the first line', async () => {
@@ -162,7 +180,7 @@ test('the list finds, pins and removes, also with the keyboard', async () => {
   const rows = () => [...list.querySelectorAll('[data-row] strong')].map((e) => e.textContent);
   expect(rows()).toHaveLength(12);
 
-  const search = within(list).getByLabelText('Find a project');
+  const search = fieldIn(list);
   fireEvent.change(search, { target: { value: 'code syn' } });
   expect(rows()).toEqual(['synth']);
   fireEvent.change(search, { target: { value: '' } });
@@ -187,8 +205,7 @@ test('a new project says what is wrong with its name right where it is typed', a
   const create = vi
     .spyOn(api.projects, 'create')
     .mockRejectedValueOnce(new AppError('bad-name', "Windows doesn't allow ? in a folder name."));
-  // Asked for once: the test window sometimes forgets which label belongs to which field.
-  const name = within(dialog).getByLabelText('Name');
+  const name = fieldIn(dialog);
   fireEvent.change(name, { target: { value: 'what?' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
   await within(dialog).findByText(/doesn't allow \?/);
