@@ -50,8 +50,8 @@ export function Line({
   menu: (moment: Moment) => MenuItem[];
   /** The other end when two points are compared. */
   against: string | null;
-  /** Enter, or a click where the stop and its change don't fit next to each other. */
-  onOpen: () => void;
+  /** A click or Enter. With Enter the keyboard wants to go along into the change. */
+  onOpen: (withKeyboard: boolean) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const tops = useMemo(() => offsets(rows), [rows]);
@@ -116,7 +116,7 @@ export function Line({
       go(target(), e.shiftKey);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      onOpen();
+      onOpen(true);
     }
   };
 
@@ -172,15 +172,16 @@ export function Line({
             {wires
               .filter((w) => w.from <= lastItem && w.to >= from)
               .map((w) => {
-                const x = TRUNK - 14 - w.lane * 5;
+                const x = TRUNK - 19 - w.lane * 5;
                 const a = middle(w.from);
                 const b = middle(w.to);
+                const end = TRUNK - reach(rows[w.to]);
                 return (
                   <g key={w.id} className={css.arc} data-picked={w.id === pickedId}>
                     <path
-                      d={`M${TRUNK - 9} ${a} C${x} ${a} ${x} ${a + 4} ${x} ${a + 16} V${b - 16} C${x} ${b - 4} ${x} ${b} ${TRUNK - 9} ${b}`}
+                      d={`M${TRUNK - 10} ${a} C${x} ${a} ${x} ${a + 4} ${x} ${a + 16} V${b - 16} C${x} ${b - 4} ${x} ${b} ${end} ${b}`}
                     />
-                    <path className={css.head} d={`M${TRUNK - 13} ${b - 4} l5 4 l-5 4`} />
+                    <path className={css.head} d={`M${end - 4} ${b - 4} l5 4 l-5 4`} />
                   </g>
                 );
               })}
@@ -235,6 +236,12 @@ export function Line({
   );
 }
 
+/** How far a mark reaches to the left of the wire, so an arrow stops before it. */
+const reach = (row: Row | undefined): number =>
+  row?.type !== 'stop'
+    ? 8
+    : { turn: 14, back: 12, start: 18, point: 9, edit: 8, outside: 8, safety: 7 }[row.kind];
+
 /** Where the mark sits in a row, from its top. */
 function nodeTop(row: Row | undefined): number {
   if (!row) return 0;
@@ -254,7 +261,7 @@ const RowView = memo(function RowView({
   rows: Row[];
   index: number;
   picked: boolean;
-  onOpen: () => void;
+  onOpen: (withKeyboard: boolean) => void;
 }) {
   if (row.type === 'now') {
     return (
@@ -350,7 +357,7 @@ function Stop({
   row: StopRow;
   isLast: boolean;
   picked: boolean;
-  onOpen: () => void;
+  onOpen: (withKeyboard: boolean) => void;
 }) {
   const { moment, kind, above, height } = row;
   const { plus, minus } = totals(moment);
@@ -374,7 +381,7 @@ function Stop({
       onClick={(e) => {
         if (e.shiftKey) compareWith(moment.id);
         else pick(moment.id);
-        onOpen();
+        onOpen(false);
       }}
       onContextMenu={() => pick(moment.id)}
     >

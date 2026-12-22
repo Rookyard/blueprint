@@ -21,7 +21,7 @@ import type {
   Settings,
   UndoResult,
 } from '../../shared';
-import { AppError, baseName, newId, PRODUCT, pathOfSymbol } from '../../shared';
+import { AppError, baseName, nameOfSymbol, newId, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
 import { type Folder, looksBinary, toBytes, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
@@ -121,22 +121,37 @@ export class HistoryService implements HistoryApi, ChangeLog {
 
   start(): Promise<void> {
     return this.queue.run(async () => {
-      const events = await this.log.open();
-      await Promise.all([this.contents.open(), this.looker.load()]);
-      this.journal = Journal.from(events);
-      this.journal.settle();
-      if (this.log.damaged > 0) {
-        console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
+      try {
+        await this.open();
+      } catch (error) {
+        await this.log.close().catch(() => {});
+        if (error instanceof AppError) throw error;
+        // Going on without it would mean changes with no way back, and nobody would know.
+        console.error('[timeline] could not be opened', error);
+        throw new AppError(
+          'no-timeline',
+          `${PRODUCT.name} couldn't open the timeline of this project.`,
+          'Check that the disk works and has room, then open the project again.',
+        );
       }
-      const found = await this.looker.scan();
-      if (this.journal.started) {
-        await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
-      } else {
-        await this.firstDay(found);
-      }
-      await this.looker.save();
       void this.queue.run(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     });
+  }
+  private async open() {
+    const events = await this.log.open();
+    await Promise.all([this.contents.open(), this.looker.load()]);
+    this.journal = Journal.from(events);
+    this.journal.settle();
+    if (this.log.damaged > 0) {
+      console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
+    }
+    const found = await this.looker.scan();
+    if (this.journal.started) {
+      await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
+    } else {
+      await this.firstDay(found);
+    }
+    await this.looker.save();
   }
   /** The project as it is right now becomes the bottom of the timeline. */
   private async firstDay(found: Change[]) {
@@ -625,14 +640,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.catchUp();
       const fresh = whole ? await this.stillTrue(plan, ops) : ops.every((op) => this.isNow(op));
       if (!fresh) throw outdated();
-      const what = target.label ?? target.title;
-      const title =
-        plan.scope.kind === 'symbol'
-          ? `Brought back ${plan.scope.symbolId.split(/[#.]/).pop()} from "${what}"`
-          : plan.scope.kind === 'files'
-            ? `Brought back ${plan.scope.paths.length === 1 ? baseName(plan.scope.paths[0] ?? '') : `${plan.scope.paths.length} files`} from "${what}"`
-            : `Went back to ${plan.target.side === 'before' ? 'before ' : ''}"${what}"`;
-      return this.carryOut(ops, title, { target: target.id });
+      return this.carryOut(ops, titleForGoingBack(plan, target), { target: target.id });
     });
     await this.tell(changes);
     return moment;
@@ -727,8 +735,10 @@ export class HistoryService implements HistoryApi, ChangeLog {
         );
       }
       if (conflicts.length > 0 || ops.length === 0) return { ok: false as const, conflicts };
-      const what = moment.label ?? moment.title;
-      return { ok: true as const, ...(await this.carryOut(ops, `Took out "${what}"`, { undid: moment.id })) };
+      return {
+        ok: true as const,
+        ...(await this.carryOut(ops, `Took out ${quoted(moment)}`, { undid: moment.id })),
+      };
     });
     if (!result.ok) return result;
     await this.tell(result.changes);
@@ -833,6 +843,21 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.contents.keepOnly(needed);
     });
   }
+}
+
+const quoted = (moment: Moment) => `"${(moment.label ?? moment.title).replaceAll('"', "'")}"`;
+function titleForGoingBack({ scope, target: { side } }: GoBackPlan, target: Moment): string {
+  if (scope.kind === 'symbol' && scope.symbolId.includes('#')) {
+    return `Brought back ${nameOfSymbol(scope.symbolId)} from ${quoted(target)}`;
+  }
+  if (scope.kind !== 'project') {
+    const paths = scope.kind === 'files' ? scope.paths : [scope.symbolId];
+    const what = paths.length === 1 ? baseName(paths[0] ?? '') : `${paths.length} files`;
+    return `Brought back ${what} from ${quoted(target)}`;
+  }
+  if (side === 'after') return `Went back to ${quoted(target)}`;
+  if (target.kind !== 'went-back') return `Went back to before ${quoted(target)}`;
+  return target.undid ? 'Put back what was taken out' : 'Undid going back';
 }
 
 /** A file that left and one that arrived with the same contents are one move, in either order. */
