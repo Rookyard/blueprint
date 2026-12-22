@@ -1,0 +1,87 @@
+/** Where the camera is over the sheet. Plain arithmetic, so it can be tested. */
+import type { Bounds } from './model/layout';
+import type { Size } from './model/measure';
+
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const ZOOM_MIN = 0.12;
+export const ZOOM_MAX = 2.5;
+/** Below this, words can't be read, so a sheet that doesn't fit shows its start instead of all of it. */
+const READABLE = 0.62;
+const edgeOf = (pane: Size) => (pane.width < 480 ? 20 : 44);
+/** The key and the title block sit here. */
+const FOOT = 84;
+
+/** Shows everything when it can be read. `all` shows everything no matter what. */
+export function fitCamera(bounds: Bounds, pane: Size, all = false, keep?: Bounds): Camera {
+  const edge = edgeOf(pane);
+  const wide = Math.max(40, pane.width - edge * 2);
+  const tall = Math.max(40, pane.height - edge - FOOT);
+  const fits = Math.min(wide / Math.max(1, bounds.width), tall / Math.max(1, bounds.height), 1);
+  const zoom = Math.max(all ? ZOOM_MIN : READABLE, fits);
+  const axis = (start: number, length: number, room: number, focus?: { start: number; length: number }) => {
+    const slack = room - length * zoom;
+    if (slack >= -1) return edge + slack / 2 - start * zoom;
+    const at = focus ? (focus.start + focus.length / 2) * zoom - room / 2 : start * zoom;
+    const most = (start + length) * zoom - room;
+    return edge - Math.min(Math.max(at, start * zoom), most);
+  };
+  return {
+    zoom,
+    x: axis(bounds.x, bounds.width, wide, keep && { start: keep.x, length: keep.width }),
+    y: axis(bounds.y, bounds.height, tall, keep && { start: keep.y, length: keep.height }),
+  };
+}
+/** So close to one box that it fills the pane. */
+export function cameraInto(box: Bounds, pane: Size): Camera {
+  const zoom = Math.min(ZOOM_MAX, Math.min(pane.width / box.width, pane.height / box.height) * 0.92);
+  return {
+    zoom,
+    x: pane.width / 2 - (box.x + box.width / 2) * zoom,
+    y: pane.height / 2 - (box.y + box.height / 2) * zoom,
+  };
+}
+export function scaleCamera(camera: Camera, pane: Size, factor: number): Camera {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camera.zoom * factor));
+  const by = zoom / camera.zoom;
+  const cx = pane.width / 2;
+  const cy = pane.height / 2;
+  return { zoom, x: cx - (cx - camera.x) * by, y: cy - (cy - camera.y) * by };
+}
+/** Moves only as far as needed to bring a box into sight. Null when it already is. */
+export function reveal(box: Bounds, camera: Camera, pane: Size): Camera | null {
+  const margin = 32;
+  const nudge = (start: number, length: number, offset: number, room: number) => {
+    const from = start * camera.zoom + offset;
+    const to = from + length * camera.zoom;
+    if (from < margin) return margin - from;
+    if (to > room - margin) return Math.max(margin - from, room - margin - to);
+    return 0;
+  };
+  const dx = nudge(box.x, box.width, camera.x, pane.width);
+  const dy = nudge(box.y, box.height, camera.y, pane.height - 40);
+  return dx || dy ? { zoom: camera.zoom, x: camera.x + dx, y: camera.y + dy } : null;
+}
+
+/**
+ * Where the small buttons of a box go: under it, or above it when that would be off the pane or behind
+ * what's in the bottom corners. Sideways they stay in sight as long as their box is.
+ */
+export function besideBox(box: Bounds, camera: Camera, pane: Size, tools: Size): { x: number; y: number } {
+  const gap = 8;
+  const left = box.x * camera.zoom + camera.x;
+  const right = left + box.width * camera.zoom;
+  const top = box.y * camera.zoom + camera.y;
+  const bottom = top + box.height * camera.zoom;
+  const inSight = right > 0 && left < pane.width && bottom > 0 && top < pane.height;
+  if (!inSight) return { x: left, y: bottom + gap };
+  const lowest = pane.height - 96 - tools.height;
+  const above = top - gap - tools.height;
+  return {
+    x: Math.max(gap, Math.min(left, pane.width - tools.width - gap)),
+    y: bottom + gap <= lowest ? Math.max(gap, bottom + gap) : above >= gap ? above : Math.max(gap, lowest),
+  };
+}
