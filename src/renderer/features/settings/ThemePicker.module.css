@@ -124,26 +124,58 @@
   }
 }
 
-/* On the sky in setup: words take the color of the room, and the themes make one long row. */
+/*
+ * On the sky in setup. A moon or a cloud can pass behind any word, so each choice is one printed
+ * card: the picture, with its words on a flat plate below it.
+ */
+.large .choice {
+  gap: 0;
+  overflow: hidden;
+  background: var(--frame);
+  box-shadow: 0 0 0 1px var(--frame-line);
+  color: var(--frame-ink);
+}
+.large .choice:hover {
+  background: var(--frame-hover);
+}
+.large .choice[data-state='checked'] {
+  background: var(--frame-active);
+  box-shadow: 0 0 0 3px var(--frame-ink);
+}
+.large .choice:focus-visible {
+  outline-color: var(--frame-ink);
+}
+.large .window,
+.large .choice[data-state='checked'] .window {
+  border-radius: 0;
+  outline: 0;
+}
 .large .day .window {
   height: 144px;
 }
-.large .line,
+.large .words {
+  padding: 8px 11px 11px;
+}
+.large .day .words {
+  padding-top: 4px;
+}
+.large .times {
+  padding-top: 9px;
+}
+.large .times > span {
+  padding-left: 11px;
+}
 .large .times,
+.large .line {
+  color: var(--frame-ink-2);
+}
 .large .name svg,
 .large .times > span[data-now='true'] {
   color: inherit;
 }
-.large .window {
-  outline-color: currentColor;
-}
-.large .choice[data-state='checked'] .window {
-  outline-width: 3px;
-  outline-color: currentColor;
-}
-@container picker (min-width: 860px) {
+@container picker (min-width: 940px) {
   .large .grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: var(--space-5) var(--space-3);
+    gap: var(--space-4) var(--space-3);
   }
 }

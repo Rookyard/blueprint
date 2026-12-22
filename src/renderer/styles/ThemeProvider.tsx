@@ -35,14 +35,25 @@ const useTrying = create<{ id: ThemeId | null }>(() => ({ id: null }));
 /** Shows a theme without choosing it. Null goes back to the chosen one. */
 export const tryTheme = (id: ThemeId | null) => useTrying.setState({ id });
 
-let lastKey = 0;
+/** When the person last did anything, so the clock can wait for a quiet moment. */
+let lastTouch = 0;
+if (typeof window !== 'undefined') {
+  for (const kind of ['keydown', 'pointermove', 'pointerdown', 'wheel']) {
+    window.addEventListener(
+      kind,
+      () => {
+        lastTouch = Date.now();
+      },
+      { capture: true, passive: true },
+    );
+  }
+}
+const QUIET_MS = 1500;
 /** How long the latest change took, so the native title bar takes as long. */
 let pace = PICKED_MS;
-if (typeof window !== 'undefined') {
-  window.addEventListener('keydown', () => {
-    lastKey = Date.now();
-  });
-}
+let fading = false;
+/** The browser can't tell what the mouse is on while the picture fades. */
+export const isFading = () => fading;
 
 function paint(theme: Theme) {
   const root = document.documentElement;
@@ -71,9 +82,34 @@ function change(theme: Theme, ms: number, commit: () => void) {
   }
   root.style.setProperty('--theme-fade', `${ms}ms`);
   const fade = document.startViewTransition(swap);
+  fading = true;
+  const hurry = new AbortController();
+  const listen = { capture: true, passive: true, signal: hurry.signal };
+  // The page can't be clicked while it fades. So a click ends the fade and then counts anyway, and
+  // the slow fade by the clock gets out of the way as soon as anyone moves.
+  const click = (e: PointerEvent) => {
+    if (e.button !== 0 || e.target !== root) return;
+    fade.skipTransition();
+    void fade.finished.then(() => {
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      target?.closest<HTMLElement>('button, a, label, input, [role]')?.click();
+    });
+  };
+  window.addEventListener('pointerdown', click, listen);
+  if (ms > PICKED_MS) {
+    for (const kind of ['keydown', 'pointermove', 'wheel'])
+      window.addEventListener(kind, () => fade.skipTransition(), listen);
+  }
+  const over = () => {
+    hurry.abort();
+    if (latest === fade) fading = false;
+  };
+  latest = fade;
+  fade.finished.then(over, over);
   // A newer change cuts an older one short, which is fine.
-  for (const step of [fade.ready, fade.finished, fade.updateCallbackDone]) step.catch(() => {});
+  for (const step of [fade.ready, fade.updateCallbackDone]) step.catch(() => {});
 }
+let latest: ViewTransition | null = null;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const choice = useSettings((s) => s.appearance.theme);
@@ -96,7 +132,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return wanted;
   });
   // When none of these changed, it was the clock.
-  const ask = [trying, choice, ...Object.values(hours)].join();
+  const ask = [trying, choice, contrast, dark, ...Object.values(hours)].join();
   const asked = useRef(ask);
 
   useEffect(() => {
@@ -108,7 +144,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout>;
     const go = () => {
       // The sky can wait until the person has finished their sentence.
-      if (byItself && Date.now() - lastKey < 1200) timer = setTimeout(go, 600);
+      if (byItself && Date.now() - lastTouch < QUIET_MS) timer = setTimeout(go, 500);
       else change(themes[wanted], calm ? 0 : byItself ? CLOCK_MS : PICKED_MS, () => setShown(wanted));
     };
     timer = setTimeout(go);
