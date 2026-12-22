@@ -4,6 +4,7 @@
  *   &theme=night  &name=Sam  &motion=calm    settings
  *   &agent=practice                          with the practice agent connected
  *   &projects=6                              with that many made-up projects in the recent list
+ *   &programs=some                           as if a few agent programs were installed
  */
 import { mount } from '../renderer/app/mount';
 import type { ThemeId } from '../shared';
@@ -24,6 +25,14 @@ const api = createMemoryApi({
       opening: settled || at === 'setup' ? 'never' : 'always',
     },
   },
+  detected:
+    query.get('programs') === 'some'
+      ? [
+          { kind: 'claude-code', found: true, version: '2.1', signedIn: 'yes', signedInWith: 'plan' },
+          { kind: 'codex', found: true, version: '0.150', signedIn: 'no' },
+          { kind: 'gemini-cli', found: true, version: '0.71', signedIn: 'unknown' },
+        ]
+      : [],
   agents:
     query.get('agent') === 'practice'
       ? [

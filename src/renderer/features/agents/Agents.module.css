@@ -1,0 +1,341 @@
+/*
+ * A patch board: one wire runs down the left, and every connected agent is plugged into it.
+ * An empty socket has a gap where its plug would be.
+ */
+.board {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+}
+.manage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+.heading {
+  margin-top: var(--space-3);
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+/* One height, so it stays put while lines open and close inside it. */
+.dialog {
+  width: min(640px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 64px));
+  max-height: none;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-1));
+  padding: 2px var(--space-1);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.looking {
+  display: flex;
+  align-items: center;
+  min-height: 132px;
+  padding-left: 6px;
+  color: var(--ink-2);
+}
+.lead {
+  max-width: 60ch;
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+.line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
+  min-height: 50px;
+  padding: 6px 0;
+}
+.line + .line {
+  border-top: 1px solid var(--line);
+}
+/* The wire. It starts at the first socket and ends at the last. */
+.line::before {
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  left: 1px;
+  width: 2px;
+  background: var(--line-2);
+  content: '';
+}
+.line:first-child::before {
+  top: 24px;
+}
+.line:last-child::before {
+  bottom: auto;
+  height: 26px;
+}
+.line:only-child::before {
+  display: none;
+}
+.socket {
+  position: relative;
+  align-self: start;
+  width: 10px;
+  height: 10px;
+  margin: 14px 0 0 12px;
+  border: 2px solid var(--line-2);
+  border-radius: 2px;
+}
+/* The plug: a short wire from the long one into the socket. */
+.socket::before {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  width: 11px;
+  height: 2px;
+  background: currentcolor;
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--normal) var(--ease-out);
+}
+.socket[data-plugged='true'] {
+  border-color: currentcolor;
+  background: currentcolor;
+}
+.socket[data-plugged='true']::before {
+  transform: scaleX(1);
+  @starting-style {
+    transform: scaleX(0);
+  }
+}
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.what strong {
+  overflow: hidden;
+  font-weight: 580;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.what span {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.what .trouble,
+.trouble {
+  color: var(--changed);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+.act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+/* One width, so the small buttons beside them line up too. */
+.act > button:last-child:not(.dots) {
+  min-width: 92px;
+}
+.plugged {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--control);
+  padding: 0 var(--space-3);
+  color: var(--ink-2);
+}
+.plugged svg {
+  color: var(--added);
+}
+.dots {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink-2);
+}
+.dots:hover,
+.dots[data-state='open'] {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+/* Everything that opens under a line starts where its name does. */
+.under,
+.line > .hello,
+.line > .form,
+.line > .about {
+  grid-column: 2 / -1;
+}
+.hello {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 34px;
+  padding: var(--space-1) 0 var(--space-2);
+  color: var(--ink-2);
+}
+.hello p {
+  max-width: 62ch;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.hello p.trouble {
+  color: var(--changed);
+}
+.about,
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 62ch;
+  padding: var(--space-3) 0 var(--space-4);
+}
+.about p {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.form {
+  max-width: 420px;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.pick > span {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.pick > button {
+  min-width: 240px;
+}
+.formButtons {
+  display: flex;
+  gap: var(--space-2);
+}
+.quiet {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+.warning {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--changed);
+  background: var(--changed-soft);
+  text-wrap: pretty;
+}
+.problem {
+  color: var(--removed);
+}
+.command {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px 5px 5px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+}
+.command code {
+  flex: 1;
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.colors {
+  display: flex;
+  gap: 4px;
+}
+.colors button {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+}
+.colors button::before {
+  position: absolute;
+  inset: 6px;
+  border-radius: 2px;
+  background: currentcolor;
+  content: '';
+}
+.colors button:hover {
+  background: var(--panel-3);
+}
+.colors button[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+
+.moreLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  margin-top: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--ink-2);
+}
+.rest {
+  margin: var(--space-1) 0 var(--space-1) 21px;
+}
+.shop {
+  padding-top: var(--space-1);
+}
+/* These have no wire to be on yet. */
+.shop .line::before,
+.shop .socket {
+  display: none;
+}
+.shop .line {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+  padding-left: 34px;
+}
+.shop .under {
+  grid-column: 1 / -1;
+}
+
+.signIn {
+  width: min(720px, calc(100vw - 48px));
+}
+.screen {
+  display: grid;
+  height: min(320px, 44vh);
+  padding: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+  color: var(--ink-2);
+}
+.screen > [role='status'] {
+  place-self: center;
+}
+/* Black by default, which shows as a hairline when the box doesn't start on a whole pixel. */
+.screen :global(.xterm) :global(.xterm-viewport) {
+  background: transparent;
+}
