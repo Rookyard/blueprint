@@ -11,6 +11,7 @@ import type { ScriptConfig } from './resolve';
 interface Draft {
   text: string;
   version: number;
+  specs: string[];
   source?: ts.SourceFile;
 }
 interface Helper {
@@ -32,6 +33,9 @@ export class ScriptHelpers {
   private drafts = new Map<ProjectPath, Draft>();
   private helpers = new Map<string, Helper>();
   private broken = new Map<string, { version: string; source: ts.SourceFile }>();
+  private names = new Map<string, { version: string; names: string[] }>();
+  /** Goes up when unsaved text imports something else. */
+  private imports = 0;
   private changes = 0;
   private clock = 0;
 
@@ -43,7 +47,9 @@ export class ScriptHelpers {
       if (!this.drafts.delete(path)) return;
     } else {
       if (before?.text === text) return;
-      this.drafts.set(path, { text, version: (before?.version ?? 0) + 1 });
+      const specs = ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName);
+      if (specs.join('\n') !== before?.specs.join('\n')) this.imports++;
+      this.drafts.set(path, { text, version: (before?.version ?? 0) + 1, specs });
     }
     this.changes++;
   }
@@ -110,10 +116,40 @@ export class ScriptHelpers {
       rootDir: undefined,
       skipLibCheck: true,
       skipDefaultLibCheck: true,
-      // Older versions of TypeScript used every installed @types package, and most projects count on it.
-      types: own.types ?? ['*'],
+      // Named one by one in `filesFor`, for the same reason as in the project itself.
+      noResolve: true,
+      types: [],
       noLib: this.project.hasLibraries ? own.noLib : true,
     };
+  }
+
+  /** The files a config is about, the project files those import, and the types they use. */
+  private filesFor(config: ScriptConfig | null): string[] {
+    const { project } = this;
+    const known = this.names.get(config?.path ?? '');
+    const version = `${project.version}:${this.imports}`;
+    if (known?.version === version) return known.names;
+    const paths = new Set<ProjectPath>();
+    for (const path of project.files.keys()) if (project.resolver.configFor(path) === config) paths.add(path);
+    const packages = new Set<string>();
+    for (const path of paths) {
+      for (const spec of this.drafts.get(path)?.specs ?? project.files.get(path)?.specs ?? []) {
+        const found = project.resolver.resolve(path, spec);
+        if (found.kind === 'project' && project.files.has(found.path)) paths.add(found.path);
+        else if (found.kind === 'package' && found.types) packages.add(found.types.resolvedFileName);
+      }
+    }
+    // Older versions of TypeScript used every installed @types package, and most projects count on it.
+    const folder = `${project.root}/${config?.folder ?? ''}`.replace(/\/$/, '');
+    const wanted = config?.options.types?.filter((name) => name !== '*');
+    const isAll = !wanted || config?.options.types?.includes('*');
+    for (const name of isAll ? project.resolver.allGlobalTypes(folder) : wanted) {
+      const file = project.resolver.globalTypes(`${folder}/x`, name);
+      if (file) packages.add(file);
+    }
+    const names = [...[...paths].map((path) => project.absolute(path)), ...project.withNeeds(packages)];
+    this.names.set(config?.path ?? '', { version, names });
+    return names;
   }
 
   private host(config: ScriptConfig | null): ts.LanguageServiceHost {
@@ -122,13 +158,7 @@ export class ScriptHelpers {
     return {
       getCompilationSettings: () => options,
       getProjectVersion: () => `${project.version}:${this.changes}`,
-      getScriptFileNames: () => {
-        const names: string[] = [];
-        for (const path of project.files.keys()) {
-          if (project.resolver.configFor(path) === config) names.push(project.absolute(path));
-        }
-        return names;
-      },
+      getScriptFileNames: () => this.filesFor(config),
       getScriptVersion: (name) => {
         const path = project.toProject(name);
         if (path === undefined) return '1';

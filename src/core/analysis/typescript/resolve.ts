@@ -398,6 +398,31 @@ export class Resolver {
   private types(from: ProjectPath, spec: string): ts.ResolvedModuleFull | undefined {
     return this.typesFrom(`${this.root}/${from}`, spec);
   }
+  /** The file behind `/// <reference types="node" />` or an entry of `types` in a tsconfig. */
+  globalTypes(from: string, name: string): string | undefined {
+    for (let at = folderOf(from); this.outside && at.includes('/'); at = folderOf(at)) {
+      const scoped = name.startsWith('@') ? name.slice(1).replace('/', '__') : name;
+      for (const folder of [`${at}/node_modules/@types/${scoped}`, `${at}/node_modules/${name}`]) {
+        if (!this.outside.folderExists(folder)) continue;
+        const json = readJson('package.json', this.outside.read(`${folder}/package.json`) ?? '{}');
+        const main = json?.types ?? json?.typings;
+        const tries = [typeof main === 'string' ? absoluteJoin(folder, main) : '', `${folder}/index.d.ts`];
+        const found = tries.flatMap((t) => (t === '' ? [] : [t, `${t}.d.ts`])).find((t) => this.outside?.fileExists(t));
+        if (found && /\.d\.[mc]?ts$/.test(found)) return this.outside.realPath(found);
+      }
+    }
+    return undefined;
+  }
+  /** Every installed `@types` package that can be seen from a folder. */
+  allGlobalTypes(folder: string): string[] {
+    const names = new Set<string>();
+    for (let at = folder; this.outside && at.includes('/'); at = folderOf(at)) {
+      for (const name of this.outside.folders(`${at}/node_modules/@types`)) {
+        if (!name.startsWith('.')) names.add(name.includes('__') ? `@${name.replace('__', '/')}` : name);
+      }
+    }
+    return [...names];
+  }
   typesFrom(file: string, spec: string): ts.ResolvedModuleFull | undefined {
     const { outside } = this;
     if (!outside) return undefined;
@@ -448,7 +473,7 @@ function join(folder: string, relative: string): string | null {
   }
   return parts.join('/');
 }
-function absoluteJoin(folder: string, relative: string): string {
+export function absoluteJoin(folder: string, relative: string): string {
   const parts = folder.split('/');
   for (const part of relative.split('/')) {
     if (part === '..') parts.pop();
