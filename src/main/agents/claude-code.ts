@@ -3,11 +3,12 @@
  * ways: https://code.claude.com/docs/en/headless. No SDK and no copy of the program. Its permission
  * questions come in through `desk.ts`.
  */
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../core/ports';
 import { AppError, type ConnectedAgent, newId, PRODUCT, type PromptInput } from '../../shared';
+import { type ProjectSetup, readProjectSetup } from './claude-setup';
 import { editsOf, fileOf, kindOf, QUIET, resultText, titleOf } from './claude-tools';
 import {
   applyReplacement,
@@ -112,8 +113,9 @@ class ClaudeSession implements DriverSession {
   private stale = false;
   private startedOver = false;
   private projectSetup: 'ask' | 'use' | 'leave-out' = 'ask';
-  /** What the project's own setup says, word for word, so a yes is for this and nothing later. */
-  private projectText = '';
+  private setup: ProjectSetup = { brings: [], text: '' };
+  /** The setup the person said yes to in this conversation, word for word. */
+  private agreed: string | null = null;
   private closed = false;
 
   private stopped = new AbortController();
@@ -158,60 +160,27 @@ class ClaudeSession implements DriverSession {
     }
     this.resumed = before !== null && this.id === before;
   }
+  /** Nothing that would run or be allowed, or the person said yes to exactly this. */
   private async mayUseSetup(): Promise<boolean> {
-    if ((await this.whatTheProjectBrings()).length === 0) return true;
-    return (await this.parts.extras.trust?.has(this.talk.root, this.projectText)) ?? false;
+    this.setup = await readProjectSetup(this.talk.root);
+    const { brings, text } = this.setup;
+    if (brings.length === 0 || text === this.agreed) return true;
+    return (await this.parts.extras.trust?.has(this.talk.root, text)) ?? false;
   }
 
   /**
    * In this mode Claude Code runs what a project's own settings say, without its usual "do you trust
-   * this folder" question. So that question is asked here, before anything of the project's runs.
+   * this folder" question. So that question is asked here, before anything of the project's runs, and
+   * again when it's about to start with a setup that changed since.
    */
-  private async whatTheProjectBrings(): Promise<string[]> {
-    const { root } = this.talk;
-    const read = (...parts: string[]) => readFile(path.join(root, ...parts), 'utf8').catch(() => '');
-    const parse = (text: string): Json => {
-      try {
-        return JSON.parse(text) as Json;
-      } catch {
-        return {};
-      }
-    };
-    const brings = new Set<string>();
-    const texts: string[] = [];
-    for (const file of ['settings.json', 'settings.local.json']) {
-      const text = await read('.claude', file);
-      const settings = parse(text);
-      texts.push(text);
-      if (settings.hooks) brings.add('commands that run at certain moments (hooks)');
-      if (settings.env) brings.add('settings for the programs it starts');
-      if (Object.keys(settings).some((k) => /helper$|refresh$|export$|^statusLine$/i.test(k))) {
-        brings.add('programs that hand out sign-ins');
-      }
-    }
-    const tools = await read('.mcp.json');
-    texts.push(tools);
-    const servers = Object.keys((parse(tools).mcpServers as Json | undefined) ?? {});
-    if (servers.length > 0) brings.add(`tool servers it starts: ${servers.slice(0, 5).join(', ')}`);
-    const skills = await readdir(path.join(root, '.claude', 'skills')).catch(() => []);
-    for (const skill of skills.slice(0, 100)) {
-      const top = (await read('.claude', 'skills', skill, 'SKILL.md')).split(/^---\s*$/m)[1] ?? '';
-      if (!/^(hooks|allowed-tools)\s*:/m.test(top)) continue;
-      brings.add('skills that may run commands without asking');
-      texts.push(top);
-    }
-    this.projectText = texts.join('\0');
-    return [...brings];
-  }
   private async trustProject(): Promise<void> {
-    if (this.projectSetup !== 'ask') return;
+    if (this.projectSetup === 'leave-out' || (this.program?.running && !this.stale)) return;
     if (await this.mayUseSetup()) {
       this.projectSetup = 'use';
       return;
     }
-    const brings = await this.whatTheProjectBrings();
+    const { brings, text } = this.setup;
     const { trust } = this.parts.extras;
-    const asked = this.projectText;
     const choice = await this.talk.ask(
       {
         title: "Use this project's own Claude Code setup?",
@@ -225,8 +194,10 @@ class ClaudeSession implements DriverSession {
       },
       this.stopped.signal,
     );
-    if (choice === 'always') await trust?.add(this.talk.root, asked);
-    if (choice !== null) this.projectSetup = choice === 'use' || choice === 'always' ? 'use' : 'leave-out';
+    if (choice === 'always') await trust?.add(this.talk.root, text);
+    if (choice === null) return;
+    this.projectSetup = choice === 'use' || choice === 'always' ? 'use' : 'leave-out';
+    if (this.projectSetup === 'use') this.agreed = text;
   }
 
   private async open(): Promise<void> {
