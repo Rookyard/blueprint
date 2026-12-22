@@ -8,7 +8,7 @@
  * On Windows and Mac one watch at the top covers the whole tree. That matters on Windows, where a
  * watch on a folder inside the project would stop everyone from renaming the folder above it.
  */
-import { type FSWatcher, promises as fs, lstat, type Stats, watch } from 'node:fs';
+import { type BigIntStats, type FSWatcher, promises as fs, lstat, watch } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { RULES_FILE, type Scope } from '../../core/files/ignore';
@@ -71,18 +71,19 @@ interface Known {
   /** -1 until it was looked at. */
   size: number;
   time: number;
-  id: number;
+  /** Windows gives files numbers too long for an ordinary one: rounded, neighbors would look the same. */
+  id: bigint;
   /** When it was made. Linux gives a new folder the number of one that was just deleted. */
   born: number;
   /** Looked at only after the watch began, so an early change may be hidden in it. */
   late?: boolean;
 }
-const known = (stat: Stats): Known => ({
+const known = (stat: BigIntStats): Known => ({
   kind: stat.isDirectory() ? 'folder' : 'file',
-  size: stat.isDirectory() ? 0 : stat.size,
-  time: stat.mtimeMs,
+  size: stat.isDirectory() ? 0 : Number(stat.size),
+  time: Number(stat.mtimeNs) / 1e6,
   id: stat.ino,
-  born: stat.birthtimeMs,
+  born: Number(stat.birthtimeNs) / 1e6,
 });
 const sameFolder = (a: Known, b: Known) => a.id === b.id && a.born === b.born;
 const sameFile = (a: Known, b: Known) => a.size === b.size && a.time === b.time && a.id === b.id;
@@ -100,7 +101,7 @@ class FolderWatcher {
   private lostSince = 0;
   private lastCompare = 0;
   private source: Source | null = null;
-  private rootId = 0;
+  private rootId = 0n;
   private timer: NodeJS.Timeout | null = null;
   private pulse: NodeJS.Timeout | null = null;
   private poll: NodeJS.Timeout | null = null;
@@ -122,10 +123,10 @@ class FolderWatcher {
   async start(): Promise<void> {
     this.began = Date.now();
     this.busy = (async () => {
-      this.rootId = (await this.lookAtRoot()) ?? 0;
+      this.rootId = (await this.lookAtRoot()) ?? 0n;
       this.listen();
       for (const item of await this.gather('')) {
-        this.remember(item.path, { kind: item.kind, size: -1, time: 0, id: 0, born: 0 });
+        this.remember(item.path, { kind: item.kind, size: -1, time: 0, id: 0n, born: 0 });
       }
     })();
     await this.busy;
@@ -239,7 +240,7 @@ class FolderWatcher {
     }
     return result.list();
   }
-  private async meet(at: ProjectPath, stat: Stats, result: Changes): Promise<void> {
+  private async meet(at: ProjectPath, stat: BigIntStats, result: Changes): Promise<void> {
     const folder = folderOf(at);
     if (folder !== '' && !this.scopes.has(folder)) {
       // Its folder is new too. Taking that in brings everything inside along.
@@ -259,7 +260,7 @@ class FolderWatcher {
     if (old && old.kind !== now.kind) this.forget(at, result);
     else if (old) {
       if (now.kind === 'folder') {
-        if (old.id === 0 || sameFolder(old, now)) this.remember(at, now);
+        if (old.id === 0n || sameFolder(old, now)) this.remember(at, now);
         else await this.compareUnder(at, now, result);
         return;
       }
@@ -350,7 +351,7 @@ class FolderWatcher {
       } else if (now.kind === 'file') {
         const changed = old.size === -1 || old.late ? now.time >= this.began - 2000 : !sameFile(old, now);
         if (changed) result.changed(item.path);
-      } else if (old.id !== 0 && !sameFolder(old, now)) {
+      } else if (old.id !== 0n && !sameFolder(old, now)) {
         // The watch on it was for the folder that used to be here.
         this.source?.leave?.(item.path);
         this.source?.follow?.(item.path);
@@ -432,15 +433,15 @@ class FolderWatcher {
   private full(at: ProjectPath): string {
     return path.join(this.root, ...at.split('/'));
   }
-  private stat(at: ProjectPath): Promise<Stats | null> {
-    return quickStat(this.full(at)).catch(() => null);
+  private stat(at: ProjectPath): Promise<BigIntStats | null> {
+    return quickStat(this.full(at), { bigint: true }).catch(() => null);
   }
 
   // Trouble
 
   /** Null when the folder isn't there. */
-  private lookAtRoot(): Promise<number | null> {
-    return fs.stat(this.root).then(
+  private lookAtRoot(): Promise<bigint | null> {
+    return fs.stat(this.root, { bigint: true }).then(
       (stat) => (stat.isDirectory() ? stat.ino : null),
       () => null,
     );
