@@ -37,6 +37,8 @@ describe("the window's own address", () => {
     'app://window/assets/..%2F..%2Fsecret.txt',
     'app://window/..%2Frenderer-evil%2Fx.js',
     'app://window//etc/passwd',
+    'app://window/C:%5CWindows%5Cwin.ini',
+    'app://window/%5C%5Cserver%5Cshare%5Cx',
     'app://window/%00',
     'app://window/%E0%A4%A',
     'app://window/',

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -76,7 +76,9 @@ describe('the folder of reports', () => {
     expect(names).toHaveLength(20);
     expect(names.at(-1)).toContain(new Date(1e12 + 209 * 1000).toISOString().slice(0, 13));
   });
-  it('never gets in the way when it cannot write', () => {
-    expect(new CrashLog({ folder: '/dev/null/nope', version: '1' }).add('x', 'just text')).toBeNull();
+  it('never gets in the way when it cannot write', async () => {
+    const file = path.join(folder, 'a-file');
+    await writeFile(file, '');
+    expect(new CrashLog({ folder: path.join(file, 'nope'), version: '1' }).add('x', 'just text')).toBeNull();
   });
 });

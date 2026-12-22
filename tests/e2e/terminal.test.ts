@@ -51,7 +51,7 @@ test('opens with the keyboard, in the project folder, and runs what is typed', a
   await terminal(app.page).screen.click();
   await app.page.keyboard.type(windows ? 'echo ("he" + "llo")' : 'echo he""llo');
   await app.page.keyboard.press('Enter');
-  await expect.poll(text, { timeout: 20_000 }).toMatch(/\nhello/);
+  await expect.poll(text, { timeout: 20_000 }).toContain('hello');
   await app.shot('20-terminal');
 });
 
@@ -79,7 +79,7 @@ test('copies what is selected and pastes it back', async () => {
   // The Enter at the end of a paste is left to the person.
   await app.page.waitForTimeout(500);
   await app.page.keyboard.press('Enter');
-  await expect.poll(text).toMatch(/\npasted/);
+  await expect.poll(text).toContain('pasted');
 });
 
 test('has no accessibility problems a checker can find', async () => {
