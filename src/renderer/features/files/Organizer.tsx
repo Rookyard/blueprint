@@ -177,6 +177,10 @@ export function Organizer() {
             tabIndex={rows.length === 0 ? 0 : -1}
             className={css.scroll}
             onKeyDown={onKeyDown}
+            onFocus={(event) => {
+              const row = rowOf(event.target);
+              if (row && row.key !== focus) useTree.setState({ focus: row.key, anchor: row.key });
+            }}
             onPointerDown={() => {
               keyboard.current = false;
             }}

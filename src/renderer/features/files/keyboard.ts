@@ -26,7 +26,8 @@ export function onTreeKey(
   const { selected, finding, held } = useTree.getState();
   const typing = event.target instanceof HTMLInputElement;
   const row = rows[focused];
-  const picked = rows.filter((r) => selected.has(r.key) && r.kind !== 'group' && !r.removed);
+  const chosen = selected.size > 0 ? rows.filter((r) => selected.has(r.key)) : row ? [row] : [];
+  const picked = chosen.filter((r) => (r.kind === 'file' || r.kind === 'folder') && !r.removed);
   const paths = picked.map((r) => r.path);
 
   const go = (to: number, step: 1 | -1 = 1) => {
