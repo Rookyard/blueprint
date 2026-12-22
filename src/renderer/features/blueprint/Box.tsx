@@ -1,0 +1,309 @@
+/** One box. Its name, where it lives, what goes in on the left and what it calls on the right. */
+import { NotePencil } from '@phosphor-icons/react';
+import { type CSSProperties, memo } from 'react';
+import type { Moment } from '../../../shared';
+import { useHistory } from '../../state/history';
+import { useNotesFor } from '../../state/notes';
+import { cx, sayWhen, useActor, Working } from '../../ui';
+import { goTo } from '../../workspace/store';
+import { About } from '../notes/public';
+import css from './Box.module.css';
+import { kindIcon } from './kindIcon';
+import { pinWords, type Size, shortType } from './model/measure';
+import type { Pin, Row, SceneBox } from './model/scene';
+import { kindWord, sayBox } from './model/words';
+import { isPlace, kindColor, type LiveMark, useHot, useSheet } from './sheet';
+
+export interface BoxProps {
+  box: SceneBox;
+  size: Size;
+  /** Just arrived on a sheet that was already showing. */
+  fresh?: boolean;
+  /** Agents working in it right now, and the rows they're on. */
+  live?: LiveMark[];
+  liveRows?: ReadonlyMap<string, LiveMark>;
+  /** The one box that Tab stops at. Arrow keys go to the others. */
+  tabStop?: boolean;
+}
+
+export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop }: BoxProps) {
+  const { atlas, actions, hot } = useSheet();
+  const selected = useHot((h) => h.selected === box.id);
+  const Glyph = kindIcon(box.kind);
+  const symbol = !isPlace(box.kind);
+  const agent = live?.[0];
+  const style = {
+    width: size.width,
+    height: size.height,
+    '--kind': kindColor(box.kind),
+    ...(agent && { '--agent': agent.color }),
+  } as CSSProperties;
+
+  const root = (
+    // biome-ignore lint/a11y/useSemanticElements: a group with a name is what a box is, and a fieldset isn't
+    <div
+      role="group"
+      aria-label={sayBox(box, atlas)}
+      aria-roledescription="box"
+      tabIndex={tabStop ? 0 : -1}
+      data-box={box.id}
+      data-look={box.look}
+      data-outside={box.outside || undefined}
+      data-selected={selected || undefined}
+      data-draft={box.draft || undefined}
+      data-live={agent ? true : undefined}
+      data-fresh={fresh || undefined}
+      className={css.box}
+      style={style}
+      onPointerEnter={() => hot.setState({ hovered: box.id })}
+      onPointerLeave={() => hot.setState({ hovered: null, pin: null })}
+    >
+      {box.look === 'chip' ? (
+        <div className={css.chip}>
+          <Glyph size={13} aria-hidden="true" />
+          <span className="code">{box.name}</span>
+        </div>
+      ) : (
+        <>
+          <span className={css.socket} data-wired={box.usedBy > box.moreIn || undefined} aria-hidden="true" />
+          <header className={css.head}>
+            <Glyph size={15} aria-hidden="true" />
+            <span className={cx('code', css.name)}>{box.name}</span>
+            {box.look === 'full' && (
+              <span className={css.kind}>{box.change === 'added' ? 'new' : kindWord(box.kind)}</span>
+            )}
+          </header>
+          <div className={css.where}>{box.where}</div>
+          {box.look === 'full' && <Pins box={box} />}
+          {(box.look === 'file' || box.look === 'group') && box.rows.length > 0 && (
+            <ul className={css.rows} aria-hidden="true">
+              {box.rows.map((row) => (
+                <InsideRow key={row.id} box={box} row={row} live={liveRows?.get(row.id)} />
+              ))}
+            </ul>
+          )}
+          {box.look === 'full' && <Foot box={box} />}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      {symbol && !box.outside ? (
+        <About
+          target={box.kind === 'file' ? { path: box.node?.path ?? box.id } : { symbolId: box.id }}
+          side="top"
+        >
+          {root}
+        </About>
+      ) : symbol ? (
+        <About target={{ symbolId: box.id }} side="top">
+          {root}
+        </About>
+      ) : (
+        root
+      )}
+      {agent && <AgentTag marks={live ?? []} />}
+      {box.look === 'full' && !agent && <LastChange box={box} />}
+      {box.moreIn > 0 && <Stub side="in" count={box.moreIn} onOpen={() => actions.more(box.id, 'in')} />}
+      {box.moreOut > 0 && box.look === 'short' && (
+        <Stub side="out" count={box.moreOut} onOpen={() => actions.more(box.id, 'out')} />
+      )}
+    </>
+  );
+});
+
+/** A short piece of wire that leads off the sheet. */
+function Stub({ side, count, onOpen }: { side: 'in' | 'out'; count: number; onOpen: () => void }) {
+  const says = side === 'in' ? `Show ${count} more that use this` : `Show ${count} more that this uses`;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={cx(css.stub, 'nodrag')}
+      data-side={side}
+      title={says}
+      onClick={onOpen}
+    >
+      <span>{count} more</span>
+    </button>
+  );
+}
+
+function Pins({ box }: { box: SceneBox }) {
+  if (box.inputs.length === 0 && box.outputs.length === 0) return null;
+  return (
+    <div className={css.pins} aria-hidden="true">
+      <ul>
+        {box.inputs.map((pin) => (
+          <li key={pin.id} title={pin.type ? `${pin.label}: ${pin.type}` : undefined}>
+            {!pin.more && <span className={css.input} />}
+            <span className={cx('code', pin.more ? css.quiet : undefined)}>
+              {pinWords(pin)}
+              {pin.optional && !pin.more && <i>?</i>}
+            </span>
+            {pin.type && <span className={cx('code', css.type)}>{shortType(pin.type)}</span>}
+          </li>
+        ))}
+      </ul>
+      <ul>
+        {box.outputs.map((pin) => (
+          <li key={pin.id}>
+            <OutPin box={box} pin={pin} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+function OutPin({ box, pin }: { box: SceneBox; pin: Pin }) {
+  const { actions, hot } = useSheet();
+  const open = () => {
+    if (pin.more) actions.more(box.id, 'out');
+    else if (pin.wired) actions.select(pin.id);
+    else actions.bring(pin.id);
+  };
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={cx(css.output, 'nodrag')}
+      data-wired={pin.wired || undefined}
+      data-more={pin.more ? true : undefined}
+      title={pin.more || pin.wired ? undefined : `Show ${pin.label} here too`}
+      onClick={(e) => {
+        e.stopPropagation();
+        open();
+      }}
+      onPointerEnter={() => hot.setState({ pin: `${box.id} ${pin.id}` })}
+      onPointerLeave={() => hot.setState({ pin: null })}
+    >
+      <span className="code">{pinWords(pin)}</span>
+      <span className={css.dot} />
+    </button>
+  );
+}
+
+function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMark }) {
+  const { actions } = useSheet();
+  const style = {
+    '--kind': kindColor(row.kind),
+    ...(live && { '--agent': live.color }),
+  } as CSSProperties;
+  if (row.more) {
+    return (
+      <li className={css.row} style={style}>
+        <span className={css.quiet}>{row.more} more</span>
+      </li>
+    );
+  }
+  return (
+    <li className={css.row} style={style} data-live={live ? true : undefined}>
+      {row.wiredIn && <span className={css.rowIn} />}
+      <button
+        type="button"
+        tabIndex={-1}
+        className="nodrag"
+        onClick={(e) => {
+          e.stopPropagation();
+          actions.enter(row.id);
+        }}
+      >
+        {box.look === 'file' && <span className={css.tile} />}
+        <span className={cx('code', css.rowName)}>{row.name}</span>
+        {row.tiles && (
+          <span className={css.tiles}>
+            {row.tiles.map((t) => (
+              <span key={t.id} className={css.tile} style={{ background: kindColor(t.kind) }} />
+            ))}
+            {row.extra ? <small>+{row.extra}</small> : null}
+          </span>
+        )}
+      </button>
+      {row.wiredOut && <span className={css.rowOut} />}
+    </li>
+  );
+}
+
+function Foot({ box }: { box: SceneBox }) {
+  const notes = useNotesFor({ symbolId: box.id });
+  const open = notes.filter((n) => !n.done);
+  return (
+    <footer className={css.foot}>
+      {box.returns ? (
+        <span className={css.returns} title={box.returns}>
+          gives <span className="code">{shortType(box.returns)}</span>
+        </span>
+      ) : (
+        <span />
+      )}
+      {open.length > 0 && (
+        <button
+          type="button"
+          tabIndex={-1}
+          className={cx(css.notes, 'nodrag')}
+          title={open[0]?.title}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (open[0]) goTo({ noteId: open[0].id });
+          }}
+        >
+          <NotePencil size={13} aria-hidden="true" />
+          {open.length === 1 ? 'note' : `${open.length} notes`}
+        </button>
+      )}
+    </footer>
+  );
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+/** The newest change to a box, when it's from the last day. The first copy of a project isn't a change. */
+export function useLastChange(box: Pick<SceneBox, 'id' | 'node'>): Moment | undefined {
+  return useHistory((s) =>
+    s.moments.find((m) => m.kind !== 'start' && m.files.some((f) => f.symbols.some((t) => t.id === box.id))),
+  );
+}
+function LastChange({ box }: { box: SceneBox }) {
+  const moment = useLastChange(box);
+  if (!moment || Date.now() - new Date(moment.at).getTime() > DAY) return null;
+  return <Changed moment={moment} />;
+}
+function Changed({ moment }: { moment: Moment }) {
+  const { name, color } = useActor(moment.actor);
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={cx(css.caption, 'nodrag')}
+      onClick={() => goTo({ momentId: moment.id })}
+    >
+      <span style={{ background: color }} aria-hidden="true" />
+      {name}, {sayWhen(moment.at)}
+    </button>
+  );
+}
+
+const DOING: Partial<Record<LiveMark['doing'], 'write' | 'read' | 'run'>> = {
+  edit: 'write',
+  move: 'write',
+  delete: 'write',
+  note: 'write',
+  read: 'read',
+  search: 'read',
+  fetch: 'read',
+  run: 'run',
+};
+function AgentTag({ marks }: { marks: LiveMark[] }) {
+  return (
+    <div className={css.tags}>
+      {marks.slice(0, 3).map((m) => (
+        <span key={m.sessionId} className={css.tag} style={{ background: m.color }}>
+          {m.name}
+          <Working kind={DOING[m.doing] ?? 'think'} />
+        </span>
+      ))}
+      {marks.length > 3 && <span className={css.tag}>{marks.length - 3} more</span>}
+    </div>
+  );
+}

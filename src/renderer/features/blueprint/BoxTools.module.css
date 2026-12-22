@@ -1,0 +1,8 @@
+.tools {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2);
+}

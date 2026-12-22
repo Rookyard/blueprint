@@ -1,0 +1,98 @@
+/** The corner of the sheet, like on a paper drawing: what it shows, how much of it, and a small map. */
+import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
+import { MiniMap, useViewport } from '@xyflow/react';
+import { IconButton } from '../../ui';
+import type { LinkKind } from './model/atlas';
+import { count, type Scene } from './model/scene';
+import { verb } from './model/words';
+import { kindColor } from './sheet';
+import css from './TitleBlock.module.css';
+import { WireSample } from './Wires';
+
+interface Props {
+  scene: Scene;
+  title: string;
+  onZoom: (factor: number) => void;
+  onFit: () => void;
+  onList: () => void;
+}
+const ORDER: LinkKind[] = ['calls', 'renders', 'creates', 'uses', 'extends', 'has'];
+
+export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
+  const { zoom } = useViewport();
+  const detailed = scene.boxes.some((b) => b.look === 'full');
+  const kinds = detailed ? ORDER.filter((k) => scene.wires.some((w) => w.kind === k)) : [];
+  const likely = detailed && scene.wires.some((w) => w.likely);
+  return (
+    <>
+      <div className={css.zoom} role="toolbar" aria-label="Zoom">
+        <IconButton
+          icon={Minus}
+          label="Zoom out"
+          keys="-"
+          size="s"
+          tooltipSide="top"
+          onClick={() => onZoom(0.8)}
+        />
+        <output aria-label="Zoom">{Math.round(zoom * 100)}%</output>
+        <IconButton
+          icon={Plus}
+          label="Zoom in"
+          keys="+"
+          size="s"
+          tooltipSide="top"
+          onClick={() => onZoom(1.25)}
+        />
+        <IconButton
+          icon={CornersOut}
+          label="Fit to screen"
+          keys="0"
+          size="s"
+          tooltipSide="top"
+          onClick={onFit}
+        />
+      </div>
+      {kinds.length > 0 && (
+        <ul className={css.key} aria-label="What the lines mean">
+          {kinds.map((kind) => (
+            <li key={kind}>
+              <WireSample kind={kind} />
+              {verb(kind)}
+            </li>
+          ))}
+          {likely && <li className={css.likely}>lighter: probably</li>}
+        </ul>
+      )}
+      <div className={css.block}>
+        <MiniMap
+          className={css.map}
+          pannable
+          zoomable
+          ariaLabel="Small map of this sheet"
+          nodeColor={(n) => kindColor((n.data.box as Scene['boxes'][number]).kind)}
+          nodeBorderRadius={12}
+          bgColor="transparent"
+          maskColor="var(--map-shade)"
+          style={{ width: 132, height: 84 }}
+        />
+        <dl>
+          <dt className="visually-hidden">Sheet</dt>
+          <dd className={css.title} title={title}>
+            {title}
+          </dd>
+          <dd>{count(scene.boxes.length, 'box', 'boxes')}</dd>
+          <dd>{count(scene.wires.length, 'wire')}</dd>
+          <dd>
+            {scene.hidden > 0 ? (
+              <button type="button" onClick={onList} title="See them all in the list">
+                {scene.hidden} not shown
+              </button>
+            ) : (
+              'All shown'
+            )}
+          </dd>
+        </dl>
+      </div>
+    </>
+  );
+}

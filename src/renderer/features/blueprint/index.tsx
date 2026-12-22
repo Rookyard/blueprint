@@ -1,28 +1,10 @@
-/** v0. Owned by the `blueprint` area. */
-import { TreeStructure } from '@phosphor-icons/react';
-import type { ProjectPath, SymbolId } from '../../../shared';
-import { useGraph } from '../../state/graph';
-import { registerView, type ViewProps } from '../../workspace/registry';
-import { goTo } from '../../workspace/store';
+import { CrosshairSimple, ListBullets, MagnifyingGlass, TreeStructure } from '@phosphor-icons/react';
+import { registerCommands, registerView } from '../../workspace/registry';
+import { openView, useWorkspace } from '../../workspace/store';
+import { Blueprint, type BlueprintParams, openBlueprint } from './Blueprint';
 
-export interface BlueprintParams {
-  /** A box or a file to look at. Null shows the whole project. */
-  focus: SymbolId | ProjectPath | null;
-}
-function Blueprint(_props: ViewProps<BlueprintParams>) {
-  const graph = useGraph((s) => s.graph);
-  return (
-    <ul style={{ height: '100%', overflow: 'auto', padding: 16 }}>
-      {Object.values(graph.symbols).map((s) => (
-        <li key={s.id}>
-          <button type="button" className="code" onClick={() => goTo({ symbolId: s.id })}>
-            {s.signature}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+export type { BlueprintParams } from './Blueprint';
+
 registerView<BlueprintParams>({
   type: 'blueprint',
   icon: TreeStructure,
@@ -31,3 +13,44 @@ registerView<BlueprintParams>({
   component: Blueprint,
   tile: { order: 1, params: { focus: null }, label: 'Blueprint' },
 });
+
+const isShowing = () => {
+  const { tabs, panes, activePane } = useWorkspace.getState();
+  const active = panes.find((p) => p.id === activePane)?.active;
+  return Boolean(openBlueprint.current && active && tabs[active]?.type === 'blueprint');
+};
+registerCommands(
+  {
+    id: 'blueprint.show',
+    title: 'Show the blueprint',
+    group: 'Blueprint',
+    keys: 'Ctrl+Shift+B',
+    icon: TreeStructure,
+    run: () => void openView('blueprint', { focus: null }),
+  },
+  {
+    id: 'blueprint.find',
+    title: 'Find a box',
+    group: 'Blueprint',
+    keys: 'Ctrl+F',
+    icon: MagnifyingGlass,
+    when: isShowing,
+    run: () => openBlueprint.current?.find(),
+  },
+  {
+    id: 'blueprint.fit',
+    title: 'Fit the blueprint to the screen',
+    group: 'Blueprint',
+    icon: CrosshairSimple,
+    when: isShowing,
+    run: () => openBlueprint.current?.fit(),
+  },
+  {
+    id: 'blueprint.list',
+    title: 'Switch between picture and list',
+    group: 'Blueprint',
+    icon: ListBullets,
+    when: isShowing,
+    run: () => openBlueprint.current?.toggleList(),
+  },
+);

@@ -1,0 +1,400 @@
+/** The blueprint: a drawing of what the code is made of and how it connects, that you can walk through. */
+import { ReactFlowProvider } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PRODUCT, type SymbolId } from '../../../shared';
+import { useAgents } from '../../state/agents';
+import { useGraph } from '../../state/graph';
+import { useHistory } from '../../state/history';
+import { useProject } from '../../state/project';
+import { Button, Empty, RightClickMenu, Working } from '../../ui';
+import type { ViewProps } from '../../workspace/registry';
+import { goTo } from '../../workspace/store';
+import { tidy, wasMoved } from './arrangements';
+import css from './Blueprint.module.css';
+import { BoxTools } from './BoxTools';
+import { Canvas, type CanvasHandle } from './Canvas';
+import { Drawer, type DrawerContent } from './Drawer';
+import { ListView } from './ListView';
+import { useDrafts, useLive } from './live';
+import { boxMenu, paperMenu } from './menus';
+import { atlasOf } from './model/atlas';
+import { changedBoxes } from './model/changes';
+import { buildScene, count, type SceneBox, type SceneWire } from './model/scene';
+import {
+  crumbsOf,
+  doorway,
+  outOf,
+  PROJECT,
+  type Scope,
+  sayScope,
+  scopeFor,
+  scopeKey,
+  settle,
+} from './model/scope';
+import { makeHot, type Sheet, type SheetActions, SheetContext } from './sheet';
+import { TitleBlock } from './TitleBlock';
+import { Toolbar } from './Toolbar';
+
+export interface BlueprintParams {
+  /** A box, a file or an area (`area:src/lib`) to look at. Null shows the whole project. */
+  focus: string | null;
+}
+
+/** What commands such as "Find a box" talk to: the blueprint that was used last. */
+export interface OpenBlueprint {
+  find: () => void;
+  out: () => void;
+  fit: () => void;
+  toggleList: () => void;
+}
+export const openBlueprint: { current: OpenBlueprint | null } = { current: null };
+
+const nobody: ReadonlySet<string> = new Set();
+
+export function Blueprint({ params, visible }: ViewProps<BlueprintParams>) {
+  const project = useProject((s) => s.current);
+  return <ProjectBlueprint key={project?.id ?? 'none'} params={params} visible={visible} />;
+}
+
+function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 'params' | 'visible'>) {
+  const graph = useGraph((s) => s.graph);
+  const project = useProject((s) => s.current);
+  const moments = useHistory((s) => s.moments);
+  const atlas = useMemo(() => atlasOf(graph), [graph]);
+  const name = project?.name ?? '';
+
+  const [place, setPlace] = useState<Scope>(() =>
+    graph.status === 'empty' ? PROJECT : scopeFor(params.focus, atlas),
+  );
+  const [trail, setTrail] = useState<Scope[]>([]);
+  const [reach, setReach] = useState(1);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(nobody);
+  const [extra, setExtra] = useState<ReadonlySet<SymbolId>>(nobody);
+  const [asList, setAsList] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerContent | null>(null);
+  const [hot] = useState(makeHot);
+  const canvas = useRef<CanvasHandle>(null);
+  const find = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  /** Put the keyboard on this box once it's on the sheet. */
+  const landing = useRef<string | null>(null);
+
+  const scope = useMemo(() => settle(place, atlas), [place, atlas]);
+  const key = scopeKey(scope);
+  const drafts = useDrafts(atlas, visible);
+  const since = scope.at === 'changed' ? scope.since : null;
+  const changed = useMemo(
+    () => (since ? changedBoxes(moments, since, atlas) : undefined),
+    [since, moments, atlas],
+  );
+  const scene = useMemo(
+    () => buildScene(atlas, scope, { reach, opened, extra, changed, drafts }),
+    [atlas, scope, reach, opened, extra, changed, drafts],
+  );
+  const live = useLive(scene, atlas);
+  const shape = `${reach} ${[...opened].join()} ${[...extra].join()}`;
+
+  const go = useCallback(
+    (to: Scope, select: string | null = null, options: { back?: boolean } = {}) => {
+      setPlace((from) => {
+        if (scopeKey(from) !== scopeKey(to)) {
+          if (!options.back) setTrail((t) => [...t.slice(-30), from]);
+          setReach(1);
+          setOpened(nobody);
+          setExtra(nobody);
+        }
+        return to;
+      });
+      hot.setState({ selected: select ?? (to.at === 'box' ? to.id : null), hovered: null, pin: null });
+      landing.current = select ?? (to.at === 'box' ? to.id : null);
+      setDrawer((d) => (d?.kind === 'wire' ? null : d));
+    },
+    [hot],
+  );
+  const now = useRef({ atlas, scope, scene });
+  now.current = { atlas, scope, scene };
+
+  const goOut = useCallback(() => {
+    const at = now.current;
+    const out = outOf(at.scope, at.atlas);
+    if (!out) return;
+    const next = buildScene(at.atlas, out);
+    go(out, doorway(out, at.scope, new Set(next.boxes.map((b) => b.id)), at.atlas));
+  }, [go]);
+  const goBack = useCallback(() => {
+    const last = trail.at(-1);
+    if (!last) return;
+    setTrail(trail.slice(0, -1));
+    go(last, null, { back: true });
+  }, [trail, go]);
+
+  // Another area asked for a place.
+  const asked = useRef(params);
+  useEffect(() => {
+    if (asked.current === params) return;
+    asked.current = params;
+    setAsList(false);
+    go(scopeFor(params.focus, now.current.atlas));
+  }, [params, go]);
+  // The code was still being read when this opened.
+  const waiting = useRef(graph.status !== 'ready' && params.focus !== null);
+  useEffect(() => {
+    if (!waiting.current || graph.status !== 'ready') return;
+    waiting.current = false;
+    go(scopeFor(asked.current.focus, atlas), null, { back: true });
+  }, [graph.status, atlas, go]);
+
+  const actions = useMemo<SheetActions>(() => {
+    const enter = (id: string) => {
+      const { atlas: a, scope: at } = now.current;
+      if (id.startsWith('area:')) go({ at: 'area', area: id });
+      else if (id.startsWith('folder:')) {
+        const area = at.at === 'area' || at.at === 'folder' ? at.area : a.graph.areas[0]?.id;
+        if (area) go({ at: 'folder', area, folder: id.slice(7) });
+      } else if (id.includes('#')) go({ at: 'file', path: a.box(id)?.path ?? id }, id);
+      else go({ at: 'file', path: id });
+    };
+    return {
+      enter,
+      select: (id) => {
+        hot.setState({ selected: id });
+        if (id) {
+          canvas.current?.focus(id);
+          setDrawer((d) => (d ? { kind: 'box', id } : d));
+        } else setDrawer((d) => (d?.kind === 'wire' ? null : d));
+      },
+      code: (id) => goTo(id.includes('#') ? { symbolId: id } : { path: id }),
+      bring: (id) => {
+        landing.current = id;
+        hot.setState({ selected: id });
+        setExtra((all) => new Set([...all, id]));
+      },
+      more: (id, side) => {
+        const { atlas: a, scene: s } = now.current;
+        const total = (side === 'in' ? a.usersOf(id) : a.usedIn(id)).length;
+        // Too many for one picture: the drawer lists them all.
+        if (total > 30 || s.boxes.find((b) => b.id === id)?.look === 'file') setDrawer({ kind: 'box', id });
+        else if (now.current.scope.at === 'box') setOpened((all) => new Set([...all, `${id} ${side}`]));
+        else go({ at: 'box', id });
+      },
+    };
+  }, [go, hot]);
+  const sheet = useMemo<Sheet>(() => ({ hot, actions, atlas }), [hot, actions, atlas]);
+
+  // Keyboard and camera follow to the box that was asked for.
+  useEffect(() => {
+    const id = landing.current;
+    if (!id || !visible || !scene.boxes.some((b) => b.id === id)) return;
+    const inside = root.current?.contains(document.activeElement) || document.activeElement === document.body;
+    const timer = setTimeout(() => {
+      landing.current = null;
+      if (inside) canvas.current?.focus(id);
+    }, 520);
+    return () => clearTimeout(timer);
+  }, [scene, visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const handle: OpenBlueprint = {
+      find: () => find.current?.focus(),
+      out: goOut,
+      fit: () => canvas.current?.fit(),
+      toggleList: () => setAsList((v) => !v),
+    };
+    openBlueprint.current = handle;
+    return () => {
+      if (openBlueprint.current === handle) openBlueprint.current = null;
+    };
+  }, [visible, goOut]);
+
+  const focusOn = useCallback((id: string) => go({ at: 'box', id }), [go]);
+  const peek = useCallback(
+    (id: string) => {
+      hot.setState({ selected: id });
+      setDrawer((d) => (d?.kind === 'box' && d.id === id ? null : { kind: 'box', id }));
+    },
+    [hot],
+  );
+  const onWire = useCallback((wire: SceneWire) => {
+    const only = wire.links.length === 1 ? wire.links[0] : undefined;
+    const site = only?.sites[0];
+    const from = only && now.current.atlas.box(only.from);
+    if (from && site) goTo({ path: from.path, range: site.range });
+    else setDrawer({ kind: 'wire', wire });
+  }, []);
+  const tools = useCallback(
+    (box: SceneBox) => (
+      <BoxTools
+        id={box.id}
+        focused={now.current.scope.at === 'box' && now.current.scope.id === box.id}
+        onFocusOn={focusOn}
+        onPeek={peek}
+      />
+    ),
+    [focusOn, peek],
+  );
+
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const menuBox = menuFor ? scene.boxes.find((b) => b.id === menuFor) : undefined;
+  const menu = menuBox
+    ? boxMenu(menuBox, atlas, { enter: actions.enter, focusOn, peek, scope })
+    : paperMenu({
+        fit: () => canvas.current?.fit(),
+        out: outOf(scope, atlas) ? goOut : undefined,
+        list: () => setAsList(true),
+        tidy: () => {
+          tidy(project?.id ?? '', scene);
+          setExtra((all) => new Set(all));
+          setRound((r) => r + 1);
+        },
+        moved: wasMoved(project?.id ?? '', scene),
+        scene,
+        name: sayScope(scope, atlas, name),
+        project: project?.id ?? '',
+      });
+  const [round, setRound] = useState(0);
+
+  const crumbs = useMemo(() => crumbsOf(scope, atlas, name), [scope, atlas, name]);
+  const connected = useAgents((s) => s.connected);
+
+  if (graph.status !== 'ready' && Object.keys(graph.symbols).length === 0) return <Reading />;
+  if (Object.keys(graph.files).length === 0) {
+    return (
+      <Empty
+        title="Nothing to draw yet"
+        text="This project has no TypeScript, JavaScript or Python files. As soon as there's a function, it shows up here."
+      />
+    );
+  }
+
+  return (
+    <SheetContext value={sheet}>
+      <ReactFlowProvider>
+        <div ref={root} data-place-root="" className={css.view} data-drawer={drawer ? true : undefined}>
+          <Toolbar
+            crumbs={crumbs}
+            scope={scope}
+            atlas={atlas}
+            reach={reach}
+            onReach={setReach}
+            onGo={go}
+            onBack={trail.length > 0 ? goBack : undefined}
+            asList={asList}
+            onList={setAsList}
+            findRef={find}
+            moments={moments}
+            agents={connected}
+            elsewhere={live.elsewhere}
+          />
+          <div className={css.body}>
+            <div className={css.stage}>
+              {asList ? (
+                <ListView
+                  scope={scope}
+                  atlas={atlas}
+                  changed={changed}
+                  onOut={goOut}
+                  onShow={(id) => {
+                    setAsList(false);
+                    go({ at: 'box', id });
+                  }}
+                />
+              ) : scene.boxes.length === 0 ? (
+                <NothingHere scope={scope} onProject={() => go(PROJECT)} />
+              ) : (
+                <RightClickMenu items={menu}>
+                  <div
+                    className={css.paper}
+                    onContextMenuCapture={(e) => {
+                      const target = e.target as HTMLElement;
+                      setMenuFor(target.closest<HTMLElement>('[data-box]')?.dataset.box ?? null);
+                    }}
+                  >
+                    <Canvas
+                      ref={canvas}
+                      scope={scope}
+                      scene={scene}
+                      shape={`${shape} ${round}`}
+                      live={live}
+                      visible={visible}
+                      onWire={onWire}
+                      onOut={goOut}
+                      onFocusOn={focusOn}
+                      onPeek={peek}
+                      tools={tools}
+                    />
+                    <TitleBlock
+                      scene={scene}
+                      title={sayScope(scope, atlas, name)}
+                      onZoom={(factor) => canvas.current?.zoom(factor)}
+                      onFit={() => canvas.current?.fit()}
+                      onList={() => setAsList(true)}
+                    />
+                  </div>
+                </RightClickMenu>
+              )}
+            </div>
+            {drawer && (
+              <Drawer
+                content={drawer}
+                atlas={atlas}
+                onClose={() => setDrawer(null)}
+                onPick={(id) =>
+                  scene.boxes.some((b) => b.id === id) ? actions.select(id) : go({ at: 'box', id })
+                }
+                onFocusOn={focusOn}
+              />
+            )}
+          </div>
+          <p className="visually-hidden" role="status">
+            {`${sayScope(scope, atlas, name)}, ${count(scene.boxes.length, 'box', 'boxes')}${scene.hidden ? `, ${scene.hidden} more not shown` : ''}`}
+          </p>
+          <span hidden data-place={key} />
+        </div>
+      </ReactFlowProvider>
+    </SheetContext>
+  );
+}
+
+function Reading() {
+  const progress = useGraph((s) => s.graph.progress);
+  return (
+    <div className={css.reading}>
+      <Working kind="wire" label="Reading the code" />
+      {progress && progress.total > 0 && (
+        <p>
+          {progress.done} of {count(progress.total, 'file')}
+        </p>
+      )}
+    </div>
+  );
+}
+function NothingHere({ scope, onProject }: { scope: Scope; onProject: () => void }) {
+  if (scope.at === 'changed') {
+    const today = scope.since.kind === 'today';
+    return (
+      <Empty
+        title={today ? 'No boxes changed today' : 'No boxes changed'}
+        text="When you or an agent edits a function, it shows up here with what's connected to it."
+      >
+        <Button onClick={onProject}>Show the whole project</Button>
+      </Empty>
+    );
+  }
+  if (scope.at === 'file') {
+    const { path } = scope;
+    return (
+      <Empty
+        title="No functions in this file"
+        text={`${PRODUCT.name} draws functions, components, classes and values.`}
+      >
+        <Button onClick={() => goTo({ path })}>Open the file</Button>
+      </Empty>
+    );
+  }
+  return (
+    <Empty title="Nothing here yet">
+      <Button onClick={onProject}>Show the whole project</Button>
+    </Empty>
+  );
+}
