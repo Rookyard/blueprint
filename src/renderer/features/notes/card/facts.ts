@@ -51,12 +51,15 @@ function endOf(graph: ProjectGraph, id: SymbolId, home: ProjectPath): Omit<End, 
   const symbol = graph.symbols[id];
   const path = symbol?.path ?? pathOfSymbol(id);
   const isFile = !id.includes('#');
+  const name = isFile ? baseName(path) : (symbol?.name ?? nameOfSymbol(id));
+  // `TimerDial` in `TimerDial.tsx`: the file adds nothing.
+  const obvious = baseName(path).replace(/\.\w+$/, '') === name;
   return {
     id,
     path,
-    name: isFile ? baseName(path) : (symbol?.name ?? nameOfSymbol(id)),
+    name,
     kind: symbol?.kind ?? (isFile ? 'file' : 'function'),
-    file: isFile || path === home ? undefined : baseName(path),
+    file: isFile || obvious || path === home ? undefined : baseName(path),
   };
 }
 
