@@ -1,7 +1,6 @@
 /** The terminal, with a real shell: the part that differs most between Windows and everything else. */
 import { spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { App, dropHome, type Home, makeHome } from './app';
 import { mod, terminal } from './screens';
@@ -84,11 +83,7 @@ test('copies what is selected and pastes it back', async () => {
 });
 
 test('has no accessibility problems a checker can find', async () => {
-  const { violations } = await new AxeBuilder({ page: app.page })
-    .include('[role="tablist"][aria-label="Terminals"]')
-    .include('#terminal-screen')
-    .analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
+  expect(await app.barriers('[role="tablist"][aria-label="Terminals"]', '#terminal-screen')).toEqual([]);
 });
 
 test('ends every program inside when a tab closes', async () => {

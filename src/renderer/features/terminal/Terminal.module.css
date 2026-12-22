@@ -40,6 +40,9 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+.list {
+  display: flex;
+}
 .tab {
   position: relative;
   display: flex;

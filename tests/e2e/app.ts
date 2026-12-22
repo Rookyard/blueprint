@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { type Browser, chromium, type Page } from '@playwright/test';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -97,6 +98,15 @@ export class App {
     );
     if (!reply.ok) throw new Error(`${domain}.${method}: ${reply.error.message}`);
     return reply.value as T;
+  }
+
+  /** What an accessibility checker finds wrong in these parts of the window. */
+  async barriers(...parts: string[]): Promise<string[]> {
+    // The usual way opens a second page, which a desktop app can't do.
+    const checker = new AxeBuilder({ page: this.page }).setLegacyMode();
+    for (const part of parts) checker.include(part);
+    const { violations } = await checker.analyze();
+    return violations.map((v) => `${v.help}: ${v.nodes.map((n) => n.html).join(' ')}`);
   }
 
   /** The close button of the window. */
