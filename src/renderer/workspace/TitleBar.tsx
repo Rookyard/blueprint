@@ -7,13 +7,16 @@ import {
   FolderOpen,
   GearSix,
   House,
+  ListBullets,
   MagnifyingGlass,
+  Plus,
   SidebarSimple,
 } from '@phosphor-icons/react';
 import { type CSSProperties, useMemo } from 'react';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
+import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
@@ -127,7 +130,7 @@ export function TitleBar({ sidebarFloats }: { sidebarFloats: boolean }) {
 
 function ProjectMenu({ name }: { name: string }) {
   const items = (): MenuItem[] => {
-    const { current, recent } = useProject.getState();
+    const { app, current, recent } = useProject.getState();
     const others = recent.filter((p) => p.id !== current?.id && p.exists).slice(0, RECENT);
     return [
       ...(others.length > 0 ? [{ heading: 'Switch to' }] : []),
@@ -139,7 +142,11 @@ function ProjectMenu({ name }: { name: string }) {
         keys: keysNow('project.open'),
         run: () => openAnotherFolder().catch(toastError),
       },
-      { label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) },
+      { label: 'Make a new project', icon: Plus, run: newProject },
+      { label: 'All projects', icon: ListBullets, run: showProjects },
+      ...(app.platform === 'web'
+        ? []
+        : [{ label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) }]),
       'divider',
       {
         label: 'Close project and go home',

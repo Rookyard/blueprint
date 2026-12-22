@@ -21,7 +21,8 @@ export function PartsList({ symbolId, onPick, compact }: PartsListProps) {
   const { subject, parts, state } = useParts(symbolId);
   if (!subject || state === 'reading') return null;
   if (parts.length === 0) return compact ? null : <p className={css.none}>Short enough to read as it is.</p>;
-  const pick = onPick ?? ((part: Part) => goTo({ path: subject.path, range: wholeLines(part.range) }));
+  const pick =
+    onPick ?? ((part: Part) => goTo({ path: subject.path, range: wholeLines(part.range), saved: true }));
   const shown = compact && parts.length > MOST ? parts.slice(0, MOST - 1) : parts;
   return (
     <div className={cx(css.list, compact && css.compact)}>

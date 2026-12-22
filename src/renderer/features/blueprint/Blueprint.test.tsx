@@ -9,7 +9,7 @@ import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
 import { registerView } from '../../workspace/registry';
-import { resetWorkspace, useWorkspace } from '../../workspace/store';
+import { activeTab, openView, resetWorkspace, retrace, useWorkspace } from '../../workspace/store';
 import { forgetArrangements } from './arrangements';
 import { Blueprint } from './Blueprint';
 import { makeGraph } from './model/testing';
@@ -64,7 +64,7 @@ beforeEach(() => {
   localStorage.clear();
   resetWorkspace();
   connectApi({ graph: { parseText: async () => [] } } as unknown as Parameters<typeof connectApi>[0]);
-  for (const type of ['editor', 'blueprint']) {
+  for (const type of ['editor', 'blueprint', 'parts']) {
     registerView({
       type,
       icon: () => null,
@@ -91,6 +91,11 @@ const show = (focus: string | null = null) => {
   const result = render(view(focus));
   return { ...result, goTo: (next: string | null) => result.rerender(view(next)) };
 };
+/** As the workspace shows it: with the params of its own tab. */
+function InTab() {
+  const tab = useWorkspace((w) => Object.values(w.tabs).find((t) => t.type === 'blueprint'));
+  return tab && <Blueprint params={tab.params as { focus: string | null }} tabId={tab.id} visible />;
+}
 const boxes = () => screen.queryAllByRole('group').map((b) => b.getAttribute('data-box'));
 const box = (id: string) => {
   const found = document.querySelector<HTMLElement>(`[data-box="${id}"]`);
@@ -134,6 +139,29 @@ describe('walking through the blueprint', () => {
     expect(boxes()).toContain('area:src/hooks');
     rerender(view(true));
     await waitFor(() => expect(boxes().sort()).toEqual(['area:src/new', 'area:src/other']));
+  });
+  it("goes back and forward with the app's own arrows, through boxes and code", async () => {
+    openView('blueprint', { focus: null });
+    render(
+      <UiProvider>
+        <InTab />
+      </UiProvider>,
+    );
+    fireEvent.keyDown(box('area:src/lib'), { key: 'Enter' });
+    await waitFor(() => expect(boxes()).toContain('src/lib/brews.ts'));
+    fireEvent.keyDown(box('src/lib/brews.ts'), { key: 'Enter' });
+    await waitFor(() => expect(boxes()).toContain('src/lib/brews.ts#addBrew'));
+    fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: 'Enter' });
+    expect(activeTab()?.type).toBe('editor');
+    act(() => retrace(-1));
+    expect(activeTab()?.type).toBe('blueprint');
+    expect(boxes()).toContain('src/lib/brews.ts#addBrew');
+    act(() => retrace(-1));
+    await waitFor(() => expect(boxes()).toContain('src/lib/store.ts'));
+    act(() => retrace(-1));
+    await waitFor(() => expect(boxes()).toContain('area:src/lib'));
+    act(() => retrace(1));
+    await waitFor(() => expect(boxes()).toContain('src/lib/store.ts'));
   });
   it('moves between connected boxes with the arrow keys and opens the code with Enter', async () => {
     show('src/lib/brews.ts#addBrew');
@@ -179,17 +207,23 @@ describe('with the mouse', () => {
     show('src/lib/brews.ts#addBrew');
     fireEvent.contextMenu(box('src/lib/store.ts#writeStore'));
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent);
-    for (const label of [
-      'Go to the code',
-      'Focus on this',
-      'Take it apart',
-      'Write a note',
-      'Ask an agent about this',
-    ]) {
+    for (const label of ['Go to the code', 'Focus on this', 'Write a note', 'Ask an agent about this']) {
       expect(items.some((i) => i?.startsWith(label))).toBe(true);
     }
+    expect(items).not.toContain('Take it apart');
     fireEvent.click(screen.getByRole('menuitem', { name: /Focus on this/ }));
     await waitFor(() => expect(boxes()).not.toContain('src/app/App.ts#App.finish'));
+  });
+  it('offers to take a box apart when there is something to take apart', async () => {
+    const next = graph();
+    const long = next.symbols['src/lib/store.ts#writeStore'];
+    if (long) long.lines = 60;
+    put(next);
+    show('src/lib/brews.ts#addBrew');
+    fireEvent.contextMenu(box('src/lib/store.ts#writeStore'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Take it apart' }));
+    expect(activeTab()).toMatchObject({ type: 'parts', params: { symbolId: 'src/lib/store.ts#writeStore' } });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
   it('puts a named frame around picked boxes and remembers it', async () => {
     const view = show('src/lib/brews.ts');
@@ -231,6 +265,8 @@ describe('tools', () => {
     await user.click(screen.getByRole('button', { name: /What changed/ }));
     await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Changed today' }));
     expect(await screen.findByText('No boxes changed today')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show as a list' }));
+    expect(screen.getByText('No boxes changed today')).toBeTruthy();
   });
 });
 
@@ -291,6 +327,32 @@ describe('while an agent works', () => {
   });
 });
 
+describe('hovering a name shows what it connects to', () => {
+  const canHover = (names: string[]) =>
+    Object.fromEntries(
+      names.map((name) => [name, screen.getAllByText(name).some((e) => e.closest('[data-about]'))]),
+    );
+  const all = { addBrew: true, loadBrews: true, writeStore: true };
+  it('in the small blueprint', () => {
+    render(<MiniBlueprint center="src/lib/brews.ts#addBrew" onPick={() => {}} />);
+    expect(canHover(Object.keys(all))).toEqual(all);
+  });
+  it('in the list', async () => {
+    show('src/lib/brews.ts');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show as a list' }));
+    await within(screen.getByRole('tree')).findAllByRole('treeitem');
+    expect(canHover(['addBrew', 'loadBrews'])).toEqual({ addBrew: true, loadBrews: true });
+  });
+  it('for the files inside an area and the connections beside the picture', () => {
+    show();
+    expect(canHover(['store.ts', 'App.ts'])).toEqual({ 'store.ts': true, 'App.ts': true });
+    cleanup();
+    show('src/lib/brews.ts#addBrew');
+    fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: ' ' });
+    const beside = within(screen.getByRole('complementary'));
+    expect(beside.getByRole('button', { name: /writeStore/ }).closest('[data-about]')).toBeTruthy();
+  });
+});
 describe('the small blueprint', () => {
   it('shows what is around a box and says which one was picked', async () => {
     const picked: string[] = [];

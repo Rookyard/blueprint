@@ -34,8 +34,6 @@ export interface ApiEvents
     TerminalEvents {}
 export type EventName = keyof ApiEvents;
 
-export type Emit = <E extends EventName>(event: E, payload: ApiEvents[E]) => void;
-
 /** What the preload script puts on `window`, and nothing else. */
 export interface Bridge {
   call(domain: string, method: string, args: unknown[]): Promise<RpcReply>;

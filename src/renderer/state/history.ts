@@ -12,15 +12,12 @@ interface HistoryState {
 export const useHistory = create<HistoryState>(() => ({ moments: [], more: false, held: false }));
 
 const PAGE = 200;
+/** Goes up with every project, so a late answer about the one before is dropped. */
+let asked = 0;
 async function reload() {
-  useHistory.setState(await api.history.list({ limit: PAGE }));
-}
-export async function loadOlder(): Promise<void> {
-  const { moments, more } = useHistory.getState();
-  const oldest = moments.at(-1);
-  if (!more || !oldest) return;
-  const page = await api.history.list({ before: oldest.seq, limit: PAGE });
-  useHistory.setState({ moments: [...moments, ...page.moments], more: page.more });
+  const mine = ++asked;
+  const page = await api.history.list({ limit: PAGE });
+  if (mine === asked) useHistory.setState(page);
 }
 export const lastChangeTo = (moments: Moment[], path: ProjectPath, symbolId?: SymbolId): Moment | undefined =>
   moments.find((m) =>
@@ -36,6 +33,9 @@ export function startHistory(): void {
   });
   api.on('history:held', (held) => useHistory.setState({ held }));
   api.on('projects:opened', () => void reload());
-  api.on('projects:closed', () => useHistory.setState({ moments: [], more: false, held: false }));
+  api.on('projects:closed', () => {
+    asked++;
+    useHistory.setState({ moments: [], more: false, held: false });
+  });
   void api.projects.current().then((project) => (project ? reload() : undefined));
 }

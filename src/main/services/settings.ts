@@ -1,5 +1,5 @@
 /**
- * The person's settings, in one small file. Owned by the `appearance` area.
+ * The person's settings, in one small file.
  *
  * The file may come from a newer Blueprint, be edited by hand or be damaged. So the document as it
  * was read is kept whole, changes are made to that, and only a checked copy of it is ever used.

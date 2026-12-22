@@ -4,6 +4,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Button, cx, Empty, IconButton, Tooltip, Working } from '../../ui';
 import { registerView, type ViewProps } from '../../workspace/registry';
+import { About } from '../notes/public';
 import { fileKind, iconForKind } from './icons';
 import css from './Search.module.css';
 import {
@@ -321,7 +322,9 @@ function Result({
         <>
           <CaretRight size={11} weight="bold" className={css.caret} data-open={row.open} aria-hidden="true" />
           <Icon size={15} aria-hidden="true" />
-          <span className={css.name}>{row.name}</span>
+          <About target={{ path: row.path }} side="right">
+            <span className={css.name}>{row.name}</span>
+          </About>
           <span className={css.folder}>{row.folder}</span>
           <span className={css.count}>{row.count}</span>
         </>

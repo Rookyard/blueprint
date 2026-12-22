@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '../state/settings';
 import { withoutDoubles } from './commands';
-import { keysOf, normalKeys, pressedKeys, startKeys, writesText } from './keys';
+import { heldKeys, keysOf, normalKeys, pressedKeys, startKeys, writesText } from './keys';
 import { type Command, registerCommands } from './registry';
 
 const press = (key: string, code: string, held = '') => ({
@@ -50,6 +50,29 @@ describe('reading a key press on any keyboard', () => {
     expect(pressedKeys(press('ą', 'KeyA', 'cag'))).toEqual([]);
     expect(pressedKeys(press('e', 'KeyE', 'm'))).toEqual([]);
     expect(pressedKeys(press('Control', 'ControlLeft', 'c'))).toEqual([]);
+  });
+});
+
+describe('choosing new keys', () => {
+  it('waits for a key that is not only held', () => {
+    expect(heldKeys(press('Control', 'ControlLeft', 'c'))).toEqual({ keys: 'Ctrl', complete: false });
+    expect(heldKeys(press('Shift', 'ShiftLeft', 'cs'))).toEqual({ keys: 'Ctrl+Shift', complete: false });
+  });
+  it('writes keys the way commands do', () => {
+    expect(heldKeys(press('P', 'KeyP', 'cs')).keys).toBe('Ctrl+Shift+P');
+    expect(heldKeys(press('<', 'Comma', 'cs')).keys).toBe('Ctrl+Shift+,');
+    expect(heldKeys(press('!', 'Digit1', 'cs')).keys).toBe('Ctrl+Shift+1');
+    expect(heldKeys(press('ArrowLeft', 'ArrowLeft', 'a')).keys).toBe('Alt+Left');
+    expect(heldKeys(press('+', 'Equal', 'cs')).keys).toBe('Ctrl+Shift+=');
+    expect(heldKeys(press('a', 'KeyQ', 'c')).keys).toBe('Ctrl+A');
+    expect(heldKeys(press('F6', 'F6')).keys).toBe('F6');
+  });
+  it('never offers keys that would not work afterwards', () => {
+    expect(heldKeys(press('€', 'KeyE', 'cag')).complete).toBe(false);
+    expect(heldKeys(press('e', 'KeyE', 'm')).complete).toBe(false);
+    for (const event of [press('<', 'Comma', 'cs'), press('з', 'KeyP', 'c'), press('&', 'Digit1', 'c')]) {
+      expect(pressedKeys(event)).toContain(heldKeys(event).keys);
+    }
   });
 });
 
@@ -151,6 +174,8 @@ describe('running commands', () => {
     type(document.body, 'w', 'KeyW');
     expect(ran).toHaveBeenLastCalledWith('letter');
     expect(keysOf(command('letter', 'X'), { letter: null })).toBeNull();
+    expect(keysOf(command('letter', 'shift+ctrl+x'), {})).toBe('Ctrl+Shift+X');
+    expect(keysOf(command('letter', 'X'), { letter: 'alt+x' })).toBe('Alt+X');
   });
   it('makes one command per thing, and lends an area the reach it forgot', () => {
     const theirs = command('terminal.toggle', 'Ctrl+`') as Command;

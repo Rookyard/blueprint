@@ -1,3 +1,4 @@
+import { CaretDown, Check } from '@phosphor-icons/react';
 import { Select as BaseSelect, Slider as BaseSlider, Switch as BaseSwitch, ToggleGroup } from 'radix-ui';
 import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react';
 import { cx } from './cx';
@@ -101,7 +102,9 @@ export function Select<T extends string>({
     <BaseSelect.Root value={value} onValueChange={(next) => onChange(next as T)}>
       <BaseSelect.Trigger className={css.select} aria-label={label}>
         <BaseSelect.Value placeholder={placeholder} />
-        <BaseSelect.Icon className={css.selectIcon}>▾</BaseSelect.Icon>
+        <BaseSelect.Icon className={css.selectIcon}>
+          <CaretDown size={12} aria-hidden="true" />
+        </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Content className={surface.menu} position="popper" sideOffset={5} collisionPadding={8}>
@@ -109,7 +112,9 @@ export function Select<T extends string>({
             {options.map((o) => (
               <BaseSelect.Item key={o.value} value={o.value} className={surface.item}>
                 <BaseSelect.ItemText>{o.label}</BaseSelect.ItemText>
-                <BaseSelect.ItemIndicator>✓</BaseSelect.ItemIndicator>
+                <BaseSelect.ItemIndicator>
+                  <Check size={13} aria-hidden="true" />
+                </BaseSelect.ItemIndicator>
               </BaseSelect.Item>
             ))}
           </BaseSelect.Viewport>

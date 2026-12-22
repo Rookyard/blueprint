@@ -14,6 +14,7 @@ import {
   Tooltip,
   toastError,
 } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { terminalTheme } from './colors';
 import css from './Terminal.module.css';
 import {
@@ -127,6 +128,7 @@ function ScreenHost({ id, scale }: { id: string; scale: number }) {
 }
 
 function Bar() {
+  const newKeys = useKeysOf('terminal.new');
   const list = useTerminals((s) => s.list);
   const active = useTerminals((s) => s.active);
   const finding = useTerminals((s) => s.finding);
@@ -175,7 +177,7 @@ function Bar() {
             icon={Plus}
             size="s"
             label="New terminal"
-            keys="Ctrl+Shift+`"
+            keys={newKeys}
             onClick={() => void newTerminal().then(takeFocus)}
           />
           <ShellMenu />

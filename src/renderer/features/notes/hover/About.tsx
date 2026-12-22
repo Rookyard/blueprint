@@ -1,6 +1,6 @@
 import { Slot } from 'radix-ui';
 import { type ReactElement, useEffect, useMemo, useRef } from 'react';
-import { settingsNow } from '../../../state/settings';
+import { keysOf, pressedKeys } from '../../../workspace/keys';
 import '../layer';
 import {
   type AboutTarget,
@@ -71,14 +71,6 @@ export function About({ target, children, side, notes }: AboutProps) {
 }
 
 function isAboutKey(e: React.KeyboardEvent): boolean {
-  const changed = settingsNow().keys[ABOUT_COMMAND];
-  const keys = changed === undefined ? ABOUT_KEYS : changed;
-  if (!keys) return false;
-  const parts = keys.toLowerCase().split('+');
-  return (
-    e.key.toLowerCase() === parts.at(-1) &&
-    e.altKey === parts.includes('alt') &&
-    e.shiftKey === parts.includes('shift') &&
-    (e.ctrlKey || e.metaKey) === parts.includes('ctrl')
-  );
+  const keys = keysOf({ id: ABOUT_COMMAND, keys: ABOUT_KEYS });
+  return keys !== null && pressedKeys(e.nativeEvent).includes(keys);
 }

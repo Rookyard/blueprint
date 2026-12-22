@@ -15,7 +15,6 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | `tree.ts`      | runs the parsers for Python, Go and Java                                                 |
 | `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`   |
 | `areas.ts`     | groups folders                                                                           |
-| `match.ts`     | recognises renamed and moved boxes                                                       |
 | `touched.ts`   | which functions a change touched, from two texts, without waiting for anything           |
 | `languages.ts` | which files count                                                                        |
 | `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged               |

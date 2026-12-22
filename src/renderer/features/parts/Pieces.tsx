@@ -282,7 +282,7 @@ function Piece({
                 range={wholeLines(part.range)}
                 editable
                 fit
-                onJump={() => goTo({ path: subject.path, range: part.range })}
+                onJump={() => goTo({ path: subject.path, range: part.range, saved: true })}
               />
             </div>
           </Fold>
@@ -332,7 +332,7 @@ function pieceMenu(part: Part, subject: Subject, codeOpen: boolean, toggleCode: 
     {
       label: 'Go to this in the editor',
       icon: FileCode,
-      run: () => goTo({ path: subject.path, range: part.range }),
+      run: () => goTo({ path: subject.path, range: part.range, saved: true }),
     },
     {
       label: 'Copy the code',

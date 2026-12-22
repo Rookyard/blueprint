@@ -354,7 +354,7 @@ export function TimelineSettings() {
       </Row>
       <NumberRow
         label="Keep changes for"
-        help="Older moments are cleaned up, except the ones you pinned."
+        help="Older moments are cleaned up when a project opens, except the ones you pinned."
         keywords="days history"
         value={history.keepDays}
         options={[14, 30, 90, 180, 365, 1095, 3650]}

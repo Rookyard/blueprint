@@ -20,6 +20,7 @@ import {
   toggleFocusMode,
   togglePanel,
   useWorkspace,
+  walkTo,
 } from './store';
 
 const icon = (() => null) as never;
@@ -268,6 +269,31 @@ describe('back and forward', () => {
     expect(revealed()).toBe(7);
     retrace(1);
     expect(revealed()).toBe(120);
+  });
+  it('counts places inside one tab, such as boxes of the blueprint', () => {
+    goTo({ blueprint: null });
+    goTo({ blueprint: 'a#one' });
+    walkTo(activeTab()?.id ?? '', { focus: 'a#two' });
+    walkTo(activeTab()?.id ?? '', { focus: 'a#two' });
+    goTo({ path: 'a' });
+    const focus = () => (activeTab()?.params as { focus?: string | null } | undefined)?.focus;
+    retrace(-1);
+    expect(focus()).toBe('a#two');
+    retrace(-1);
+    expect(focus()).toBe('a#one');
+    retrace(-1);
+    expect(focus()).toBeNull();
+    expect(canGoBack()).toBe(false);
+    retrace(1);
+    expect(focus()).toBe('a#one');
+  });
+  it('returns to the tab that was open when the project came back', () => {
+    file('a');
+    useWorkspace.setState({ trail: { places: [], at: -1 } });
+    goTo({ momentId: 'm' });
+    expect(canGoBack()).toBe(true);
+    retrace(-1);
+    expect(activeTab()?.params).toEqual({ path: 'a' });
   });
   it('forgets the way forward after a new jump', () => {
     file('a');

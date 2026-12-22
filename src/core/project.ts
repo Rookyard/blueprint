@@ -51,8 +51,10 @@ export class OpenProject {
   /** Moves to the Recycle Bin. */
   readonly trash: OpenProjectOptions['trash'];
 
+  private stopListening = () => {};
+
   constructor(
-    options: OpenProjectOptions,
+    private options: OpenProjectOptions,
     private emitter: Emitter,
   ) {
     this.id = options.id;
@@ -105,14 +107,34 @@ export class OpenProject {
     this.files.holdUntil(caughtUp);
     void caughtUp.then(() => this.files.tidy()).catch(() => {});
     await this.notes.start();
+    // Names the person wants to keep out of sight leave the blueprint right away, not next time.
+    let hidden = this.options.hide().join('\n');
+    this.stopListening = this.emitter.on('settings:changed', ({ files }) => {
+      const now = files.hide.join('\n');
+      if (now === hidden) return;
+      hidden = now;
+      this.graph.rebuild().catch((error) => console.error('[project] hidden names', error));
+    });
     return { caughtUp };
   }
+  /** Everything gets to stop, also after something couldn't. The first problem is told at the end. */
   async stop() {
-    for (const stopper of this.stoppers) await stopper();
-    for (const look of [...this.contested]) await look();
-    await this.notes.stop();
-    await this.graph.stop?.();
-    await this.history.stop?.();
+    this.stopListening();
+    const problems: unknown[] = [];
+    for (const stop of [
+      ...this.stoppers,
+      ...[...this.contested].map((look) => () => look()),
+      () => this.notes.stop(),
+      () => this.graph.stop(),
+      () => this.history.stop(),
+    ]) {
+      try {
+        await stop();
+      } catch (error) {
+        problems.push(error);
+      }
+    }
+    if (problems.length > 0) throw problems[0];
   }
   private stoppers = new Set<() => Promise<void>>();
   /** Work to finish while the project is still whole, such as ending agents' turns. */

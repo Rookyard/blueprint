@@ -82,6 +82,7 @@ export class Conversations {
         session.status === 'working' || session.status === 'asking' || session.status === 'starting';
       const next: AgentSession = {
         ...session,
+        projectId: this.home.project.id,
         status: session.status === 'failed' ? 'failed' : 'ready',
         ...(session.workspace === 'own-copy' && !copy ? { workspace: 'shared', swarmId: undefined } : {}),
       };
@@ -146,6 +147,7 @@ export class Conversations {
       {
         id,
         agentId: agent.id,
+        projectId: this.home.project.id,
         title: input.title?.trim() || 'New conversation',
         status: 'ready',
         startedAt: now,

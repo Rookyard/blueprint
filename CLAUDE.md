@@ -2,7 +2,7 @@
 
 A desktop IDE that shows you what your coding agents are building. Windows first.
 Read `docs/DESIGN.md` before touching a screen and `docs/ARCHITECTURE.md` before touching anything else.
-`docs/AREAS.md` says who owns which folder. `docs/PROGRESS.md` says where things stand.
+`docs/AREAS.md` says which folder holds what. `docs/PROGRESS.md` says where things stand.
 
 ## Commands
 

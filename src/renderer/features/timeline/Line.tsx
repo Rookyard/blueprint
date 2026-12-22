@@ -3,6 +3,7 @@ import { FlagPennant } from '@phosphor-icons/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   type CSSProperties,
+  Fragment,
   type KeyboardEvent,
   memo,
   type PointerEvent,
@@ -18,6 +19,7 @@ import { baseName } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { type MenuItem, RightClickMenu, useActor, Who, Working } from '../../ui';
 import { showSession } from '../chat/public';
+import { About } from '../notes/public';
 import { GUTTER, NodeMark, TRUNK } from './drawing';
 import css from './Line.module.css';
 import {
@@ -32,7 +34,7 @@ import {
   sayMoment,
   totals,
 } from './rows';
-import { compareWith, loadMore, pick } from './store';
+import { compareWith, loadMore, lookAt, pick } from './store';
 
 type StopRow = Extract<Row, { type: 'stop' }>;
 
@@ -365,7 +367,9 @@ function Stop({
   const [isNew] = useState(() => Date.now() - Date.parse(moment.at) < 1500);
   const name = moment.label ?? moment.title;
   const isPoint = moment.pinned && kind !== 'point';
-  const symbols = moment.files.flatMap((f) => f.symbols);
+  const symbols = moment.files.flatMap((f) =>
+    f.symbols.map(({ id, name }) => ({ name, path: f.path, symbolId: id })),
+  );
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys
     <div
@@ -381,6 +385,8 @@ function Stop({
       onClick={(e) => {
         if (e.shiftKey) compareWith(moment.id);
         else pick(moment.id);
+        const named = (e.target as HTMLElement).closest<HTMLElement>('[data-path]');
+        if (named) lookAt(named.dataset.path ?? null, named.dataset.symbol);
         onOpen(false);
       }}
       onContextMenu={() => pick(moment.id)}
@@ -403,15 +409,19 @@ function Stop({
             )}
             {kind === 'start' && <span>This is where the line begins</span>}
             {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
-              <span className={css.symbols}>{listNames(symbols.map((s) => s.name))}</span>
+              <span className={css.symbols}>
+                <Names of={symbols} />
+              </span>
             )}
           </p>
         )}
         {kind === 'turn' && (
           <p className={css.files}>
-            {moment.files.length === 0
-              ? 'Changed something and put it back'
-              : listNames(moment.files.map((f) => baseName(f.path)))}
+            {moment.files.length === 0 ? (
+              'Changed something and put it back'
+            ) : (
+              <Names of={moment.files.map(({ path }) => ({ name: baseName(path), path }))} />
+            )}
           </p>
         )}
       </div>
@@ -452,9 +462,28 @@ function spoken(moment: Moment, name: string): string {
     .join(', ');
 }
 
-/** "steep.ts, App.tsx and 3 more" */
-export function listNames(names: string[], show = 2): string {
-  const unique = [...new Set(names)];
-  if (unique.length <= show + 1) return unique.join(', ');
-  return `${unique.slice(0, show).join(', ')} and ${unique.length - show} more`;
+interface Mention {
+  name: string;
+  path: string;
+  symbolId?: string;
+}
+/** "steep.ts, App.tsx and 3 more". A name has its card, and a click on it opens its own change. */
+function Names({ of }: { of: Mention[] }) {
+  const unique = [...new Map(of.map((m) => [m.name, m])).values()];
+  const shown = unique.length <= 3 ? unique : unique.slice(0, 2);
+  return (
+    <>
+      {shown.map(({ name, path, symbolId }, i) => (
+        <Fragment key={name}>
+          {i > 0 && ', '}
+          <About target={symbolId ? { symbolId } : { path }} side="right">
+            <span data-path={path} data-symbol={symbolId}>
+              {name}
+            </span>
+          </About>
+        </Fragment>
+      ))}
+      {shown.length < unique.length && ` and ${unique.length - shown.length} more`}
+    </>
+  );
 }

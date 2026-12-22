@@ -147,6 +147,17 @@ test('moves with the keyboard, and compares two points with Shift', async () => 
   );
 });
 
+test('a name in an entry opens its own change, and has a card', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  show();
+  await reload();
+  const entry = await stop(/^Changed steep/);
+  const name = within(entry).getByText('strengthFactor');
+  expect(name.closest('[data-about]')).toBeTruthy();
+  await userEvent.click(name);
+  expect(useTimeline.getState()).toMatchObject({ path: steep, symbolId: `${steep}#strengthFactor` });
+});
+
 test('opens on one file or one function from elsewhere', async () => {
   await save(steep, (t) => t.replace('return (cup - 1) * 20', 'return (cup - 1) * 25'));
   await save('src/App.tsx', (t) => t.replace('Kettle', 'Teapot'));

@@ -6,6 +6,7 @@ import type { SymbolId, SymbolNode } from '../../../shared';
 import { useNotes } from '../../state/notes';
 import { cx } from '../../ui';
 import { goTo } from '../../workspace/store';
+import { About } from '../notes/public';
 import { kindIcon } from './kindIcon';
 import css from './ListView.module.css';
 import type { Atlas, Link } from './model/atlas';
@@ -174,7 +175,9 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
                     <CaretRight size={11} data-open={open.has(box.id) || undefined} aria-hidden="true" />
                   )}
                   <Glyph size={14} className={css.glyph} aria-hidden="true" />
-                  <span className={cx('code', css.name)}>{box.name}</span>
+                  <About target={{ symbolId: box.id }}>
+                    <span className={cx('code', css.name)}>{box.name}</span>
+                  </About>
                   <small>{kindWord(box.kind)}</small>
                   {noteCount && !link ? <small className={css.note}>{count(noteCount, 'note')}</small> : null}
                 </span>

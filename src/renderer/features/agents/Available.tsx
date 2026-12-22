@@ -3,6 +3,7 @@ import { ArrowClockwise, CaretDown, CaretRight, Info } from '@phosphor-icons/rea
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AgentKindInfo, ConnectedAgent, Detected } from '../../../shared';
 import { useAgents } from '../../state/agents';
+import { useProject } from '../../state/project';
 import { Button, cx, IconButton, TextField, toastError, Working } from '../../ui';
 import css from './Agents.module.css';
 import { AgentRow } from './Connected';
@@ -42,6 +43,7 @@ export function Available({
 }) {
   const catalog = useAgents((s) => s.catalog);
   const connected = useAgents((s) => s.connected);
+  const isPreview = useProject((s) => s.app.isPreview);
   const { found, looking, looked } = useConnect();
   const [more, setMore] = useState<boolean | null>(null);
   const [all, setAll] = useState(mode !== 'setup');
@@ -76,6 +78,24 @@ export function Available({
     return (
       <div className={css.looking}>
         <Working kind="read" label="Looking for coding agents on this computer" />
+      </div>
+    );
+  }
+  if (isPreview && here.length === 0) {
+    const names = installed.slice(0, FEW).map((a) => a.name);
+    return (
+      <div className={css.available}>
+        <p className={css.lead}>
+          This is a preview in your browser, so it can't reach agents on your computer or take an API key. The
+          installed app connects {names.join(', ')} and {installed.length - names.length} more, and works with
+          your own key. Here, the practice agent shows you around.
+        </p>
+        {practice && pretend && (
+          <ul ref={list} className={css.list}>
+            {of(pretend.kind).length === 0 && <Practice info={pretend} onConnected={made} />}
+            {rows(pretend.kind)}
+          </ul>
+        )}
       </div>
     );
   }

@@ -1,6 +1,7 @@
 /** What the right mouse button offers, on a box and on the paper. */
 import {
   ArrowBendUpLeft,
+  ArrowsOutLineVertical,
   BoundingBox,
   Broom,
   ChatCircleDots,
@@ -14,10 +15,10 @@ import {
   ListBullets,
   Note,
   NotePencil,
-  PuzzlePiece,
   SidebarSimple,
   SignIn,
 } from '@phosphor-icons/react';
+import { useGraph } from '../../state/graph';
 import { lastChangeTo, useHistory } from '../../state/history';
 import { useNotes } from '../../state/notes';
 import type { MenuItem } from '../../ui';
@@ -25,7 +26,7 @@ import { goTo } from '../../workspace/store';
 import { draftMessage } from '../chat/public';
 import { showInFiles } from '../files/public';
 import { writeNote } from '../notes/public';
-import { takeApart } from '../parts/public';
+import { takeApart, worthTakingApart } from '../parts/public';
 import type { Atlas } from './model/atlas';
 import type { Scene, SceneBox } from './model/scene';
 import type { Scope } from './model/scope';
@@ -84,7 +85,10 @@ export function boxMenu(
   if (box.look !== 'file' && !(go.scope.at === 'box' && go.scope.id === box.id)) {
     items.push({ label: 'Focus on this', icon: CrosshairSimple, keys: 'F', run: () => go.focusOn(box.id) });
   }
-  if (!isFile) items.push({ label: 'Take it apart', icon: PuzzlePiece, run: () => takeApart(box.id) });
+  const symbol = useGraph.getState().graph.symbols[box.id];
+  if (symbol && worthTakingApart(symbol)) {
+    items.push({ label: 'Take it apart', icon: ArrowsOutLineVertical, run: () => takeApart(box.id) });
+  }
   items.push('divider');
   const first = notes[0];
   if (first) {

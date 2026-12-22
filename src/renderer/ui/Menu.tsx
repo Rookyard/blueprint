@@ -1,4 +1,4 @@
-import type { Icon } from '@phosphor-icons/react';
+import { Check, type Icon } from '@phosphor-icons/react';
 import { ContextMenu, DropdownMenu } from 'radix-ui';
 import type { ReactElement } from 'react';
 import { cx } from './cx';
@@ -36,7 +36,7 @@ function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
         {Glyph && <Glyph size={15} aria-hidden="true" />}
         <span>{item.label}</span>
         {item.keys && <Keys keys={item.keys} />}
-        {item.checked && <span aria-hidden="true">✓</span>}
+        {item.checked && <Check size={13} aria-hidden="true" />}
       </>
     );
     const className = cx(css.item, item.danger && css.danger);

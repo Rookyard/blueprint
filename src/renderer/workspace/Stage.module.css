@@ -11,6 +11,7 @@
   overflow: hidden;
   border-radius: var(--radius-l);
   background: var(--panel);
+  box-shadow: var(--edge);
   color: var(--ink);
 }
 .view:focus-visible {
