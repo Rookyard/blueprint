@@ -1,209 +1,548 @@
-/** v0 of the graph service. Owned by the `analysis` area. */
+/**
+ * Reads the project's code and keeps the graph up to date. Owned by the `analysis` area.
+ *
+ * Runs in this same thread for tests and the browser preview, and in a process of its own on the
+ * desktop (`main/analysis`). Long work is cut into short slices either way.
+ */
+import ignore from 'ignore';
 import type {
-  Area,
+  Completion,
+  Diagnostic,
   GraphApi,
-  GraphFile,
-  LanguageId,
+  HoverInfo,
+  Location,
   Part,
-  ProjectGraph,
+  ProjectPath,
   SymbolId,
   SymbolNode,
-  Wire,
 } from '../../shared';
-import { extensionOf, folderOf, joinPath, symbolId } from '../../shared';
+import { baseName, folderOf, joinPath, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
 import type { Folder } from '../platform';
-import { toText } from '../platform';
-import { type ParsedFile, parseTypeScript } from './typescript';
+import { looksBinary, toText } from '../platform';
+import { makeAreas } from './areas';
+import { type AnalysisAssets, builtInAssets } from './assets';
+import { isMadeByTools, isScript, languageOf, tooMuch } from './languages';
+import { PythonProject } from './python/links';
+import { readPython } from './python/read';
+import { loadPython, type ReadPython } from './python/tree';
+import { Slice } from './slices';
+import { GraphStore } from './store';
+import { contains } from './text';
+import { readLinks } from './typescript/links';
+import { parseSource, readOutline } from './typescript/outline';
+import { ScriptProject } from './typescript/project';
+import { isConfigFile, type OutsideFiles } from './typescript/resolve';
 
-const TS = new Set(['ts', 'tsx', 'mts', 'cts']);
-const JS = new Set(['js', 'jsx', 'mjs', 'cjs']);
-export function languageOf(path: string): LanguageId {
-  const ext = extensionOf(path);
-  if (TS.has(ext)) return 'typescript';
-  if (JS.has(ext)) return 'javascript';
-  if (ext === 'py') return 'python';
-  return 'other';
+export { makeAreas } from './areas';
+export { languageOf } from './languages';
+export { emptyGraph } from './store';
+
+/** What an open project needs from whoever reads its code. */
+export interface GraphReader extends GraphApi {
+  /** Call with the paths that changed on disk. */
+  filesChanged(paths: ProjectPath[]): Promise<void>;
+  stop(): Promise<void>;
+}
+export interface GraphOptions {
+  /** The project's real folder, absolute and with forward slashes. */
+  root?: string;
+  /** Reads installed packages, for types. Left out where there is no disk. */
+  outside?: OutsideFiles;
+  assets?: AnalysisAssets;
 }
 
-export const emptyGraph = (): ProjectGraph => ({
-  version: 0,
-  status: 'empty',
-  files: {},
-  symbols: {},
-  wires: {},
-  areas: [],
-});
+/** How often an update goes out while a project is read for the first time. */
+const BEAT = 120;
 
-export class GraphService implements GraphApi {
-  private graph = emptyGraph();
-  private parsed = new Map<string, ParsedFile>();
+export class GraphService implements GraphReader {
+  private store = new GraphStore();
+  private scripts: ScriptProject;
+  private python = new PythonProject();
+  private parsePython: ReadPython | undefined;
+  private configs = new Map<ProjectPath, string>();
+  private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
+  private assets: AnalysisAssets;
+  private drafts = new Map<ProjectPath, string>();
+  private draftBoxes = new Map<ProjectPath, SymbolNode[]>();
+
+  /** Set when everything has to be read from the start. */
+  private fromStart = true;
+  private toRead = new Set<ProjectPath>();
+  private toLink = new Set<ProjectPath>();
+  /** How many of `toLink` are worth waiting for before saying anything. */
+  private first = 0;
+  private running: Promise<void> | null = null;
+  private stopped = false;
+  private lastBeat = 0;
+  /** Resolves when every file has been looked at once. */
+  private allRead: Promise<void>;
+  private sayAllRead: () => void = () => {};
 
   constructor(
     private folder: Folder,
     private listFiles: () => Promise<string[]>,
     private emitter: Emitter,
-  ) {}
-
-  async get() {
-    if (this.graph.status === 'empty') await this.rebuild();
-    return this.graph;
-  }
-
-  async rebuild() {
-    this.parsed.clear();
-    for (const path of await this.listFiles()) await this.readFile(path);
-    this.link();
-  }
-
-  /** Call with the paths that changed on disk. */
-  async filesChanged(paths: string[]) {
-    for (const path of paths) await this.readFile(path);
-    this.link();
-  }
-
-  private async readFile(path: string) {
-    const language = languageOf(path);
-    if (language !== 'typescript' && language !== 'javascript') return;
-    const bytes = await this.folder.read(path);
-    if (bytes) this.parsed.set(path, parseTypeScript(path, toText(bytes)));
-    else this.parsed.delete(path);
-  }
-
-  private resolve(from: string, source: string): string | null {
-    if (!source.startsWith('.')) return null;
-    let base: string;
-    try {
-      base = joinPath(folderOf(from), source);
-    } catch {
-      return null;
-    }
-    const tries = [
-      base,
-      ...['ts', 'tsx', 'js', 'jsx'].flatMap((e) => [`${base}.${e}`, `${base}/index.${e}`]),
-    ];
-    return tries.find((t) => this.parsed.has(t)) ?? null;
-  }
-
-  private link() {
-    const before = this.graph;
-    const files: Record<string, GraphFile> = {};
-    const symbols: Record<SymbolId, SymbolNode> = {};
-    const wires: Record<string, Wire> = {};
-    for (const [path, file] of this.parsed) {
-      const imports = file.imports.map((i) => this.resolve(path, i.source)).filter((p) => p !== null);
-      files[path] = {
-        path,
-        language: languageOf(path),
-        lines: file.lines,
-        symbols: file.symbols.map((s) => s.id),
-        imports: [...new Set(imports)],
-        packages: [...new Set(file.imports.filter((i) => !i.source.startsWith('.')).map((i) => i.source))],
-      };
-      for (const s of file.symbols) symbols[s.id] = s;
-    }
-    for (const [path, file] of this.parsed) {
-      for (const use of file.uses) {
-        const inner = symbolId(use.from.includes('#') ? use.from : path, use.name).replace(
-          /#([^#]*)#/,
-          '#$1.',
-        );
-        const imported = file.imports.find((i) => i.local === use.name);
-        const target = imported ? this.resolve(path, imported.source) : path;
-        const to = symbols[inner]
-          ? inner
-          : target
-            ? symbolId(target, imported && imported.imported !== 'default' ? imported.imported : use.name)
-            : '';
-        if (!symbols[to] || to === use.from || symbols[to].kind === 'type') continue;
-        const id = `${use.from}>${to}>${use.kind}`;
-        const wire = wires[id];
-        if (wire) wire.sites.push(use.site);
-        else wires[id] = { id, from: use.from, to, kind: use.kind, sites: [use.site], certainty: 'sure' };
-      }
-    }
-    this.graph = {
-      version: before.version + 1,
-      status: 'ready',
-      files,
-      symbols,
-      wires,
-      areas: makeAreas(Object.keys(files)),
-    };
-    const gone = <T>(old: Record<string, T>, next: Record<string, T>) =>
-      Object.fromEntries(
-        Object.keys(old)
-          .filter((k) => !(k in next))
-          .map((k) => [k, null]),
-      );
-    this.emitter.emit('graph:changed', {
-      version: this.graph.version,
-      status: 'ready',
-      files: { ...gone(before.files, files), ...files },
-      symbols: { ...gone(before.symbols, symbols), ...symbols },
-      wires: { ...gone(before.wires, wires), ...wires },
-      areas: this.graph.areas,
+    options: GraphOptions = {},
+  ) {
+    this.assets = options.assets ?? builtInAssets;
+    this.scripts = new ScriptProject(options.root ?? '/project', options.outside);
+    this.allRead = new Promise((resolve) => {
+      this.sayAllRead = resolve;
     });
   }
 
-  async parts(id: SymbolId): Promise<Part[]> {
-    const graph = await this.get();
-    const children = Object.values(graph.symbols).filter((s) =>
-      id.includes('#') ? s.parentId === id : s.path === id && !s.parentId,
-    );
-    return children.map((s) => ({
-      id: s.id,
-      kind: 'member',
-      label: s.name,
-      range: s.range,
-      children: [],
-      uses: [s.id],
-    }));
+  // Keeping up
+
+  /** Resolves when the whole project has been read. Until then, updates arrive as events. */
+  async get() {
+    await this.settle();
+    return this.store.snapshot();
   }
-  async symbolAt(path: string, line: number) {
-    const graph = await this.get();
-    const inside = Object.values(graph.symbols).filter(
-      (s) => s.path === path && s.range.start.line <= line && s.range.end.line >= line,
-    );
-    inside.sort((a, b) => a.lines - b.lines);
-    return inside[0]?.id ?? null;
+  async rebuild() {
+    this.fromStart = true;
+    await this.settle();
   }
-  async parseText(path: string, text: string) {
+  async filesChanged(paths: ProjectPath[]) {
+    // Nobody asked for the graph yet, so the first reading will see these changes anyway.
+    if (this.fromStart && !this.running) return;
+    for (const path of paths) this.toRead.add(path);
+    await this.settle();
+  }
+  async stop() {
+    this.stopped = true;
+    this.sayAllRead();
+    await this.running;
+  }
+
+  private get hasWork() {
+    return !this.stopped && (this.fromStart || this.toRead.size > 0 || this.toLink.size > 0);
+  }
+  private async settle() {
+    while (this.hasWork || this.running) {
+      this.running ??= this.work().finally(() => {
+        this.running = null;
+      });
+      await this.running;
+    }
+  }
+  private async work() {
+    if (this.fromStart) {
+      this.fromStart = false;
+      await this.readAll();
+    }
+    while (this.hasWork && !this.fromStart) {
+      if (this.toRead.size > 0) await this.takeChanges();
+      await this.link('ready');
+    }
+    if (!this.fromStart) this.say('ready');
+  }
+
+  private say(status: 'reading' | 'ready', progress?: { done: number; total: number }) {
+    if (this.stopped) return;
+    const delta = this.store.take(status, progress);
+    this.lastBeat = performance.now();
+    if (delta) this.emitter.emit('graph:changed', delta);
+  }
+
+  // The first reading
+
+  private async readAll() {
+    const listed = await this.listFiles();
+    await this.loadIgnored(listed);
+    const paths = listed.filter((path) => this.isWanted(path));
+    const wanted = new Set(paths);
+    for (const path of [...this.store.files.keys()]) if (!wanted.has(path)) this.forget(path);
+    this.toRead.clear();
+    this.toLink.clear();
+    this.store.setAreas(makeAreas(paths));
+
+    this.configs.clear();
+    const settings = listed.filter((path) => isConfigFile(path) && !isMadeByTools(path));
+    for await (const [path, bytes] of this.readAhead(settings.slice(0, 2000))) {
+      if (bytes) this.configs.set(path, toText(bytes));
+    }
+    this.scripts.resolver.setFiles(listed);
+    this.scripts.resolver.setConfigs(this.configs);
+    const libraries = this.assets.typeLibraries().catch(() => new Map<string, string>());
+
+    const total = paths.length;
+    const slice = new Slice();
+    let done = 0;
+    this.say('reading', { done: 0, total });
+    if (paths.some((path) => languageOf(path) === 'python')) await this.preparePython();
+    for await (const [path, bytes] of this.readAhead(paths)) {
+      if (this.stopped) return;
+      this.takeBytes(path, bytes);
+      this.toLink.add(path);
+      done++;
+      if (performance.now() - this.lastBeat > BEAT) this.say('reading', { done: done >> 1, total });
+      await slice.rest();
+    }
+    this.refreshImports();
+    this.sayAllRead();
+    this.say('reading', { done: total >> 1, total });
+    if (this.stopped) return;
+    if (this.scripts.files.size > 0) this.scripts.useLibraries(await libraries);
+    this.first = 0;
+    await this.link('reading');
+  }
+
+  private async preparePython() {
+    try {
+      this.parsePython ??= await loadPython(this.assets);
+    } catch (error) {
+      console.error('[analysis] The Python reader could not start.', error);
+    }
+  }
+
+  /** Reads one file from disk. Says what kind of difference it makes to others. */
+  private async readFile(path: ProjectPath) {
+    return this.takeBytes(path, await this.folder.read(path).catch(() => null));
+  }
+  /** Asks the disk for a few files at a time, but hands them over in order. */
+  private async *readAhead(paths: ProjectPath[], size = 16) {
+    for (let i = 0; i < paths.length; i += size) {
+      const some = paths.slice(i, i + size);
+      const all = await Promise.all(some.map((path) => this.folder.read(path).catch(() => null)));
+      for (const [index, path] of some.entries()) yield [path, all[index] ?? null] as const;
+    }
+  }
+  private takeBytes(path: ProjectPath, bytes: Uint8Array | null): 'nothing' | 'inside' | 'outside' {
+    if (!bytes || looksBinary(bytes)) return this.forget(path) ? 'outside' : 'nothing';
+    return this.takeText(path, toText(bytes));
+  }
+
+  private takeText(path: ProjectPath, text: string): 'nothing' | 'inside' | 'outside' {
     const language = languageOf(path);
-    if (language !== 'typescript' && language !== 'javascript') return [];
-    return parseTypeScript(path, text).symbols;
+    const known = this.store.files.get(path);
+    const skip = tooMuch(text);
+    if (skip) {
+      this.scripts.remove(path);
+      this.python.remove(path);
+      this.store.setLinks(path, { wires: [], through: [], gives: [] });
+      const lines = text.split('\n').length;
+      this.store.setFile(
+        { path, language, lines, symbols: [], imports: [], packages: [], problem: skip },
+        [],
+      );
+      return known && !known.problem ? 'outside' : 'inside';
+    }
+    try {
+      if (language === 'python') {
+        if (!this.parsePython) throw new Error('The Python reader is missing.');
+        const before = this.python.modules.get(path);
+        const module = readPython(path, this.parsePython(text));
+        if (module.problem && before && !before.problem) {
+          this.note(path, module.problem);
+          return 'nothing';
+        }
+        this.python.set(module);
+        this.store.setFile(
+          {
+            path,
+            language,
+            lines: module.lines,
+            symbols: module.symbols.map((s) => s.id),
+            imports: known?.imports ?? [],
+            packages: known?.packages ?? [],
+            problem: module.problem,
+          },
+          module.symbols,
+        );
+        return before?.shape === module.shape ? 'inside' : 'outside';
+      }
+      const before = this.scripts.files.get(path);
+      const { file, shapeChanged } = this.scripts.set(path, text);
+      if (file.problem && before && file.source === before.source) {
+        this.note(path, file.problem);
+        return 'nothing';
+      }
+      if (file === before && known) return 'nothing';
+      this.store.setFile(
+        {
+          path,
+          language,
+          lines: file.outline.lines,
+          symbols: file.outline.symbols.map((s) => s.id),
+          imports: known?.imports ?? [],
+          packages: known?.packages ?? [],
+          problem: file.problem,
+        },
+        file.outline.symbols,
+      );
+      return shapeChanged ? 'outside' : 'inside';
+    } catch (error) {
+      console.error(`[analysis] ${path}`, error);
+      const lines = text.split('\n').length;
+      const problem = "Blueprint couldn't read this file.";
+      this.store.setFile({ path, language, lines, symbols: [], imports: [], packages: [], problem }, []);
+      return 'outside';
+    }
   }
-  async setDraft() {}
-  async hover() {
+  /** The new text doesn't read well, so the last good reading stays, with a word about it. */
+  private note(path: ProjectPath, problem: string) {
+    const file = this.store.files.get(path);
+    if (!file) return;
+    const boxes = file.symbols.flatMap((id) => this.store.symbols.get(id) ?? []);
+    this.store.setFile({ ...file, problem }, boxes);
+  }
+  private forget(path: ProjectPath): boolean {
+    this.scripts.remove(path);
+    this.python.remove(path);
+    const known = this.store.files.has(path);
+    this.store.removeFile(path);
+    this.toLink.delete(path);
+    return known;
+  }
+
+  // Changes
+
+  private async takeChanges() {
+    const paths = await this.unfold([...this.toRead]);
+    this.toRead.clear();
+    const outside: ProjectPath[] = [];
+    const first = new Set<ProjectPath>();
+    let configChanged = false;
+    let filesChanged = false;
+
+    for (const path of paths) {
+      if (baseName(path) === '.gitignore') {
+        this.fromStart = true;
+        return;
+      }
+      if (isConfigFile(path) && !isMadeByTools(path)) {
+        const bytes = await this.folder.read(path).catch(() => null);
+        const text = bytes ? toText(bytes) : undefined;
+        if (text === this.configs.get(path)) continue;
+        if (text === undefined) this.configs.delete(path);
+        else this.configs.set(path, text);
+        configChanged = true;
+        continue;
+      }
+      const known = this.store.files.has(path);
+      if (!known && !this.isWanted(path)) continue;
+      if (languageOf(path) === 'python') await this.preparePython();
+      const change = await this.readFile(path);
+      const now = this.store.files.has(path);
+      if (known !== now) filesChanged = true;
+      if (change === 'nothing') continue;
+      if (now) first.add(path);
+      if (change === 'outside') outside.push(path);
+    }
+    if (this.stopped) return;
+
+    const users = this.usersOf(outside);
+    if (filesChanged || configChanged) {
+      const all = await this.listFiles();
+      this.scripts.resolver.setFiles(all);
+      if (configChanged) this.scripts.resolver.setConfigs(this.configs);
+      this.scripts.forgetImports();
+      this.store.setAreas(makeAreas([...this.store.files.keys()]));
+    }
+    const moved = filesChanged || configChanged ? this.refreshImports() : this.refreshImports(first);
+    for (const path of moved) if (this.store.files.has(path)) first.add(path);
+    for (const path of users.near) if (this.store.files.has(path) && first.size < 60) first.add(path);
+
+    // What was already waiting stays in line behind the news.
+    const rest = [...this.toLink];
+    this.toLink = new Set(
+      [...first, ...users.near, ...users.far, ...rest].filter((p) => this.store.files.has(p)),
+    );
+    this.first = first.size;
+  }
+
+  /** A folder that came or went stands for the files in it. */
+  private async unfold(paths: ProjectPath[]): Promise<ProjectPath[]> {
+    const found = new Set<ProjectPath>();
+    for (const path of paths) {
+      if (this.store.files.has(path) || languageOf(path) !== 'other' || isConfigFile(path)) {
+        found.add(path);
+        continue;
+      }
+      if (baseName(path) === '.gitignore') {
+        found.add(path);
+        continue;
+      }
+      for (const known of this.store.files.keys()) if (known.startsWith(`${path}/`)) found.add(known);
+      if (/\.[a-z\d]+$/i.test(baseName(path)) || isMadeByTools(`${path}/x`)) continue;
+      const stat = await this.folder.stat(path).catch(() => null);
+      if (stat?.kind === 'folder') await this.walk(path, found);
+    }
+    return [...found];
+  }
+  private async walk(folder: ProjectPath, found: Set<ProjectPath>) {
+    for (const item of await this.folder.list(folder).catch(() => [])) {
+      const path = joinPath(folder, item.name);
+      if (item.isLink || isMadeByTools(`${path}/x`)) continue;
+      if (item.kind === 'folder') await this.walk(path, found);
+      else if (languageOf(path) !== 'other' || isConfigFile(path)) found.add(path);
+    }
+  }
+
+  /** Works out again where imports lead, and says which files now lead somewhere else. */
+  private refreshImports(only?: Set<ProjectPath>): ProjectPath[] {
+    const moved: ProjectPath[] = [];
+    for (const path of only ?? this.store.files.keys()) {
+      const file = this.store.files.get(path);
+      if (!file) continue;
+      const script = this.scripts.files.get(path);
+      const module = this.python.modules.get(path);
+      const found = script
+        ? this.scripts.importsOf(script)
+        : module
+          ? this.python.importsOf(module)
+          : undefined;
+      if (!found) continue;
+      const imports = found.imports.filter((target) => this.store.files.has(target));
+      const isSame =
+        imports.join('\n') === file.imports.join('\n') &&
+        found.packages.join('\n') === file.packages.join('\n');
+      if (isSame) continue;
+      const boxes = file.symbols.flatMap((id) => this.store.symbols.get(id) ?? []);
+      this.store.setFile({ ...file, imports, packages: found.packages }, boxes);
+      moved.push(path);
+    }
+    return moved;
+  }
+
+  /** Files that import these, directly and further away. */
+  private usersOf(paths: ProjectPath[]): { near: Set<ProjectPath>; far: Set<ProjectPath> } {
+    const near = new Set<ProjectPath>();
+    const far = new Set<ProjectPath>();
+    if (paths.length === 0) return { near, far };
+    const users = new Map<ProjectPath, ProjectPath[]>();
+    for (const file of this.store.files.values()) {
+      for (const target of file.imports) {
+        const list = users.get(target);
+        if (list) list.push(file.path);
+        else users.set(target, [file.path]);
+      }
+    }
+    for (const path of paths) for (const user of users.get(path) ?? []) near.add(user);
+    const queue = [...near];
+    for (let path = queue.pop(); path !== undefined; path = queue.pop()) {
+      for (const user of users.get(path) ?? []) {
+        if (near.has(user) || far.has(user)) continue;
+        far.add(user);
+        queue.push(user);
+      }
+    }
+    // Calls that were matched by name can change when any class does.
+    if (paths.some((path) => languageOf(path) === 'python')) {
+      for (const path of this.python.modules.keys()) if (!near.has(path)) far.add(path);
+    }
+    return { near, far };
+  }
+
+  /** Follows the calls of every waiting file. Stops early when something newer happened. */
+  private async link(status: 'reading' | 'ready') {
+    const slice = new Slice();
+    const total = this.toLink.size;
+    let done = 0;
+    for (const path of [...this.toLink]) {
+      if (this.stopped || this.fromStart || (status === 'ready' && this.toRead.size > 0)) return;
+      this.toLink.delete(path);
+      try {
+        if (this.scripts.files.has(path)) this.store.setLinks(path, readLinks(this.scripts, path));
+        else if (this.python.modules.has(path)) this.store.setLinks(path, this.python.links(path));
+      } catch (error) {
+        // The rest of the project is still worth showing.
+        console.error(`[analysis] ${path}`, error);
+      }
+      done++;
+      if (status === 'ready') {
+        if (done === this.first) this.say('ready');
+      } else if (performance.now() - this.lastBeat > BEAT) {
+        this.say('reading', { done: (total + done) >> 1, total });
+      }
+      await slice.rest();
+    }
+  }
+
+  // Which files count
+
+  private isWanted(path: ProjectPath): boolean {
+    return languageOf(path) !== 'other' && !isMadeByTools(path) && !this.isIgnored(path);
+  }
+  private isIgnored(path: ProjectPath): boolean {
+    return this.ignored.some(({ folder, rules }) => {
+      if (folder === '') return rules.ignores(path);
+      return path.startsWith(`${folder}/`) && rules.ignores(path.slice(folder.length + 1));
+    });
+  }
+  private async loadIgnored(listed: ProjectPath[]) {
+    const files = new Set(['.gitignore', ...listed.filter((path) => baseName(path) === '.gitignore')]);
+    this.ignored = [];
+    for (const file of files) {
+      const bytes = await this.folder.read(file).catch(() => null);
+      if (bytes) this.ignored.push({ folder: folderOf(file), rules: ignore().add(toText(bytes)) });
+    }
+  }
+
+  // Questions
+
+  /** Waits only for the first look at every file, not for all connections. */
+  private async known(path: ProjectPath) {
+    if (this.store.files.has(path) && !this.toRead.has(path)) return;
+    void this.settle();
+    await (this.toRead.has(path) ? this.settle() : this.allRead);
+  }
+
+  async parts(id: SymbolId): Promise<Part[]> {
+    await this.known(pathOfSymbol(id));
+    return [];
+  }
+
+  async symbolAt(path: ProjectPath, line: number, column: number): Promise<SymbolId | null> {
+    let boxes = this.draftBoxes.get(path);
+    if (!boxes) {
+      await this.known(path);
+      const file = this.store.files.get(path);
+      boxes = (file?.symbols ?? []).flatMap((id) => this.store.symbols.get(id) ?? []);
+    }
+    const at = { line, column };
+    let best: SymbolNode | null = null;
+    for (const box of boxes) {
+      if (!contains(box.range, at)) continue;
+      if (!best || contains(best.range, box.range.start)) best = box;
+    }
+    return best?.id ?? null;
+  }
+
+  async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
+    if (tooMuch(text)) return [];
+    if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
+    if (languageOf(path) === 'python') {
+      await this.preparePython();
+      return this.parsePython ? readPython(path, this.parsePython(text)).symbols : [];
+    }
+    return [];
+  }
+
+  async setDraft(path: ProjectPath, text: string | null) {
+    if (text === null) {
+      this.drafts.delete(path);
+      this.draftBoxes.delete(path);
+      return;
+    }
+    this.drafts.set(path, text);
+    this.draftBoxes.set(path, await this.parseText(path, text));
+  }
+
+  async hover(_path: ProjectPath, _line: number, _column: number): Promise<HoverInfo | null> {
     return null;
   }
-  async definition() {
+  async definition(_path: ProjectPath, _line: number, _column: number): Promise<Location[]> {
     return [];
   }
-  async references() {
+  async references(_path: ProjectPath, _line: number, _column: number): Promise<Location[]> {
     return [];
   }
-  async complete() {
+  async complete(_path: ProjectPath, _line: number, _column: number): Promise<Completion[]> {
     return [];
   }
-  async diagnostics() {
+  async diagnostics(_path: ProjectPath): Promise<Diagnostic[]> {
     return [];
   }
-}
-
-/** Groups files by the first folder that tells them apart. */
-export function makeAreas(paths: string[]): Area[] {
-  const areas = new Map<string, string[]>();
-  for (const path of paths) {
-    const parts = path.split('/');
-    const deep = parts[0] === 'src' || parts[0] === 'packages' || parts[0] === 'apps';
-    const folder = parts.length === 1 ? '' : parts.slice(0, deep && parts.length > 2 ? 2 : 1).join('/');
-    areas.set(folder, [...(areas.get(folder) ?? []), path]);
-  }
-  return [...areas].map(([folder, files]) => ({
-    id: `area:${folder}`,
-    name: folder === '' ? 'Project root' : (folder.split('/').pop() ?? folder),
-    folder,
-    files,
-  }));
 }

@@ -610,7 +610,7 @@ class Reader {
     } else this.visit(init, { ...place, direct: false });
   }
 
-  private visit(node: ts.Node, place: Place): void {
+  private visit(node: ts.Node, place: Place): unknown {
     switch (node.kind) {
       case ts.SyntaxKind.ImportDeclaration:
       case ts.SyntaxKind.ImportEqualsDeclaration:
