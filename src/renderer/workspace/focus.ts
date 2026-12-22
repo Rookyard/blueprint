@@ -33,7 +33,9 @@ export function focusFront(tries = 12, from = document.activeElement, gentle = f
         const at = document.activeElement;
         // Whoever went elsewhere meanwhile stays there. Before the view is drawn, that's not `from`.
         const waiting = at === view || (!view && at === from);
-        if (!at || at === document.body || waiting) focusFront(tries - 1, from, true);
+        // Once it's in the view, finding it back at `from` means that the person went there again.
+        const since = view && at === view ? view : from;
+        if (!at || at === document.body || waiting) focusFront(tries - 1, since, true);
       }, 30);
     }
   });
