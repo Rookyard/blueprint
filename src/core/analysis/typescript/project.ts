@@ -22,7 +22,7 @@ export interface ScriptFile {
   specs: string[];
 }
 
-const LIBRARY_FOLDER = '/type-libraries';
+export const LIBRARY_FOLDER = '/type-libraries';
 /** Parsed once and shared by every project that is opened. */
 const librarySources = new Map<string, ts.SourceFile>();
 
@@ -30,7 +30,7 @@ const OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ESNext,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
-  jsx: ts.JsxEmit.Preserve,
+  jsx: ts.JsxEmit.ReactJSX,
   allowJs: true,
   checkJs: false,
   noEmit: true,
@@ -51,6 +51,8 @@ export class ScriptProject {
   private outsideSources = new Map<string, ts.SourceFile | null>();
   private libraries: Map<string, string> | undefined;
   private stale = true;
+  /** Goes up with every change to any file. */
+  version = 0;
   private host: ts.CompilerHost;
 
   constructor(
@@ -78,8 +80,16 @@ export class ScriptProject {
   }
 
   setLibraries(libraries: Map<string, string>) {
-    this.libraries = libraries;
+    this.libraries = libraries.size > 0 ? libraries : undefined;
+    this.version++;
     this.stale = true;
+  }
+  /** `react`, `preact`, `solid-js`: where the project's JSX comes from. */
+  get jsxSource(): string {
+    return this.resolver.jsxSource;
+  }
+  get hasLibraries() {
+    return this.libraries !== undefined;
   }
 
   // Files
@@ -106,11 +116,14 @@ export class ScriptProject {
       ? { ...before, text, version, problem }
       : { path, text, version, source, outline, problem, specs: importsIn(source) };
     this.files.set(path, file);
+    this.version++;
     if (!keepOld) this.stale = true;
     return { file, shapeChanged: !keepOld && before?.outline.shape !== outline.shape };
   }
   remove(path: ProjectPath) {
-    if (this.files.delete(path)) this.stale = true;
+    if (!this.files.delete(path)) return;
+    this.version++;
+    this.stale = true;
   }
 
   // The program
@@ -120,7 +133,7 @@ export class ScriptProject {
     if (!this.program || this.stale) {
       this.program = ts.createProgram({
         rootNames: [...this.files.keys()].map((path) => this.absolute(path)),
-        options: this.libraries ? OPTIONS : { ...OPTIONS, noLib: true },
+        options: { ...OPTIONS, jsxImportSource: this.jsxSource, noLib: !this.libraries },
         host: this.host,
         oldProgram: this.program,
       });
@@ -131,6 +144,7 @@ export class ScriptProject {
   /** Imports may lead somewhere else now that files came or went. */
   forgetImports() {
     this.program = undefined;
+    this.version++;
     this.stale = true;
   }
 

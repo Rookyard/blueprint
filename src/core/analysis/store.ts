@@ -262,3 +262,22 @@ export function applyDelta(graph: ProjectGraph, delta: GraphDelta): ProjectGraph
     areas: delta.areas ?? graph.areas,
   };
 }
+
+/** What has to be sent to turn one graph into another. */
+export function diffGraphs(before: ProjectGraph, after: ProjectGraph): GraphDelta {
+  const diff = <T>(a: Record<string, T>, b: Record<string, T>) => {
+    const change: Record<string, T | null> = {};
+    for (const key of Object.keys(a)) if (!(key in b)) change[key] = null;
+    for (const [key, value] of Object.entries(b)) if (!same(a[key], value)) change[key] = value;
+    return change;
+  };
+  return {
+    version: before.version + 1,
+    status: after.status,
+    progress: after.progress,
+    files: diff(before.files, after.files),
+    symbols: diff(before.symbols, after.symbols),
+    wires: diff(before.wires, after.wires),
+    areas: same(before.areas, after.areas) ? undefined : after.areas,
+  };
+}

@@ -22,7 +22,11 @@ export class ScriptSteps {
 
   /** What the comment above a field or a member says. */
   docOf(node: ts.Node): string | undefined {
-    return this.above(node).comment;
+    const { comment } = this.above(node);
+    if (comment) return comment;
+    // `{ /** In Celsius. */ heat: number }`
+    const said = ts.getJSDocCommentsAndTags(node).find(ts.isJSDoc)?.comment;
+    return typeof said === 'string' ? firstSentence(said) : undefined;
   }
 
   body(fn: Fn): Step[] {
