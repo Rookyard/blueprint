@@ -44,6 +44,35 @@ describe('rows', () => {
     expect(toRows([end({ momentId: 'm' })]).map((r) => r.type)).toEqual(['who', 'end']);
     expect(toRows([said('Hi'), end({ reason: 'stopped' })]).at(-1)?.type).toBe('end');
   });
+  it('never says a step runs while it waits for a yes, or that it failed after a no', () => {
+    const step = tool({ kind: 'run', title: 'npm test', status: 'waiting' });
+    const ask = {
+      id: 'q',
+      at,
+      type: 'ask' as const,
+      title: 'Run npm test',
+      toolId: step.id,
+      risk: 'high' as const,
+      options: [
+        { id: 'y', label: 'Yes', meaning: 'allow' as const },
+        { id: 'n', label: 'No', meaning: 'deny' as const },
+      ],
+    };
+    const types = (items: ChatItem[]) => toRows(items).map((r) => r.type);
+    expect(types([step, ask])).toEqual(['who', 'ask']);
+    expect(
+      types([
+        { ...step, status: 'failed' },
+        { ...ask, answer: 'n' },
+      ]),
+    ).toEqual(['who', 'ask']);
+    expect(
+      types([
+        { ...step, status: 'running' },
+        { ...ask, answer: 'y' },
+      ]),
+    ).toEqual(['who', 'step', 'ask']);
+  });
   it('knows which rows did not change', () => {
     const items = [you('Hi'), read('a'), read('b'), read('c'), said('x')];
     const [before, after] = [toRows(items), toRows([...items, said('y')])];

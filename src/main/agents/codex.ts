@@ -228,11 +228,18 @@ class CodexSession implements DriverSession {
       const again = await this.ask('thread/resume', { threadId: old, ...settings }, patience).catch(
         () => null,
       );
-      if (again) return;
+      if (again) return this.report(again);
       this.startedOver = true;
     }
     const answer = await this.ask('thread/start', { serviceName: PRODUCT.slug, ...settings }, patience);
     this.thread = String((answer.thread as Json | undefined)?.id ?? '');
+    this.report(answer);
+  }
+  private report({ model }: Json) {
+    this.context.uses?.({
+      model: this.model ?? (typeof model === 'string' ? model : undefined),
+      mode: this.mode.id,
+    });
   }
 
   private async ask(method: string, params: Json, seconds?: number): Promise<Json> {
@@ -677,7 +684,9 @@ class CodexSession implements DriverSession {
       case 'item/permissions/requestApproval': {
         const decision = await decide({
           title: 'Do more than it normally may',
-          detail: [reason, JSON.stringify(params.permissions, null, 2)].filter(Boolean).join('\n\n'),
+          detail: [reason, `\`\`\`json\n${JSON.stringify(params.permissions, null, 2)}\n\`\`\``]
+            .filter(Boolean)
+            .join('\n\n'),
           risk: 'high',
         });
         const yes = decision.startsWith('accept');

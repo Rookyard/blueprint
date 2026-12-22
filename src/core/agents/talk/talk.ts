@@ -14,6 +14,7 @@ import type { Emitter } from '../../emitter';
 import { type Folder, toBytes, toText } from '../../platform';
 import type { AgentDriver, AskInput, DriverContext, DriverSession, TurnResult } from '../../ports';
 import type { OpenProject } from '../../project';
+import { troubleOf } from '../fix';
 import { merge3 } from '../swarm/merge';
 import { ItemBatch, Latest } from './batch';
 import { recap } from './recap';
@@ -83,7 +84,6 @@ const within = async (work: Promise<unknown>, ms: number): Promise<boolean> => {
   clearTimeout(timer);
   return done;
 };
-const sayError = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class Talk {
   session: AgentSession;
@@ -305,7 +305,7 @@ export class Talk {
       const result = await Promise.race([driver.send({ ...you.input, text }), turn.forced]);
       return turn.stopped && result.reason === 'done' ? { ...result, reason: 'stopped' } : result;
     } catch (error) {
-      return turn.stopped ? { reason: 'stopped' } : { reason: 'failed', message: sayError(error) };
+      return turn.stopped ? { reason: 'stopped' } : { reason: 'failed', ...troubleOf(error) };
     }
   }
 
@@ -336,6 +336,8 @@ export class Talk {
       type: 'turn-end',
       reason: result.reason,
       message: result.message,
+      ...(result.hint ? { hint: result.hint } : {}),
+      ...(result.fix ? { fix: result.fix } : {}),
       usage: result.usage,
       momentId,
     });
@@ -343,7 +345,13 @@ export class Talk {
     const failed = result.reason === 'failed';
     this.set({
       status: failed ? 'failed' : 'ready',
-      problem: failed ? { message: result.message || `${this.actorName} stopped unexpectedly.` } : undefined,
+      problem: failed
+        ? {
+            message: result.message || `${this.actorName} stopped unexpectedly.`,
+            hint: result.hint,
+            fix: result.fix,
+          }
+        : undefined,
     });
     turn.end();
     this.home.turnEnded(this, result, momentId);
@@ -471,6 +479,7 @@ export class Talk {
     this.actorName = agent.name;
     const door = { open: true };
     this.door = door;
+    const { model, mode } = this.session;
     const driver = await this.home.driverFor(agent).start(this.context(agent, door));
     if (!door.open || this.closed) {
       void Promise.resolve(driver.close()).catch(() => {});
@@ -478,14 +487,12 @@ export class Talk {
     }
     this.driver = driver;
     this.fresh = true;
-    const { model, mode } = this.session;
     if (model && driver.models?.some((m) => m.id === model)) await driver.setModel?.(model);
     if (mode && driver.modes?.some((m) => m.id === mode)) await driver.setMode?.(mode);
     this.set({
       models: driver.models ?? this.session.models,
       modes: driver.modes ?? this.session.modes,
       pictures: driver.pictures,
-      model: model ?? agent.model,
     });
     return driver;
   }
@@ -496,8 +503,7 @@ export class Talk {
       if (!this.turn) this.set({ status: 'ready' });
     } catch (error) {
       if (this.turn || this.closed) return;
-      const hint = error instanceof AppError ? error.hint : undefined;
-      this.set({ status: 'failed', problem: { message: sayError(error), hint } });
+      this.set({ status: 'failed', problem: troubleOf(error) });
     }
   }
   async setModel(model: string) {
@@ -525,6 +531,12 @@ export class Talk {
       remember: (token) => {
         this.options.resume = token;
         this.home.transcripts.saveSession(this.session, token);
+      },
+      uses: (now) => {
+        if (!door.open) return;
+        // After a plan is approved, for example, a program leaves its planning mode by itself.
+        const mode = this.driver && this.session.mode && now.mode ? { mode: now.mode } : {};
+        this.set({ uses: { ...this.session.uses, ...now }, ...mode });
       },
       key: () => this.home.key(agent.id),
       say: (item) => {

@@ -40,6 +40,8 @@ export const QUIET = new Set([
   'TaskList',
   'ToolSearch',
   'EnterPlanMode',
+  // The plan itself is shown with the question about it.
+  'ExitPlanMode',
 ]);
 
 export function kindOf(tool: string, bridge?: string): ToolKind {
@@ -76,7 +78,7 @@ export function titleOf(tool: string, input: Input, talk: Conversation, bridge?:
     case 'Skill':
       return `Use the skill ${short(text(input.skill) || text(input.command))}`;
     case 'ExitPlanMode':
-      return 'Start building this plan';
+      return 'The plan is ready';
   }
   if (bridge && tool === `mcp__${bridge}__leave_note`) return short(`Note: ${text(input.title)}`);
   if (bridge && tool === `mcp__${bridge}__whats_connected`) return 'Look at what is connected';

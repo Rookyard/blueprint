@@ -248,7 +248,7 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
   });
 
   test.each([
-    ['dies', { code: 'agent-ended', hint: expect.stringContaining('unknown option') }],
+    ['dies', { code: 'too-old', hint: expect.stringContaining('unknown option') }],
     ['signed-out', { code: 'sign-in', message: 'Claude Code is installed but not signed in.' }],
   ])('at the start: %s', async (mode, error) => {
     await expect(begin({ mode })).rejects.toMatchObject(error);

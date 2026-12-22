@@ -292,6 +292,12 @@ li:hover .trash,
   border-radius: var(--radius-m);
   background: var(--removed-soft);
 }
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
 .problem small {
   color: var(--ink-2);
   font-size: var(--text-s);

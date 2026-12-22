@@ -2,8 +2,16 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { troubleOf } from '../../core/agents/fix';
 import type { AgentDriver, DriverContext, DriverSession } from '../../core/ports';
-import { AppError, type ConnectedAgent, newId, PRODUCT, type ProjectGraph } from '../../shared';
+import {
+  type AgentFix,
+  AppError,
+  type ConnectedAgent,
+  newId,
+  PRODUCT,
+  type ProjectGraph,
+} from '../../shared';
 import { DiskFolder } from '../platform/disk';
 import { within } from './conversation';
 
@@ -15,21 +23,14 @@ export interface CheckResult {
   ok: boolean;
   message: string;
   hint?: string;
-  fix?: 'sign-in' | 'install' | 'key';
+  fix?: AgentFix;
 }
-const fixes: Record<string, CheckResult['fix']> = {
-  'sign-in': 'sign-in',
-  'not-installed': 'install',
-  key: 'key',
-  'no-key': 'key',
-  'locked-key': 'key',
-};
 export function problem(error: unknown, name: string): CheckResult {
   if (!(error instanceof AppError)) {
     console.error(`[agents] ${name}`, error);
     return { ok: false, message: `${name} couldn't be started.` };
   }
-  return { ok: false, message: error.message, hint: error.hint, fix: fixes[error.code] };
+  return { ok: false, ...troubleOf(error) };
 }
 
 type Key = () => Promise<string | null>;
