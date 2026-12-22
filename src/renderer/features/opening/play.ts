@@ -4,7 +4,7 @@
  * Everything follows the field's clock, so it pauses with the window and never jumps after a stall.
  */
 import type { Field, LayerFrame } from '../../field';
-import { ink, type Shape, threshold } from '../../field/dots';
+import { ink, mix, type Shape, threshold } from '../../field/dots';
 import type { Theme } from '../../styles/themes';
 import { cursorAt, drawBox, drawFalling, drawWire, headOf, type Inks } from './paint';
 import {
@@ -30,6 +30,8 @@ export interface Options {
   theme: Theme;
   name: string;
   calm: boolean;
+  /** The ink the window already has. It turns into the opening's own while the cursor blinks. */
+  from?: string;
   /** The sky starts to show. */
   onSky?: () => void;
   /** Time for the next room to come in. */
@@ -130,6 +132,8 @@ export function play(options: Options): Playing {
     layOut();
     if (!plan) return;
     if (ready) time += delta;
+    if (options.from && !passed.sky && time < BEATS.draw + 100)
+      field.setBlank(mix(ink(options.from), inks.paper, between(time, 40, BEATS.draw - 40)));
     if (time >= BEATS.sky && !passed.sky) {
       passed.sky = true;
       field.hideTown();
@@ -173,7 +177,33 @@ export function play(options: Options): Playing {
     if (leaving >= 0 && time > leaving + LEAVE + letters.length * LEAVE_STAGGER) finish();
   };
 
-  const placeLetters = ({ size, printed }: LayerFrame, wires: Plan) => {
+  /** The ink of the word changes exactly where the sky is printed under it, right through the letters. */
+  const colorLetter = (letter: Letter, x: number, y: number, size: number) => {
+    const dark = theme.colors.frameInk;
+    const circle = passed.sky && dark !== colors.line ? field.printedCircle() : null;
+    let color = passed.sky ? dark : colors.line;
+    if (circle) {
+      const dx = circle.x * size - x;
+      const dy = circle.y * size - y;
+      const r = circle.r * size;
+      const away = Math.hypot(dx, dy);
+      if (away - word.size > r) color = colors.line;
+      else if (away + word.size > r) {
+        const at = `calc(50% + ${dx.toFixed(1)}px) calc(50% + ${dy.toFixed(1)}px)`;
+        const { style } = letter.el;
+        style.color = 'transparent';
+        style.backgroundImage = `radial-gradient(circle at ${at}, ${dark} ${r.toFixed(1)}px, ${colors.line} ${r.toFixed(1)}px)`;
+        style.backgroundClip = 'text';
+        letter.color = '';
+        return;
+      }
+    }
+    if (color === letter.color) return;
+    letter.color = color;
+    letter.el.style.backgroundImage = 'none';
+    letter.el.style.color = color;
+  };
+  const placeLetters = ({ size }: LayerFrame, wires: Plan) => {
     const small = (wires.box * size * 0.6) / word.size;
     for (const [i, letter] of letters.entries()) {
       const slot = wires.slots[i];
@@ -200,11 +230,7 @@ export function play(options: Options): Playing {
         letter.color = '';
       }
       letter.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) translate(-50%,-50%) scale(${scale.toFixed(4)})`;
-      const color = printed(x / size, y / size) ? theme.colors.frameInk : colors.line;
-      if (color !== letter.color) {
-        letter.color = color;
-        letter.el.style.color = color;
-      }
+      colorLetter(letter, x, y, size);
       if (leaving >= 0) {
         const gone = between(time, leaving + i * LEAVE_STAGGER, leaving + i * LEAVE_STAGGER + LEAVE);
         unprint(letter, gone, size, x, y);
@@ -222,7 +248,7 @@ export function play(options: Options): Playing {
 
   field.hideTown();
   field.setLayer({ move, draw });
-  field.setBlank(colors.paper);
+  field.setBlank(options.from ?? colors.paper);
   whenTypeIsReady(name).then(() => {
     if (over) return;
     ems = measure(stage, letters);
@@ -278,8 +304,8 @@ export function play(options: Options): Playing {
 }
 
 /** Without movement: the finished picture comes up out of the dark, stays a moment, and is there. */
-function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options): Playing {
-  const { paper } = openingInks(theme);
+function playCalm({ stage, field, theme, name, from, onSky, onDone, onGone }: Options): Playing {
+  const paper = from ?? openingInks(theme).paper;
   const letters = setLetters(stage, name);
   const wordmark = document.createElement('div');
   const cover = document.createElement('div');
