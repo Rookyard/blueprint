@@ -15,7 +15,8 @@ import { registerFrameCommands } from './commands';
 import { useFileList } from './file-list';
 import { startKeys } from './keys';
 import { registerPanel, registerView } from './registry';
-import { openView, patchTab, resetWorkspace, togglePanel, useWorkspace } from './store';
+import { openFiles } from './Stage';
+import { openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
 import { Workspace } from './Workspace';
 
 vi.mock('../features/files', () => ({ FileOrganizer: () => <p>files</p> }));
@@ -211,6 +212,17 @@ describe('views', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('textbox', { name: 'text of a.ts' })).toBeTruthy();
     quiet.mockRestore();
+  });
+});
+
+describe('files dragged from the sidebar', () => {
+  const paths = () => s().panes.map((p) => p.tabs.map((id) => pathOfTab(s().tabs[id])).join(' '));
+  it('open here, or beside what is open, on either side', () => {
+    act(() => openFiles(['src/steep.ts'], 'all'));
+    act(() => openFiles(['src/App.tsx', 'lib/App.tsx'], 'left'));
+    expect(paths()).toEqual(['src/App.tsx lib/App.tsx', 'src/steep.ts']);
+    act(() => openFiles(['src/App.tsx'], 'right'));
+    expect(paths()).toEqual(['src/App.tsx lib/App.tsx', 'src/steep.ts src/App.tsx']);
   });
 });
 

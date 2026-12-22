@@ -2,18 +2,29 @@
  * Where the work happens: one side or two. Views sit in one flat list and are only placed over a
  * side, so moving a tab across never closes and reopens what's in it.
  */
-import { type CSSProperties, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type DragEvent,
+  memo,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { ProjectPath } from '../../shared';
 import { closeTabsSafely } from '../app/closing';
 import { Splitter } from '../ui';
 import { useDrag } from './drag';
 import { EmptyPane } from './EmptyPane';
+import { useFileList } from './file-list';
 import { focusFollows } from './focus';
 import { titleOf } from './names';
 import { viewType } from './registry';
 import { GAP } from './room';
 import { Safe } from './Safe';
 import css from './Stage.module.css';
-import { activeTab, showPane, useWorkspace } from './store';
+import { activeTab, moveTab, openView, showPane, useWorkspace } from './store';
 
 /** The narrowest a side gets. */
 const LEAST = 260;
@@ -56,11 +67,12 @@ export function Stage() {
     place.has(id),
   );
 
+  const files = useFileDrop(stage);
   const room = Math.max(1, width - GAP);
   const left = Math.round(Math.max(LEAST, Math.min(room - LEAST, room * split)));
   const style = { '--left': two ? `${left}px` : '100%' } as CSSProperties;
   return (
-    <div ref={stage} className={css.stage} style={style} data-stage data-part="stage">
+    <div ref={stage} className={css.stage} style={style} data-stage data-part="stage" {...files.handlers}>
       {built.map((id) => {
         const at = place.get(id);
         return (
@@ -94,7 +106,7 @@ export function Stage() {
           />
         </div>
       )}
-      <DropZones two={two} />
+      <DropZones two={two} files={files.over} />
     </div>
   );
 }
@@ -130,14 +142,77 @@ const View = memo(function View({ id, paneId, side, shown, front }: ViewProps) {
   );
 });
 
-function DropZones({ two }: { two: boolean }) {
-  const dragging = useDrag((s) => s.id !== null);
-  const drop = useDrag((s) => s.drop);
-  if (!dragging) return null;
-  const over = drop?.kind === 'side' ? drop.side : null;
+type Zone = 'left' | 'right' | 'all';
+/** What the file list puts on a drag: a JSON list of paths. */
+const FILES = 'application/x-project-files';
+
+/** Files dragged from the sidebar open where they're dropped: here, or beside what's open. */
+function useFileDrop(stage: RefObject<HTMLElement | null>) {
+  const [over, setOver] = useState<Zone | null>(null);
+  const zoneAt = (x: number): Zone => {
+    const { panes, split } = useWorkspace.getState();
+    const box = stage.current?.getBoundingClientRect();
+    if (!box) return 'all';
+    const share = (x - box.left) / box.width;
+    if (panes.length > 1) return share < split ? 'left' : 'right';
+    if (panes[0]?.tabs.length === 0) return 'all';
+    return share < 0.25 ? 'left' : share > 0.6 ? 'right' : 'all';
+  };
+  const wanted = (e: DragEvent) => e.dataTransfer.types.includes(FILES);
+  // On the way down, before the code editor takes the paths for text to insert.
+  const handlers = {
+    onDragOverCapture: (e: DragEvent) => {
+      if (!wanted(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      setOver(zoneAt(e.clientX));
+    },
+    onDragLeaveCapture: (e: DragEvent) => {
+      if (!stage.current?.contains(e.relatedTarget as Node | null)) setOver(null);
+    },
+    onDropCapture: (e: DragEvent) => {
+      if (!wanted(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOver(null);
+      openFiles(pathsFrom(e.dataTransfer.getData(FILES)), zoneAt(e.clientX));
+    },
+  };
+  return { over, handlers };
+}
+function pathsFrom(text: string): ProjectPath[] {
+  try {
+    const list: unknown = JSON.parse(text);
+    const known = new Set(useFileList.getState().paths);
+    // Folders have nothing to show here.
+    return Array.isArray(list) ? list.filter((path) => known.has(path)).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+export function openFiles(paths: ProjectPath[], zone: Zone) {
+  for (const path of paths) {
+    const { panes } = useWorkspace.getState();
+    if (zone === 'all') openView('editor', { path });
+    else if (panes.length > 1) {
+      // From the other side, so it lands on this one even when that one has the file too.
+      showPane(panes[zone === 'left' ? 1 : 0]?.id ?? '');
+      openView('editor', { path }, { beside: true });
+    } else {
+      const id = openView('editor', { path });
+      if (id) moveTab(id, { beside: zone });
+    }
+  }
+}
+
+function DropZones({ two, files }: { two: boolean; files: Zone | null }) {
+  const tab = useDrag((s) => (s.id !== null && s.drop?.kind === 'side' ? s.drop.side : null));
+  const over = tab ?? files;
+  if (!over) return null;
   return (
     <div className={css.zones} data-two={two} aria-hidden="true">
-      {over && <div className={css.zone} data-side={over} />}
+      <div className={css.zone} data-side={over} />
     </div>
   );
 }
