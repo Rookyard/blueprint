@@ -1,0 +1,117 @@
+.strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 38px;
+  margin-bottom: 8px;
+  padding: 0 5px 0 4px;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--edge);
+  color: var(--ink);
+  container: strip / inline-size;
+  animation: arrive var(--normal) var(--ease-out);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.words {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  text-align: left;
+}
+.words:hover {
+  background: var(--panel-2);
+}
+.words b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words small {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The same arrow as beside the line it stands on. */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  color: var(--ink-2);
+}
+.mark i {
+  width: 15px;
+  height: 12px;
+  background: var(--changed);
+  clip-path: polygon(0 28%, 55% 28%, 55% 0, 100% 50%, 55% 100%, 55% 72%, 0 72%);
+}
+.strip[data-state='ended'] .mark i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  clip-path: none;
+}
+.strip[data-error] .mark i {
+  background: var(--removed);
+}
+.tools,
+.steps {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+.steps {
+  margin: 0 5px;
+  padding: 0 5px;
+  border-right: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.stop {
+  color: var(--removed);
+}
+.others {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.others:hover,
+.others[data-state='open'] {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+@container strip (width < 470px) {
+  .words small {
+    display: none;
+  }
+}
