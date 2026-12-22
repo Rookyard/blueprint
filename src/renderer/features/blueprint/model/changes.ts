@@ -1,5 +1,5 @@
 /** Which boxes changed, read from the timeline. */
-import type { Moment, SymbolId } from '../../../../shared';
+import type { FileEdit, Moment, SymbolId } from '../../../../shared';
 import type { Atlas } from './atlas';
 import type { Since } from './scope';
 
@@ -10,15 +10,16 @@ export function changedBoxes(
   since: Since,
   atlas: Atlas,
   now = new Date(),
+  /** What's really different by now, when something was put back in between. */
+  difference: readonly FileEdit[] | null = null,
 ): Map<SymbolId, Change> {
   const changed = new Map<SymbolId, Change>();
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
+  const midnight = midnightOf(now);
   const anchor = since.kind === 'moment' ? moments.find((m) => m.id === since.momentId) : undefined;
   // Newest first: the oldest change to a box decides whether it's new.
-  for (const moment of moments) {
-    if (moment.kind === 'start' || !counts(moment)) continue;
-    for (const file of moment.files) {
+  const counted = moments.filter((moment) => moment.kind !== 'start' && counts(moment));
+  for (const { files } of difference ? [{ files: difference }] : counted) {
+    for (const file of files) {
       for (const touched of file.symbols) {
         if (touched.change === 'removed') continue;
         changed.set(touched.id, touched.change);
@@ -45,4 +46,30 @@ export function changedBoxes(
         return moment.actor.kind === 'you';
     }
   }
+}
+
+function midnightOf(now: Date): Date {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight;
+}
+
+/**
+ * The two points to compare when adding up every change would say too much: going back undoes some of
+ * them, so boxes would show as changed that are just like they were. Null when adding up is right.
+ */
+export function pointsToCompare(
+  moments: readonly Moment[],
+  since: Since,
+  now = new Date(),
+): { earlier: string; later: string } | null {
+  if (since.kind !== 'today' && since.kind !== 'moment') return null;
+  const midnight = midnightOf(now);
+  const at =
+    since.kind === 'moment'
+      ? moments.findIndex((m) => m.id === since.momentId)
+      : moments.findIndex((m) => new Date(m.at) < midnight || m.kind === 'start');
+  const [earlier, later] = [moments[at], moments[0]];
+  if (!earlier || !later || !moments.slice(0, at).some((m) => m.kind === 'went-back')) return null;
+  return { earlier: earlier.id, later: later.id };
 }
