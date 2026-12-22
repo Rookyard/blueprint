@@ -63,6 +63,7 @@ const place = () => useWatch.getState().scene?.place;
 let stop = () => {};
 beforeEach(async () => {
   vi.useFakeTimers();
+  Object.assign(window, { innerWidth: 1440 });
   connectApi({
     on: () => () => {},
     files: { read: async (path: string) => ({ text: disk[path] ?? null }) },
@@ -163,6 +164,19 @@ test('opens the panel by itself once per request, and stays closed when closed',
   ask('a', 2);
   focus('a', { path: app, draft: `${disk[app]}\n\n` });
   expect(useWorkspace.getState().right.panel).toBe('watch');
+});
+
+test('never opens over the code in a window where it would float', async () => {
+  Object.assign(window, { innerWidth: 1000 });
+  togglePanel('right', 'chat', false);
+  ask('a', 1);
+  focus('a', { path: app, draft: `${disk[app]}\n` });
+  await pass();
+  expect(useWorkspace.getState().right.open).toBe(false);
+  // With a wider window there's room next to it.
+  Object.assign(window, { innerWidth: 1440 });
+  focus('a', { path: app, draft: `${disk[app]}\n\n` });
+  expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'watch' });
 });
 
 test('never covers a message the person is still writing, and respects the setting', async () => {
