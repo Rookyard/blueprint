@@ -335,3 +335,7 @@
 .screen > [role='status'] {
   place-self: center;
 }
+/* Black by default, which shows as a hairline when the box doesn't start on a whole pixel. */
+.screen :global(.xterm) :global(.xterm-viewport) {
+  background: transparent;
+}
