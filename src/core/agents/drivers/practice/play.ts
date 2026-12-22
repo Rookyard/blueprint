@@ -52,6 +52,7 @@ export class Player {
   private rest(ms: number): Promise<void> {
     return new Promise((resolve, reject) => {
       if (this.signal.aborted) return reject(new Stopped());
+      if (this.pace === 0) return resolve();
       const quit = () => {
         clearTimeout(timer);
         reject(new Stopped());
