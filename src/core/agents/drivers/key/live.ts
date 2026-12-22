@@ -61,7 +61,7 @@ export class LiveTyping {
     }
     const from = lineAt(draft, start);
     const hand = lineAt(draft, start + put.length);
-    const name = nameBeingWritten(path, put);
+    const name = nameBeingWritten(path, put, tool === 'edit_file' ? String(value.old_text) : '');
     const symbol = name
       ? symbolId(path, name)
       : tool === 'edit_file'
@@ -102,10 +102,16 @@ function innermost(graph: ProjectGraph | null, path: ProjectPath, line: number):
 const SCRIPT =
   /^(?:export\s+)?(?:default\s+)?(?:(?:async\s+)?function\s*\*?\s*([\w$]+)\s*[(<]|(?:abstract\s+)?class\s+([\w$]+)\s*[{<e]|(?:const|let|var)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:\(|function\b|[\w$]+\s*=>|(?:React\.)?(?:memo|forwardRef)\b))/gm;
 const PYTHON = /^(?:async\s+)?(?:def\s+(\w+)\s*\(|class\s+(\w+)\s*[(:])/gm;
-/** The last function, class or component that was started at the outer level of some new text. */
-export function nameBeingWritten(path: ProjectPath, text: string): string | undefined {
+/**
+ * The last function, class or component that was started at the outer level of some new text.
+ * New ones win over ones that were already in the old text and are only there as a landmark.
+ */
+export function nameBeingWritten(path: ProjectPath, text: string, old = ''): string | undefined {
   const python = extensionOf(path) === 'py';
   if (!python && !/^[mc]?[jt]sx?$/.test(extensionOf(path))) return undefined;
-  const last = [...text.matchAll(python ? PYTHON : SCRIPT)].at(-1);
-  return last ? last.slice(1).find(Boolean) : undefined;
+  const names = (from: string) =>
+    [...from.matchAll(python ? PYTHON : SCRIPT)].flatMap((match) => match.slice(1).find(Boolean) ?? []);
+  const all = names(text);
+  const known = new Set(names(old));
+  return all.findLast((name) => !known.has(name)) ?? all.at(-1);
 }
