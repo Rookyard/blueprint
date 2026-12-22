@@ -201,7 +201,6 @@ export function Line({
             >
               <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
                 <path d="M1 3 a2 2 0 0 1 2 -2 h9 l7 7 -7 7 h-9 a2 2 0 0 1 -2 -2 z" />
-                <path className={css.grip} d="M5 5 v6 M8.5 5 v6" />
               </svg>
             </div>
           )}
@@ -214,8 +213,9 @@ export function Line({
 /** Where the mark sits in a row, from its top. */
 function nodeTop(row: Row | undefined): number {
   if (!row) return 0;
-  if (row.type === 'stop') return row.kind === 'safety' ? 15 : 21;
-  return row.type === 'live' ? 21 : row.height / 2;
+  if (row.type === 'live') return 20;
+  if (row.type !== 'stop') return row.height / 2;
+  return { turn: 20, safety: 15, start: 25, edit: 18, outside: 18, point: 18, back: 18 }[row.kind];
 }
 
 const RowView = memo(function RowView({

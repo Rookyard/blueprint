@@ -33,12 +33,8 @@ export function NodeMark({
         aria-hidden="true"
       >
         <rect className={css.boxBack} x="1" y="1" width="22" height="18" rx="3.5" stroke={color} />
-        <path
-          d="M1 7.5 V4.5 A3.5 3.5 0 0 1 4.500 1 H19.500 A3.500 3.500 0 0 1 23 4.500 V7.500 Z"
-          fill={color}
-        />
-        <circle className={css.pin} cx="6" cy="13" r="2" stroke={color} data-open={open} />
-        <circle className={css.pin} cx="18" cy="13" r="2" stroke={color} data-open={open} />
+        <path d="M1 7.5 V4.5 A3.5 3.5 0 0 1 4.5 1 H19.5 A3.5 3.5 0 0 1 23 4.5 V7.5 Z" fill={color} />
+        <path className={css.boxLines} d="M5.5 11.5 H16 M5.5 15 H12" stroke={color} data-open={open} />
       </svg>
     );
   }

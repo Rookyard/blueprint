@@ -35,8 +35,8 @@
   color: var(--ink-2);
   font-size: var(--text-s);
 }
-.meta > :not(:first-child)::before {
-  margin-right: var(--space-2);
+.meta > :not(:last-child)::after {
+  margin-left: var(--space-2);
   color: var(--ink-3);
   content: '·';
 }

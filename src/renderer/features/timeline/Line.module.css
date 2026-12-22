@@ -76,27 +76,24 @@
   display: block;
   fill: var(--accent);
 }
-.grip {
-  fill: none;
-  stroke: var(--accent-ink);
-  stroke-width: 1.2;
-}
 
 /* Marks */
 .node {
   position: absolute;
   z-index: 1;
-  top: 21px;
+  top: 18px;
   left: 38px;
   transform: translate(-50%, -50%);
 }
-.boxBack,
-.pin {
+.boxBack {
   fill: var(--panel);
   stroke-width: 1.5;
 }
-.pin[data-open='true'] {
-  fill: currentColor;
+.boxLines {
+  stroke-width: 1.5;
+}
+.node[data-shape='box'] {
+  top: 20px;
 }
 .node[data-shape='dot'],
 .node[data-shape='ring'] {
@@ -209,7 +206,7 @@
   display: flex;
   gap: var(--space-3);
   height: 100%;
-  padding: 10px 14px 0 60px;
+  padding: 8px 14px 0 60px;
 }
 .stop::before {
   position: absolute;
@@ -258,6 +255,10 @@
 .stop[data-kind='point'] .title,
 .stop[data-kind='start'] .title {
   font-weight: 600;
+}
+.stop[data-kind='turn'],
+.stop[data-kind='live'] {
+  padding-top: 10px;
 }
 .stop[data-kind='safety'] {
   align-items: center;
