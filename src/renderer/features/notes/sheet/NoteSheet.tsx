@@ -1,12 +1,12 @@
 /** One note, on its own piece of tracing paper, held down by a bit of tape in its writer's color. */
 import { ArrowBendDownRight, ChatCircle, PencilSimple, Trash } from '@phosphor-icons/react';
 import { type KeyboardEvent, useState } from 'react';
-import type { Note, NoteReply } from '../../../../shared';
+import type { Note, NoteReply, SymbolId } from '../../../../shared';
 import { nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { Button, IconButton, toastError, useActor, When } from '../../../ui';
 import { goTo } from '../../../workspace/store';
-import { draftMessage } from '../../chat/public';
+import { draftMessage, SaidIn } from '../../chat/public';
 import { attachNote, editNote } from '../write/open';
 import { removeNote, stillRight, tick } from './actions';
 import { excerpt } from './excerpt';
@@ -71,7 +71,9 @@ export function NoteSheet({ note, small = false, showName, onLeave }: NoteSheetP
       )}
       <footer className={css.foot}>
         <span className={css.who}>
-          {name}
+          <SaidIn actor={note.author} onLeave={onLeave}>
+            {name}
+          </SaidIn>
           <span className="visually-hidden">, </span>
         </span>
         <When at={note.createdAt} />
@@ -82,7 +84,21 @@ export function NoteSheet({ note, small = false, showName, onLeave }: NoteSheetP
         )}
         {showName && note.symbolId && (
           <span className={css.quiet}>
-            on <span className="code">{nameOfSymbol(note.symbolId)}</span>
+            on{' '}
+            {note.state === 'lost' ? (
+              <span className="code">{nameOfSymbol(note.symbolId)}</span>
+            ) : (
+              <button
+                type="button"
+                className="code"
+                onClick={() => {
+                  onLeave?.();
+                  goTo({ symbolId: note.symbolId as SymbolId });
+                }}
+              >
+                {nameOfSymbol(note.symbolId)}
+              </button>
+            )}
           </span>
         )}
         {!small && note.momentId && (
