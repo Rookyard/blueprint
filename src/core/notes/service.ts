@@ -213,6 +213,19 @@ export class NotesService implements NotesApi, NoteBook {
     });
   }
 
+  reply(id: string, body: string, author: Actor = { kind: 'you' }): Promise<Note> {
+    return this.inTurn(async () => {
+      const old = this.need(id);
+      const text = typeof body === 'string' ? body.trim() : '';
+      if (!text) throw new AppError('note-empty', 'A reply needs a few words.');
+      if (text.length > BODY) throw new AppError('note-too-long', 'That reply is too long to keep.');
+      const reply = { id: newId('r'), body: text, author, at: new Date().toISOString() };
+      const next = { ...old, replies: [...(old.replies ?? []), reply] };
+      await this.keep(next, old);
+      return this.show(next);
+    });
+  }
+
   remove(id: string): Promise<void> {
     return this.inTurn(async () => {
       const note = this.book.notes.get(id);

@@ -1,21 +1,12 @@
 /**
- * The one floating card. It lives in its own root beside the app, made the first time a card opens,
- * so clicks inside it never reach the row, tab or box it's about.
+ * The one floating card. It isn't drawn inside the row, tab or box it's about, so clicks in the
+ * card never reach them.
  */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
-import { createRoot } from 'react-dom/client';
 import { AboutBody } from '../card/AboutBody';
 import css from './AboutLayer.module.css';
-import { cardEnter, cardLeave, closeCard, connectHost, onFirstOpen, useOpenCard } from './controller';
+import { cardEnter, cardLeave, closeCard, connectHost, useOpenCard } from './controller';
 import { type Box, placeCard, visiblePart } from './place';
-
-onFirstOpen(() => {
-  if (document.getElementById('about-layer')) return;
-  const element = document.createElement('div');
-  element.id = 'about-layer';
-  document.body.append(element);
-  createRoot(element).render(<AboutLayer />);
-});
 
 const boxOf = (element: Element): Box => {
   const { left, top, width, height } = element.getBoundingClientRect();
@@ -89,7 +80,6 @@ export function AboutLayer() {
   const { target } = open.anchor;
   const id = 'symbolId' in target ? target.symbolId : target.path;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a dialog that closes when focus or pointer leave
     <div
       ref={card}
       className={css.card}
