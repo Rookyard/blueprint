@@ -15,10 +15,12 @@
   line-height: 1.2;
 }
 .empty ul {
-  width: 268px;
+  width: max-content;
+  min-width: 268px;
 }
 .empty button {
   display: flex;
+  gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
   width: 100%;
