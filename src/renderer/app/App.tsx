@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { api } from '../api';
 import { Home } from '../features/home';
 import { Opening, shouldPlayOpening } from '../features/opening';
+import { SettingsDialog } from '../features/settings/public';
 import { Setup } from '../features/setup';
 import { useProject } from '../state/project';
 import { settingsNow, useSettings } from '../state/settings';
@@ -47,6 +48,7 @@ export function App() {
             {phase === 'workspace' && project && <Workspace key={`workspace-${project.id}`} />}
           </AnimatePresence>
         </Backdrop>
+        <SettingsDialog />
         <Toasts />
       </UiProvider>
     </MotionConfig>

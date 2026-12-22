@@ -1,11 +1,16 @@
-/** What other areas may use from settings. v0: the props are the promise. */
+/** What other areas may use from settings. */
+import { usePhase } from '../../app/phase';
 import { openView } from '../../workspace/store';
+import { useSettingsDialog } from './store';
 
+export { SettingsDialog } from './SettingsDialog';
 /** Theme choice with live samples. Used in setup and in settings. */
-export function ThemePicker(_props: { size?: 'large' | 'normal' }) {
-  return null;
-}
+export { ThemePicker } from './ThemePicker';
+
 /** Works from the home screen too, where it opens as a dialog. */
 export function openSettings(section?: string): void {
-  openView('settings', { section });
+  if (usePhase.getState().phase === 'workspace') openView('settings', { section });
+  else useSettingsDialog.setState({ open: 'settings', request: { section } });
 }
+/** The theme samples on their own, over whatever is on the screen. */
+export const openThemes = () => useSettingsDialog.setState({ open: 'theme' });

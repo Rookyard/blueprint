@@ -1,0 +1,144 @@
+.picker {
+  container: picker / inline-size;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.choice:focus-visible {
+  outline-offset: 6px;
+}
+.window {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  outline: 1px solid var(--line-2);
+}
+.choice:hover .window {
+  outline-color: var(--ink-3);
+}
+.choice[data-state='checked'] .window {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.app {
+  position: absolute;
+  top: 32%;
+  left: 36%;
+  width: 88%;
+  line-height: 0;
+}
+.app svg {
+  width: 100%;
+  height: auto;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+}
+.name svg {
+  color: var(--accent-text);
+}
+.line {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+
+.day {
+  grid-column: 1 / -1;
+}
+.day .window {
+  height: 120px;
+  aspect-ratio: auto;
+}
+.parts {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.part {
+  position: relative;
+  overflow: hidden;
+}
+.part .app {
+  top: 74px;
+  width: max(88%, 118px);
+  transition: translate var(--slow) var(--ease-out);
+}
+.part[data-now='true'] .app {
+  translate: 0 -34px;
+}
+.times {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.times > span[data-now='true'] {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+@container picker (max-width: 430px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* On the sky in setup: words take the color of the room, and the themes make one long row. */
+.large .day .window {
+  height: 144px;
+}
+.large .line,
+.large .times,
+.large .name svg,
+.large .times > span[data-now='true'] {
+  color: inherit;
+}
+.large .window {
+  outline-color: currentColor;
+}
+.large .choice[data-state='checked'] .window {
+  outline-width: 3px;
+  outline-color: currentColor;
+}
+@container picker (min-width: 860px) {
+  .large .grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-3);
+  }
+}
