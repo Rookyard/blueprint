@@ -9,7 +9,9 @@ import { useAgents } from '../../state/agents';
 import { useNotes } from '../../state/notes';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
-import { startWatching, useWatch } from './engine';
+import { registerView } from '../../workspace/registry';
+import { useWorkspace } from '../../workspace/store';
+import { startWatching, useWatch, watchBig } from './engine';
 import { readBoxes } from './testing';
 import { Watch } from './Watch';
 
@@ -176,6 +178,20 @@ test('a turn that failed says so in the words of the error', async () => {
   expect(await screen.findByRole('heading', { name: 'Codex couldn’t finish' })).toBeTruthy();
   expect(screen.getByText(/No code was changed\. The connection dropped\./)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Play it again' })).toBeNull();
+});
+
+test('the big stage takes over from the panel instead of showing everything twice', () => {
+  registerView({
+    type: 'watch',
+    icon: () => null,
+    title: () => 'Watch',
+    key: () => 'watch',
+    component: () => null,
+  } as never);
+  useWorkspace.setState({ right: { open: true, panel: 'watch', width: 380 } });
+  watchBig();
+  expect(Object.values(useWorkspace.getState().tabs).map((t) => t.type)).toContain('watch');
+  expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
 });
 
 test('several agents get a tile each, and picking one follows it', async () => {

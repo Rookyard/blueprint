@@ -513,7 +513,7 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-  padding: 18px 14px 14px;
+  padding: 0 14px 14px;
   overflow-y: auto;
 }
 .summary .around {
@@ -526,20 +526,28 @@
   gap: 6px;
 }
 .summary header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  height: var(--head);
+  margin: 0 -14px 8px;
+  padding: 0 14px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
 }
 .summary header time {
   flex: none;
 }
 .summary h2 {
-  font-size: var(--text-xl);
-  font-weight: 660;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dot {
   display: inline-block;
@@ -771,8 +779,15 @@
   width: min(720px, 100%);
   padding-top: var(--space-6);
 }
+.big .summary header {
+  position: static;
+  height: auto;
+  border-bottom: 0;
+}
 .big .summary h2 {
   font-size: var(--text-2xl);
+  font-weight: 660;
+  letter-spacing: -0.01em;
 }
 @container watch (min-width: 900px) {
   .big .sheet,
