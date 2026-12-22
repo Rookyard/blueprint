@@ -55,7 +55,7 @@ function AboutSymbol({ id, notes, onLeave }: { id: SymbolId; notes: boolean; onL
       <>
         <Band name={name} kind="value" />
         <p className={css.gone}>
-          {graph.status === 'reading'
+          {graph.status !== 'ready'
             ? 'Still reading the project. This will fill in on its own.'
             : 'This was here before, but the code changed since.'}
         </p>

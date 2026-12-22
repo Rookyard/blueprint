@@ -249,6 +249,8 @@ describe('tools', () => {
     await user.click(screen.getByRole('button', { name: /What changed/ }));
     await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Changed today' }));
     expect(await screen.findByText('No boxes changed today')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show as a list' }));
+    expect(screen.getByText('No boxes changed today')).toBeTruthy();
   });
 });
 
