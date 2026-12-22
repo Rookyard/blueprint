@@ -15,7 +15,7 @@ const MODIFIERS = new Set(
 const WORD = /[\p{L}_`][\p{L}\p{N}_`]*/uy;
 const FUNCTION = /\s*([^\s(<]+|<[^\s(]*)/y;
 /** What a line can start with when it goes on with the one before. */
-const GOES_ON = /^(->|[.{?:+*&|=,)\]]|-\s|(where|async|throws|rethrows|else|as|is|catch)\b)/;
+const GOES_ON = /^(->|[.{?:+*&|=,)\]<>]|-\s|(where|async|throws|rethrows|else|as|is|catch)\b)/;
 /** What a line can't end with. `Int?` and `[Tea]` can. */
 const NOT_DONE = /(->|[=,:+*/&|<([]|\s-)$/;
 
