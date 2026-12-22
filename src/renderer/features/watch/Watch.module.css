@@ -1,0 +1,802 @@
+.watch {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: watch / size;
+}
+
+/* Agents at work, when there are several. */
+.agents {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.agent,
+.latest {
+  flex: none;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+.latest {
+  max-width: 92px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  line-height: 1.25;
+}
+.agent {
+  display: grid;
+  align-content: center;
+  width: 148px;
+  border-left: 3px solid var(--agent);
+}
+.agent:hover,
+.latest:hover {
+  background: var(--panel-2);
+}
+.agent[data-shown='true'] {
+  background: var(--panel-2);
+}
+.agent[aria-pressed='true'],
+.latest[aria-pressed='true'] {
+  border-color: var(--line-2);
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.agent[aria-pressed='true'] {
+  border-left-color: var(--agent);
+}
+.agentName,
+.agentDoing {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agentName {
+  font-weight: 560;
+}
+.agentName .dot {
+  display: none;
+}
+.agentDoing {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* Bars that explain why the view isn't live. */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 42px;
+  padding: 5px 8px 5px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.bar > span {
+  flex: 1;
+  min-width: 0;
+  text-wrap: pretty;
+}
+.bar small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar[data-tone='held'] {
+  background: var(--accent-soft);
+}
+.bar svg {
+  flex: none;
+}
+
+/* What's happening, in words. */
+.head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 12px 8px 10px 14px;
+}
+.headWords {
+  flex: 1;
+  min-width: 0;
+}
+.headTools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.headline {
+  overflow: hidden;
+  font-size: var(--text-l);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.verb {
+  color: var(--ink-2);
+  font-weight: 460;
+}
+.what {
+  font-weight: 640;
+}
+.kind {
+  display: inline-block;
+  flex: none;
+  width: 4px;
+  height: 0.95em;
+  margin-right: 7px;
+  border-radius: 1px;
+  vertical-align: -0.12em;
+}
+.busy {
+  margin-left: 8px;
+  font-weight: 400;
+}
+.busy span {
+  color: inherit;
+}
+.pathLink {
+  display: block;
+  max-width: 100%;
+  margin-top: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pathLink span {
+  color: var(--ink-3);
+}
+.pathLink:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink-2);
+}
+.more:hover,
+.more[data-state='open'] {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+/* The stage. Places slide through it. */
+.body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.sheet,
+.replay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 96px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.code {
+  flex: 1;
+  min-height: 0;
+}
+.waiting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--ink-2);
+}
+.output {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+}
+.output pre {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.output b {
+  font-weight: 600;
+}
+
+/* The wire the agent came along. */
+.travel {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.travel button {
+  flex: 0 1 auto;
+  max-width: 42%;
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.travel button[data-here='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.travel button:hover {
+  background: var(--panel-3);
+}
+.travelWire {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 48px;
+  max-width: 160px;
+}
+.travelWire svg {
+  width: 100%;
+  height: 12px;
+}
+.travelWire small {
+  position: absolute;
+  padding: 0 5px;
+  background: var(--panel-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* The blueprint around it, on drafting paper. */
+.around {
+  position: relative;
+  flex: 0.72 1 0;
+  min-height: 118px;
+  overflow: hidden;
+}
+.draft {
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 14px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 14px;
+}
+.draftBox {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 170px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1.75px dashed;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.draftBox .code,
+.chip .code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draftBox small {
+  margin-left: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.draftWires {
+  flex: none;
+  width: 56px;
+  overflow: visible;
+}
+.draftUses {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  font-size: var(--text-s);
+}
+.chip:hover {
+  background: var(--panel-2);
+}
+.quiet {
+  max-width: 20ch;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.quietInline {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+/* The trail: one wire, one pin per thing it did. */
+.trail {
+  flex: none;
+  max-height: 176px;
+  padding: 6px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.stop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+.stop:hover {
+  background: var(--panel-2);
+}
+.stop[aria-current='true'] {
+  background: var(--panel-3);
+}
+.stop:focus-visible {
+  outline-offset: -2px;
+}
+.pin {
+  position: relative;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--ink-3);
+  border-radius: 5px;
+  background: var(--panel);
+}
+.pin[data-edit='true'],
+.pin[data-live='true'] {
+  border-radius: 2px;
+}
+.trail li:not(:last-child) .pin::after {
+  position: absolute;
+  top: 9px;
+  left: 1.5px;
+  width: 2px;
+  height: 15px;
+  background: var(--line-2);
+  content: '';
+}
+.stopText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.failed {
+  color: var(--removed);
+}
+.size {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.plus {
+  color: var(--added);
+}
+.minus {
+  color: var(--removed);
+}
+.stopSide {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* A question from the agent. */
+.ask {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  max-height: 45%;
+  margin: 10px 10px 0;
+  padding: 11px 13px 13px;
+  overflow: auto;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: var(--radius-m);
+}
+.ask p {
+  font-size: var(--text-l);
+}
+.ask pre {
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+  color: var(--ink-2);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* When it's done. */
+.summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 18px 14px 14px;
+  overflow-y: auto;
+}
+.summary .around {
+  flex: 1 0 172px;
+  margin: 0 -14px -14px;
+  border-top: 1px solid var(--line);
+}
+.summaryWords {
+  display: grid;
+  gap: 6px;
+}
+.summary header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.summary header time {
+  flex: none;
+}
+.summary h2 {
+  font-size: var(--text-xl);
+  font-weight: 660;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: 0.06em;
+}
+.asked {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.tally {
+  text-wrap: pretty;
+}
+.boxes {
+  margin: 0 -8px;
+}
+.boxes button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+.boxes button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.change {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 9px;
+  border-radius: 3px;
+  --mono: 1;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.change[data-change='added'] {
+  background: var(--added-soft);
+  color: var(--added);
+}
+.change[data-change='changed'] {
+  background: var(--changed-soft);
+  color: var(--changed);
+}
+.change[data-change='removed'] {
+  background: var(--removed-soft);
+  color: var(--removed);
+}
+.boxName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boxFile {
+  flex: 1;
+  margin-left: 12px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes h3 {
+  margin-bottom: 4px;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.notes ul {
+  margin: 0 -8px;
+}
+.notes button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+.notes button:hover {
+  background: var(--panel-2);
+}
+.noteTitle {
+  font-weight: 600;
+}
+.noteBody {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.noteAbout {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+
+/* Playing it again. */
+.player {
+  flex: none;
+  padding: 10px 14px 6px;
+  border-top: 1px solid var(--line);
+}
+.scrub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  touch-action: none;
+}
+.scrubTrack {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--panel-3);
+}
+.scrubFill {
+  position: absolute;
+  height: 100%;
+  border-radius: 1px;
+}
+.cut {
+  position: absolute;
+  top: 7px;
+  width: 2px;
+  height: 10px;
+  background: var(--panel);
+  pointer-events: none;
+}
+.scrubThumb {
+  display: block;
+  width: 12px;
+  height: 20px;
+  border: 2px solid;
+  border-radius: 3px;
+  background: var(--panel);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px -6px 0;
+}
+.reading {
+  margin-left: 8px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.clock {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.speed {
+  min-width: 34px;
+  height: 26px;
+  margin-left: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.speed:hover {
+  background: var(--panel-2);
+}
+
+/* Nothing playing. */
+.idle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-5);
+  text-align: center;
+}
+.idle p {
+  max-width: 38ch;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+.crane {
+  display: grid;
+  text-align: left;
+}
+.crane pre {
+  grid-area: 1 / 1;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.14;
+}
+.crane pre:last-child {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* The big stage: code on the left, the blueprint and the trail beside it. */
+.big .body {
+  min-width: 0;
+}
+.big .head {
+  padding: 22px 18px 16px 28px;
+}
+.big .headline {
+  font-size: var(--text-xl);
+}
+.big .headline .code {
+  letter-spacing: -0.01em;
+}
+.big .code {
+  --code-size: 14px;
+}
+.big .summary {
+  align-self: center;
+  width: min(720px, 100%);
+  padding-top: var(--space-6);
+}
+.big .summary h2 {
+  font-size: var(--text-2xl);
+}
+@container watch (min-width: 900px) {
+  .big .sheet,
+  .big .replay {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.7fr) minmax(300px, 1fr);
+  }
+  .big .head {
+    grid-column: 1 / -1;
+  }
+  .big .stage {
+    grid-row: 2;
+    grid-column: 1;
+    border-bottom: 0;
+  }
+  .big .stage:last-child {
+    grid-column: 1 / -1;
+  }
+  .big .around {
+    grid-row: 2;
+    grid-column: 2;
+    height: auto;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+  .big .summary .around {
+    border-left: 0;
+  }
+  .big .player {
+    grid-column: 1 / -1;
+    padding: 12px 28px 8px;
+  }
+  .big .trail {
+    padding: 8px 20px;
+  }
+}
+/* Short windows: the words and the code matter most. */
+@container watch (max-height: 520px) {
+  .around {
+    min-height: 84px;
+  }
+  .trail {
+    max-height: 98px;
+  }
+}

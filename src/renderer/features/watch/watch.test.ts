@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { parseTypeScript } from '../../../core/analysis/typescript';
 import type { ChatItem } from '../../../shared';
-import { changedRegion, locate, locateFinished, touchedBoxes } from './locate';
+import { craneFrame, HEIGHT, LOOP, WIDTH } from './crane';
+import { apart, changedRegion, locate, locateFinished, touchedBoxes } from './locate';
 import { changedMarks, frameAt, makeReplay, textAt } from './replay';
-import { lastTurn, openAsk } from './steps';
-import { sayDone, sayNow, sentence } from './words';
+import { lastTurn, openAsk, rowsOf } from './steps';
+import { listNames, sayDone, sayNow, sentence } from './words';
 
 const path = 'src/steep.ts';
 const file = `const FACTOR = 2;
@@ -21,6 +22,7 @@ function extra(cup: number): number {
 }
 `;
 const boxes = (text: string) => parseTypeScript(path, text).symbols;
+const version = (text: string) => ({ text, boxes: boxes(text) });
 const find = (before: string | null, after: string, symbolId?: string) =>
   locate({
     path,
@@ -98,7 +100,7 @@ test('the same text has no changed region', () => {
 
 test('a finished edit names what it added, and nested changes only once', () => {
   const after = file.replace('* 20', '* 30').concat('\nexport function cupTimes() {\n  return [1];\n}\n');
-  expect(touchedBoxes(boxes(file), boxes(after)).map((t) => `${t.change} ${t.box.name}`)).toEqual([
+  expect(touchedBoxes(version(file), version(after)).map((t) => `${t.change} ${t.box.name}`)).toEqual([
     'changed extra',
     'added cupTimes',
   ]);
@@ -112,10 +114,31 @@ test('a finished edit names what it added, and nested changes only once', () => 
   expect(place.name).toBe('cupTimes');
 
   const app = 'export function App() {\n  function finish() {\n    done(1);\n  }\n  return finish;\n}\n';
-  const touched = touchedBoxes(boxes(app), boxes(app.replace('done(1)', 'done(2)')));
+  const touched = touchedBoxes(version(app), version(app.replace('done(1)', 'done(2)')));
   expect(touched.map((t) => t.box.id)).toEqual([`${path}#App.finish`]);
-  const fresh = touchedBoxes([], boxes(app));
+  const both = app.replace('done(1)', 'done(2)').replace('return finish', 'return [finish]');
+  expect(touchedBoxes(version(app), version(both)).map((t) => t.box.name)).toEqual(['App', 'finish']);
+  const fresh = touchedBoxes({ text: null, boxes: [] }, version(app));
   expect(fresh.map((t) => t.box.id)).toEqual([`${path}#App`]);
+});
+
+test('lines typed above another one do not stick to it', () => {
+  const old = 'one\n/** Each cup */\ntwo\n';
+  const added = '/** Times */\nexport function cupTimes() {}\n\n';
+  for (let i = 1; i < added.length; i++) {
+    const draft = `one\n${added.slice(0, i)}/** Each cup */\ntwo\n`;
+    const shown = apart(old, draft);
+    expect(shown.split('\n').slice(-3), JSON.stringify(added.slice(0, i))).toEqual([
+      '/** Each cup */',
+      'two',
+      '',
+    ]);
+    expect(shown.startsWith(`one\n${added.slice(0, i).trimEnd()}`)).toBe(true);
+  }
+  // Inside a line, letters stay where they are.
+  expect(apart('call(a);\n', 'call(a, b);\n')).toBe('call(a, b);\n');
+  expect(apart('x\n', 'x\nmore')).toBe('x\nmore');
+  expect(apart(null, 'x')).toBe('x');
 });
 
 const edit = (id: string, before: string | null, after: string, extra: Partial<ChatItem> = {}): ChatItem =>
@@ -202,4 +225,34 @@ test('says what an agent is doing in plain words', () => {
   expect(sentence(sayDone({ doing: 'edit', title: '', path, name: 'cupTimes', isNew: true }))).toBe(
     'Wrote cupTimes in steep.ts',
   );
+});
+
+test('reading around becomes one line, edits never do', () => {
+  const read = (id: string, file: string) =>
+    ({ ...edit(id, '', ''), kind: 'read', places: [{ path: file }], edits: [] }) as ChatItem;
+  const items = [
+    read('a', 'a.ts'),
+    read('b', 'b.ts'),
+    read('c', 'c.ts'),
+    edit('e', 'x', 'y'),
+    read('d', 'd.ts'),
+  ];
+  const steps = lastTurn(items)?.steps ?? [];
+  const shape = (keep: string | null) => rowsOf(steps, keep).map((r) => (Array.isArray(r) ? r.length : r.id));
+  expect(shape(null)).toEqual([3, 'e:0', 'd:0']);
+  expect(shape('b:0')).toEqual(['a:0', 'b:0', 'c:0', 'e:0', 'd:0']);
+  expect(listNames(['a', 'b', 'a'])).toBe('a and b');
+  expect(listNames(['a', 'b', 'c', 'd', 'e'])).toBe('a, b and 3 more');
+  expect(listNames(['a', 'b', 'c'], 1)).toBe('a and 2 more');
+});
+
+test('the crane never changes size and always finishes the box', () => {
+  for (let t = 0; t < LOOP; t++) {
+    for (const layer of Object.values(craneFrame(t))) {
+      const rows = layer.split('\n');
+      expect(rows.length).toBe(HEIGHT);
+      expect(rows.every((r) => r.length === WIDTH)).toBe(true);
+    }
+  }
+  expect(craneFrame(LOOP - 1).box).toContain('steep');
 });

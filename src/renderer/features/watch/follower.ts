@@ -45,7 +45,10 @@ export class Follower<T> {
     if (this.who !== 'latest' && this.who !== spot.sessionId) return;
     if (spot.key === this.shown?.key) {
       this.shown = spot;
-      if (arrived && this.next?.sessionId === spot.sessionId) this.drop();
+      if (arrived && this.next?.sessionId === spot.sessionId) {
+        this.drop();
+        this.settled();
+      }
       this.options.onUpdate(spot);
       return;
     }
@@ -130,10 +133,12 @@ export class Follower<T> {
     const from = this.shown;
     this.drop();
     this.shown = spot;
-    if (this.passing) {
-      this.passing = 0;
-      this.options.onPassing?.(0);
-    }
+    this.settled();
     this.options.onMove(spot, from);
+  }
+  private settled() {
+    if (!this.passing) return;
+    this.passing = 0;
+    this.options.onPassing?.(0);
   }
 }

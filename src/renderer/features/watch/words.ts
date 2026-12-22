@@ -78,3 +78,11 @@ export const sentence = ({ verb, what, where }: Saying): string =>
   [verb, what, where && `in ${where}`].filter(Boolean).join(' ');
 
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+/** "App.tsx, steep.ts and 3 more" */
+export function listNames(names: string[], most = 2): string {
+  const all = [...new Set(names)];
+  if (all.length <= Math.max(2, most)) {
+    return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+  }
+  return `${all.slice(0, most).join(', ')} and ${all.length - most} more`;
+}
