@@ -61,8 +61,8 @@ Color is never the only sign: added, changed and removed also differ by mark or 
   Nothing bounces. Only `opacity` and `transform` animate in the IDE.
 - The outside may take its time: the opening is about 3.5 seconds, and any key or click skips it.
 - Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
-- Character marks (`<Working kind="write" />`) show that something is busy. They're drawn from text,
-  like in a terminal. Never spin a circle.
+- Character marks (`<Working kind="write" />`) show that something is busy. They look like
+  letters in a terminal but are drawn, so they're the same on every computer. Never spin a circle.
 - `useMotion().calm` turns movement off. The app must be just as good without it.
 
 ## Words
