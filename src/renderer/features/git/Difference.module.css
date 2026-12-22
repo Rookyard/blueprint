@@ -33,7 +33,8 @@
   white-space: nowrap;
 }
 .name small {
-  flex: 0 1 auto;
+  /* The folder gives way before the name does. */
+  flex: 0 1000 auto;
   overflow: hidden;
   color: var(--ink-3);
   font-size: var(--text-s);
