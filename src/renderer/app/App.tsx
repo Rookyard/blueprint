@@ -9,6 +9,7 @@ import { settingsNow, useSettings } from '../state/settings';
 import { Toasts } from '../ui/Toasts';
 import { UiProvider } from '../ui/UiProvider';
 import { Workspace } from '../workspace/Workspace';
+import { Backdrop } from './Backdrop';
 import { closeSafely } from './closing';
 import { useMotion } from './motion';
 import { enter, usePhase } from './phase';
@@ -25,7 +26,6 @@ export function App() {
   const setupDone = useSettings((s) => s.setupDone);
   const { calm } = useMotion();
 
-  // The workspace replaces this with one that saves or asks about unsaved work first.
   useEffect(() => api.on('app:before-close', () => void closeSafely()), []);
   useEffect(() => {
     if (phase === 'opening' && !shouldPlayOpening()) enter(next());
@@ -39,12 +39,14 @@ export function App() {
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'never'}>
       <UiProvider>
-        <AnimatePresence mode="popLayout">
-          {phase === 'opening' && <Opening key="opening" onDone={() => enter(next())} />}
-          {phase === 'setup' && <Setup key="setup" onDone={() => enter('home')} />}
-          {phase === 'home' && <Home key="home" />}
-          {phase === 'workspace' && project && <Workspace key={`workspace-${project.id}`} />}
-        </AnimatePresence>
+        <Backdrop showing={phase !== 'workspace'}>
+          <AnimatePresence mode="popLayout">
+            {phase === 'opening' && <Opening key="opening" onDone={() => enter(next())} />}
+            {phase === 'setup' && <Setup key="setup" onDone={() => enter('home')} />}
+            {phase === 'home' && <Home key="home" />}
+            {phase === 'workspace' && project && <Workspace key={`workspace-${project.id}`} />}
+          </AnimatePresence>
+        </Backdrop>
         <Toasts />
       </UiProvider>
     </MotionConfig>
