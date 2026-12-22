@@ -15,7 +15,7 @@ import {
   usesOf,
   wholeLines,
   wordsFor,
-} from './slices';
+} from './slicing';
 
 const range = (from: number, to: number) => ({
   start: { line: from, column: 2 },

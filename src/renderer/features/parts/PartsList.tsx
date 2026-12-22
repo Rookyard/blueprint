@@ -4,7 +4,7 @@ import { cx } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { linesOf, ownBox, type Subject, wholeLines, wordsFor } from './slices';
+import { linesOf, ownBox, type Subject, wholeLines, wordsFor } from './slicing';
 import { useParts } from './use-parts';
 import { Words } from './Words';
 

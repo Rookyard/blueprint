@@ -2,7 +2,7 @@
 import type { SymbolId, SymbolNode } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { openView } from '../../workspace/store';
-import { isWorthIt } from './slices';
+import { isWorthIt } from './slicing';
 
 export { PartsList, type PartsListProps } from './PartsList';
 

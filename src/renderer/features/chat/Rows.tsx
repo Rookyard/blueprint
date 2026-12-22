@@ -23,8 +23,8 @@ import { Attachments, Pictures } from './Attachments';
 import { beforeAnswering } from './asking';
 import { AgentText, CodeBlock } from './Markdown';
 import css from './Rows.module.css';
-import type { Ask, End, Plan, Row, Thought, Tool, You } from './rows';
-import { sameRow } from './rows';
+import type { Ask, End, Plan, Row, Thought, Tool, You } from './row-list';
+import { sameRow } from './row-list';
 import { agentName, appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
 
 export interface RowProps {

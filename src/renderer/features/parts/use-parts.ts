@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Part, SymbolId } from '../../../shared';
 import { api } from '../../api';
 import { useGraph } from '../../state/graph';
-import { type Subject, subjectOf } from './slices';
+import { type Subject, subjectOf } from './slicing';
 
 export interface PartsState {
   subject: Subject | null;

@@ -10,7 +10,7 @@ import { useSettings } from '../../state/settings';
 import { CodeBox } from '../editor/public';
 import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { indentOf, ownBox, type Slice, type Subject, slicesOf, wholeLines, wordsFor } from './slices';
+import { indentOf, ownBox, type Slice, type Subject, slicesOf, wholeLines, wordsFor } from './slicing';
 import { Words } from './Words';
 
 const BOTH = 'cubic-bezier(0.65, 0, 0.25, 1)';

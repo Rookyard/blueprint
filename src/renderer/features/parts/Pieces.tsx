@@ -39,7 +39,7 @@ import {
   usesOf,
   wholeLines,
   wordsFor,
-} from './slices';
+} from './slicing';
 import { useParts } from './use-parts';
 import { Words } from './Words';
 

@@ -19,7 +19,7 @@ import { boxColor, kindWord } from './kinds';
 import css from './Parts.module.css';
 import { askAgent, PieceTree, useDragged } from './Pieces';
 import { Slices, type Spots, settle, spotsIn } from './Slices';
-import { inOrder, linesOf, wholeLines } from './slices';
+import { inOrder, linesOf, wholeLines } from './slicing';
 import { useParts } from './use-parts';
 
 export interface PartsParams {
