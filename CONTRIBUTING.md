@@ -1,9 +1,11 @@
 # Taking part
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/change-night.svg">
   <img src="docs/pictures/change-day.svg" width="100%" alt="The way of a contribution: an idea, an issue, a change with a test and a picture, a review, and merged.">
 </picture>
+</p>
 
 This goes from "I have an idea" to "it's merged", for people and for coding agents. You don't need to write
 code to help: someone who uses Blueprint for a day and tells us where it got in the way helps a lot.
@@ -66,10 +68,12 @@ Never try a real agent's sign-in to test something. The practice agent and the p
 
 ## Find your way
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/parts-night.svg">
   <img src="docs/pictures/parts-day.svg" width="100%" alt="The code as boxes with wires: shared promises, core with what Blueprint knows, main for the desktop, renderer for the screens, web for the preview, and the bridge that agents start.">
 </picture>
+</p>
 
 A part of the app usually has three places: what it knows in `src/core`, what only a desktop can do in
 `src/main`, and its screens in `src/renderer/features`. Between them stands a promise in
@@ -133,8 +137,8 @@ screen you changed
   `src/shared/system.ts`.
 - **It brings few packages, or none.** A new one needs a license that lets us ship it. `npm run notices` checks
   that and credits it.
-- **The docs still tell the truth.** If you add or change a shortcut, `npm test -- tests/node/docs -u` writes it
-  into the guide.
+- **The docs still tell the truth.** If you add or change a shortcut, `npm test -- src/renderer/app/guide -u`
+  writes it into the guide.
 
 ## Send it
 

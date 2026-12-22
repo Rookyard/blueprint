@@ -1,7 +1,9 @@
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/hero-night.svg">
-  <img src="docs/pictures/hero-day.svg" width="100%" alt="Blueprint: a small town on the horizon, and wires that run from its houses to boxes with the names of functions in them.">
+  <img src="docs/pictures/hero-day.svg" width="100%" alt="Blueprint. See what your coding agents are building. A small town under a wide sky, where a crane sets a box into a drawing of connected boxes.">
 </picture>
+</p>
 
 **Blueprint is a desktop IDE that shows you what your coding agents are building.** Every function in your
 project is a box, and wires run between the ones that use each other. You see where an agent is working,
@@ -152,10 +154,12 @@ part, with all the shortcuts.
 
 ## How it works
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/how-it-works-night.svg">
   <img src="docs/pictures/how-it-works-day.svg" width="100%" alt="An agent changes files in your project. Blueprint reads them, draws the boxes again, keeps every version on the timeline and holds the agent's notes.">
 </picture>
+</p>
 
 Your project stays a normal folder with normal files. Agents, your other editor and Git keep working in it
 the way they always did. Blueprint watches that folder and does three things with every change:
@@ -171,24 +175,28 @@ read the notes that are there. So an agent can look before it changes something 
 
 ### From far away to very close
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/blueprint-levels-night.svg">
   <img src="docs/pictures/blueprint-levels-day.svg" width="100%" alt="The same drawing from far to near: the whole project, the files in one part of it, one function with what it's connected to, and that function taken apart into steps.">
 </picture>
+</p>
 
 A drawing of a thousand functions helps nobody. So each level shows about as much as fits in your head, and
 wires are bundled until you go closer.
 
 ### Going back never loses work
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/timeline-night.svg">
   <img src="docs/pictures/timeline-day.svg" width="100%" alt="Changes on a line. Going back to an earlier point adds a new point at the end, so the work in between is still there and going back can be undone.">
 </picture>
+</p>
 
 Before anything is put back, the timeline saves how things are now. Going back is then one more change at the
-end of the line, and nothing in between disappears. Our tests stop the app at every step of this and look for
-lost work.
+end of the line, and nothing in between disappears. Our tests kill the app in the middle of its work, again
+and again, and look for something that got lost.
 
 The longer version, with why it's built on Electron, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -279,10 +287,12 @@ You'll find them in `release`.
 
 ## Take part
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/change-night.svg">
   <img src="docs/pictures/change-day.svg" width="100%" alt="The way of a contribution: an idea, an issue, a change with a test and a picture, a review, and merged.">
 </picture>
+</p>
 
 You don't have to write code. Try it with your own agent and your own project, and tell us what happened.
 
@@ -293,14 +303,16 @@ You don't have to write code. Try it with your own agent and your own project, a
 
 This is where things are in the code:
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/parts-night.svg">
   <img src="docs/pictures/parts-day.svg" width="100%" alt="The code as boxes with wires: shared promises, core with what Blueprint knows, main for the desktop, renderer for the screens, web for the preview, and the bridge that agents start.">
 </picture>
+</p>
 
 ## What it can't do yet
 
-- Nobody has used every agent with a real account in it. [The table](#which-agents-and-how-sure-we-are) says which.
+- No agent has been tried with a real account yet. [The table](#which-agents-and-how-sure-we-are) says what was.
 - The installers aren't signed, so your system warns you the first time.
 - Suggestions and most error marks are for TypeScript and JavaScript only.
 - C#, Rust, C++, PHP, Ruby and Kotlin aren't drawn as boxes.
