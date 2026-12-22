@@ -335,6 +335,8 @@ class ClaudeSession implements DriverSession {
     const signedOut =
       account?.apiProvider === 'firstParty' && account.tokenSource === 'none' && !account.apiKeySource;
     if (signedOut) throw notSignedIn(this.name);
+    const usual = models.some((m) => m.value === 'default') ? 'default' : undefined;
+    this.context.uses?.({ model: this.model ?? usual, mode: this.mode });
   }
 
   /** Asks the program itself something. Null when it doesn't know the question. */
@@ -580,6 +582,12 @@ class ClaudeSession implements DriverSession {
     }
   }
   private system(message: Json) {
+    const mode = message.permissionMode;
+    // It leaves planning by itself once the plan is approved.
+    if (mode !== this.mode && !this.stale && this.modes?.some((m) => m.id === mode)) {
+      this.mode = String(mode);
+      this.context.uses?.({ mode: this.mode });
+    }
     if (message.subtype === 'init') {
       void this.papersDrop?.();
       this.papersDrop = null;

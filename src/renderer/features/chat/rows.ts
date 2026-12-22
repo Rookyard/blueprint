@@ -28,8 +28,21 @@ const looking = (item: ChatItem): item is Tool =>
   item.status === 'done' &&
   item.edits.length === 0;
 
+/** Steps that wait for a yes or got a no. The question says it all, and "Running" would be untrue. */
+function heldBack(items: ChatItem[]): Set<string> {
+  const held = new Set<string>();
+  for (const item of items) {
+    if (item.type !== 'ask' || !item.toolId) continue;
+    const answer = item.options.find((o) => o.id === item.answer);
+    if (item.answer === undefined || item.dropped || answer?.meaning === 'deny') held.add(item.toolId);
+    else held.delete(item.toolId);
+  }
+  return held;
+}
+
 export function toRows(items: ChatItem[]): Row[] {
   const rows: Row[] = [];
+  const held = heldBack(items);
   let named = false;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -47,6 +60,7 @@ export function toRows(items: ChatItem[]): Row[] {
       continue;
     }
     if ((item.type === 'agent' || item.type === 'thought') && !item.text.trim()) continue;
+    if (item.type === 'tool' && held.has(item.id)) continue;
     if (!named) {
       rows.push({ key: `${item.id}:who`, type: 'who', at: item.at });
       named = true;

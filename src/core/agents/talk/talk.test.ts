@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatItem } from '../../../shared';
+import { AppError, type ChatItem } from '../../../shared';
 import type { MemoryFolder } from '../../platform/memory';
 import type { AskInput } from '../../ports';
 import { agentWorld, line, type Script, sleep, until } from '../testing';
@@ -526,6 +526,40 @@ describe('asking', () => {
     expect(answers).toEqual(['skip']);
     const [settled] = of(await world.service.transcript(id), 'ask');
     expect(settled).toMatchObject({ answer: 'skip', dropped: true });
+  });
+});
+
+describe('what a program says about itself', () => {
+  it('tells what to do when a turn fails, and keeps that with the conversation', async () => {
+    const world = await agentWorld({
+      scripts: {
+        a: async () => {
+          throw new AppError('sign-in', "It isn't signed in.", 'Sign in first.');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    const problem = { message: "It isn't signed in.", hint: 'Sign in first.', fix: 'sign-in' };
+    expect((await world.idle(id)).problem).toEqual(problem);
+    expect((await world.service.transcript(id)).at(-1)).toMatchObject({ reason: 'failed', ...problem });
+  });
+  it('shows the model and mode it really uses, and follows when it changes its mode by itself', async () => {
+    const world = await agentWorld({
+      scripts: { a: async ({ context }) => context.uses?.({ mode: 'build' }) },
+      session: () => ({ modes: ['build', 'plan'].map((m) => ({ id: m, name: m })), setMode: async () => {} }),
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await until(async () => (await world.service.sessions())[0]?.status === 'ready');
+    world.contexts[0]?.uses?.({ model: 'big', mode: 'build' });
+    const now = async () => (await world.service.sessions())[0];
+    expect(await now()).toMatchObject({ uses: { model: 'big', mode: 'build' } });
+    expect((await now())?.model).toBeUndefined();
+    await world.service.setMode(id, 'plan');
+    // The plan is approved during this turn, and the program goes on building.
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect((await now())?.mode).toBe('build');
   });
 });
 

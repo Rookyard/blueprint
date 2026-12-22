@@ -119,6 +119,8 @@ class AcpSession implements DriverSession {
   private modelOption?: string;
   private modeOption?: string;
   private wanted: { model?: string; mode?: string } = {};
+  /** What it says it works with. */
+  private now: { model?: string; mode?: string } = {};
   private queue: Promise<void> = Promise.resolve();
   private stopped = new AbortController();
   private turn: Promise<unknown> | null = null;
@@ -283,6 +285,7 @@ class AcpSession implements DriverSession {
     }
     this.readChoices(answer);
     await this.applyWanted();
+    this.context.uses?.({ ...this.now });
   }
 
   /** Null when it doesn't have that conversation anymore, or can't go back to one. */
@@ -311,6 +314,7 @@ class AcpSession implements DriverSession {
   private readChoices(answer: Partial<NewSessionResponse> & OldModels) {
     this.readOptions(answer.configOptions ?? []);
     if (!this.modeOption && answer.modes) {
+      this.now.mode = answer.modes.currentModeId;
       this.modes = answer.modes.availableModes.map(({ id, name, description }) => ({
         id,
         name,
@@ -319,6 +323,7 @@ class AcpSession implements DriverSession {
     }
     const old = answer.models?.availableModels;
     if (!this.modelOption && old) {
+      this.now.model = answer.models?.currentModelId ?? undefined;
       this.models = old.flatMap(({ modelId, name }) =>
         modelId ? [{ id: modelId, name: name ?? modelId }] : [],
       );
@@ -336,9 +341,11 @@ class AcpSession implements DriverSession {
         }));
       if (option.category === 'model') {
         this.modelOption = option.id;
+        this.now.model = option.currentValue;
         this.models = choices;
       } else if (option.category === 'mode') {
         this.modeOption = option.id;
+        this.now.mode = option.currentValue;
         this.modes = choices;
       }
     }
@@ -659,6 +666,11 @@ class AcpSession implements DriverSession {
         return;
       case 'config_option_update':
         this.readOptions(update.configOptions);
+        this.context.uses?.({ ...this.now });
+        return;
+      case 'current_mode_update':
+        this.now.mode = update.currentModeId;
+        this.context.uses?.({ mode: update.currentModeId });
         return;
     }
   }

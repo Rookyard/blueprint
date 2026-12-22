@@ -14,7 +14,7 @@ import { AllowedDialog } from './Allowed';
 import css from './ChatPanel.module.css';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
-import { agentName, whoColor } from './Rows';
+import { agentName, FixButton, hintFor, whoColor } from './Rows';
 import { addToDraft, enterProject, NEW, newConversation, openAt, openSession, useChat } from './store';
 import { isBusy, statusWords } from './words';
 
@@ -73,7 +73,7 @@ export function ChatPanel({ visible }: { visible: boolean }) {
           ) : (
             <Beginning agent={agent} project={project} />
           )}
-          {session?.problem && <Problem session={session} />}
+          {session?.problem && <Problem session={session} agent={agent} />}
           {agent ? (
             <Composer key={`write-${session?.id ?? NEW}`} session={session} agent={agent} />
           ) : (
@@ -356,14 +356,15 @@ function Beginning({ agent, project }: { agent?: ConnectedAgent; project: Projec
   );
 }
 
-function Problem({ session }: { session: AgentSession }) {
+function Problem({ session, agent }: { session: AgentSession; agent?: ConnectedAgent }) {
   const quiet = useAgents((s) => Boolean(s.items[session.id]?.length));
   // Once something was said, the conversation itself shows what went wrong.
   if (quiet || !session.problem) return null;
   return (
     <div className={css.problem} role="alert">
       <p>{session.problem.message}</p>
-      {session.problem.hint && <small>{session.problem.hint}</small>}
+      {hintFor(session.problem, agent) && <small>{session.problem.hint}</small>}
+      <FixButton fix={session.problem.fix} agent={agent} />
     </div>
   );
 }

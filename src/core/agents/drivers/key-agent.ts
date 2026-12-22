@@ -9,6 +9,7 @@
 import { AppError, type ChatItem, type ConnectedAgent, newId, type PromptInput } from '../../../shared';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../ports';
 import { OWN_KIND } from '../catalog';
+import { troubleOf } from '../fix';
 import { Desk } from './key/desk';
 import { type Fetch, ProviderError, Stopped, withoutKeys } from './key/http';
 import { LiveTyping } from './key/live';
@@ -107,7 +108,7 @@ export function keyDriver(options: KeyAgentOptions): AgentDriver {
             hint: 'If the model runs on this computer, it may still be loading. Try again in a minute.',
           };
         }
-        if (error instanceof AppError) return { ok: false, message: error.message, hint: error.hint };
+        if (error instanceof AppError) return { ok: false, ...troubleOf(error) };
         return { ok: false, message: 'Something went wrong while saying hello.' };
       }
     },
@@ -160,6 +161,9 @@ class KeySession implements DriverSession {
     try {
       const models = await this.list(AbortSignal.timeout(5000));
       this.models = models.map(({ id, name }) => ({ id, name }));
+      const { agent } = this.context;
+      const { provider } = connectionFor(agent, this.options.fetch, await this.context.key());
+      this.context.uses?.({ model: chooseModel(provider, models, agent.model).id });
     } catch {
       this.models = undefined;
     }
@@ -607,10 +611,10 @@ class Circles {
 function explainFailure(error: unknown): TurnResult {
   if (error instanceof ProviderError) {
     const limit = error.trouble === 'credit' || error.trouble === 'busy';
-    return { reason: limit ? 'limit' : 'failed', message: error.message };
+    return { reason: limit ? 'limit' : 'failed', ...troubleOf(error) };
   }
   if (error instanceof AppError) {
-    return { reason: 'failed', message: [error.message, error.hint].filter(Boolean).join(' ') };
+    return { reason: 'failed', ...troubleOf(error) };
   }
   // Something of ours. The details could hold anything, so they stay out of the conversation.
   return { reason: 'failed', message: 'Something went wrong on our side. Send your message again.' };

@@ -66,6 +66,9 @@ export interface ConnectedAgent {
   addedAt: IsoTime;
 }
 
+/** What would put a problem right, so a screen can offer it. */
+export type AgentFix = 'sign-in' | 'install' | 'key';
+
 export type SessionStatus =
   | 'starting'
   | 'ready'
@@ -88,7 +91,9 @@ export interface AgentSession {
   model?: string;
   modes?: Array<{ id: string; name: string; description?: string }>;
   mode?: string;
-  problem?: { message: string; hint?: string };
+  /** What the program says it works with, for when the person didn't pick anything. */
+  uses?: { model?: string; mode?: string };
+  problem?: { message: string; hint?: string; fix?: AgentFix };
   /** It can look at pictures sent along with a message. Known once its program runs. */
   pictures?: boolean;
   /** Messages written while it was busy. The next one goes out when the turn ends well. */
@@ -176,6 +181,9 @@ export type ChatItem =
       reason: 'done' | 'stopped' | 'limit' | 'refused' | 'failed';
       momentId?: string;
       message?: string;
+      /** What to do about it, in words, and with a button when there's one for it. */
+      hint?: string;
+      fix?: AgentFix;
       usage?: { input: number; output: number; costUsd?: number };
     };
 
@@ -284,7 +292,7 @@ export interface AgentsApi {
     message: string;
     hint?: string;
     /** What would put it right, so the screen can offer it. */
-    fix?: 'sign-in' | 'install' | 'key';
+    fix?: AgentFix;
   }>;
   update(
     agentId: string,
