@@ -2,16 +2,11 @@
  * How the Windows installer is made: `npm run dist:win`.
  * The name, id and maker come from `src/shared/product.ts`.
  */
-import { existsSync } from 'node:fs';
 import type { Configuration } from 'electron-builder';
 import { listInstalledFiles } from './packaging/after-pack';
 import { drawInstallerArt } from './packaging/installer-art';
 import { shippedPackages } from './packaging/shipped';
 import { PRODUCT } from './src/shared/product';
-
-const drawnIcon = 'resources/icons/icon.ico';
-/** Until the real icon is drawn, `scripts/stand-in-icon.mjs` makes one. */
-const icon = existsSync(drawnIcon) ? drawnIcon : 'out/stand-in/icon.ico';
 
 const config: Configuration = {
   appId: PRODUCT.appId,
@@ -59,7 +54,7 @@ const config: Configuration = {
 
   win: {
     target: ['nsis', 'zip'],
-    icon,
+    icon: 'resources/icons/icon.ico',
     // No certificate yet, so Windows shows "unknown publisher" the first time. Said in the README.
     signExecutable: false,
     requestedExecutionLevel: 'asInvoker',

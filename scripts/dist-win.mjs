@@ -31,7 +31,6 @@ try {
   // First, because the app shows these in its settings.
   run('scripts/notices.mjs');
   run('node_modules/electron-vite/bin/electron-vite.js', 'build');
-  run('scripts/stand-in-icon.mjs');
   rmSync(path.join(root, 'release'), { recursive: true, force: true });
   run(
     'node_modules/electron-builder/cli.js',
