@@ -117,6 +117,26 @@ describe('the panel', () => {
     expect(writingBox().value).toBe('');
   });
 
+  it('stays with a new conversation when the news about it comes late', async () => {
+    await begin([agent('practice', 'Practice agent', 0)]);
+    show();
+    const send = vi.spyOn(api.agents, 'send').mockResolvedValue();
+    vi.spyOn(api.agents, 'start').mockResolvedValue({
+      id: 'late',
+      agentId: 'practice',
+      title: 'Teapots',
+      status: 'starting',
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'shared',
+    });
+    await userEvent.type(writingBox(), 'Hello{Enter}');
+    await waitFor(() => expect(send).toHaveBeenCalledWith('late', { text: 'Hello' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(useChat.getState().open).toBe('late');
+    expect(screen.getByRole('button', { name: 'Teapots' })).toBeTruthy();
+  });
+
   it("says that work only in an agent's own copy goes along with its conversation", async () => {
     await begin([agent('a', 'Ada', 0)]);
     const session = {
