@@ -7,7 +7,7 @@ export const kindColor: Record<SymbolKind, string> = {
   component: 'var(--box-component)',
   hook: 'var(--box-hook)',
   class: 'var(--box-class)',
-  type: 'var(--code-type)',
+  type: 'var(--box-value)',
   value: 'var(--box-value)',
   file: 'var(--box-file)',
 };
