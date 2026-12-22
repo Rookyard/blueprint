@@ -1,5 +1,5 @@
 /** One open project: its folder and the services that look after it. */
-import type { FileChange } from '../shared';
+import { type FileChange, isInside, PRODUCT, type Settings } from '../shared';
 import { GraphService } from './analysis/service';
 import { ChangeAttribution } from './attribution';
 import type { Emitter } from './emitter';
@@ -18,7 +18,11 @@ export interface OpenProjectOptions {
   hide: () => string[];
   /** Moves to the Recycle Bin on the desktop. */
   trash: (paths: string[]) => Promise<void>;
+  /** Where notes are kept. Later changes come through the `settings:changed` event. */
+  keepNotesIn?: () => Settings['notes']['keepIn'];
 }
+/** Notes kept inside the project aren't code: they stay out of the timeline and the blueprint. */
+const isOurs = (path: string) => isInside(path, PRODUCT.projectFolder);
 
 export class OpenProject {
   readonly id: string;
@@ -47,14 +51,24 @@ export class OpenProject {
     });
     const list = () => this.files.all();
     this.graph = new GraphService(options.folder, list, emitter);
-    this.history = new HistoryService(options.folder, list, emitter);
-    this.notes = new NotesService(emitter);
+    const tracked = async () => (await list()).filter((path) => !isOurs(path));
+    this.history = new HistoryService(options.folder, tracked, emitter);
+    this.notes = new NotesService({
+      emitter,
+      folder: options.folder,
+      data: options.data,
+      graph: () => this.graph.get(),
+      keepIn: options.keepNotesIn,
+    });
   }
 
   async start() {
     await this.history.start();
+    await this.notes.start();
   }
-  async stop() {}
+  async stop() {
+    await this.notes.stop();
+  }
 
   /**
    * The one door for "files changed on disk". The person's saves, agents and the folder
@@ -62,7 +76,14 @@ export class OpenProject {
    */
   async changed(changes: FileChange[]) {
     this.emitter.emit('files:changed', changes);
-    const files = changes.filter((change) => change.kind === 'file');
+    const files = changes.filter((change) => change.kind === 'file' && !isOurs(change.path));
+    const own = changes.find((change) => change.kind === 'file' && isOurs(change.path));
+    if (own) {
+      await this.notes.changedOnDisk(
+        changes.map((change) => change.path),
+        own.actor,
+      );
+    }
     const byActor = new Map<string, FileChange[]>();
     for (const change of files) {
       const key = JSON.stringify(change.actor);
