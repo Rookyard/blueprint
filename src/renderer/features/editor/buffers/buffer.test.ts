@@ -271,3 +271,19 @@ describe('text that was never saved', () => {
     expect(store.kept.size).toBe(0);
   });
 });
+
+describe('a file that gets another name', () => {
+  it('takes unsaved text along', async () => {
+    const buffer = await openBuffer();
+    typeAt(viewOf(buffer), 'TWO', 'two');
+    const next = 'src/leaf.ts';
+    fake.disk.set(next, start);
+    fake.disk.delete(path);
+    buffer.moveTo(next);
+    const there = await openBuffer(next);
+    expect(there.text).toBe(start.replace('two', 'TWO'));
+    expect(there.info.dirty).toBe(true);
+    await settle();
+    expect([...store.kept.keys()]).toEqual([`p1\n${next}`]);
+  });
+});

@@ -13,6 +13,7 @@ import type {
 import { AppError, baseName, folderOf, joinPath, toProjectPath } from '../../shared';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../platform';
 import type { Attribution } from '../ports';
+import { pictureOf } from './picture';
 
 const TOO_BIG = 4 * 1024 * 1024;
 const you: Actor = { kind: 'you' };
@@ -80,7 +81,9 @@ export class FilesService implements FilesApi {
     if (!bytes) throw new AppError('no-file', `${baseName(path)} isn't there anymore.`);
     const base = { path, hash: await sha256(bytes), size: bytes.length, readonly: false };
     if (bytes.length > TOO_BIG) return { ...base, text: null, reason: 'too-big', eol: 'lf' };
-    if (looksBinary(bytes)) return { ...base, text: null, reason: 'binary', eol: 'lf' };
+    if (looksBinary(bytes)) {
+      return { ...base, text: null, reason: 'binary', eol: 'lf', picture: pictureOf(path, bytes) };
+    }
     const raw = toText(bytes);
     const eol = raw.includes('\r\n') ? 'crlf' : 'lf';
     return { ...base, text: raw.replace(/\r\n/g, '\n'), eol };
