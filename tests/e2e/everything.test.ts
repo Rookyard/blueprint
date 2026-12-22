@@ -50,8 +50,12 @@ const settle = async (app: App) => {
   await app.call('settings', 'update', { name: 'Sam', setupDone: true, appearance: calm });
 };
 const inProject = async (app: App) => {
-  await expect(screens.files(app.page).area).toBeVisible({ timeout: 20_000 });
+  await expect(app.page.locator('[data-stage]')).toBeVisible({ timeout: 20_000 });
   await app.page.waitForTimeout(250);
+  // The app remembers that something before this put the sidebar away.
+  const { area } = screens.files(app.page);
+  if (!(await area.isVisible())) await app.page.keyboard.press(`${screens.mod}+B`);
+  await expect(area).toBeVisible();
 };
 const agents = async (app: App, ...wanted: string[]) => {
   const connected = await app.call<Array<{ id: string; kind: string }>>('agents', 'connected');

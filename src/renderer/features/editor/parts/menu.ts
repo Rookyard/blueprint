@@ -84,7 +84,16 @@ export function menuFor(session: Session): MenuItem[] {
       keys: 'Alt+B',
       run: () => goTo({ blueprint: here?.node.id ?? path }),
     },
-    ...(here ? [{ label: `Take ${name} apart`, icon: ListBullets, run: () => takeApart(here.node.id) }] : []),
+    ...(here
+      ? [
+          {
+            label: `Take ${name} apart`,
+            icon: ListBullets,
+            keys: 'Alt+A',
+            run: () => takeApart(here.node.id),
+          },
+        ]
+      : []),
     {
       label: name ? `Write a note about ${name}` : 'Write a note about this file',
       icon: NotePencil,

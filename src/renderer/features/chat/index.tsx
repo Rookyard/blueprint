@@ -7,6 +7,7 @@ import { askPerson, toast, toastError } from '../../ui';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
 import { openView, togglePanel, useWorkspace } from '../../workspace/store';
 import { ChatPanel } from './ChatPanel';
+import { askAgent } from './public';
 import { agentName } from './Rows';
 import { newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
@@ -42,7 +43,7 @@ registerCommands(
     icon: ChatCircle,
     run: () => {
       newConversation();
-      togglePanel('right', 'chat', true);
+      askAgent();
     },
   },
   {

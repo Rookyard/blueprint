@@ -161,10 +161,9 @@ test('one function comes apart into steps in plain words', async () => {
   await expect(app.page.getByRole('option', { name: /total/ }).first()).toBeVisible();
   await app.page.keyboard.press('Enter');
   await expect(screens.editor(app.page).code).toContainText('export function total');
-  await app.page
-    .getByRole('button', { name: /take .*apart/i })
-    .first()
-    .click();
+  // The search put the cursor in the function.
+  await screens.editor(app.page).code.focus();
+  await app.page.keyboard.press('Alt+A');
   await expect(app.page.getByText(/for each|go through/i).first()).toBeVisible();
   await app.shot('51-apart');
 });
