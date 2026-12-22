@@ -4,15 +4,15 @@
   overflow: hidden auto;
   scrollbar-gutter: stable;
 }
-.list::-webkit-scrollbar {
+:where(:global(:root:not([data-system='mac']))) .list::-webkit-scrollbar {
   width: 8px;
 }
-.list::-webkit-scrollbar-thumb {
+:where(:global(:root:not([data-system='mac']))) .list::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 4px;
   background: var(--frame-line) content-box;
 }
-.list::-webkit-scrollbar-thumb:hover {
+:where(:global(:root:not([data-system='mac']))) .list::-webkit-scrollbar-thumb:hover {
   background: var(--frame-ink-2) content-box;
 }
 .list ul {

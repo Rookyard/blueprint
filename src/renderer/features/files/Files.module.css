@@ -116,16 +116,20 @@
   outline-offset: -2px;
   scrollbar-gutter: stable;
 }
-.scroll::-webkit-scrollbar {
+/* Scrollbars lie over the rows there and take no room. */
+:global([data-system='mac']) .scroll {
+  margin-right: 0;
+}
+:where(:global(:root:not([data-system='mac']))) .scroll::-webkit-scrollbar {
   width: 9px;
 }
-.scroll::-webkit-scrollbar-thumb {
+:where(:global(:root:not([data-system='mac']))) .scroll::-webkit-scrollbar-thumb {
   background: transparent content-box;
 }
-.files:hover .scroll::-webkit-scrollbar-thumb {
+:where(:global(:root:not([data-system='mac']))) .files:hover .scroll::-webkit-scrollbar-thumb {
   background: var(--frame-line) content-box;
 }
-.scroll::-webkit-scrollbar-thumb:hover {
+:where(:global(:root:not([data-system='mac']))) .scroll::-webkit-scrollbar-thumb:hover {
   background: var(--frame-ink-2) content-box;
 }
 .sizer {
