@@ -15,6 +15,15 @@ describe('whose change it is', () => {
     who.happened('a.ts');
     expect(who.actorFor('a.ts').kind).toBe('outside');
   });
+  it('stays announced by whoever spoke last when an agent is done with it', () => {
+    const who = new ChangeAttribution();
+    who.expect('a.ts', agent('ada'));
+    who.expect('a.ts', agent('bob'));
+    who.forget('a.ts', agent('ada'));
+    expect(who.actorFor('a.ts')).toEqual(agent('bob'));
+    who.forget('a.ts', agent('bob'));
+    expect(who.actorFor('a.ts')).toEqual({ kind: 'outside' });
+  });
   it('only says that an agent was working when nothing shows that the agent did it', () => {
     const who = new ChangeAttribution();
     who.setWorking('ada', agent('ada'));

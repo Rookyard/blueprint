@@ -413,6 +413,10 @@ export class Talk {
     if (there?.kind === 'folder') return;
     project.attribution.expect(path, this.actor);
     await project.changed([{ path, type: there ? 'changed' : 'removed', kind: 'file', actor: this.actor }]);
+    // The next change to it is somebody else's, unless this one is still on its way to the disk.
+    const actor = (await project.history.credited([path])).get(path);
+    if (actor?.kind !== 'agent' || actor.sessionId !== this.id) return;
+    project.attribution.forget(path, this.actor);
   }
 
   // ---- stopping ----------------------------------------------------------------------------
@@ -750,6 +754,8 @@ export class Talk {
     await project.changed([
       { path, type: current === null ? 'added' : 'changed', kind: 'file', actor: this.actor },
     ]);
+    // That was it. What happens to the file next is somebody else's.
+    project.attribution.forget(path, this.actor);
   }
 
   // ---- asking ------------------------------------------------------------------------------

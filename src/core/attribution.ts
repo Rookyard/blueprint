@@ -1,4 +1,5 @@
 import type { Actor, ProjectPath } from '../shared';
+import { sameActor } from './history/journal';
 import type { Attribution } from './ports';
 
 /** How long an announced change may take to show up on disk. */
@@ -37,8 +38,9 @@ export class ChangeAttribution implements Attribution {
     for (const [sessionId, { paths }] of this.writing) if (paths.has(path)) all.add(sessionId);
     return all.size > 1;
   }
-  forget(path: ProjectPath) {
-    this.expected.delete(path);
+  forget(path: ProjectPath, actor?: Actor) {
+    const entry = this.expected.get(path);
+    if (entry && (!actor || sameActor(entry.actor, actor))) this.expected.delete(path);
   }
   /** What the person did here is done in one go, so the announcement is used up. */
   happened(path: ProjectPath) {
