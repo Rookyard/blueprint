@@ -249,9 +249,9 @@ describe('entries', () => {
       </UiProvider>,
     );
     await screen.findByText('Changed 1 file');
-    await userEvent.click(screen.getByRole('button', { name: 'Undo this' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Take out' }));
     expect(undo).toHaveBeenCalledWith(moment?.id);
-    await screen.findByRole('button', { name: 'Undone' });
+    await screen.findByRole('button', { name: 'Taken out' });
   });
 });
 
