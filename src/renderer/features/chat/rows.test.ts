@@ -109,6 +109,9 @@ describe('words', () => {
       title: '',
     } as Focus;
     expect(focusWords(focus, 'working')).toBe('Writing cupTimes in steep.ts');
+    expect(focusWords({ ...focus, doing: 'note', title: 'Leave a note on cupTimes' }, 'working')).toBe(
+      'Leaving a note on cupTimes',
+    );
     expect(focusWords(undefined, 'asking')).toBe('Waiting for your answer');
   });
 });

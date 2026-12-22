@@ -117,6 +117,9 @@ export function focusWords(focus: Focus | undefined, status: SessionStatus): str
   if ((focus.doing === 'read' || focus.doing === 'delete' || focus.doing === 'move') && file) {
     return `${doing[focus.doing]} ${file}`;
   }
+  if (focus.doing === 'note' && file) {
+    return `Leaving a note on ${focus.symbolId?.includes('#') ? nameOfSymbol(focus.symbolId) : file}`;
+  }
   if (focus.doing === 'run') return `Running ${plainCommand(focus.title)}`;
   return focus.title || doing[focus.doing];
 }
