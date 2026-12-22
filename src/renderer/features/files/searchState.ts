@@ -83,7 +83,7 @@ export function ask(change: Partial<Asked>): void {
   set({ ...change, leftOut: nothing });
   searchSoon(PAUSE);
 }
-export function searchSoon(pause: number): void {
+function searchSoon(pause: number): void {
   clearTimeout(timer);
   timer = setTimeout(() => void searchNow(), pause);
 }

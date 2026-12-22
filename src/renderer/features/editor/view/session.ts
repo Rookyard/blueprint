@@ -6,7 +6,7 @@ import { createStore, type StoreApi } from 'zustand';
 import type { Diagnostic, Location, ProjectPath, SymbolId } from '../../../../shared';
 import type { Buffer } from '../buffers';
 
-export interface Mounted {
+interface Mounted {
   id: number;
   dom: HTMLElement;
   node: ReactNode;

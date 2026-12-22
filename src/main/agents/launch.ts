@@ -300,7 +300,7 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
 }
 
 /** The app is closing: no waiting, no promises. */
-export function endAllNow() {
+function endAllNow() {
   for (const { pid } of alive) {
     if (process.platform === 'win32') {
       spawnSync(taskkillProgram(), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });

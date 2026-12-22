@@ -116,7 +116,7 @@ const parents = (path: ProjectPath): ProjectPath[] => {
 export async function lookAgain(): Promise<void> {
   await refresh(['', ...Object.keys(get().folders)]);
 }
-export async function readFiles(): Promise<void> {
+async function readFiles(): Promise<void> {
   const files = await api.files.all().catch(() => null);
   if (files) set({ files });
 }
@@ -215,7 +215,7 @@ export async function openFolder(path: ProjectPath): Promise<void> {
   // Something keeps it shut when it's a link: say what.
   if (entryAt(path)?.isLink && !get().folders[path]?.length) await api.files.list(path).catch(toastError);
 }
-export function closeFolder(path: ProjectPath): void {
+function closeFolder(path: ProjectPath): void {
   set((s) => ({ open: new Set([...s.open].filter((open) => open !== path)) }));
 }
 export function toggle(key: string): void {
@@ -320,7 +320,7 @@ export function placeForNew(): ProjectPath {
   if (!entry) return '';
   return entry.kind === 'folder' ? entry.path : folderOf(entry.path);
 }
-export const entryAt = (path: ProjectPath): FileEntry | undefined =>
+const entryAt = (path: ProjectPath): FileEntry | undefined =>
   get().folders[folderOf(path)]?.find((entry) => entry.path === path);
 
 // Remembering

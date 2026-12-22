@@ -125,7 +125,7 @@ export function Wiring({ name, kind, usedBy, uses, words = plain, onGo }: Wiring
 }
 
 /** From a pin along the row, around a corner, into the middle: the way a drafting line would go. */
-export function wire(index: number, count: number, rows: number, direction: 'in' | 'out'): string {
+function wire(index: number, count: number, rows: number, direction: 'in' | 'out'): string {
   const middle = Math.round((rows * ROW) / 2) + 0.5;
   const y = Math.round(((rows - count) * ROW) / 2 + index * ROW + ROW / 2) + 0.5;
   const mirror = (x: number) => (direction === 'in' ? x : MIDDLE - x);

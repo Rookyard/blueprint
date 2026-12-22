@@ -33,7 +33,7 @@ function named(graph: ProjectGraph, name: string): SymbolNode[] {
 }
 
 /** `steepSeconds` written in a note leads to that function, when there's no doubt which one. */
-export function findByName(graph: ProjectGraph, text: string, near?: ProjectPath): SymbolId | null {
+function findByName(graph: ProjectGraph, text: string, near?: ProjectPath): SymbolId | null {
   const name = text.replace(/\(.*\)$/s, '').trim();
   if (!/^[\w$.]{2,80}$/.test(name)) return null;
   if (near && graph.symbols[`${near}#${name}`]) return `${near}#${name}`;

@@ -8,7 +8,7 @@ import type { Row } from './rows';
 import { openFolder, selectOnly, useTree } from './tree';
 
 /** Other areas can take files dragged from here: a JSON list of paths. `text/plain` has them as lines. */
-export const DRAGGED_FILES = 'application/x-project-files';
+const DRAGGED_FILES = 'application/x-project-files';
 /** Resting on a closed folder this long opens it. */
 const REST = 650;
 
