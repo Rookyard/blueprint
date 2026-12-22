@@ -18,7 +18,7 @@ import { ChatPanel } from './ChatPanel';
 import { draftMessage, showSession } from './public';
 import { RowView } from './Rows';
 import { toRows } from './rows';
-import { enterProject, NEW, useChat } from './store';
+import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
 import { clearPlan } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';
 
@@ -49,7 +49,6 @@ const show = () =>
 const writingBox = () => screen.getByRole('textbox', { name: /^Message to/ }) as HTMLTextAreaElement;
 
 beforeEach(() => {
-  localStorage.clear();
   useAgents.setState({ connected: [], sessions: {}, items: {}, focus: {}, swarms: {} });
   useChat.setState({
     projectId: null,
@@ -60,6 +59,8 @@ beforeEach(() => {
     choices: {},
     focus: 0,
   });
+  // Leaving a project keeps what was being written, so this comes after.
+  localStorage.clear();
   clearPlan();
 });
 afterEach(() => {
@@ -112,20 +113,44 @@ describe('the panel', () => {
       swarmId: 'w1',
     };
     const member = { sessionId: 's1', agentId: 'a', part: '', state: 'done', changed: ['a.ts', 'b.ts'] };
-    act(() => {
+    show();
+    // What the project had arrives first, which is nothing.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    act(() =>
       useAgents.setState({
         sessions: { s1: session },
         swarms: { w1: { id: 'w1', members: [member] } } as never,
-      });
-      useChat.setState({ listing: true });
-    });
-    show();
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Teapots' }));
     const end = vi.spyOn(api.agents, 'end');
     await userEvent.click(screen.getByRole('button', { name: /^Delete/ }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('what the agent changed in 2 files of its own copy');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(end).not.toHaveBeenCalled();
+  });
+
+  it('keeps a half-written message for when the person comes back to the project', async () => {
+    enterProject('one');
+    setDraft(NEW, { text: 'A long and careful message', attach: [{ kind: 'file', path: 'a.ts' }] });
+    enterProject('two');
+    expect(draftOf(useChat.getState(), NEW).text).toBe('');
+    enterProject('one');
+    expect(draftOf(useChat.getState(), NEW)).toMatchObject({
+      text: 'A long and careful message',
+      attach: [{ path: 'a.ts' }],
+    });
+    // A restart begins with nothing in memory.
+    setDraft(NEW, { text: 'A longer one' });
+    window.dispatchEvent(new Event('pagehide'));
+    useChat.setState({ projectId: null, drafts: {} });
+    enterProject('one');
+    expect(draftOf(useChat.getState(), NEW).text).toBe('A longer one');
+    clearDraft(NEW);
+    enterProject('two');
+    enterProject('one');
+    expect(draftOf(useChat.getState(), NEW).text).toBe('');
   });
 
   it('attaches a file with "@"', async () => {
