@@ -1,5 +1,5 @@
 /** Every project the app remembers, in a plain list: for the keyboard, and for more than fit in town. */
-import { DotsThree, FolderOpen, FolderSimple, MagnifyingGlass, Plus, PushPin } from '@phosphor-icons/react';
+import { DotsThree, FolderOpen, MagnifyingGlass, Plus, PushPin } from '@phosphor-icons/react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { useProject } from '../../state/project';
 import { Button, Dialog, IconButton, Menu, TextField } from '../../ui';
@@ -14,7 +14,9 @@ import {
   takeOff,
   useProjects,
 } from './projects';
+import { TinyHouse } from './TinyHouse';
 import { menuFor, whatHappened } from './Town';
+import { lastOpened } from './when';
 
 /** Fewer than this and you'd find it faster by looking. */
 const SEARCH_FROM = 8;
@@ -96,13 +98,17 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
                   void takeOff(project).then(() => next?.focus());
                 }}
               >
-                <FolderSimple size={18} aria-hidden="true" />
+                <TinyHouse project={project} />
                 <span className={css.what}>
                   <strong>{project.name}</strong>
                   <span>{project.root}</span>
                 </span>
                 <span className={css.when}>
-                  {project.id === current ? 'Open now' : whatHappened(project)}
+                  {project.id === current
+                    ? 'Open now'
+                    : project.exists
+                      ? lastOpened(project.lastOpenedAt)
+                      : whatHappened(project)}
                 </span>
               </button>
               <IconButton

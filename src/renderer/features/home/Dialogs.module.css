@@ -50,10 +50,6 @@
 .main:focus-visible {
   outline-offset: -2px;
 }
-.main > svg {
-  flex: none;
-  color: var(--ink-3);
-}
 .what {
   display: grid;
   flex: 1;
