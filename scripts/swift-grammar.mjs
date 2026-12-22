@@ -23,7 +23,9 @@ const run = (program, args, cwd = work) => execFileSync(program, args, { cwd, en
 try {
   // Nothing of the package is run or installed: it's only unpacked.
   const file = run('npm', ['pack', PACKAGE, '--silent']).trim();
-  const sum = `sha512-${createHash('sha512').update(readFileSync(inWork(file))).digest('base64')}`;
+  const sum = `sha512-${createHash('sha512')
+    .update(readFileSync(inWork(file)))
+    .digest('base64')}`;
   if (sum !== INTEGRITY) throw new Error(`${PACKAGE} isn't what it was: ${sum}`);
   run('tar', ['xzf', file]);
   const source = inWork('package', 'src');
@@ -37,6 +39,14 @@ try {
   change('parser.c', '#pragma clang optimize off', '');
   // A long is 32 bits here, and this is the 33rd.
   change('scanner.c', '1UL << FAKE_TRY_BANG', '1ULL << FAKE_TRY_BANG');
+  // It asks for room for nothing and then writes in it.
+  change('scanner.c', 'calloc(0, sizeof', 'calloc(1, sizeof');
+  // Each reading starts fresh. Otherwise text left open in one file changes how the next one reads.
+  change(
+    'scanner.c',
+    'if (length < 4) {',
+    'if (length < 4) {\n((struct ScannerState *)payload)->ongoing_raw_str_hash_count = 0;',
+  );
 
   // The parser brings its own memory functions along at run time, so only their names are needed.
   mkdirSync(inWork('include'));

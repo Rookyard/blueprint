@@ -98,7 +98,10 @@ export function scanSwift(text: string): ScannedBox[] {
       };
       const inside = (name: string) => (outer ? `${outer}.${name}` : name);
       const after = skipSpace(at + word.length);
-      if (/^(struct|class|enum|actor|protocol|extension)$/.test(word) && (wordAt(after) || code[after] === '[')) {
+      if (
+        /^(struct|class|enum|actor|protocol|extension)$/.test(word) &&
+        (wordAt(after) || code[after] === '[')
+      ) {
         const isMore = word === 'extension';
         const open = code.indexOf('{', after);
         const list = isMore && code[after] === '[' ? code.slice(after, closed(after, to)) : '';
@@ -111,11 +114,18 @@ export function scanSwift(text: string): ScannedBox[] {
         const own = isMore ? short : inside(short);
         if (open === -1 || open >= to) return;
         const end = closed(open, to);
-        const supers = /:([\s\S]*)$/.exec(code.slice(after + (list || short).length, open).replace(/^\s*<[^{]*?>(?=\s*:)/, ''));
+        const supers = /:([\s\S]*)$/.exec(
+          code.slice(after + (list || short).length, open).replace(/^\s*<[^{]*?>(?=\s*:)/, ''),
+        );
         const isShown =
           !isMore &&
           word !== 'protocol' &&
-          Boolean(supers?.[1]?.replace(/\bwhere\b[\s\S]*$/, '').split(',').some((one) => SCREENS.test(one.trim())));
+          Boolean(
+            supers?.[1]
+              ?.replace(/\bwhere\b[\s\S]*$/, '')
+              .split(',')
+              .some((one) => SCREENS.test(one.trim())),
+          );
         if (!isMore) declared.add(own);
         add(own, short.split('.').pop() ?? short, 'class', end, isMore);
         members(open + 1, end - 1, own, word, isShown);
@@ -137,10 +147,12 @@ export function scanSwift(text: string): ScannedBox[] {
       if (word === 'var' || word === 'let') {
         const { end, body } = finish(after, to, false);
         const name = wordAt(after).replace(/`/g, '');
-        const isComputed = body !== undefined && !/^\s*(willSet|didSet)\b/.test(code.slice(body + 1, body + 200));
+        const isComputed =
+          body !== undefined && !/^\s*(willSet|didSet)\b/.test(code.slice(body + 1, body + 200));
         if (hasMain && name === 'body' && isComputed) hasMain = false;
         else if (name && outer && isComputed && kind !== 'protocol') add(inside(name), name, 'method', end);
-        else if (name && !outer) for (const one of namesIn(code.slice(after, end))) add(one, one, 'value', end);
+        else if (name && !outer)
+          for (const one of namesIn(code.slice(after, end))) add(one, one, 'value', end);
         at = skipSpace(Math.max(end, at + 1));
         continue;
       }

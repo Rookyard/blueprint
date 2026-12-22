@@ -185,8 +185,7 @@ class Reader {
     }
   }
 
-  private say = (node: CodeNode | undefined): string =>
-    node ? this.text.slice(node.start, node.end) : '';
+  private say = (node: CodeNode | undefined): string => (node ? this.text.slice(node.start, node.end) : '');
   /** Names that are also words of the language stand between backticks: `default`. */
   private bare(node: CodeNode | undefined) {
     return this.say(node).replace(/`/g, '');
@@ -351,12 +350,7 @@ class Reader {
       .map((note) => ({ name: this.typeName(note.children[0]), given: note.children[1] }));
   }
 
-  private member(
-    node: CodeNode,
-    type: SwiftType,
-    index: number,
-    main: CodeNode | undefined,
-  ) {
+  private member(node: CodeNode, type: SwiftType, index: number, main: CodeNode | undefined) {
     switch (node.type) {
       case 'class_declaration':
       case 'protocol_declaration':
@@ -456,7 +450,9 @@ class Reader {
         ? node.children.find((child) => child.type === 'computed_property')
         : field(node, 'body');
     const start = this.nameStart(node, nameNode);
-    const name = isPlain ? this.text.slice(start.start, start.end).replace(/`/g, '') : node.type.replace('_declaration', '');
+    const name = isPlain
+      ? this.text.slice(start.start, start.end).replace(/`/g, '')
+      : node.type.replace('_declaration', '');
     if (!name) return;
     const isMaker = node.type === 'init_declaration';
     // Its own name and the names of what it takes come before what it gives.
@@ -537,7 +533,11 @@ class Reader {
       const type = this.type(written);
       const own: Ty = isRest ? { k: 'list', of: type } : type;
       takes.push({ label: label === '_' ? undefined : label, type: own, isOptional, isRest });
-      params.push({ name, type: `${this.flat(written)}${isRest ? '...' : ''}`, optional: isOptional || isRest });
+      params.push({
+        name,
+        type: `${this.flat(written)}${isRest ? '...' : ''}`,
+        optional: isOptional || isRest,
+      });
       const value = isOptional ? ` = ${this.flat(node.children[index + 1])}` : '';
       said.push(`${this.flat(child)}${value}`);
       names.set(name, { k: 'typed', type: own });
@@ -615,7 +615,8 @@ class Reader {
       const comment = siblings[i]!;
       if (comment.type !== 'comment') break;
       const { line } = lines.at(comment.end);
-      const isOwn = this.text.slice(this.text.lastIndexOf('\n', comment.start) + 1, comment.start).trim() === '';
+      const isOwn =
+        this.text.slice(this.text.lastIndexOf('\n', comment.start) + 1, comment.start).trim() === '';
       if (!isOwn || line < below - 1) break;
       below = lines.at(comment.start).line;
       const text = this.say(comment)
@@ -668,7 +669,9 @@ class Reader {
       case 'tuple_type':
       case 'tuple_type_item': {
         // `(any Keeper)` is only one thing in brackets.
-        const inner = node.children.filter((child) => TYPES.test(child.type) || child.type === 'tuple_type_item');
+        const inner = node.children.filter(
+          (child) => TYPES.test(child.type) || child.type === 'tuple_type_item',
+        );
         return inner.length === 1 ? this.type(inner[0]) : NO_TYPE;
       }
       case 'existential_type':
@@ -719,7 +722,8 @@ class Reader {
       else {
         const [only] = child.children;
         // `for (key, value) in teas`
-        if (!held && only?.type === 'simple_identifier' && child.children.length === 1) this.make(only, UNKNOWN);
+        if (!held && only?.type === 'simple_identifier' && child.children.length === 1)
+          this.make(only, UNKNOWN);
         else this.bind(child);
       }
     }
@@ -762,15 +766,19 @@ class Reader {
       // `if case .brewed(let tea) = state`: the name of the case, what it holds, and what is looked at.
       const isCase = /\bcase\b[^=]*$/.test(this.text.slice(parts[i - 1]?.end ?? node.start, part.start));
       if (isCase) {
-        const held = parts.slice(i + 1).findIndex((other) => other.field === 'condition' && other.type !== 'pattern');
+        const held = parts
+          .slice(i + 1)
+          .findIndex((other) => other.field === 'condition' && other.type !== 'pattern');
         const last = held === -1 ? undefined : parts[i + 1 + held];
         const of = last ? this.ex(last) : UNKNOWN;
         for (const other of parts.slice(i, held === -1 ? undefined : i + 1 + held)) {
           if (other.type === 'pattern')
-            for (const [at, one] of [other, ...other.children.filter((c) => c.type === 'pattern')].entries()) {
+            for (const [at, one] of [
+              other,
+              ...other.children.filter((c) => c.type === 'pattern'),
+            ].entries()) {
               const name = one.children.find((c) => c.field === 'bound_identifier');
-              if (name)
-                this.make(name, { k: 'held', of, name: this.say(part), at: Math.max(at - 1, 0) });
+              if (name) this.make(name, { k: 'held', of, name: this.say(part), at: Math.max(at - 1, 0) });
             }
         }
         if (held === -1) return;
@@ -940,7 +948,10 @@ class Reader {
       case 'await_expression':
       case 'postfix_expression':
       case 'optional_chaining_expression': {
-        const inner = field(node, 'expr') ?? field(node, 'target') ?? node.children.find((c) => c.type !== 'try_operator');
+        const inner =
+          field(node, 'expr') ??
+          field(node, 'target') ??
+          node.children.find((c) => c.type !== 'try_operator');
         return inner ? this.ex(inner, isHead) : UNKNOWN;
       }
       case 'tuple_expression': {
@@ -1093,7 +1104,8 @@ class Reader {
     let gives: Ex | undefined;
     this.within(names, () => {
       const [only] = inside;
-      if (only && inside.length === 1 && /_expression$|_literal$|^simple_identifier$/.test(only.type)) gives = this.ex(only);
+      if (only && inside.length === 1 && /_expression$|_literal$|^simple_identifier$/.test(only.type))
+        gives = this.ex(only);
       else for (const child of inside) this.walk(child);
     });
     return { k: 'lambda', gives };
