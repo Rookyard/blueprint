@@ -304,6 +304,46 @@ describe('the agents view', () => {
     expect(parts.map((p) => p.value)).toEqual(['First', 'Second', 'Third']);
     expect(useAgents.getState().swarms).toEqual({});
   });
+
+  it('says once that an agent needs an answer', async () => {
+    await begin([agent('a', 'Ada', 0), agent('b', 'Bo', 1)]);
+    const session = (id: string, status: 'working' | 'asking') => ({
+      id,
+      agentId: id,
+      title: id,
+      status,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'shared' as const,
+      swarmId: 's',
+    });
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, open: true, panel: 'watch' } })));
+    const member = (id: string) => ({ agentId: id, brief: `Part ${id}`, area: [], sessionId: id });
+    act(() =>
+      useAgents.setState({
+        sessions: { a: session('a', 'asking'), b: session('b', 'working') },
+        swarms: {
+          s: {
+            id: 's',
+            goal: 'Better tea',
+            workspace: 'shared',
+            startedAt: at,
+            status: 'working',
+            overlaps: [],
+            members: [
+              { ...member('a'), state: 'working' },
+              { ...member('b'), state: 'working' },
+            ],
+          },
+        },
+      }),
+    );
+    view();
+    expect(screen.getByText('1 needs an answer, 1 working')).toBeTruthy();
+    const ada = within(screen.getByRole('article', { name: 'Ada' }));
+    expect(ada.getByText('Needs your answer')).toBeTruthy();
+    expect(ada.queryByText('Waiting for your answer')).toBeNull();
+  });
 });
 
 it('says so when an agent waits for an answer out of sight', async () => {

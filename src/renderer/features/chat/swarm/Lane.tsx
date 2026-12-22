@@ -58,7 +58,7 @@ export function Lane({
       </header>
       <div className={css.body}>
         <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
-        {busy && session && <NowLine session={session} />}
+        {busy && session && !asking && <NowLine session={session} />}
         {busy && !session && (
           <p className={css.now}>
             <Working
