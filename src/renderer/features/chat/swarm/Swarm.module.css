@@ -429,28 +429,8 @@
   font-size: var(--text-s);
 }
 .empty {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-2);
-  max-width: 460px;
   padding-bottom: var(--space-7);
-}
-.empty pre {
-  margin: 0 0 var(--space-3);
-  color: var(--ink-3);
-  line-height: 1.15;
-}
-.empty h2 {
-  font-size: var(--text-xl);
-  font-weight: 680;
-}
-.empty p {
-  margin-bottom: var(--space-2);
-  color: var(--ink-2);
-  text-wrap: pretty;
 }
 
 @container (width < 640px) {

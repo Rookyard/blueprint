@@ -5,7 +5,7 @@ import type { Swarm } from '../../../../shared';
 import { baseName, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { useAgents } from '../../../state/agents';
-import { askPerson, Button, toastError, When } from '../../../ui';
+import { askPerson, Button, Empty, toastError, When } from '../../../ui';
 import type { ViewProps } from '../../../workspace/registry';
 import { goTo } from '../../../workspace/store';
 import { connectAgent } from '../../agents/public';
@@ -17,14 +17,13 @@ import { startPlanning, usePlan } from './plan';
 import css from './Swarm.module.css';
 import { Wires } from './wires';
 
-const art = [
-  '+------+        +-------+',
-  '| goal |---+----| timer |',
-  '+------+   |    +-------+',
-  '           |',
-  '           |    +-------+',
-  '           +----| shelf |',
-  '                +-------+',
+const ART = [
+  '┌──────┐        ┌───────┐',
+  '│ goal ├───┬────┤ timer │',
+  '└──────┘   │    └───────┘',
+  '           │    ┌───────┐',
+  '           └────┤ shelf │',
+  '                └───────┘',
 ].join('\n');
 
 export function SwarmView(_props: ViewProps<unknown>) {
@@ -101,21 +100,21 @@ export function SwarmView(_props: ViewProps<unknown>) {
         )}
         {!planning && all.length === 0 && alone.length === 0 && (
           <div className={css.empty}>
-            <pre aria-hidden="true">{art}</pre>
-            <h2>Several agents, one goal</h2>
-            <p>
-              Give a few agents their own part of a bigger job and watch them side by side. When two get in
-              each other's way, you'll see where.
-            </p>
-            {connected.length > 0 ? (
-              <Button look="primary" icon={UsersThree} onClick={plan}>
-                Start a swarm
-              </Button>
-            ) : (
-              <Button look="primary" onClick={connectAgent}>
-                Connect an agent
-              </Button>
-            )}
+            <Empty
+              art={ART}
+              title="Several agents, one goal"
+              text="Give a few agents their own part of a bigger job and watch them side by side. When two get in each other's way, you'll see where."
+            >
+              {connected.length > 0 ? (
+                <Button look="primary" icon={UsersThree} onClick={plan}>
+                  Start a swarm
+                </Button>
+              ) : (
+                <Button look="primary" onClick={connectAgent}>
+                  Connect an agent
+                </Button>
+              )}
+            </Empty>
           </div>
         )}
       </div>
