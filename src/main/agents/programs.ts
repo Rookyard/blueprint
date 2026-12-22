@@ -235,19 +235,20 @@ export async function look(
   return found;
 }
 
-/** The sign-in command as someone would type it: by name when a terminal can find it that way. */
+/**
+ * The sign-in command as someone would type it: by name when a terminal can find it that way. Outside
+ * Windows it's always the whole path. A login shell puts its PATH together anew, so the same name can
+ * be another copy there, and that one would be signed in instead of the one that runs here.
+ */
 export async function signInCommand(
   file: string,
   program: Program,
   computer: Computer = thisComputer,
 ): Promise<{ command: string; shell?: string }> {
-  const windows = computer.platform === 'win32';
-  const kit = windows ? path.win32 : path.posix;
-  const name = kit.basename(file).replace(/\.(exe|cmd|bat)$/i, '');
+  if (computer.platform !== 'win32') return { command: [`"${file}"`, ...program.signIn].join(' ') };
+  const name = path.win32.basename(file).replace(/\.(exe|cmd|bat)$/i, '');
   const byName = await findProgram([name], computer, await searchFolders(computer, true));
   if (byName === file) return { command: [name, ...program.signIn].join(' ') };
   // PowerShell needs the `&`, so ask for the one that every Windows has.
-  return windows
-    ? { command: [`& "${file}"`, ...program.signIn].join(' '), shell: 'powershell' }
-    : { command: [`"${file}"`, ...program.signIn].join(' ') };
+  return { command: [`& "${file}"`, ...program.signIn].join(' '), shell: 'powershell' };
 }

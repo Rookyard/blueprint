@@ -2,6 +2,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { DISCOUNT, leaveNote, NOTE, writeDiscount } from './leave-note.mjs';
 
 const mode = process.env.FAKE_MODE ?? '';
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -22,6 +23,8 @@ let turn = null;
 let interrupted = false;
 let ready = false;
 
+// In a swarm the message holds everyone's part. Only the own one counts.
+const partOf = (text) => /^Your part: (.+)$/m.exec(text)?.[1] ?? text;
 const scripts = {
   async hello() {
     tell('item/started', { item: { type: 'reasoning', id: 'r1', summary: [], content: [] } });
@@ -93,6 +96,19 @@ const scripts = {
         item: { ...item, status: 'completed', aggregatedOutput: 'hi\n', exitCode: 0 },
       });
     } else tell('item/completed', { item: { ...item, status: 'declined' } });
+  },
+  async note() {
+    const file = path.join(thread.cwd, 'src', 'discount.ts');
+    const changes = [{ path: file, kind: { type: 'add' }, diff: DISCOUNT }];
+    tell('item/started', { item: { type: 'fileChange', id: 'f3', changes, status: 'inProgress' } });
+    writeDiscount(thread.cwd);
+    tell('item/completed', { item: { type: 'fileChange', id: 'f3', changes, status: 'completed' } });
+    const use = { type: 'mcpToolCall', id: 'n1', server: 'blueprint', tool: 'leave_note', arguments: NOTE };
+    tell('item/started', { item: { ...use, status: 'inProgress', result: null, error: null } });
+    const { text, failed } = await leaveNote(thread.config['mcp_servers.blueprint']);
+    const result = { content: [{ type: 'text', text }] };
+    tell('item/completed', { item: { ...use, status: failed ? 'failed' : 'completed', result } });
+    tell('item/completed', { item: { type: 'agentMessage', id: 'm8', text } });
   },
   async outside() {
     const secret = path.join(thread.cwd, '..', 'secret.txt');
@@ -226,7 +242,7 @@ readline
       interrupted = false;
       send({ id: message.id, result: { turn: { id: turnId, status: 'inProgress' } } });
       tell('turn/started', { turn: { id: turnId } });
-      const text = message.params.input.at(-1).text;
+      const text = partOf(message.params.input.at(-1).text);
       const end = (await (scripts[text] ?? scripts.hello)()) ?? { status: 'completed' };
       tell('turn/completed', { turn: { id: turnId, items: [], error: null, ...end } });
       return;

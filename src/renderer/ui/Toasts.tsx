@@ -13,11 +13,14 @@ interface Toast {
   action?: { label: string; run: () => void };
   /** Until the person answers or it's taken away, for things nobody should miss. */
   stays?: boolean;
+  /** Watches for the moment it's no longer true, and takes it away then. */
+  until?: (gone: () => void) => void;
 }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 export function toast(text: string, options: Partial<Omit<Toast, 'id' | 'text'>> = {}) {
-  const next = { id: newId('t'), text, tone: 'plain' as const, ...options };
+  const next: Toast = { id: newId('t'), text, tone: 'plain', ...options };
   useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), next].slice(-3) }));
+  next.until?.(() => dismiss(next.id));
 }
 /** For a message that isn't true anymore. */
 export const takeToastAway = (text: string) =>

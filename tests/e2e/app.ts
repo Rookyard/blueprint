@@ -1,6 +1,7 @@
 /** Starts the app with a fresh, empty home of its own, and talks to its window. */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,19 @@ const root = path.resolve(import.meta.dirname, '../..');
 const installed = process.env.BLUEPRINT_EXE;
 const windows = process.platform === 'win32';
 
+/**
+ * Agents that are really installed here stay out of every story: the app looks for them on its own,
+ * and would ask them whether they're signed in.
+ */
+const AGENTS = ['claude', 'codex', 'gemini', 'copilot', 'agy', 'grok', 'opencode', 'goose'];
+const holdsAgent = (folder: string) =>
+  AGENTS.some((name) => ['', '.exe', '.cmd'].some((end) => existsSync(path.join(folder, name + end))));
+const programFolders = (home: Home) =>
+  [
+    path.join(home.folder, 'bin'),
+    ...(process.env.PATH ?? '').split(path.delimiter).filter((folder) => !holdsAgent(folder)),
+  ].join(path.delimiter);
+
 export interface Home {
   folder: string;
   data: string;
@@ -22,6 +36,11 @@ export async function makeHome(): Promise<Home> {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'blueprint-e2e-'));
   const home = { folder, data: path.join(folder, 'data'), documents: path.join(folder, 'documents') };
   await mkdir(home.documents, { recursive: true });
+  if (!windows) {
+    // Stories type `node` into the terminal, and its usual folder may be left out below.
+    await mkdir(path.join(folder, 'bin'));
+    await symlink(process.execPath, path.join(folder, 'bin/node'));
+  }
   return home;
 }
 export const dropHome = (home: Home) =>
@@ -71,6 +90,7 @@ export class App {
       {
         env: {
           ...process.env,
+          ...(windows ? {} : { PATH: programFolders(home), HOME: home.folder }),
           NODE_OPTIONS: '',
           BLUEPRINT_DATA: home.data,
           BLUEPRINT_DOCUMENTS: home.documents,

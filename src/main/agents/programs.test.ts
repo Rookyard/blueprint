@@ -83,6 +83,13 @@ test('the sign-in command is short when the terminal would find it', async () =>
   });
 });
 
+test('outside Windows the very program that was found is signed in, not one with the same name', async () => {
+  const { codex } = programs;
+  if (!codex) throw new Error('missing');
+  const linux: Computer = { ...pc, platform: 'linux', env: { PATH: '/one' }, exists: async () => true };
+  expect(await signInCommand('/one/codex', codex, linux)).toEqual({ command: '"/one/codex" login' });
+});
+
 test('the catalog and the programs agree', () => {
   for (const info of agentCatalog) {
     if (info.connect !== 'installed' || info.kind === 'custom') continue;

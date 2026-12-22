@@ -190,6 +190,9 @@ describe('a swarm in one folder', () => {
     ]);
     expect(heard).toHaveLength(2);
     expect(heard[1]).toBe(overlapMessage([{ path: 'shop.ts', name: 'add', who: ['a'] }]));
+    // Its way back to what it did stays, though the check itself changed nothing.
+    const moment = await world.project.history.get(second?.momentId ?? '');
+    expect(moment?.files.map((f) => f.path)).toEqual(['shop.ts']);
     const items = await world.service.transcript(second?.sessionId ?? '');
     expect(items.filter((i) => i.type === 'you' && i.from === 'app')).toHaveLength(1);
   });
@@ -529,6 +532,15 @@ describe('suggesting a split', () => {
     expect(tried).toHaveLength(1);
     expect(await world.text('a.ts')).toBe('a');
     expect(await world.service.sessions()).toEqual([]);
+  });
+  it('says what to do when the agent could not start', async () => {
+    const world = await agentWorld({
+      scripts: { a: async () => ({ reason: 'failed', message: 'Not signed in.', hint: 'Sign in first.' }) },
+    });
+    await expect(world.service.suggestSplit({ agentId: 'a', goal: 'Go', parts: 2 })).rejects.toMatchObject({
+      message: 'Not signed in.',
+      hint: 'Sign in first.',
+    });
   });
   it('knows when there is nothing usable', () => {
     expect(readSplit('Sorry, no idea [1].')).toBeNull();

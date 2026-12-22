@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ChatItem } from '../../../shared';
+import { AppError, type ChatItem } from '../../../shared';
 import type { MemoryFolder } from '../../platform/memory';
 import type { AskInput } from '../../ports';
 import { agentWorld, line, type Script, sleep, until } from '../testing';
@@ -556,7 +556,120 @@ describe('asking', () => {
   });
 });
 
+describe('what a program says about itself', () => {
+  it('keeps running after a problem it told about, so it still knows the conversation', async () => {
+    const world = await agentWorld({
+      scripts: {
+        a: async ({ count }) => (count === 0 ? { reason: 'failed', message: 'No network.' } : undefined),
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    expect((await world.idle(id)).status).toBe('failed');
+    await world.service.retry(id);
+    await until(async () => (await world.service.sessions())[0]?.status === 'ready');
+    expect(world.started.a).toBe(1);
+  });
+  it('tells what to do when a turn fails, and keeps that with the conversation', async () => {
+    const world = await agentWorld({
+      scripts: {
+        a: async () => {
+          throw new AppError('sign-in', "It isn't signed in.", 'Sign in first.');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    const problem = { message: "It isn't signed in.", hint: 'Sign in first.', fix: 'sign-in' };
+    expect((await world.idle(id)).problem).toEqual(problem);
+    expect((await world.service.transcript(id)).at(-1)).toMatchObject({ reason: 'failed', ...problem });
+  });
+  it('shows the model and mode it really uses, and follows when it changes its mode by itself', async () => {
+    const world = await agentWorld({
+      scripts: { a: async ({ context }) => context.uses?.({ mode: 'build' }) },
+      session: () => ({ modes: ['build', 'plan'].map((m) => ({ id: m, name: m })), setMode: async () => {} }),
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await until(async () => (await world.service.sessions())[0]?.status === 'ready');
+    world.contexts[0]?.uses?.({ model: 'big', mode: 'build' });
+    const now = async () => (await world.service.sessions())[0];
+    expect(await now()).toMatchObject({ uses: { model: 'big', mode: 'build' } });
+    expect((await now())?.model).toBeUndefined();
+    await world.service.setMode(id, 'plan');
+    // The plan is approved during this turn, and the program goes on building.
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect((await now())?.mode).toBe('build');
+  });
+});
+
 describe('programs that write by themselves', () => {
+  it('credits the one that did it when two were about to change the same file', async () => {
+    const step = { id: 't', at: '', type: 'tool' as const, kind: 'edit' as const, title: 'Edit' };
+    const edits = [{ path: 'a.txt', before: 'old', after: 'new' }];
+    const both = { places: [{ path: 'a.txt' }], edits };
+    let second = false;
+    const world = await agentWorld({
+      files: { 'a.txt': 'old' },
+      scripts: {
+        a: async ({ context }) => {
+          context.say({ ...step, ...both, status: 'running' });
+          await until(() => second);
+          await world.folder.write('a.txt', new TextEncoder().encode('new'));
+          // The folder watcher is quicker than the program.
+          await world.project.noticed([{ path: 'a.txt', type: 'changed', kind: 'file' }]);
+          await sleep(30);
+          context.say({ ...step, ...both, status: 'done' });
+        },
+        b: async ({ context }) => {
+          context.say({ ...step, ...both, status: 'running' });
+          second = true;
+          await sleep(120);
+          context.say({ ...step, ...both, status: 'failed' });
+        },
+      },
+    });
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => world.service.start({ agentId: id })));
+    await Promise.all([a, b].map((s) => world.service.send(s!.id, { text: 'Go' })));
+    await Promise.all([a, b].map((s) => world.idle(s!.id)));
+    // Nobody hears about it a second time either.
+    const heard: string[] = [];
+    world.emitter.on('files:changed', (changes) => heard.push(...changes.map((c) => c.path)));
+    await sleep(600);
+    expect(heard).toEqual([]);
+    const { moments } = await world.project.history.list({});
+    expect(moments.filter((m) => m.kind === 'agent-turn').map((m) => m.sessionId)).toEqual([a?.id]);
+  });
+
+  it('has the last change in the turn it belongs to, also when nothing is said after it', async () => {
+    const world = await agentWorld({
+      files: { 'a.txt': 'old' },
+      scripts: {
+        a: async ({ context }) => {
+          const base = { id: 't', at: '', type: 'tool' as const, kind: 'edit' as const, title: 'Edit' };
+          const step = { ...base, places: [{ path: 'a.txt' }] };
+          const edits = [{ path: 'a.txt', before: 'old', after: 'new' }];
+          context.say({ ...step, status: 'running', edits });
+          await world.folder.write('a.txt', new TextEncoder().encode('new'));
+          context.say({ ...step, status: 'done', edits });
+        },
+      },
+    });
+    // A real disk takes a moment to answer.
+    const stat = world.folder.stat.bind(world.folder);
+    world.folder.stat = async (path) => {
+      await sleep(15);
+      return stat(path);
+    };
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Make it new' });
+    await world.idle(id);
+    const end = of(await world.service.transcript(id), 'turn-end').at(-1);
+    const { moments } = await world.project.history.list({});
+    expect(moments[0]).toMatchObject({ id: end?.momentId, title: 'Make it new' });
+    expect(moments.filter((m) => m.kind === 'agent-turn')).toHaveLength(1);
+  });
+
   it('credits a change to the agent whose step it was, even with two at work', async () => {
     const write =
       (path: string): Script =>

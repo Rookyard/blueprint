@@ -7,6 +7,7 @@ import css from './Agents.module.css';
 import { Available } from './Available';
 import { Connected } from './Connected';
 import { SignInDialog } from './SignIn';
+import { openSignIn, useConnect } from './store';
 
 export interface ConnectAgentsProps {
   /** `setup`: the calm version for the first run. `manage`: everything, for settings. */
@@ -35,11 +36,17 @@ export function ConnectAgents({ mode, onConnected }: ConnectAgentsProps) {
   );
 }
 
-const useDialog = create<{ open: boolean }>(() => ({ open: false }));
+const useDialog = create<{ open: boolean; signIn: boolean }>(() => ({ open: false, signIn: false }));
 export const openConnectDialog = () => useDialog.setState({ open: true });
+/** Only the sign-in, for an agent that's connected already. */
+export function openSignInDialog(agent: ConnectedAgent) {
+  useDialog.setState({ signIn: true });
+  openSignIn(agent);
+}
 
 export function ConnectDialog() {
-  const { open } = useDialog();
+  const { open, signIn } = useDialog();
+  const signingIn = useConnect((s) => s.signingIn !== null);
   const [fresh, setFresh] = useState<string | null>(null);
   const close = () => {
     useDialog.setState({ open: false });
@@ -63,7 +70,7 @@ export function ConnectDialog() {
           <Available mode="dialog" practice onConnected={(agent) => setFresh(agent.id)} />
         </div>
       </Dialog>
-      {open && <SignInDialog onSignedIn={(agent) => setFresh(agent.id)} />}
+      {(open || (signIn && signingIn)) && <SignInDialog onSignedIn={(agent) => setFresh(agent.id)} />}
     </>
   );
 }

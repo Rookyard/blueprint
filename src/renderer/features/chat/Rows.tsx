@@ -7,15 +7,18 @@ import {
   ClockCounterClockwise,
 } from '@phosphor-icons/react';
 import { type CSSProperties, memo, type ReactNode, useEffect, useState } from 'react';
-import type { AgentSession, ConnectedAgent, Moment } from '../../../shared';
+import type { AgentFix, AgentSession, ConnectedAgent, Moment } from '../../../shared';
 import { api } from '../../api';
+import { useAgents } from '../../state/agents';
 import { useHistory } from '../../state/history';
 import { useSettings } from '../../state/settings';
 import { Button, cx, toast, toastError, When, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
+import { connectAgent, signInTo } from '../agents/public';
 import { DiffView } from '../editor/public';
 import { fileIcon } from '../files/public';
 import { About } from '../notes/public';
+import { openSettings } from '../settings/public';
 import { Attachments, Pictures } from './Attachments';
 import { beforeAnswering } from './asking';
 import { AgentText, CodeBlock } from './Markdown';
@@ -70,7 +73,9 @@ export const RowView = memo(
       case 'ask':
         return <AskRow item={row.item} session={session} name={name} tail={tail} />;
       case 'end':
-        return <EndRow item={row.item} last={row.last} session={session} name={name} tail={tail} />;
+        return (
+          <EndRow item={row.item} last={row.last} session={session} agent={agent} name={name} tail={tail} />
+        );
     }
   },
   (a, b) =>
@@ -330,25 +335,40 @@ function AskRow({
         : { allow: 'You said yes', always: 'You always allow this', deny: 'You said no' }[
             answer?.meaning ?? 'deny'
           ];
+    const label = (
+      <>
+        <span className={css.verb}>{words}: </span>
+        {item.always ?? item.title}
+      </>
+    );
     return (
       <OnWire mark="step" tail={tail}>
-        <p className={css.line}>
-          <span className={css.label}>
-            <span className={css.verb}>{words}: </span>
-            {item.always ?? item.title}
-          </span>
-        </p>
+        {item.always === undefined && item.detail ? (
+          <Fold label={label}>
+            <AgentText text={item.detail} />
+          </Fold>
+        ) : (
+          <p className={css.line}>
+            <span className={css.label}>{label}</span>
+          </p>
+        )}
       </OnWire>
     );
   }
   const order = { allow: 0, always: 1, deny: 2 };
   const options = [...item.options].sort((a, b) => order[a.meaning] - order[b.meaning]);
+  const isPermission = item.always !== undefined;
   const { warnings, always } = beforeAnswering(item, name);
   return (
     <OnWire mark="busy" tail={tail}>
       <section className={css.ask} data-risk={item.risk} aria-label={`${name} asks`}>
         <p className={css.askTitle}>{item.title}</p>
-        {item.detail && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
+        {item.detail && isPermission && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
+        {item.detail && !isPermission && (
+          <div className={css.askWords}>
+            <AgentText text={item.detail} />
+          </div>
+        )}
         {warnings.map((words) => (
           <p key={words} className={css.askNote}>
             {words}
@@ -395,6 +415,22 @@ function useMoment(id?: string): Moment | null | undefined {
   }, [id, near]);
   return near ?? far;
 }
+/** The button that puts a known problem right. */
+export function FixButton({ fix, agent }: { fix?: AgentFix; agent?: ConnectedAgent }) {
+  const info = useAgents((s) => s.catalog.find((c) => c.kind === agent?.kind));
+  if (!fix || !agent) return null;
+  if (fix === 'key') return <Button onClick={() => openSettings('agents')}>Change the key</Button>;
+  if (fix === 'install') {
+    return info?.install ? <Button onClick={connectAgent}>See how to get it</Button> : null;
+  }
+  return agent.auth === 'own-sign-in' && info?.signIn ? (
+    <Button onClick={() => signInTo(agent)}>Sign in</Button>
+  ) : null;
+}
+/** What to do, in words, unless a button beside it says the same. */
+export const hintFor = (problem: { hint?: string; fix?: AgentFix }, agent?: ConnectedAgent) =>
+  problem.fix === 'sign-in' && agent?.auth === 'own-sign-in' ? undefined : problem.hint;
+
 /** Takes one turn's changes out again, and says plainly when that can't be done cleanly. */
 export async function undoMoment(momentId: string): Promise<boolean> {
   const result = await api.history.undoOnly(momentId);
@@ -419,12 +455,14 @@ function EndRow({
   item,
   last,
   session,
+  agent,
   name,
   tail,
 }: {
   item: End;
   last: boolean;
   session: AgentSession;
+  agent?: ConnectedAgent;
   name: string;
   tail: boolean;
 }) {
@@ -438,15 +476,25 @@ function EndRow({
     refused: `${name} wouldn't do this`,
     failed: 'This stopped with a problem',
   }[item.reason];
+  // Short enough to be the headline itself.
+  const plain = item.reason === 'failed' && item.message && item.message.length <= 110;
+  const hint = hintFor(item, agent);
   const words =
     title || item.message ? (
       <div className={css.problem} data-problem={failed || undefined}>
-        {title && <p>{title}</p>}
-        {item.message && <p className={`${css.askNote} selectable`}>{item.message}</p>}
-        {last && session.status !== 'working' && (item.reason === 'failed' || item.reason === 'stopped') && (
-          <Button icon={ArrowCounterClockwise} onClick={() => api.agents.retry(session.id).catch(toastError)}>
-            Try again
-          </Button>
+        {title && <p className={plain ? 'selectable' : undefined}>{plain ? item.message : title}</p>}
+        {item.message && !plain && <p className={`${css.askNote} selectable`}>{item.message}</p>}
+        {hint && <p className={`${css.askNote} selectable`}>{hint}</p>}
+        {last && session.status !== 'working' && item.reason !== 'done' && item.reason !== 'refused' && (
+          <div className={css.askButtons}>
+            <FixButton fix={item.fix} agent={agent} />
+            <Button
+              icon={ArrowCounterClockwise}
+              onClick={() => api.agents.retry(session.id).catch(toastError)}
+            >
+              Try again
+            </Button>
+          </div>
         )}
       </div>
     ) : null;

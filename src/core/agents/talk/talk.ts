@@ -15,6 +15,7 @@ import { rewrite, textOf } from '../../files/text';
 import { type Folder, toText } from '../../platform';
 import type { AgentDriver, AskInput, DriverContext, DriverSession, TurnResult } from '../../ports';
 import type { OpenProject } from '../../project';
+import { troubleOf } from '../fix';
 import { merge3 } from '../swarm/merge';
 import { ItemBatch, Latest } from './batch';
 import { recap } from './recap';
@@ -59,6 +60,8 @@ export interface Extra {
 
 interface Turn {
   stopped: boolean;
+  /** The program itself broke, instead of telling about a problem. */
+  broke: boolean;
   done: boolean;
   /** Ends the turn from outside when the agent won't. */
   force: (result: TurnResult) => void;
@@ -84,7 +87,6 @@ const within = async (work: Promise<unknown>, ms: number): Promise<boolean> => {
   clearTimeout(timer);
   return done;
 };
-const sayError = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class Talk {
   session: AgentSession;
@@ -111,6 +113,10 @@ export class Talk {
   /** Commands it's running, which can change files without saying so, and when it last did. */
   private commands = new Set<string>();
   private lastCommand = 0;
+  /** Changes on their way to the timeline. The turn can't close before they're on it. */
+  private telling = new Set<Promise<void>>();
+  /** A command ran this turn, and those change files nobody announced. */
+  private ranSomething = false;
   private closed = false;
 
   constructor(
@@ -257,6 +263,7 @@ export class Talk {
     const ended = deferred<void>();
     const turn: Turn = {
       stopped: false,
+      broke: false,
       done: false,
       force: forced.resolve,
       forced: forced.promise,
@@ -305,7 +312,8 @@ export class Talk {
       const result = await Promise.race([driver.send({ ...you.input, text }), turn.forced]);
       return turn.stopped && result.reason === 'done' ? { ...result, reason: 'stopped' } : result;
     } catch (error) {
-      return turn.stopped ? { reason: 'stopped' } : { reason: 'failed', message: sayError(error) };
+      turn.broke = true;
+      return turn.stopped ? { reason: 'stopped' } : { reason: 'failed', ...troubleOf(error) };
     }
   }
 
@@ -313,8 +321,8 @@ export class Talk {
     if (turn.done) return;
     turn.done = true;
     this.dropAsks();
-    // A program that failed may be gone or confused. The next message starts it again.
-    if (result.reason === 'failed') this.letGo();
+    // A program that broke may be gone or confused. The next message starts it again.
+    if (turn.broke && result.reason === 'failed') this.letGo();
     this.tidy();
     this.focus.now({ sessionId: this.id, agentId: this.session.agentId, idle: true });
     let momentId: string | undefined;
@@ -331,12 +339,15 @@ export class Talk {
       project.attribution.setWorking(this.id, null);
     }
     this.announced.clear();
+    this.ranSomething = false;
     this.say({
       id: newId('i'),
       at: now(),
       type: 'turn-end',
       reason: result.reason,
       message: result.message,
+      ...(result.hint ? { hint: result.hint } : {}),
+      ...(result.fix ? { fix: result.fix } : {}),
       usage: result.usage,
       momentId,
     });
@@ -344,7 +355,13 @@ export class Talk {
     const failed = result.reason === 'failed';
     this.set({
       status: failed ? 'failed' : 'ready',
-      problem: failed ? { message: result.message || `${this.actorName} stopped unexpectedly.` } : undefined,
+      problem: failed
+        ? {
+            message: result.message || `${this.actorName} stopped unexpectedly.`,
+            hint: result.hint,
+            fix: result.fix,
+          }
+        : undefined,
     });
     turn.end();
     this.home.turnEnded(this, result, momentId);
@@ -366,7 +383,8 @@ export class Talk {
 
   /** Programs that write files themselves are heard through the folder watcher, a little later. */
   private async untilQuiet() {
-    const ranCommand = Date.now() - this.lastCommand < 1500;
+    await within(Promise.all(this.telling), 5000);
+    const ranCommand = this.ranSomething || Date.now() - this.lastCommand < 1500;
     if (this.announced.size === 0 && this.lastDiskChange === 0 && !ranCommand) return;
     const { project } = this.home;
     for (const path of this.announced) await this.tellProject(path);
@@ -473,6 +491,7 @@ export class Talk {
     this.actorName = agent.name;
     const door = { open: true };
     this.door = door;
+    const { model, mode } = this.session;
     const driver = await this.home.driverFor(agent).start(this.context(agent, door));
     if (!door.open || this.closed) {
       void Promise.resolve(driver.close()).catch(() => {});
@@ -480,14 +499,12 @@ export class Talk {
     }
     this.driver = driver;
     this.fresh = true;
-    const { model, mode } = this.session;
     if (model && driver.models?.some((m) => m.id === model)) await driver.setModel?.(model);
     if (mode && driver.modes?.some((m) => m.id === mode)) await driver.setMode?.(mode);
     this.set({
       models: driver.models ?? this.session.models,
       modes: driver.modes ?? this.session.modes,
       pictures: driver.pictures,
-      model: model ?? agent.model,
     });
     return driver;
   }
@@ -498,8 +515,7 @@ export class Talk {
       if (!this.turn) this.set({ status: 'ready' });
     } catch (error) {
       if (this.turn || this.closed) return;
-      const hint = error instanceof AppError ? error.hint : undefined;
-      this.set({ status: 'failed', problem: { message: sayError(error), hint } });
+      this.set({ status: 'failed', problem: troubleOf(error) });
     }
   }
   async setModel(model: string) {
@@ -527,6 +543,12 @@ export class Talk {
       remember: (token) => {
         this.options.resume = token;
         this.home.transcripts.saveSession(this.session, token);
+      },
+      uses: (now) => {
+        if (!door.open) return;
+        // After a plan is approved, for example, a program leaves its planning mode by itself.
+        const mode = this.driver && this.session.mode && now.mode ? { mode: now.mode } : {};
+        this.set({ uses: { ...this.session.uses, ...now }, ...mode });
       },
       key: () => this.home.key(agent.id),
       say: (item) => {
@@ -615,9 +637,13 @@ export class Talk {
       attribution.expect(path, this.actor);
     }
     if (item.status !== 'done' && item.status !== 'failed') return;
+    if (item.kind === 'run' || item.kind === 'other') this.ranSomething = true;
     for (const { path } of [...item.edits, ...item.places]) {
       if (!this.announced.delete(path) || item.status === 'failed') continue;
-      void this.tellProject(path).catch((error) => console.error('[chats]', error));
+      const told = this.tellProject(path)
+        .catch((error) => console.error('[chats]', error))
+        .finally(() => this.telling.delete(told));
+      this.telling.add(told);
     }
   }
 

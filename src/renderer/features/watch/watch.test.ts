@@ -176,6 +176,33 @@ test('the last turn starts at the latest request', () => {
   expect(lastTurn([])).toBeNull();
 });
 
+test('something the person said no to, or has yet to answer, is not a step it did', () => {
+  const ask = (toolId: string, answer?: string) =>
+    ({
+      id: `q-${toolId}`,
+      at,
+      type: 'ask',
+      title: 'Change it?',
+      risk: 'low',
+      toolId,
+      options: [
+        { id: 'yes', label: 'Allow', meaning: 'allow' },
+        { id: 'no', label: "Don't allow", meaning: 'deny' },
+      ],
+      answer,
+    }) as ChatItem;
+  const turn = lastTurn([
+    { id: 'y', at, type: 'you', input: { text: 'Go' } },
+    edit('refused', 'a', 'b', { status: 'failed' }),
+    ask('refused', 'no'),
+    edit('allowed', 'b', 'c'),
+    ask('allowed', 'yes'),
+    edit('waits', 'c', 'd', { status: 'waiting' }),
+    ask('waits'),
+  ]);
+  expect(turn?.steps.map((s) => s.id)).toEqual(['allowed:0']);
+});
+
 test('only an unanswered question of this turn is open', () => {
   const ask: ChatItem = { id: 'q', at, type: 'ask', title: 'Run it?', risk: 'low', options: [] };
   expect(openAsk([ask])?.id).toBe('q');

@@ -75,7 +75,8 @@ export class Follower<T> {
   /** The agent isn't on anything anymore. What's on screen stays. */
   idle(sessionId: string) {
     this.latest.delete(sessionId);
-    if (this.next?.sessionId === sessionId) this.drop();
+    // The last place it was, when nobody else is at work: that's still worth going to.
+    if (this.next?.sessionId === sessionId && this.latest.size > 0) this.drop();
     // Someone else may have been working all along.
     const other = [...this.latest.values()].at(-1);
     const free = this.who === 'latest' && !this.held && !this.next;

@@ -5,6 +5,7 @@
  */
 import type {
   Actor,
+  AgentFix,
   ChatItem,
   ConnectedAgent,
   Focus,
@@ -57,6 +58,8 @@ export interface NoteBook {
 export interface TurnResult {
   reason: Extract<ChatItem, { type: 'turn-end' }>['reason'];
   message?: string;
+  hint?: string;
+  fix?: AgentFix;
   usage?: Extract<ChatItem, { type: 'turn-end' }>['usage'];
 }
 
@@ -115,6 +118,8 @@ export interface DriverContext {
    */
   resume?: string;
   remember?(token: string): void;
+  /** The model and mode it works with now: once at the start, and when the program changes them. */
+  uses?(now: { model?: string; mode?: string }): void;
   /** What the settings say about notes. */
   wantsNotes(): 'always' | 'when-asked' | 'off';
 }
@@ -141,7 +146,7 @@ export interface AgentDriver {
   check(
     agent: ConnectedAgent,
     key: () => Promise<string | null>,
-  ): Promise<{ ok: boolean; message: string; hint?: string }>;
+  ): Promise<{ ok: boolean; message: string; hint?: string; fix?: AgentFix }>;
   models?(
     agent: ConnectedAgent,
     key: () => Promise<string | null>,
