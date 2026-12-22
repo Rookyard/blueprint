@@ -3,6 +3,7 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
 import fuzzysort from 'fuzzysort';
 import { type CSSProperties, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cx, Keys } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import css from './Find.module.css';
 import { kindIcon } from './kindIcon';
 import type { Atlas } from './model/atlas';
@@ -59,6 +60,7 @@ interface Props {
   onGo: (scope: Scope, select?: string | null) => void;
 }
 export function Find({ atlas, inputRef, onGo }: Props) {
+  const keys = useKeysOf('blueprint.find');
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -118,7 +120,7 @@ export function Find({ atlas, inputRef, onGo }: Props) {
           e.stopPropagation();
         }}
       />
-      {!text && <Keys keys="Ctrl+F" />}
+      {!text && keys && <Keys keys={keys} />}
       {showing && (
         <div className={css.results}>
           {results.length === 0 && <p>Nothing called “{text.trim()}” in this project.</p>}

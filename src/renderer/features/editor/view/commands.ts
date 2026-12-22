@@ -53,7 +53,7 @@ export const editorCommands: EditorCommand[] = [
     id: 'editor.saveAll',
     title: 'Save all files',
     group: 'File',
-    keys: 'Ctrl+Alt+S',
+    keys: 'Ctrl+Shift+S',
     anywhere: true,
     run: () => saveAll(),
   },

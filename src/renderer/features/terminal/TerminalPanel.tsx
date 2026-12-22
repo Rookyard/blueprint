@@ -14,6 +14,7 @@ import {
   Tooltip,
   toastError,
 } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { terminalTheme } from './colors';
 import css from './Terminal.module.css';
 import {
@@ -131,6 +132,7 @@ function Bar() {
   const active = useTerminals((s) => s.active);
   const finding = useTerminals((s) => s.finding);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const newKeys = useKeysOf('terminal.new');
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'tab') return;
@@ -175,7 +177,7 @@ function Bar() {
             icon={Plus}
             size="s"
             label="New terminal"
-            keys="Ctrl+Shift+`"
+            keys={newKeys}
             onClick={() => void newTerminal().then(takeFocus)}
           />
           <ShellMenu />
