@@ -240,6 +240,24 @@
       var(--side) 0 0 var(--frame);
   }
 }
+/* In a low window the answers reach the roofs, so the buttons take their own strip from the start. */
+@container setup (height < 720px) {
+  .setup[data-place='agent'] .body {
+    flex: 1;
+  }
+  .setup[data-place='agent'] .actions {
+    margin-top: auto;
+  }
+  .setup[data-place='agent'] .page {
+    padding-bottom: 0;
+  }
+  .setup[data-place='agent'] .buttons {
+    background: var(--frame);
+    box-shadow:
+      calc(-1 * var(--side)) 0 0 var(--frame),
+      var(--side) 0 0 var(--frame);
+  }
+}
 .quiet {
   border-color: color-mix(in srgb, var(--frame-ink) 30%, var(--frame));
   background: var(--frame);
