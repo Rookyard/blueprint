@@ -149,7 +149,7 @@ export async function closeSafely(): Promise<void> {
 }
 
 /** How long the workspace takes to put itself away. The project stays open until it's out of sight. */
-const PUT_AWAY = 240;
+const PUT_AWAY = 320;
 /** Closes the project and goes back to the home screen. */
 export async function goHome(): Promise<void> {
   const project = useProject.getState().current;

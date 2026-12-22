@@ -164,7 +164,8 @@ function open(type: string, params: unknown, options: OpenOptions, range?: Range
   const panes = [...state.panes];
   const current = panes.find((p) => p.id === state.activePane) ?? panes[0] ?? firstPane;
   let pane = current;
-  if (options.beside) {
+  // Beside nothing is just here.
+  if (options.beside && current.tabs.length > 0) {
     pane = panes.find((p) => p.id !== current.id) ?? { id: newId('pane'), tabs: [], active: null };
     if (!panes.includes(pane)) panes.push(pane);
   }
@@ -414,6 +415,7 @@ export function retrace(by: 1 | -1) {
 }
 
 function reveal(tab: string, range: Range, select: boolean) {
+  if (select) cursors.set(tab, range);
   set((s) => ({
     reveals: { ...s.reveals, [tab]: { range, select, count: (s.reveals[tab]?.count ?? 0) + 1 } },
   }));

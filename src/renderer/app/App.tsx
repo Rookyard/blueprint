@@ -67,7 +67,7 @@ export function App() {
   const arrived = useCallback(() => setCovered(true), []);
 
   useStartup();
-  useTitleBar(phase !== 'workspace');
+  useTitleBar(phase !== 'workspace' || !covered);
   useEffect(() => {
     if (phase === 'opening' && !shouldPlayOpening()) enter(next());
   }, [phase]);

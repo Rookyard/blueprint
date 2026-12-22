@@ -2,7 +2,11 @@
   position: fixed;
   inset: 0;
   display: flex;
+  z-index: 1;
   flex-direction: column;
+  overflow: hidden;
+  /* Only seen while the sheet moves: at rest the page behind has the same color. */
+  border-radius: 14px 14px 0 0;
   background: var(--frame);
   color: var(--frame-ink);
 }
