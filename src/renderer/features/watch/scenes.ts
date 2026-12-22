@@ -145,9 +145,10 @@ export function mentioned(text: string, place: Place, drafted: SymbolNode[] = []
     .slice(place.range.start.line - 1, place.range.end.line)
     .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
     .join('\n');
+  // Names on their own: not what comes after a dot, not a key, not words in a text.
+  const bare = code.replace(/'[^'\n]*'|"[^"\n]*"/g, "''");
   const names = new Set<string>();
-  for (const match of code.matchAll(/(?:<|\b)([A-Za-z_$][\w$]*)(?=\s*[(,)\s/>])/g))
-    if (match[1]) names.add(match[1]);
+  for (const [name] of bare.matchAll(/(?<![.\w$])[A-Za-z_$][\w$]*(?![\w$]|:)/g)) names.add(name);
   names.delete(place.name);
   const near = new Set([place.path, ...(graph.files[place.path]?.imports ?? [])]);
   const found = new Map<string, SymbolNode>();

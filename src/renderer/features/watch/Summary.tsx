@@ -196,7 +196,7 @@ export function Summary({ session, turn }: { session: AgentSession; turn: Turn }
               <li key={note.id}>
                 <button type="button" onClick={() => goTo({ noteId: note.id })}>
                   <span className={`voice ${css.noteTitle}`}>{note.title}</span>
-                  {note.body && <span className={`voice ${css.noteBody}`}>{note.body}</span>}
+                  {note.body && <span className={`voice ${css.noteBody}`}>{withCode(note.body)}</span>}
                   <span className={css.noteAbout}>
                     {note.symbolName ? <span className="code">{note.symbolName}</span> : baseName(note.path)}
                     {' · '}
@@ -229,3 +229,7 @@ const firstLine = (text: string) => {
 };
 const sayList = (parts: string[]) =>
   parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+/** Shows `names` as code. The Notes view does the rest of the Markdown. */
+const withCode = (text: string) =>
+  // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text never move
+  text.split('`').map((piece, i) => (i % 2 ? <code key={i}>{piece}</code> : piece));

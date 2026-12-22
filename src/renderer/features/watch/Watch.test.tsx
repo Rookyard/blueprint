@@ -125,7 +125,7 @@ test('sums up a finished turn with its notes, looks back at a step and plays it 
         symbolName: 'cupTimes',
         kind: 'why',
         title: 'One list for every cup',
-        body: '',
+        body: 'So `steep` stays the only place.',
         author: { kind: 'agent', agentId: 'agent_a', sessionId: 'a', name: 'Claude Code' },
         createdAt: at,
         updatedAt: at,
@@ -145,6 +145,7 @@ test('sums up a finished turn with its notes, looks back at a step and plays it 
   expect(screen.getByRole('heading', { name: 'Claude Code is done' })).toBeTruthy();
   expect(screen.getByRole('button', { name: /See it on the timeline/ })).toBeTruthy();
   expect(screen.getByText('One list for every cup')).toBeTruthy();
+  expect(screen.getByText('steep').tagName).toBe('CODE');
 
   await user.click(await screen.findByRole('button', { name: /Wrote cupTimes/ }));
   expect(screen.getByText('Looking back')).toBeTruthy();

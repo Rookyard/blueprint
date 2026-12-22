@@ -9,6 +9,7 @@ import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 're
 import type { SymbolId } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
+import { useGraph } from '../../state/graph';
 import { Button, Choice, cx, Empty, IconButton, toastError, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { goTo } from '../../workspace/store';
@@ -30,6 +31,7 @@ const MOST_LINES = 600;
 
 export function Apart({ params, visible }: ViewProps<PartsParams>) {
   const { subject, parts, state } = useParts(params.symbolId);
+  const reading = useGraph((s) => s.graph.status !== 'ready');
   const { calm } = useMotion();
   const [mode, setMode] = useState<Mode>('apart');
   const [text, setText] = useState('');
@@ -70,6 +72,14 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
   }, [state, subject]);
 
   if (!subject) {
+    // A tab from last time is here before the project has been read.
+    if (reading) {
+      return (
+        <div className={css.wait}>
+          <Working kind="read" label="Reading the project" />
+        </div>
+      );
+    }
     if (state === 'reading') return null;
     return (
       <Empty
