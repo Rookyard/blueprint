@@ -1,12 +1,13 @@
 /** Real terminals: one pseudo terminal per tab, in the project's folder. */
 import { promises as fs } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import type { IPty, spawn as spawnPty } from 'node-pty';
 import type { Emitter } from '../../core/emitter';
-import { AppError, newId, type TerminalApi, type TerminalInfo } from '../../shared';
+import { AppError, newId, system, type TerminalApi, type TerminalInfo } from '../../shared';
 import { endAll, familiesNow, familyOf } from '../family';
-import { cleanEnvironment, freshPath } from './environment';
+import { cleanEnvironment, freshPath, languageOnMac } from './environment';
 import { Flow, Output } from './output';
 import { type Computer, findShells, type Shell, thisComputer } from './shells';
 
@@ -84,7 +85,9 @@ export function createTerminalService(
   async function run(terminal: Terminal) {
     const { input, shell } = terminal;
     const spawn = parts.spawn ?? (await loadPty());
-    const env = cleanEnvironment(computer.env, parts.version ?? '', input.env);
+    const language =
+      computer.platform === 'darwin' ? await languageOnMac(computer.env, computer.exists) : undefined;
+    const env = cleanEnvironment(computer.env, parts.version ?? '', { ...language, ...input.env });
     const fresh = await freshPath(computer);
     if (fresh !== undefined) {
       for (const name of Object.keys(env)) if (name.toLowerCase() === 'path') delete env[name];
@@ -144,7 +147,9 @@ export function createTerminalService(
       throw new AppError(
         'no-shell',
         'No shell was found on this computer.',
-        'Install PowerShell, then open a terminal again.',
+        windows
+          ? 'Install PowerShell, then open a terminal again.'
+          : 'Install bash or zsh, then open a terminal again.',
       );
     }
     const title = cleanTitle(input.title);
@@ -268,15 +273,33 @@ export function createTerminalService(
 /** Loaded on first use, so the rest of the app still opens if this native part can't. */
 async function loadPty(): Promise<typeof spawnPty> {
   try {
-    return (await import('node-pty')).spawn;
+    const { spawn } = await import('node-pty');
+    if (process.platform === 'darwin') await letHelperRun();
+    return spawn;
   } catch (error) {
     console.error('[terminal] node-pty', error);
     throw new AppError(
       'terminal-broken',
-      "The terminal's Windows part didn't load.",
+      system.system === 'windows'
+        ? "The terminal's Windows part didn't load."
+        : "The part of the app that runs terminals didn't load.",
       'Installing the app again usually fixes this.',
     );
   }
+}
+
+/**
+ * On a Mac, node-pty starts shells through a small program that its package holds without permission
+ * to run. The packaged app has that put right (`packaging/after-pack.ts`). This is for the others:
+ * the app from source, and tests.
+ */
+async function letHelperRun() {
+  const folder = path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));
+  const helper = path.join(folder, 'prebuilds', `darwin-${process.arch}`, 'spawn-helper');
+  // Inside the archive these are other files with the same names, and those can't be changed.
+  if (helper.includes('app.asar')) return;
+  const { mode } = await fs.stat(helper).catch(() => ({ mode: 0o111 }));
+  if ((mode & 0o111) !== 0o111) await fs.chmod(helper, 0o755).catch(() => {});
 }
 
 /**
