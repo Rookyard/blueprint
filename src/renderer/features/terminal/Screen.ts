@@ -109,7 +109,6 @@ export class Screen {
   add(event: TerminalEvents['terminal:data']) {
     if (this.end === null) {
       this.early.push(event);
-      this.drew(event.data.length);
       return;
     }
     if (event.end !== undefined) {
