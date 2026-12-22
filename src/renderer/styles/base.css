@@ -160,6 +160,21 @@ pre,
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* A theme change is one cross-fade of the whole window. See ThemeProvider. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--theme-fade, 240ms);
+  animation-timing-function: linear;
+}
+:root[data-changing] *,
+:root[data-changing] *::before,
+:root[data-changing] *::after {
+  transition: none !important;
+}
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: Highlight;
