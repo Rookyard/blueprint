@@ -40,6 +40,9 @@ easy to read. One accent per theme, used for the one main action, focus and the 
 Kinds of code have their own box colors. Agents have their own colors, always shown with their name.
 Color is never the only sign: added, changed and removed also differ by mark or word.
 
+- The first agent is teal and coral comes last: next to added and removed lines, a coral agent's work
+  looks like a mistake. Words on an agent's color use `--agent-N-ink`. A bar at the left edge means
+  "changed by", beside lines in the editor and beside files in a box.
 - `--box-hook` and friends are bright fills with `--box-ink` on them. For a word or an icon in the
   color of a kind, use `--box-hook-text`.
 - Inside `.on-frame` the same names give colors that are clear on the frame: `--ink`, `--agent-3`,
@@ -50,6 +53,8 @@ Color is never the only sign: added, changed and removed also differ by mark or 
 ## Shape and space
 
 - Radius 4 for small things, 7 for controls, 11 for panels. Boxes in the blueprint use 7.
+- The top of every view and panel is `--view-bar` high, with a 13px title and one line under it, so that
+  line runs straight across the window. No second header in a different size.
 - Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
 - Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
 - Every view and panel has one strip at the top, `--view-bar` high, so their lines meet across the gaps.

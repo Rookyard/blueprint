@@ -14,6 +14,8 @@ export interface Anchor {
   side?: Side;
   /** False where the notes are already on the screen. */
   notes?: boolean;
+  /** For things that say the main points themselves: a card comes only to someone who really stays. */
+  patient?: boolean;
 }
 interface OpenCard {
   anchor: Anchor;
@@ -27,6 +29,7 @@ export const useOpenCard = create<{ open: OpenCard | null }>(() => ({ open: null
 const now = () => useOpenCard.getState().open;
 
 export const DELAY = 350;
+export const PATIENT = 750;
 /** Long enough that sweeping the pointer down a list doesn't draw a card for every row. */
 const SWIFT = 50;
 const LEAVE = 180;
@@ -48,6 +51,13 @@ let returnTo: HTMLElement | null = null;
 
 let point: Point & { at: number } = { x: 0, y: 0, at: 0 };
 let exit: Point | null = null;
+/** Where the pointer last really moved to. */
+let moved: Point | null = null;
+/**
+ * The thing came to the pointer and not the other way round: the blueprint went into a box, a list
+ * scrolled. Nobody asked about it, so its card waits until the pointer moves.
+ */
+let still = false;
 let cardBox: () => Box | null = () => null;
 /** The host says where its card is and how to start it. */
 export function connectHost(host: { box: () => Box | null }) {
@@ -93,11 +103,12 @@ function settle() {
   if (open?.by === 'keyboard') return;
   const want = hovered.at(-1);
   if (want && want.element === dismissed) return clearTimeout(timer);
+  if (want && still && !open) return clearTimeout(timer);
   if (overCard || (want && open?.anchor.element === want.element)) return clearTimeout(timer);
   if (open && isHeading()) return later(HEADING, settle);
   if (want) {
     const swift = Boolean(open) || performance.now() - closedAt < RECENT;
-    return later(swift ? SWIFT : DELAY, () => show(want, 'pointer', swift));
+    return later(swift ? SWIFT : want.patient ? PATIENT : DELAY, () => show(want, 'pointer', swift));
   }
   if (open) later(LEAVE, () => (isHeading() ? settle() : closeCard()));
   else clearTimeout(timer);
@@ -111,6 +122,8 @@ type PointerLike = { clientX: number; clientY: number; buttons: number; pointerT
 export function pointerEnter(anchor: Anchor, event: PointerLike): void {
   if (event.pointerType === 'touch' || event.buttons !== 0) return;
   hovered = [...hovered.filter((a) => a.element !== anchor.element && a.element.isConnected), anchor];
+  // When the pointer moves in, this comes before the move itself, so the places differ.
+  still = moved?.x === event.clientX && moved.y === event.clientY;
   point = { x: event.clientX, y: event.clientY, at: performance.now() };
   settle();
 }
@@ -208,8 +221,21 @@ function listen(on: boolean) {
   change.call(window, 'blur', onBlur);
 }
 
+window.addEventListener(
+  'pointermove',
+  (event) => {
+    moved = { x: event.clientX, y: event.clientY };
+    if (!still) return;
+    still = false;
+    settle();
+  },
+  { capture: true, passive: true },
+);
+
 /** For tests. */
 export function resetHover(): void {
+  moved = null;
+  still = false;
   closeCard();
   clearTimeout(timer);
   hovered = [];

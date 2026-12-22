@@ -6,7 +6,7 @@ import {
   TreeStructure,
 } from '@phosphor-icons/react';
 import { type DragEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { SymbolId } from '../../../shared';
+import { folderOf, type SymbolId } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
 import { useGraph } from '../../state/graph';
@@ -100,12 +100,14 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
             <span className={css.titleKind} style={{ background: boxColor(subject.kind) }} />
             <span className="code">{subject.name}</span>
           </h2>
-          <p>
-            <span>{kindWord[subject.kind]}</span>
-            <button type="button" className={css.link} onClick={() => goTo({ symbolId: subject.id })}>
-              {subject.path}, {linesOf(subject.range)}
-            </button>
-          </p>
+          <button
+            type="button"
+            className={css.link}
+            title={`${kindWord[subject.kind]} in ${subject.path}`}
+            onClick={() => goTo({ symbolId: subject.id })}
+          >
+            {subject.kind === 'file' ? folderOf(subject.path) : `${subject.path}, ${linesOf(subject.range)}`}
+          </button>
         </div>
         <div className={css.tools}>
           {parts.length > 0 && apart && (

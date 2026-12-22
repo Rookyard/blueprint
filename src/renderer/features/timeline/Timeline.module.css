@@ -66,6 +66,24 @@
   align-items: center;
   gap: var(--space-1);
 }
+.whose {
+  min-width: 0;
+  height: 26px;
+  margin-left: -8px;
+  padding: 0 8px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 440;
+}
+.whose > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.whose.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 560;
+}
 .space {
   flex: 1;
 }

@@ -44,8 +44,10 @@ interface Props {
    * `AgentsAloud` and the watch panel say what's worth hearing.
    */
   quiet?: boolean;
+  /** Whose work it is. Without it, the mark has the theme's accent. */
+  color?: string;
 }
-export function Working({ kind = 'think', label, quiet = false }: Props) {
+export function Working({ kind = 'think', label, quiet = false, color }: Props) {
   const { calm } = useMotion();
   const { width, frames } = REELS[kind];
   const [step, setStep] = useState(0);
@@ -59,7 +61,7 @@ export function Working({ kind = 'think', label, quiet = false }: Props) {
       <svg
         className={css.mark}
         viewBox={`0 0 ${width} 16`}
-        style={{ aspectRatio: `${width} / 16` }}
+        style={{ aspectRatio: `${width} / 16`, ...(color ? { color } : {}) }}
         aria-hidden="true"
       >
         {frames[calm ? STILL[kind] : step % frames.length]}

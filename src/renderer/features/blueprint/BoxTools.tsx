@@ -1,7 +1,7 @@
 /** Small buttons under the box that's picked. They keep their size at any zoom. */
 import {
   ArrowsOutLineVertical,
-  ChatCircleDots,
+  ChatCircle,
   Code,
   CrosshairSimple,
   NotePencil,
@@ -51,7 +51,7 @@ export function BoxTools({ id, focused, onFocusOn, onPeek }: Props) {
         onClick={() => writeNote(symbol ? { symbolId: id } : { path: id })}
       />
       <IconButton
-        icon={ChatCircleDots}
+        icon={ChatCircle}
         label="Ask an agent about this"
         onClick={() =>
           draftMessage({ attach: [symbol ? { kind: 'symbol', symbolId: id } : { kind: 'file', path: id }] })

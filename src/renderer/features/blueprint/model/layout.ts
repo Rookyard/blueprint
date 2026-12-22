@@ -20,7 +20,7 @@ export interface Layout {
   via: Map<string, Point[]>;
 }
 
-const GAP_X = 92;
+const GAP_X = 80;
 const GAP_Y = 34;
 const GAP_CHIP = 12;
 const WIRE_LANE = 16;
@@ -282,10 +282,13 @@ export function keepArranged(scene: Scene, before: Layout): Layout {
   if (places.size === 0) return arrange(scene);
   const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
 
-  // A box that got taller pushes down only what it now covers.
+  // A box that got taller pushes down only what would end up closer than it was.
   for (const box of scene.boxes) {
+    const at = places.get(box.id);
     const old = before.sizes.get(box.id);
-    if (places.has(box.id) && old && old.height < size(sizes, box.id).height) makeRoom(box.id, places, sizes);
+    if (at && old && old.height < size(sizes, box.id).height) {
+      makeRoom(box.id, at.y + old.height, places, sizes);
+    }
   }
   const waiting = scene.boxes.filter((b) => !places.has(b.id));
   for (let tries = waiting.length; waiting.length > 0 && tries >= 0; ) {
@@ -315,9 +318,29 @@ export function keepArranged(scene: Scene, before: Layout): Layout {
   const via = new Map<string, Point[]>();
   for (const wire of scene.wires) {
     const points = before.via.get(wire.id);
-    if (points) via.set(wire.id, points);
+    if (points) via.set(wire.id, moveAlong(points, before, { places, sizes }));
   }
   return { places, sizes, via };
+}
+/** A wire that runs level under a box goes down with it, together with the ones beside it. */
+function moveAlong(
+  via: readonly Point[],
+  before: Pick<Layout, 'places' | 'sizes'>,
+  after: Pick<Layout, 'places' | 'sizes'>,
+): Point[] {
+  const bottom = ({ places, sizes }: typeof before, id: string) =>
+    (places.get(id)?.y ?? 0) + size(sizes, id).height;
+  return via.map((point, i) => {
+    const other = via[i % 2 === 0 ? i + 1 : i - 1] ?? point;
+    const [left, right] = [Math.min(point.x, other.x), Math.max(point.x, other.x)];
+    let down = 0;
+    for (const [id, p] of before.places) {
+      if (!after.places.has(id) || p.x > right || p.x + size(before.sizes, id).width < left) continue;
+      const above = point.y - bottom(before, id);
+      if (above >= 0 && above < 64) down = Math.max(down, bottom(after, id) - bottom(before, id));
+    }
+    return { x: point.x, y: point.y + down };
+  });
 }
 const placedNeighbor = (w: SceneWire, id: string, places: Map<string, Point>) =>
   w.from !== w.to && ((w.to === id && places.has(w.from)) || (w.from === id && places.has(w.to)));
@@ -352,14 +375,19 @@ function freeSpot(want: Point, mine: Size, places: Map<string, Point>, sizes: Ma
   spots.sort((a, b) => Math.abs(a - want.y) - Math.abs(b - want.y));
   return { x: want.x, y: Math.round(spots[0] ?? want.y) };
 }
-function makeRoom(id: string, places: Map<string, Point>, sizes: Map<string, Size>) {
+/** Boxes under this one keep the space they had above them, up to the usual gap. `was` is its old bottom. */
+function makeRoom(id: string, was: number, places: Map<string, Point>, sizes: Map<string, Size>) {
   const at = places.get(id);
   if (!at) return;
   const mine = size(sizes, id);
-  for (const [other, p] of [...places].sort((a, b) => a[1].y - b[1].y)) {
-    if (other === id || p.y <= at.y || !overlaps(at, mine, p, size(sizes, other), 12)) continue;
-    places.set(other, { x: p.x, y: at.y + mine.height + GAP_Y });
-    makeRoom(other, places, sizes);
+  const downwards = [...places].sort((a, b) => a[1].y - b[1].y).map(([other]) => other);
+  for (const other of downwards) {
+    const p = places.get(other) ?? at;
+    const theirs = size(sizes, other);
+    const gap = Math.max(GAP_CHIP, Math.min(p.y - was, GAP_Y));
+    if (other === id || p.y <= at.y || !overlaps(at, mine, p, theirs, gap)) continue;
+    places.set(other, { x: p.x, y: at.y + mine.height + gap });
+    makeRoom(other, p.y + theirs.height, places, sizes);
   }
 }
 
@@ -402,8 +430,11 @@ const size = (sizes: Map<string, Size>, id: string): Size => sizes.get(id) ?? { 
 
 const r = (n: number) => Math.round(n * 10) / 10;
 /** Leaves and arrives level, like a cable hanging between two sockets. */
-export function wirePath(from: Point, to: Point, via: readonly Point[] = [], top?: number): string {
-  if (to.x - from.x < 24) return loopPath(from, to, top ?? Math.min(from.y, to.y) - 40);
+export function wirePath(from: Point, to: Point, via: readonly Point[] = [], back?: Lane): string {
+  if (goesBack(from, to)) {
+    const y = Math.min(from.y, to.y) - 40;
+    return loopPath(from, to, back ?? { y, left: to.x - OUT, right: from.x + OUT });
+  }
   let path = `M${r(from.x)} ${r(from.y)}`;
   let last = from;
   for (const next of [...via, to]) {
@@ -417,20 +448,98 @@ export function wirePath(from: Point, to: Point, via: readonly Point[] = [], top
   }
   return path;
 }
-/** For a wire that goes back: over the top of the boxes and in from the left. */
-function loopPath(from: Point, to: Point, top: number): string {
-  const out = 34;
-  const right = from.x + out;
-  const left = to.x - out;
-  const corner = 14;
+/** For a wire that goes back: out, along a level that's free, and in from the left. */
+function loopPath(from: Point, to: Point, { y, left, right }: Lane): string {
+  const leave = Math.min(14, Math.abs(y - from.y) / 2) * (y < from.y ? -1 : 1);
+  const arrive = Math.min(14, Math.abs(to.y - y) / 2) * (to.y < y ? -1 : 1);
+  const [a, b] = [Math.abs(leave), Math.abs(arrive)];
   return [
     `M${r(from.x)} ${r(from.y)}`,
-    `C${r(right)} ${r(from.y)} ${r(right)} ${r(from.y)} ${r(right)} ${r(from.y - corner)}`,
-    `L${r(right)} ${r(top + corner)}`,
-    `Q${r(right)} ${r(top)} ${r(right - corner)} ${r(top)}`,
-    `L${r(left + corner)} ${r(top)}`,
-    `Q${r(left)} ${r(top)} ${r(left)} ${r(top + corner)}`,
-    `L${r(left)} ${r(to.y - corner)}`,
-    `C${r(left)} ${r(to.y)} ${r(left)} ${r(to.y)} ${r(to.x)} ${r(to.y)}`,
+    `L${r(right - a)} ${r(from.y)}`,
+    `Q${r(right)} ${r(from.y)} ${r(right)} ${r(from.y + leave)}`,
+    `L${r(right)} ${r(y - leave)}`,
+    `Q${r(right)} ${r(y)} ${r(right - a)} ${r(y)}`,
+    `L${r(left + b)} ${r(y)}`,
+    `Q${r(left)} ${r(y)} ${r(left)} ${r(y + arrive)}`,
+    `L${r(left)} ${r(to.y - arrive)}`,
+    `Q${r(left)} ${r(to.y)} ${r(left + b)} ${r(to.y)}`,
+    `L${r(to.x)} ${r(to.y)}`,
   ].join('');
+}
+
+/** A level stretch of wire between two heights, kept clear of every box. */
+export interface Lane {
+  y: number;
+  left: number;
+  right: number;
+}
+/** How far a wire that goes back sticks out of its boxes before it turns. */
+const OUT = 34;
+/** Air between a lane and a box, and between two lanes. */
+const AIR = 10;
+const APART = 8;
+export const goesBack = (from: Point, to: Point) => to.x - from.x < 24;
+
+/** The nearest free height for a stretch from left to right. */
+function freeLevel(left: number, right: number, ends: Point[], boxes: Bounds[], taken: Lane[]): number {
+  const inWay = boxes.filter((b) => b.x < right + AIR && b.x + b.width > left - AIR);
+  const free = (y: number) =>
+    inWay.every((b) => y <= b.y - AIR || y >= b.y + b.height + AIR) &&
+    taken.every((t) => t.right < left || t.left > right || Math.abs(t.y - y) >= APART);
+  const far = (y: number) => ends.reduce((sum, p) => sum + Math.abs(p.y - y), 0);
+  const middle = ends.reduce((sum, p) => sum + p.y, 0) / ends.length;
+  // Under a box there may be a line that says who changed it.
+  const levels = inWay.flatMap((b) => [
+    ...[14, 22, 30].map((d) => b.y - d),
+    ...[24, 32, 40].map((d) => b.y + b.height + d),
+  ]);
+  const best = [middle, ...levels].filter(free).sort((a, b) => far(a) - far(b))[0];
+  return best ?? Math.min(...inWay.map((b) => b.y), ...ends.map((p) => p.y)) - 40;
+}
+/** The way back for a wire whose second box is to the left of its first, around everything in between. */
+export function laneBack(from: Point, to: Point, boxes: Bounds[], taken: Lane[]): Lane {
+  let left = to.x - OUT;
+  let right = from.x + OUT;
+  const y = freeLevel(left, right, [from, to], boxes, taken);
+  // A box in the same column may be wider than the one this starts or ends at.
+  const beside = (x: number, end: Point) =>
+    boxes.filter(
+      (b) =>
+        b.x - AIR < x &&
+        b.x + b.width + AIR > x &&
+        b.y < Math.max(end.y, y) &&
+        b.y + b.height > Math.min(end.y, y) &&
+        !(b.y <= end.y && b.y + b.height >= end.y),
+    );
+  right = Math.max(right, ...beside(right, from).map((b) => b.x + b.width + AIR));
+  left = Math.min(left, ...beside(left, to).map((b) => b.x - AIR));
+  return { y, left, right };
+}
+/** Boxes grow and get dragged, and then a way that was clear can end up under one. */
+export function stillClear(via: readonly Point[], boxes: Bounds[]): boolean {
+  for (let i = 0; i + 1 < via.length; i += 2) {
+    const [a, b] = [via[i], via[i + 1]];
+    if (!a || !b) continue;
+    const hit = boxes.some(
+      (box) => box.x < b.x && box.x + box.width > a.x && a.y > box.y - 10 && a.y < box.y + box.height + 10,
+    );
+    if (hit) return false;
+  }
+  return true;
+}
+/**
+ * The way forward for a wire that would run under a box: past everything in between, on one level.
+ * Null when it's fine as it is.
+ */
+export function laneThrough(from: Point, to: Point, boxes: Bounds[], taken: Lane[]): Lane | null {
+  const between = boxes.filter((b) => b.x > from.x && b.x + b.width < to.x);
+  const hit = between.some((b) => {
+    const share = (b.x + b.width / 2 - from.x) / (to.x - from.x);
+    const y = from.y + (to.y - from.y) * share;
+    return y > b.y - AIR / 2 && y < b.y + b.height + AIR / 2;
+  });
+  if (!hit) return null;
+  const left = Math.min(...between.map((b) => b.x)) - 14;
+  const right = Math.max(...between.map((b) => b.x + b.width)) + 14;
+  return { y: freeLevel(left, right, [from, to], between, taken), left, right };
 }

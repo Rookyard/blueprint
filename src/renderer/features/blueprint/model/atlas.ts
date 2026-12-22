@@ -115,6 +115,16 @@ export class Atlas {
   areaOf(path: ProjectPath): Area | undefined {
     return this.areaByPath.get(path);
   }
+  /** Also for a file that's still being written: the area of the files around it. */
+  areaAround(path: ProjectPath): Area | undefined {
+    const known = this.areaByPath.get(path);
+    if (known) return known;
+    for (let cut = path.lastIndexOf('/'); cut > 0; cut = path.lastIndexOf('/', cut - 1)) {
+      const folder = path.slice(0, cut + 1);
+      for (const [other, area] of this.areaByPath) if (other.startsWith(folder)) return area;
+    }
+    return undefined;
+  }
 
   /** What a box uses, in the order it uses it. */
   usedIn(id: SymbolId): Link[] {

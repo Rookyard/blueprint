@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Focus, SymbolId, SymbolNode } from '../../../shared';
 import { api } from '../../api';
-import { agentColor, useAgents } from '../../state/agents';
+import { agentColor, agentInk, useAgents } from '../../state/agents';
 import type { Atlas } from './model/atlas';
 import type { Scene } from './model/scene';
 import type { LiveMark } from './sheet';
@@ -37,6 +37,7 @@ export function useLive(scene: Scene, atlas: Atlas): Live {
           agentId: f.agentId,
           name: agent?.name ?? 'Agent',
           color: agentColor(agents, f.agentId),
+          ink: agentInk(agents, f.agentId),
           doing: f.doing,
         };
         const path = f.path ?? f.symbolId?.split('#')[0];
@@ -70,7 +71,7 @@ function placesOf(focus: Focus, path: string, atlas: Atlas): string[] {
   for (let cut = path.lastIndexOf('/'); cut > 0; cut = path.lastIndexOf('/', cut - 1)) {
     ids.push(`folder:${path.slice(0, cut)}`);
   }
-  const area = atlas.areaOf(path);
+  const area = atlas.areaAround(path);
   if (area) ids.push(area.id);
   return ids;
 }

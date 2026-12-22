@@ -38,7 +38,6 @@
   align-content: center;
   min-width: 0;
   max-width: 230px;
-  border-left: 3px solid var(--agent);
 }
 .agent:hover,
 .latest:hover {
@@ -53,9 +52,6 @@
   background: var(--panel-3);
   color: var(--ink);
 }
-.agent[aria-pressed='true'] {
-  border-left-color: var(--agent);
-}
 .agentName,
 .agentDoing {
   overflow: hidden;
@@ -64,9 +60,6 @@
 }
 .agentName {
   font-weight: 560;
-}
-.agentName .dot {
-  display: none;
 }
 .agentDoing {
   color: var(--ink-2);
@@ -108,12 +101,16 @@
 .head {
   display: flex;
   flex: none;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
-  padding: 12px 8px 10px 14px;
+  height: var(--view-bar);
+  padding: 0 8px 0 12px;
 }
 .headWords {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: 10px;
   min-width: 0;
 }
 .headTools {
@@ -123,11 +120,12 @@
   gap: 2px;
 }
 .headline {
+  flex: 0 1 auto;
   overflow: hidden;
-  font-size: var(--text-l);
+  font-size: var(--text-m);
   font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .verb {
   color: var(--ink-2);
@@ -153,8 +151,8 @@
   color: inherit;
 }
 .pathLink {
-  display: block;
-  max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 48px;
   /* Taller to press than it looks. */
   margin: -2px 0 -3px;
   padding: 3px 0;
@@ -169,7 +167,11 @@
   white-space: nowrap;
 }
 .pathLink span {
+  display: none;
   color: var(--ink-3);
+}
+.big .pathLink span {
+  display: inline;
 }
 .pathLink:hover {
   color: var(--ink);
@@ -474,15 +476,19 @@
   margin: 10px 10px 0;
   padding: 11px 13px 13px;
   overflow: auto;
-  border: 1px solid;
-  border-left-width: 4px;
+  border: 1px solid color-mix(in srgb, var(--changed) 45%, var(--changed-soft));
   border-radius: var(--radius-m);
+  background: var(--changed-soft);
 }
-.ask p {
-  font-size: var(--text-l);
+.ask p:first-child {
+  font-weight: 600;
+  text-wrap: pretty;
 }
 .ask pre {
   margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  background: var(--panel);
   max-height: 120px;
   overflow: auto;
   color: var(--ink-2);
@@ -502,33 +508,37 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-  padding: 18px 14px 14px;
+  padding: var(--space-3);
   overflow-y: auto;
 }
 .summary .around {
   flex: 1 0 172px;
-  margin: 0 -14px -14px;
+  margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
   border-top: 1px solid var(--line);
 }
 .summaryWords {
   display: grid;
   gap: 6px;
 }
-.summary header {
+.doneHead {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--view-bar);
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
 }
-.summary header time {
+.doneHead time {
   flex: none;
 }
-.summary h2 {
-  font-size: var(--text-xl);
-  font-weight: 660;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
+.doneHead h2 {
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dot {
   display: inline-block;
@@ -740,6 +750,7 @@
   grid-area: 1 / 1;
   margin: 0;
   color: var(--ink-3);
+  font-family: var(--font-drawing);
   font-size: 13px;
   line-height: 1.14;
 }
@@ -752,25 +763,27 @@
 .big .body {
   min-width: 0;
 }
-.big .head {
-  padding: 22px 18px 16px 28px;
-}
-.big .headline {
-  font-size: var(--text-xl);
-}
-.big .headline .code {
-  letter-spacing: -0.01em;
-}
 .big .code {
   --code-size: 14px;
 }
+/* On the big stage the small blueprint isn't so small. */
+.big .around > * {
+  zoom: 1.25;
+}
+.big .doneHead,
 .big .summary {
   align-self: center;
   width: min(720px, 100%);
-  padding-top: var(--space-6);
 }
-.big .summary h2 {
+.big .doneHead {
+  height: auto;
+  padding-top: var(--space-6);
+  border-bottom: 0;
+}
+.big .doneHead h2 {
   font-size: var(--text-2xl);
+  font-weight: 660;
+  letter-spacing: -0.01em;
 }
 @container watch (min-width: 900px) {
   .big .sheet,
@@ -801,10 +814,6 @@
   }
   .big .player {
     grid-column: 1 / -1;
-    padding: 12px 28px 8px;
-  }
-  .big .trail {
-    padding: 8px 20px;
   }
 }
 /* Short windows: the words and the code matter most. */

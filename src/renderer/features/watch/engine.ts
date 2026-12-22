@@ -10,7 +10,8 @@ import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { settingsNow } from '../../state/settings';
-import { togglePanel, useWorkspace } from '../../workspace/store';
+import { fits } from '../../workspace/room';
+import { openView, togglePanel, useWorkspace } from '../../workspace/store';
 import { Follower, type Spot } from './follower';
 import { apart, boxAround, lineRange, locate, locateFinished, type Place } from './locate';
 import type { Step } from './steps';
@@ -247,6 +248,15 @@ const watchShowing = () => {
   if (right.open && right.panel === 'watch') return true;
   return panes.some((p) => p.active && tabs[p.active]?.type === 'watch');
 };
+/** The big stage and the panel would show the same thing twice, so the chat takes the panel's place. */
+export function watchBig() {
+  openView('watch', {});
+  const now = useWorkspace.getState();
+  if (!now.right.open || now.right.panel !== 'watch') return;
+  // In a small window a panel would lie over the stage.
+  if (fits(innerWidth, now).rightFloats) togglePanel('right', 'watch', false);
+  else togglePanel('right', 'chat', true);
+}
 /** Someone is in the middle of a sentence in the panel that would be covered. */
 const midSentence = () => {
   const el = typeof document === 'undefined' ? null : document.activeElement;

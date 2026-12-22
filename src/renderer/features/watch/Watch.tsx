@@ -7,9 +7,8 @@ import { useMotion } from '../../app/motion';
 import { useAgents } from '../../state/agents';
 import { changeSettings, useSettings } from '../../state/settings';
 import { Button, cx, IconButton, Menu, type MenuItem, toastError, When, Working } from '../../ui';
-import { openView } from '../../workspace/store';
 import { beforeAnswering, showSession } from '../chat/public';
-import { followAgain, followWho, lookBack, type Scene, useWatch } from './engine';
+import { followAgain, followWho, lookBack, type Scene, useWatch, watchBig } from './engine';
 import { Idle } from './Idle';
 import type { Place } from './locate';
 import { ReplayView } from './ReplayView';
@@ -90,7 +89,7 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   } else if (looking) {
     body = <LookBack step={looking} color={agent.color} tools={<Tools big={big} />} />;
   } else if (ended) {
-    body = <Summary session={session} turn={turn} />;
+    body = <Summary session={session} turn={turn} tools={<Tools big={big} />} />;
   } else {
     body = (
       <Live
@@ -125,7 +124,7 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
           </Button>
         </div>
       )}
-      <Ask session={session} name={agent.name} color={agent.color} />
+      <Ask session={session} name={agent.name} />
       <div className={css.body}>{body}</div>
       <Trail
         steps={ended ? steps : past}
@@ -179,6 +178,7 @@ function Live({
   big: boolean;
 }) {
   const liveTyping = useSettings((s) => s.watch.liveTyping);
+  const reach = useSettings((s) => s.watch.reach);
   const place = scene?.place ?? null;
   // The agent went on while the view held still.
   const away = useWatch((s) => {
@@ -218,7 +218,8 @@ function Live({
         <Slide id={moves} pan={pan}>
           {place && scene ? (
             <>
-              <Travelled from={from?.place ?? null} to={place} color={color} />
+              {/* The small blueprint below draws the same wire, so it's only here without one. */}
+              {reach === 0 && <Travelled from={from?.place ?? null} to={place} color={color} />}
               <Writing place={place} scene={scene} liveTyping={liveTyping} />
             </>
           ) : scene?.command ? (
@@ -351,7 +352,7 @@ function Held({ name, now }: { name: string; now: string }) {
 }
 
 /** Questions belong where the person is looking, so they never have to hunt for the chat. */
-function Ask({ session, name, color }: { session: AgentSession; name: string; color: string }) {
+function Ask({ session, name }: { session: AgentSession; name: string }) {
   const items = useItems(session.id);
   const ask = session.status === 'asking' ? openAsk(items) : null;
   const [sent, setSent] = useState<string | null>(null);
@@ -368,9 +369,14 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
   const first = ask.options.find((o) => o.meaning === 'allow') ?? ask.options[0];
   const { warnings, always } = beforeAnswering(ask, name);
   return (
-    <section className={css.ask} aria-label={`${name} is asking`} style={{ borderColor: color }}>
-      <p className="voice">{ask.title}</p>
-      {ask.detail && <pre className="selectable">{ask.detail}</pre>}
+    <section className={css.ask} aria-label={`${name} is asking`}>
+      <p>{ask.title}</p>
+      {ask.detail &&
+        (ask.always !== undefined ? (
+          <pre className="selectable">{ask.detail}</pre>
+        ) : (
+          <p className="selectable">{ask.detail}</p>
+        ))}
       {warnings.map((words) => (
         <small key={words}>{words}</small>
       ))}
@@ -378,7 +384,7 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
         {ask.options.map((o) => (
           <Button
             key={o.id}
-            look={o === first && ask.risk === 'low' ? 'primary' : 'plain'}
+            look={o === first && ask.risk === 'low' ? 'primary' : o.meaning === 'deny' ? 'quiet' : 'plain'}
             disabled={sent === ask.id}
             onClick={(e) => answer(o.id, e.currentTarget)}
           >
@@ -420,9 +426,7 @@ function Tools({ big }: { big: boolean }) {
   ];
   return (
     <>
-      {!big && (
-        <IconButton icon={ArrowsOut} label="Watch on the big stage" onClick={() => openView('watch', {})} />
-      )}
+      {!big && <IconButton icon={ArrowsOut} label="Watch on the big stage" onClick={watchBig} />}
       <Menu items={items} align="end">
         <button type="button" className={css.more} aria-label="How watching works">
           <DotsThree size={16} weight="bold" aria-hidden="true" />

@@ -296,7 +296,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-3);
-  min-height: 42px;
+  min-height: var(--view-bar);
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
 }
@@ -406,11 +406,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .files {
-    max-height: 148px;
+    max-height: min(232px, 26vh);
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .header {
+    padding: var(--space-3);
+  }
+  .touched {
+    padding: 0 var(--space-3);
+  }
+  .nothing {
     padding: var(--space-3);
   }
   .heading h2 {

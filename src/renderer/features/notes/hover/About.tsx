@@ -26,16 +26,18 @@ export interface AboutProps {
   side?: Side;
   /** False leaves the notes out of the card, for places that already show them. */
   notes?: boolean;
+  /** Waits longer before it opens, where the thing already says the main points. */
+  patient?: boolean;
 }
 export const targetId = (target: AboutTarget): string =>
   'symbolId' in target ? target.symbolId : target.path;
 
-export function About({ target, children, side, notes }: AboutProps) {
-  const latest = useRef({ target, side, notes });
+export function About({ target, children, side, notes, patient }: AboutProps) {
+  const latest = useRef({ target, side, notes, patient });
   const element = useRef<Element | null>(null);
   const id = targetId(target);
   useEffect(() => {
-    latest.current = { target, side, notes };
+    latest.current = { target, side, notes, patient };
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a card about something else has to close
   useEffect(

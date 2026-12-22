@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { atlasOf } from './atlas';
-import { arrange, keepArranged, wirePath } from './layout';
+import { arrange, keepArranged, laneBack, laneThrough, type Point, stillClear, wirePath } from './layout';
 import { pinIn, pinOut, sizeOf } from './measure';
 import { buildScene, groupFiles, MOST_BOXES, type Scene, splitParam } from './scene';
 import type { Scope } from './scope';
@@ -254,6 +254,48 @@ describe('places', () => {
     expect(after.places.has('src/a.ts#extra')).toBe(true);
     expectNoOverlap(after);
   });
+  it('keep the space between them when one grows by a row', () => {
+    const files = { 'src/ui/a.ts': 'a', 'src/ui/b.ts': 'b', 'src/data/d.ts': 'd', 'src/app/m.ts': 'm' };
+    const calls = ['m>a', 'm>b', 'm>d'];
+    const before = arrange(sceneOf(makeGraph(files, calls), { at: 'project' }));
+    const after = keepArranged(
+      sceneOf(makeGraph({ ...files, 'src/ui/c.ts': 'c', 'src/data/e.ts': 'e' }, calls), { at: 'project' }),
+      before,
+    );
+    // From the top down, how much air there is between the boxes of one column.
+    const air = ({ places, sizes }: ReturnType<typeof arrange>) => {
+      const columns = new Map<number, { y: number; height: number }[]>();
+      for (const [id, { x, y }] of places) {
+        columns.set(x, [...(columns.get(x) ?? []), { y, height: sizes.get(id)?.height ?? 0 }]);
+      }
+      return [...columns.values()].flatMap((column) => {
+        const boxes = column.sort((a, b) => a.y - b.y);
+        return boxes.slice(1).map((box, i) => box.y - (boxes[i]!.y + boxes[i]!.height));
+      });
+    };
+    expect(air(before).length).toBeGreaterThan(0);
+    expect(air(after)).toEqual(air(before));
+  });
+  it('take the wires that run under a growing box along', () => {
+    const scope: Scope = { at: 'project' };
+    const files = { 'src/ui/a.ts': 'a', 'src/app/m.ts': 'm' };
+    const before = arrange(sceneOf(makeGraph(files, ['m>a']), scope));
+    const [[id, at]] = [...before.places].filter(([box]) => box.includes('ui')) as [[string, Point]];
+    const under = (layout: typeof before) => {
+      const [first, last] = layout.via.get([...layout.via.keys()][0] ?? '') ?? [];
+      expect(last?.y).toBe(first?.y);
+      return (first?.y ?? 0) - (layout.places.get(id)?.y ?? 0) - (layout.sizes.get(id)?.height ?? 0);
+    };
+    const wire = sceneOf(makeGraph(files, ['m>a']), scope).wires[0]!.id;
+    const y = at.y + (before.sizes.get(id)?.height ?? 0) + 30;
+    before.via.set(wire, [
+      { x: at.x - 14, y },
+      { x: at.x + 200, y },
+    ]);
+    const after = keepArranged(sceneOf(makeGraph({ ...files, 'src/ui/b.ts': 'b' }, ['m>a']), scope), before);
+    expect(after.sizes.get(id)?.height).toBeGreaterThan(before.sizes.get(id)?.height ?? 0);
+    expect(under(after)).toBe(under(before));
+  });
   it('keep the others where they are when a box goes away', () => {
     const scope: Scope = { at: 'file', path: 'src/a.ts' };
     const before = arrange(sceneOf(makeGraph({ 'src/a.ts': 'top one two' }, ['top>one', 'top>two']), scope));
@@ -275,9 +317,36 @@ describe('wires', () => {
     expect(c2y).toBe(90);
   });
   it('go around when they lead back', () => {
-    const path = wirePath({ x: 300, y: 50 }, { x: 0, y: 80 }, [], -20);
+    const path = wirePath({ x: 300, y: 50 }, { x: 0, y: 80 }, [], { y: -20, left: -34, right: 334 });
     expect(path).toContain('-20');
     expect(path.endsWith('0 80')).toBe(true);
+  });
+  it('never run under a box on the way back', () => {
+    const row = (x: number, y: number, width = 160, height = 100) => ({ x, y, width, height });
+    // From the lower box on the right to the lower one on the left, with a wider one above it.
+    const boxes = [row(0, 0, 200), row(0, 140), row(300, 0, 230), row(300, 140)];
+    const from = { x: 460, y: 155 };
+    const to = { x: 0, y: 155 };
+    const lane = laneBack(from, to, boxes, []);
+    for (const b of boxes) {
+      expect(lane.y <= b.y - 10 || lane.y >= b.y + b.height + 10).toBe(true);
+    }
+    // A second one gets a level of its own.
+    expect(Math.abs(laneBack(from, to, boxes, [lane]).y - lane.y)).toBeGreaterThanOrEqual(8);
+  });
+  it('go around a box that lies between, and only then', () => {
+    const between = { x: 200, y: 0, width: 100, height: 100 };
+    expect(laneThrough({ x: 100, y: 200 }, { x: 400, y: 200 }, [between], [])).toBeNull();
+    const lane = laneThrough({ x: 100, y: 40 }, { x: 400, y: 40 }, [between], []);
+    expect(lane && (lane.y <= -10 || lane.y >= 110)).toBe(true);
+    const via = lane
+      ? [
+          { x: lane.left, y: lane.y },
+          { x: lane.right, y: lane.y },
+        ]
+      : [];
+    expect(stillClear(via, [between])).toBe(true);
+    expect(stillClear(via, [{ ...between, y: (lane?.y ?? 0) - 20 }])).toBe(false);
   });
   it('arrive at the head of a box, or at a row', () => {
     const scene = sceneOf(kettle(), { at: 'area', area: 'area:src/lib' });
