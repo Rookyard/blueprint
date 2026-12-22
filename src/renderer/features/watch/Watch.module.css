@@ -768,6 +768,10 @@
 .big .code {
   --code-size: 14px;
 }
+/* On the big stage the small blueprint isn't so small. */
+.big .around > * {
+  zoom: 1.25;
+}
 .big .summary {
   align-self: center;
   width: min(720px, 100%);

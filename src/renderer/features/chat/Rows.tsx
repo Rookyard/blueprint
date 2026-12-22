@@ -1,17 +1,17 @@
 /** Everything that can stand in a conversation. */
 import {
   ArrowCounterClockwise,
-  ArrowUUpLeft,
   CaretRight,
   Check,
   ClockCounterClockwise,
+  Scissors,
 } from '@phosphor-icons/react';
 import { type CSSProperties, memo, type ReactNode, useEffect, useState } from 'react';
 import type { AgentSession, ConnectedAgent, Moment } from '../../../shared';
 import { api } from '../../api';
 import { useHistory } from '../../state/history';
 import { useSettings } from '../../state/settings';
-import { Button, cx, toast, toastError, When, Working } from '../../ui';
+import { Button, cx, Tooltip, toast, toastError, When, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { DiffView } from '../editor/public';
 import { fileIcon } from '../files/public';
@@ -493,14 +493,16 @@ function EndRow({
           <Button look="quiet" icon={ClockCounterClockwise} onClick={() => goTo({ momentId: moment.id })}>
             See it on the timeline
           </Button>
-          <Button
-            look="quiet"
-            icon={ArrowUUpLeft}
-            disabled={undone}
-            onClick={() => undoMoment(moment.id).then(setUndone).catch(toastError)}
-          >
-            {undone ? 'Undone' : 'Undo this'}
-          </Button>
+          <Tooltip text="Remove this change and keep everything after it">
+            <Button
+              look="quiet"
+              icon={Scissors}
+              disabled={undone}
+              onClick={() => undoMoment(moment.id).then(setUndone).catch(toastError)}
+            >
+              {undone ? 'Taken out' : 'Take out'}
+            </Button>
+          </Tooltip>
         </footer>
       </section>
     </OnWire>
