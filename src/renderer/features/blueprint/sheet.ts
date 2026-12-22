@@ -19,6 +19,8 @@ export interface Hot {
   hovered: string | null;
   /** The pin under the pointer: `box pin`. */
   pin: string | null;
+  /** The wire under the pointer. */
+  wire: string | null;
 }
 export interface SheetActions {
   /** Into an area, a folder or a file. */
@@ -43,7 +45,7 @@ export function useSheet(): Sheet {
   return sheet;
 }
 export const makeHot = () =>
-  createStore<Hot>(() => ({ selected: null, others: nobody, hovered: null, pin: null }));
+  createStore<Hot>(() => ({ selected: null, others: nobody, hovered: null, pin: null, wire: null }));
 const nobody: ReadonlySet<string> = new Set();
 /** Adds a box to the picked ones, or takes it out again. */
 export function pickAnother(hot: Hot, id: string): Partial<Hot> {

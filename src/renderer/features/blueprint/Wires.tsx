@@ -32,6 +32,7 @@ export function Wires({ wires, counted, onHover, onPick }: WiresProps) {
 
 const useLit = (wire: SceneWire): 'yes' | 'no' | 'plain' =>
   useHot((h) => {
+    if (h.wire) return h.wire === wire.id ? 'yes' : h.selected ? 'no' : 'plain';
     if (h.pin) return h.pin === `${wire.from} ${wire.fromPin ?? wire.links[0]?.to}` ? 'yes' : 'plain';
     const at = h.hovered ?? h.selected;
     if (!at) return 'plain';

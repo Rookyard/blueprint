@@ -14,6 +14,7 @@ interface Kept {
   result: Arranged;
   /** Boxes were dragged or squeezed in, so a fresh drawing would look different. */
   untidy: boolean;
+  settled: boolean;
 }
 const kept = new Map<string, Kept>();
 const storageKey = (project: string) => `blueprint.places.${project}`;
@@ -41,15 +42,25 @@ export interface Arranged {
   redrawn: boolean;
   arrived: ReadonlySet<string>;
 }
-export function layoutFor(project: string, scene: Scene, shape: string, anchor?: string | null): Arranged {
+export function layoutFor(
+  project: string,
+  scene: Scene,
+  shape: string,
+  anchor?: string | null,
+  /** False while the code is still being read. Those drawings aren't worth keeping. */
+  settled = true,
+): Arranged {
   const id = `${project} ${scene.key}`;
   const before = kept.get(id);
   if (before && before.scene === scene && before.shape === shape) return before.result;
   const old = before?.layout.places;
   const arrived = new Set(old ? scene.boxes.filter((b) => !old.has(b.id)).map((b) => b.id) : []);
-  const mostlyNew = arrived.size > Math.max(6, scene.boxes.length / 2);
+  const wires = new Set(before?.scene.wires.map((w) => w.id));
+  const newWires = scene.wires.filter((w) => !wires.has(w.id)).length;
+  const mostlyNew =
+    arrived.size > Math.max(6, scene.boxes.length / 2) || newWires > Math.max(8, scene.wires.length / 2);
   let layout: Layout;
-  const redrawn = !before || before.shape !== shape || mostlyNew;
+  const redrawn = !before?.settled || before.shape !== shape || mostlyNew;
   if (redrawn) {
     layout = arrange(scene);
     const still = old && anchor && old.get(anchor) && layout.places.has(anchor) ? anchor : scene.center;
@@ -65,7 +76,7 @@ export function layoutFor(project: string, scene: Scene, shape: string, anchor?:
   const result = { layout, redrawn, arrived };
   const moved = Object.keys(readMoved(project)[scene.key] ?? {}).length > 0;
   const untidy = moved || (!redrawn && (arrived.size > 0 || Boolean(before?.untidy)));
-  kept.set(id, { shape, layout, scene, result, untidy });
+  kept.set(id, { shape, layout, scene, result, untidy, settled });
   return result;
 }
 

@@ -111,7 +111,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
       }
       setPlace(to);
       const pick = select ?? (to.at === 'box' ? to.id : null);
-      hot.setState({ selected: pick, others: nobody, hovered: null, pin: null });
+      hot.setState({ selected: pick, others: nobody, hovered: null, pin: null, wire: null });
       landing.current = pick;
       // The code beside the picture goes along to the new box, or closes when there's none.
       setDrawer((d) => (d && pick?.includes('#') ? { kind: 'box', id: pick } : null));
@@ -284,10 +284,14 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
       });
   const [round, setRound] = useState(0);
 
+  // The first drawing waits until the code is read. After that it keeps up with every change.
+  const [everReady, setEverReady] = useState(graph.status === 'ready');
+  if (!everReady && graph.status === 'ready') setEverReady(true);
+
   const crumbs = useMemo(() => crumbsOf(scope, atlas, name), [scope, atlas, name]);
   const connected = useAgents((s) => s.connected);
 
-  if (graph.status !== 'ready' && Object.keys(graph.symbols).length === 0) return <Reading />;
+  if (!everReady) return <Reading />;
   if (Object.keys(graph.files).length === 0) {
     return (
       <Empty
@@ -355,6 +359,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
                       scope={scope}
                       scene={scene}
                       shape={`${shape} ${round}`}
+                      settled={graph.status === 'ready'}
                       live={live}
                       visible={visible}
                       onWire={onWire}
