@@ -74,7 +74,7 @@ need(
   [...packages].sort().join() === 'node-pty,tree-sitter-python,typescript-api,web-tree-sitter',
   `These packages went in: ${[...packages].join(', ')}`,
 );
-const main = extractFile(archive, 'out/main/index.js').toString();
+const main = extractFile(archive, path.join('out', 'main', 'index.js')).toString();
 need(!main.includes(root), 'The program holds paths from this computer.');
 
 // 4. Real files next to the archive.
