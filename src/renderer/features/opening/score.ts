@@ -28,7 +28,7 @@ export const BOX_OPENS = 200;
 export const SHUFFLES = 5;
 export const SHUFFLE_EVERY = 46;
 export const GATHER = 430;
-export const FALL = 470;
+export const FALL = 410;
 
 export const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -65,10 +65,10 @@ export interface Plan {
 }
 
 /** How high each box sits: a drafted zigzag that never repeats within a word. */
-const HEIGHTS = [0.1, -0.75, 0.55, -0.2, 0.95, 0.15, -0.95, 0.4, -0.45, 0.8, -0.65, 0.25, -0.9, 0.5];
+const HEIGHTS = [0, -0.75, 0.55, -0.2, 0.95, 0.15, -0.95, 0.4, -0.45, 0.8, -0.65, 0.25, -0.9, 0.5];
 
 /** Where the cursor waits, as shares of the window. `index.html` puts its loading mark here too. */
-export const START = { x: 0.075, y: 0.44 };
+export const START = { x: 0.075, y: 0.47 };
 
 /** Lays out the wire and its boxes on the dot grid. */
 export function planWire(letters: number, width: number, height: number): Plan {
@@ -76,12 +76,12 @@ export function planWire(letters: number, width: number, height: number): Plan {
   const inset = count > 10 ? 0.135 : count < 6 ? 0.24 : 0.165;
   const first = width * inset;
   const step = count > 1 ? (width * (1 - inset * 2)) / (count - 1) : 0;
-  const most = Math.min(31, height * 0.105);
-  let box = Math.floor(clamp((step || most) * 0.58, 9, most));
+  const most = Math.min(35, height * 0.115);
+  let box = Math.floor(clamp((step || most) * 0.64, 9, most));
   if (box % 2 === 0) box -= 1;
   const half = (box - 1) / 2;
   const middle = Math.round(height * START.y);
-  const swing = Math.min(height * 0.15, box * 1.9);
+  const swing = Math.min(height * 0.19, box * 2.3);
 
   const slots: Slot[] = [];
   const path: Point[] = [{ x: Math.round(width * START.x), y: middle }];

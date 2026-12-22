@@ -4,7 +4,7 @@
  * Everything follows the field's clock, so it pauses with the window and never jumps after a stall.
  */
 import type { Field, LayerFrame } from '../../field';
-import { ink, threshold } from '../../field/dots';
+import { ink, type Shape, threshold } from '../../field/dots';
 import type { Theme } from '../../styles/themes';
 import { cursorAt, drawBox, drawFalling, drawWire, headOf, type Inks } from './paint';
 import {
@@ -55,6 +55,10 @@ function distance(a: string, b: string) {
   return Math.max(...x.map((v, i) => Math.abs(v - (y[i] ?? 0))));
 }
 
+/** Between a high sun and the roofs. */
+const WORD = { y: 0.525 };
+const wordSize = (width: number, height: number, ems: number) =>
+  Math.min((width * 0.56) / Math.max(1, ems), height * 0.19, 260);
 const LEAVE = 210;
 const LEAVE_STAGGER = 16;
 
@@ -66,6 +70,8 @@ interface Letter {
   shown: string;
   look: string;
   color: string;
+  /** Its size on the screen, measured once when it starts to leave. */
+  box: { width: number; height: number };
 }
 
 export function play(options: Options): Playing {
@@ -85,36 +91,51 @@ export function play(options: Options): Playing {
   let over = false;
   let wireDown = false;
   let leaving = -1;
+  let cursor: Shape | null = null;
   const passed = { sky: false, town: false, sun: false, leave: false };
 
-  const layOut = (frame: LayerFrame) => {
-    const { width, height } = frame.dots;
-    const key = `${width}x${height}x${frame.size}`;
+  const layOut = () => {
+    const { width, height, size } = field.measure();
+    const key = `${width}x${height}x${size}`;
     if (key === laidOut) return;
     laidOut = key;
     plan = planWire(letters.length, width, height);
     wire = columns(plan.path, width);
-    const w = width * frame.size;
-    const h = height * frame.size;
-    word = { size: Math.min((w * 0.6) / Math.max(1, ems), h * 0.2, 260), width: 0 };
+    word = { size: wordSize(width * size, height * size, ems), width: 0 };
     word.width = word.size * ems;
     stage.style.fontSize = `${word.size}px`;
   };
+  const cursorNow = (wires: Plan): Shape => {
+    const { width, height, size } = field.measure();
+    const em = word.size / size;
+    const end = {
+      x: width / 2 + word.width / 2 / size + em * 0.24,
+      y: height * WORD.y,
+      w: em * 0.15,
+      h: em * 0.36,
+      round: 0,
+    };
+    return cursorAt(time, wires, { word: end, sun: field.sunSpot() }, height);
+  };
 
-  const layer = (frame: LayerFrame) => {
-    layOut(frame);
-    if (!plan || !wire) return;
-    if (ready) time += frame.delta;
-    const { dots, size, printed } = frame;
-    const center = { x: (dots.width * size) / 2, y: dots.height * size * 0.5 };
-
+  const leave = () => {
+    passed.leave = true;
+    leaving = time;
+    for (const l of letters) l.box = { width: l.el.offsetWidth, height: l.el.offsetHeight };
+    onDone();
+  };
+  /** Everything that happens at a moment, before the picture for that moment is drawn. */
+  const move = (delta: number) => {
+    layOut();
+    if (!plan) return;
+    if (ready) time += delta;
     if (time >= BEATS.sky && !passed.sky) {
       passed.sky = true;
       field.hideTown();
       field.setSky(theme.sky, {
         wipe: 'spread',
         ms: BEATS.skyDone - BEATS.sky,
-        origin: { x: 0.5, y: 0.5 },
+        origin: { x: 0.5, y: WORD.y },
       });
       onSky?.();
     }
@@ -122,12 +143,19 @@ export function play(options: Options): Playing {
       passed.town = true;
       field.growTown(BEATS.townGrows, { from: 0.5 });
     }
-    if (time >= BEATS.leave && !passed.leave) {
-      passed.leave = true;
-      leaving = time;
-      onDone();
+    if (time >= BEATS.sun && !passed.sun) {
+      passed.sun = true;
+      field.borrowSun(null);
     }
+    // Where the sky is printed the field draws it, behind the hills. The rest is drawn below.
+    cursor = passed.sun ? null : cursorNow(plan);
+    if (cursor && passed.sky) field.borrowSun(cursor);
+    if (time >= BEATS.leave && !passed.leave) leave();
+  };
 
+  const draw = (frame: LayerFrame) => {
+    if (!plan || !wire) return;
+    const { dots, size, printed } = frame;
     if (time < BEATS.gather) {
       drawWire(dots, plan, penEase(between(time, BEATS.draw, BEATS.drawn)) * plan.length, inks.line);
     } else if (!wireDown) {
@@ -137,37 +165,13 @@ export function play(options: Options): Playing {
       for (const [i, slot] of plan.slots.entries())
         drawBox(dots, slot, plan.box, time, BEATS.gather + i * 9, inks);
     }
+    const blink = time > BEATS.blinkOff && time < BEATS.blinkOn;
+    if (cursor && !blink) dots.block(cursor, inks.cursor, (x, y) => !passed.sky || !printed(x, y));
 
-    if (!passed.sun) {
-      const sun = field.sunSpot();
-      const em = word.size / size;
-      const shape = cursorAt(
-        time,
-        plan,
-        {
-          word: {
-            x: (center.x + word.width / 2) / size + em * 0.24,
-            y: center.y / size,
-            w: em * 0.15,
-            h: em * 0.36,
-            round: 0,
-          },
-          sun,
-        },
-        dots.height,
-      );
-      const blink = time > BEATS.blinkOff && time < BEATS.blinkOn;
-      if (time >= BEATS.sun) {
-        passed.sun = true;
-        field.borrowSun(null);
-      } else {
-        if (passed.sky) field.borrowSun(shape);
-        // Where the sky is printed, the field draws it, behind the hills.
-        if (!blink) dots.block(shape, inks.cursor, (x, y) => !passed.sky || !printed(x, y));
-      }
-    }
-
-    placeLetters(frame, plan, center);
+    placeLetters(frame, plan, {
+      x: (dots.width * size) / 2,
+      y: dots.height * size * WORD.y,
+    });
     if (leaving >= 0 && time > leaving + LEAVE + letters.length * LEAVE_STAGGER) finish();
   };
 
@@ -205,7 +209,7 @@ export function play(options: Options): Playing {
       }
       if (leaving >= 0) {
         const gone = between(time, leaving + i * LEAVE_STAGGER, leaving + i * LEAVE_STAGGER + LEAVE);
-        unprint(letter.el, gone, size, x, y);
+        unprint(letter, gone, size, x, y);
       }
     }
   };
@@ -218,9 +222,9 @@ export function play(options: Options): Playing {
     onGone();
   };
 
-  field.setBlank(colors.paper);
   field.hideTown();
-  field.setLayer(layer);
+  field.setLayer({ move, draw });
+  field.setBlank(colors.paper);
   whenTypeIsReady(name).then(() => {
     if (over) return;
     ems = measure(stage, letters);
@@ -231,8 +235,8 @@ export function play(options: Options): Playing {
   return {
     skip(point) {
       if (over || passed.leave) return;
-      passed.leave = true;
       if (!passed.sky || time < BEATS.sun) {
+        passed.leave = true;
         // Print the finished picture over whatever is there, from where the person clicked.
         const { width, height, size } = field.measure();
         field.setLayer(null);
@@ -240,13 +244,14 @@ export function play(options: Options): Playing {
         field.growTown(0);
         const origin = point
           ? { x: point.x / (width * size), y: point.y / (height * size) }
-          : { x: 0.5, y: 0.5 };
+          : { x: 0.5, y: WORD.y };
         field.setSky(theme.sky, { wipe: 'spread', ms: 460, origin });
         if (!passed.sky) onSky?.();
         passed.sky = true;
         passed.town = true;
         passed.sun = true;
         wireDown = true;
+        for (const l of letters) l.box = { width: l.el.offsetWidth, height: l.el.offsetHeight };
         const still = letters.map((l) => l.el.getBoundingClientRect());
         const started = performance.now();
         const step = () => {
@@ -254,7 +259,7 @@ export function play(options: Options): Playing {
           const t = (performance.now() - started) / 200;
           for (const [i, letter] of letters.entries()) {
             const box = still[i];
-            if (box) unprint(letter.el, t, size, box.x + box.width / 2, box.y + box.height / 2);
+            if (box) unprint(letter, t, size, box.x + box.width / 2, box.y + box.height / 2);
           }
           if (t < 1) requestAnimationFrame(step);
           else {
@@ -265,8 +270,7 @@ export function play(options: Options): Playing {
         step();
         return;
       }
-      leaving = time;
-      onDone();
+      leave();
     },
     stop() {
       if (over) return;
@@ -315,11 +319,11 @@ function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options)
     if (over) return;
     const ems = measure(stage, letters);
     const { width, height, size } = field.measure();
-    const px = Math.min((width * size * 0.6) / Math.max(1, ems), height * size * 0.2, 260);
+    const px = wordSize(width * size, height * size, ems);
     stage.style.fontSize = `${px}px`;
     for (const letter of letters) {
       letter.el.textContent = letter.char;
-      letter.el.style.cssText = `--mono:0;--casl:1;font-weight:700;color:${theme.colors.frameInk};transform:translate(${(width * size) / 2 + letter.at * px}px,${(height * size) / 2}px) translate(-50%,-50%)`;
+      letter.el.style.cssText = `--mono:0;--casl:1;font-weight:700;color:${theme.colors.frameInk};transform:translate(${(width * size) / 2 + letter.at * px}px,${height * size * WORD.y}px) translate(-50%,-50%)`;
     }
     onSky?.();
     fade(cover, 1, 0, 800);
@@ -339,7 +343,7 @@ function playCalm({ stage, field, theme, name, onSky, onDone, onGone }: Options)
 function setLetters(stage: HTMLElement, name: string): Letter[] {
   const letters = [...name].map((char) => {
     const el = document.createElement('span');
-    return { el, char, at: 0, shown: '', look: '', color: '' };
+    return { el, char, at: 0, shown: '', look: '', color: '', box: { width: 0, height: 0 } };
   });
   stage.replaceChildren(...letters.map((l) => l.el));
   return letters;
@@ -380,15 +384,15 @@ function measure(stage: HTMLElement, letters: Letter[]): number {
 }
 
 /** Takes a letter away dot by dot, on the same grid the sky is printed on. */
-function unprint(el: HTMLElement, gone: number, size: number, x: number, y: number) {
+function unprint({ el, box }: Letter, gone: number, size: number, x: number, y: number) {
   if (gone <= 0) return;
   if (gone >= 1) {
     el.style.visibility = 'hidden';
     return;
   }
   const tile = size * 8;
-  const left = x - el.offsetWidth / 2;
-  const top = y - el.offsetHeight / 2;
+  const left = x - box.width / 2;
+  const top = y - box.height / 2;
   const { style } = el;
   style.maskImage = screenOf(Math.min(7, Math.floor(gone * 8)));
   style.maskSize = `${tile}px ${tile}px`;
