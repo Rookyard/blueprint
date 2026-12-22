@@ -31,13 +31,13 @@ import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import { Frames } from './Frames';
 import type { Live } from './live';
-import { frameOf, type Layout, type Point, wirePath } from './model/layout';
-import { pinIn, pinOut } from './model/measure';
+import { type Bounds, frameOf, type Layout, type Point, wirePath } from './model/layout';
+import { HEAD, pinIn, pinOut } from './model/measure';
 import type { Scene, SceneBox, SceneWire } from './model/scene';
 import { direction, doorway, type Scope } from './model/scope';
 import { sayWire } from './model/words';
 import { kindColor, pickAnother, useHot, useSheet } from './sheet';
-import { cameraInto, fitCamera, reveal, scaleCamera, ZOOM_MAX, ZOOM_MIN } from './view';
+import { type Camera, cameraInto, fitCamera, reveal, scaleCamera, ZOOM_MAX, ZOOM_MIN } from './view';
 import { type DrawnWire, Wires } from './Wires';
 
 export interface CanvasHandle {
@@ -88,7 +88,44 @@ const rect = (layout: Layout, id: string | null) => {
   const size = id ? layout.sizes.get(id) : undefined;
   return place && size ? { ...place, ...size } : null;
 };
-const LEAVE = 170;
+/** A box that fills the pane for a moment, on the way in or out of what's inside it. */
+interface Door {
+  box: SceneBox;
+  at: Bounds;
+  camera: Camera;
+  way: 'in' | 'out';
+}
+function DoorView({ door: { box, at, camera, way } }: { door: Door }) {
+  const { zoom } = camera;
+  return (
+    <div
+      className={css.door}
+      data-way={way}
+      aria-hidden="true"
+      style={{
+        left: at.x * zoom + camera.x,
+        top: at.y * zoom + camera.y,
+        width: at.width * zoom,
+        height: at.height * zoom,
+        borderRadius: 7 * zoom,
+      }}
+    >
+      <div
+        className="code"
+        style={{
+          height: HEAD * zoom,
+          paddingLeft: 32 * zoom,
+          background: kindColor(box.tint),
+          fontSize: 13 * zoom,
+          lineHeight: `${HEAD * zoom}px`,
+        }}
+      >
+        {box.name}
+      </div>
+    </div>
+  );
+}
+const LEAVE = 190;
 const ARRIVE = 300;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -105,7 +142,9 @@ export function Canvas(props: CanvasProps) {
   const steered = useRef(false);
   const turn = useRef(0);
   const busy = useRef(false);
-  const [phase, setPhase] = useState<'still' | 'leaving' | 'arriving' | 'moving'>('still');
+  const [phase, setPhase] = useState<'still' | 'leaving' | 'arriving' | 'opening' | 'moving'>('still');
+  const [door, setDoor] = useState<Door | null>(null);
+  const [goingInto, setGoingInto] = useState<string | null>(null);
 
   const next = useMemo(
     () => ({ scene, scope, ...layoutFor(project, scene, shape, hot.getState().selected, settled) }),
@@ -163,31 +202,43 @@ export function Canvas(props: CanvasProps) {
     busy.current = true;
     const goal = latest.current;
     const way = direction(from.scope, goal.scope);
-    const door = way === 'in' && doorway(from.scope, goal.scope, new Set(from.layout.places.keys()), atlas);
-    const into = rect(from.layout, door || null);
+    const inward = way === 'in' && doorway(from.scope, goal.scope, new Set(from.layout.places.keys()), atlas);
+    const outward =
+      way === 'out' && doorway(goal.scope, from.scope, new Set(goal.layout.places.keys()), atlas);
+    // The box someone goes through stays in sight the whole way: it grows until it's the sheet, or the
+    // sheet closes up into it.
+    const into = rect(from.layout, inward || null);
+    const outOf = rect(goal.layout, outward || null);
+    const door = (value: typeof next, id: string, at: Bounds): Door | null => {
+      const box = value.scene.boxes.find((b) => b.id === id);
+      return box ? { box, at, camera: cameraInto(at, pane.current), way: inward ? 'in' : 'out' } : null;
+    };
+    if (outOf && outward) setDoor(door(goal, outward, outOf));
+    setGoingInto(inward || null);
     setPhase('leaving');
     const now = flow.getViewport();
     void flow.setViewport(
-      into ? cameraInto(into, pane.current) : scaleCamera(now, pane.current, way === 'out' ? 0.72 : 1),
-      { duration: LEAVE + 20 },
+      into ? cameraInto(into, pane.current) : scaleCamera(now, pane.current, way === 'out' ? 0.62 : 1),
+      { duration: LEAVE - 20 },
     );
     await wait(LEAVE);
     if (mine !== turn.current) return;
     const arrived = latest.current;
     const fit = fitted(arrived);
-    const back =
-      way === 'out' && doorway(arrived.scope, from.scope, new Set(arrived.layout.places.keys()), atlas);
-    const outOf = rect(arrived.layout, back || null);
+    const start = outward ? rect(arrived.layout, outward) : null;
+    setDoor(into && inward ? door(from, inward, into) : null);
     void flow.setViewport(
-      outOf ? cameraInto(outOf, pane.current) : scaleCamera(fit, pane.current, way === 'in' ? 0.82 : 1.12),
+      start ? cameraInto(start, pane.current) : scaleCamera(fit, pane.current, way === 'in' ? 0.8 : 1.12),
     );
     show({ ...arrived, arrived: new Set() });
-    setPhase('arriving');
+    setPhase(start ? 'opening' : 'arriving');
     await wait(20);
     void flow.setViewport(fit, { duration: ARRIVE });
     await wait(ARRIVE);
     if (mine !== turn.current) return;
     busy.current = false;
+    setDoor(null);
+    setGoingInto(null);
     setPhase('still');
     // Something changed, or the person went on, while this was moving.
     if (latest.current.scene.key !== arrived.scene.key) void travel(shownNow.current);
@@ -325,6 +376,7 @@ export function Canvas(props: CanvasProps) {
         return {
           id: box.id,
           type: 'box',
+          className: box.id === goingInto ? css.through : undefined,
           // The box an agent is in, with its name above it, lies over its neighbors.
           zIndex: live.boxes.has(box.id) ? 4 : 0,
           position: shown.layout.places.get(box.id) ?? { x: 0, y: 0 },
@@ -340,7 +392,7 @@ export function Canvas(props: CanvasProps) {
           },
         };
       }),
-    [shown, live, tabStop, selected, tools],
+    [shown, live, tabStop, selected, tools, goingInto],
   );
   const wires = useMemo(() => drawWires(shown.scene, shown.layout, shown.arrived), [shown]);
   const counted = !shown.scene.boxes.some((b) => b.look === 'full');
@@ -431,6 +483,7 @@ export function Canvas(props: CanvasProps) {
         </ViewportPortal>
         <Frames place={`${project} ${shown.scene.key}`} layout={shown.layout} onMove={onMoveFrame} />
       </ReactFlow>
+      {door && <DoorView door={door} />}
       {hover && (
         <div
           className={css.says}
