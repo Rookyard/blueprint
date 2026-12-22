@@ -59,7 +59,7 @@ export function FieldView({
   useEffect(() => {
     if (shown.current === theme) return;
     shown.current = theme;
-    field.current?.setSky(theme.sky, { wipe });
+    field.current?.setSky(theme.sky, { wipe, ms: 760 });
   }, [theme, wipe]);
   useEffect(() => {
     field.current?.setProjects(projects);
