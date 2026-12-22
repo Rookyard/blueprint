@@ -1,0 +1,37 @@
+; What the installer and the uninstaller do beyond electron-builder's defaults.
+; Words are written like the rest of the app: say what happens, plainly.
+
+!include "${PROJECT_DIR}\out\packaging\installed.nsh"
+
+; Always for this person only. Never asks for an administrator.
+!macro customInstallMode
+  StrCpy $isForceCurrentInstall "1"
+!macroend
+
+!define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} installs just for you, so it doesn't need an administrator. Pick another folder if you'd rather keep it somewhere else."
+!define MUI_FINISHPAGE_TITLE "${PRODUCT_NAME} is ready"
+!define MUI_FINISHPAGE_TEXT "You'll find it on your desktop and in the Start menu."
+!define MUI_FINISHPAGE_RUN_TEXT "Open ${PRODUCT_NAME}"
+
+!define UNINSTALL_SECTION_NAME "${PRODUCT_NAME} itself"
+!define MUI_UNCOMPONENTSPAGE_TEXT_TOP "Your projects stay where they are, whatever you choose here."
+!define MUI_UNFINISHPAGE_TITLE "${PRODUCT_NAME} is gone"
+!define MUI_UNFINISHPAGE_TEXT "Your projects weren't touched."
+
+; Takes away exactly the files the installer put there, and the folder only when nothing else is in it.
+; The default would delete the whole folder, which could be one the person keeps other things in.
+!macro customRemoveFiles
+  SetOutPath $TEMP
+  !insertmacro removeInstalledFiles
+  Delete "$INSTDIR\uninstallerIcon.ico"
+  Delete "$INSTDIR\${UNINSTALL_FILENAME}"
+  RMDir "$INSTDIR"
+!macroend
+
+; Off unless ticked. A silent uninstall keeps everything too.
+!macro customUnInstallSection
+  Section /o "un.My settings, timeline, notes and agent keys"
+    SetShellVarContext current
+    RMDir /r "$APPDATA\${PRODUCT_NAME}"
+  SectionEnd
+!macroend
