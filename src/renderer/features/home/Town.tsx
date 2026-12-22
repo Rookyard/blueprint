@@ -11,7 +11,6 @@ import { useTheme } from '../../styles/ThemeProvider';
 import { cx, type MenuItem, RightClickMenu } from '../../ui';
 import {
   findAgain,
-  lastProject,
   openRecent,
   pickAndOpen,
   setPinned,
@@ -94,10 +93,14 @@ function placesFrom(boxes: Box[], width: number): Place[] {
 export function Town() {
   const recent = useProject((s) => s.recent);
   const opening = useProjects((s) => s.opening);
-  const working = useAgents((s) =>
-    Object.values(s.sessions).some(
-      (session) => session.status === 'working' || session.status === 'starting',
-    ),
+  /** Projects an agent is still at. Their windows show it. */
+  const busy = useAgents((s) =>
+    Object.values(s.sessions)
+      .flatMap(({ status, projectId }) =>
+        projectId && (status === 'working' || status === 'starting') ? [projectId] : [],
+      )
+      .sort()
+      .join('\n'),
   );
   const { field, setProjects } = useBackdrop();
   const { theme } = useTheme();
@@ -112,16 +115,15 @@ export function Town() {
     () => recent.slice(0, TOWN_SIZE).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     [recent],
   );
-  // Agents belong to the project that was open last. If one is still at it, its lights show it.
-  const busy = working ? (lastProject(recent)?.id ?? null) : null;
   const town = useMemo((): TownProject[] => {
     if (inTown.length === 0) return [FREE];
     const now = new Date();
+    const atWork = busy.split('\n');
     return inTown.map((p) => ({
       id: p.id,
       name: p.name,
       files: p.fileCount,
-      busy: p.id === busy,
+      busy: atWork.includes(p.id),
       today: daysBetween(new Date(p.lastOpenedAt), now) === 0,
       pinned: p.pinned,
       lot: p.exists ? undefined : 'moved',

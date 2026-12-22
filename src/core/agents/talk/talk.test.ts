@@ -29,6 +29,7 @@ describe('a conversation', () => {
     await world.service.send(id, { text: 'Add a second line, please\nThanks' });
     const session = await world.idle(id);
     expect(session.title).toBe('Add a second line, please');
+    expect(session.projectId).toBe(world.project.id);
     const items = await world.service.transcript(id);
     expect(items.map((i) => i.type)).toEqual(['you', 'agent', 'turn-end']);
     const [end] = of(items, 'turn-end');

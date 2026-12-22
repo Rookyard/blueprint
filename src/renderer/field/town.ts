@@ -318,7 +318,8 @@ const paints: Record<Shape, Paint> = {
     pen.rect(0, 0, w, h, inks.town);
     pen.rect(-1, h - 1, w + 2, 2, inks.town);
     for (let i = 0; i < roof; i++) pen.rect((i * w) / (2 * roof), h + i, w - (i * w) / roof, 1, inks.town);
-    if (b.chimney) pen.rect(w - Math.max(4, Math.round(w / 4)), h, u(b, 1.7), roof, inks.town);
+    const stack = chimneyOf(b);
+    if (stack) pen.rect(stack.x, h, stack.width, stack.top - h, inks.town);
     const attic = Math.max(2, b.pane - 1);
     if (roof > 5) {
       const lit = isLit(b, 40, b.dice[4] ?? 1, light);
@@ -727,6 +728,10 @@ function flag(pen: Pen, b: Building, inks: TownInks, light: Light) {
 }
 
 const gambrel = (b: Building) => [Math.round(b.width * 0.26), Math.round(b.width * 0.13)] as const;
+
+/** Where the chimney stands, from the building's left side, and how high it reaches. */
+export const chimneyOf = (b: Building) =>
+  b.chimney ? { x: b.width - Math.max(4, Math.round(b.width / 4)), width: u(b, 1.7), top: topOf(b) } : null;
 
 /** The highest dot of the building itself, roof included. */
 export function topOf(b: Building): number {
