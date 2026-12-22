@@ -23,6 +23,7 @@ export function serveReader(line: Line<FromReader, ToReader>) {
       root: slashes(root),
       outside: outsideFiles,
     });
+    service.warmUp?.();
   };
 
   const answer = async ({ id, method, args }: Extract<ToReader, { say: 'call' }>) => {

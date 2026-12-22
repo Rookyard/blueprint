@@ -6,6 +6,7 @@
 import ts from 'typescript-api';
 import type { ProjectPath } from '../../../shared';
 import { extensionOf } from '../../../shared';
+import { Slice } from '../slices';
 import { type Outline, parseSource, readOutline } from './outline';
 import { absoluteJoin, type OutsideFiles, Resolver } from './resolve';
 import { isSingleFile, splitSingle } from './single';
@@ -34,6 +35,21 @@ export interface ParsedScript {
 export const LIBRARY_FOLDER = '/type-libraries';
 /** Parsed once and shared by every project that is opened. */
 const librarySources = new Map<string, ts.SourceFile>();
+
+const readLibrary = (file: string, text: string): ts.SourceFile => {
+  const source = ts.createSourceFile(`${LIBRARY_FOLDER}/${file}`, text, ts.ScriptTarget.ESNext, false);
+  (source as { version?: string }).version = '1';
+  librarySources.set(file, source);
+  return source;
+};
+/** Reads the type libraries ahead of time. That's half a second nobody has to wait for later. */
+export async function readLibraries(libraries: ReadonlyMap<string, string>): Promise<void> {
+  const slice = new Slice();
+  for (const [file, text] of libraries) {
+    if (!librarySources.has(file)) readLibrary(file, text);
+    await slice.rest();
+  }
+}
 
 const OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ESNext,
@@ -265,11 +281,7 @@ export class ScriptProject {
       const known = librarySources.get(file);
       if (known) return known;
       const text = this.libraries?.get(file);
-      if (text === undefined) return undefined;
-      const source = ts.createSourceFile(name, text, ts.ScriptTarget.ESNext, false);
-      (source as { version?: string }).version = '1';
-      librarySources.set(file, source);
-      return source;
+      return text === undefined ? undefined : readLibrary(file, text);
     }
     const known = this.outsideSources.get(name);
     if (known !== undefined) return known ?? undefined;
