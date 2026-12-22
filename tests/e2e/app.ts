@@ -12,6 +12,10 @@ const root = path.resolve(import.meta.dirname, '../..');
 /** The installed app, or the one just built. */
 const installed = process.env.BLUEPRINT_EXE;
 const windows = process.platform === 'win32';
+/** Where the one from `node_modules` starts, for the app from `out/`. */
+const ELECTRON =
+  { win32: 'electron.exe', darwin: 'Electron.app/Contents/MacOS/Electron' }[process.platform as string] ??
+  'electron';
 
 /**
  * Agents that are really installed here stay out of every story: the app looks for them on its own,
@@ -85,15 +89,15 @@ export class App {
    */
   static async start(home: Home, env = quietComputer(home)): Promise<App> {
     const port = await freePort();
-    const program =
-      installed ?? path.join(root, 'node_modules/electron/dist', windows ? 'electron.exe' : 'electron');
+    const program = installed ?? path.join(root, 'node_modules/electron/dist', ELECTRON);
     const child = spawn(
       program,
       [
         ...(installed ? [] : [root]),
         `--remote-debugging-port=${port}`,
         '--force-color-profile=srgb',
-        ...(windows ? [] : ['--no-sandbox']),
+        // The computers these run on are often used as root, and Chromium's sandbox won't have that.
+        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       ],
       {
         env: {
@@ -114,6 +118,11 @@ export class App {
       child.kill();
       throw error;
     }
+  }
+
+  /** On a Mac, the window that comes after the first one was closed. */
+  nextWindow(): Promise<Page> {
+    return firstPage(this.browser);
   }
 
   /** Calls the desktop side directly, to set a story up or to check what really happened. */
