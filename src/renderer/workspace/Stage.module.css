@@ -1,0 +1,93 @@
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.view {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: var(--ink);
+}
+.view:focus-visible {
+  outline: none;
+}
+.view[hidden] {
+  display: none;
+}
+.view[data-side='only'] {
+  right: 0;
+  left: 0;
+}
+.view[data-side='left'] {
+  left: 0;
+  width: var(--left);
+}
+.view[data-side='right'] {
+  right: 0;
+  left: calc(var(--left) + 8px);
+}
+/* With two sides open, a tab on top marks the one the keyboard is in. */
+.view[data-front='true']::after {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  left: 14px;
+  width: 26px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+.splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  display: flex;
+  width: 8px;
+}
+.zones {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  pointer-events: none;
+}
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--accent-soft) 82%, transparent);
+  animation: show var(--fast);
+}
+.zone[data-side='all'] {
+  right: 0;
+  left: 0;
+}
+.zone[data-side='left'] {
+  left: 0;
+  width: calc(50% - 4px);
+}
+.zone[data-side='right'] {
+  right: 0;
+  width: calc(50% - 4px);
+}
+.zones[data-two='true'] .zone[data-side='left'] {
+  width: var(--left);
+}
+.zones[data-two='true'] .zone[data-side='right'] {
+  left: calc(var(--left) + 8px);
+  width: auto;
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}

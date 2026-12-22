@@ -1,0 +1,288 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiClient, GraphFile, Project, SymbolNode } from '../../shared';
+import { connectApi } from '../api';
+import { usePhase } from '../app/phase';
+import { useAgents } from '../state/agents';
+import { useGraph } from '../state/graph';
+import { useProject } from '../state/project';
+import { UiProvider } from '../ui/UiProvider';
+import { useCommandBox } from './box-state';
+import { CommandBox } from './CommandBox';
+import { registerFrameCommands } from './commands';
+import { useFileList } from './file-list';
+import { startKeys } from './keys';
+import { registerPanel, registerView } from './registry';
+import { openFiles } from './Stage';
+import { openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
+import { Workspace } from './Workspace';
+
+vi.mock('../features/files', () => ({ FileOrganizer: () => <p>files</p> }));
+
+// Without this, the test page pretends to animate and complains when a test ends mid-way.
+Reflect.deleteProperty(Element.prototype, 'animate');
+// Wide enough for everything to be docked.
+Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+
+const icon = () => <svg />;
+let broken = false;
+const lives = vi.fn();
+registerView<{ path: string }>({
+  type: 'editor',
+  icon: icon as never,
+  title: (p) => p.path.split('/').at(-1) ?? '',
+  key: (p) => p.path,
+  component: ({ params, visible }) => {
+    if (broken) throw new Error('The pen ran dry');
+    lives(params.path, visible);
+    return <input aria-label={`text of ${params.path}`} />;
+  },
+});
+registerView<unknown>({
+  type: 'blueprint',
+  icon: icon as never,
+  title: () => 'Blueprint',
+  key: () => 'blueprint',
+  component: () => <p>all boxes</p>,
+  tile: { order: 1, params: { focus: null }, label: 'Blueprint' },
+});
+registerPanel({
+  id: 'chat',
+  side: 'right',
+  title: 'Chat with your agents',
+  icon: icon as never,
+  order: 1,
+  component: () => <input aria-label="Message" />,
+  useBadge: () => 2,
+});
+connectApi({ app: { info: async () => ({}) }, projects: {} } as unknown as ApiClient);
+
+const s = () => useWorkspace.getState();
+const open = (path: string, options = {}) => openView('editor', { path }, options) ?? '';
+const list = () => screen.getByRole('region', { name: 'Open tabs' });
+const names = () =>
+  within(list())
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector('[data-main]')?.textContent);
+let stop = () => {};
+
+beforeEach(() => {
+  broken = false;
+  lives.mockClear();
+  resetWorkspace();
+  useProject.setState({ current: { id: 'one', name: 'Kettle', root: 'C:/Kettle' } as Project });
+  usePhase.setState({ phase: 'workspace' });
+  useAgents.setState({ connected: [], focus: {} });
+  useFileList.setState({ paths: ['src/steep.ts', 'src/App.tsx', 'lib/App.tsx'], ready: true });
+  const symbol = {
+    id: 'src/steep.ts#steepSeconds',
+    name: 'steepSeconds',
+    kind: 'function',
+    path: 'src/steep.ts',
+    range: { start: { line: 4, column: 0 }, end: { line: 9, column: 1 } },
+    nameRange: { start: { line: 4, column: 9 }, end: { line: 4, column: 21 } },
+  } as SymbolNode;
+  useGraph.setState((g) => ({
+    graph: {
+      ...g.graph,
+      status: 'ready',
+      symbols: { [symbol.id]: symbol },
+      files: { 'src/steep.ts': { path: 'src/steep.ts', lines: 40, symbols: [symbol.id] } as GraphFile },
+    },
+  }));
+  registerFrameCommands();
+  stop = startKeys();
+  render(
+    <UiProvider>
+      <Workspace />
+      <CommandBox />
+    </UiProvider>,
+  );
+});
+afterEach(() => {
+  stop();
+  useCommandBox.setState({ open: false });
+  cleanup();
+});
+
+describe('the tab list', () => {
+  it('shows names, with a folder only where two are the same', () => {
+    act(() => {
+      open('src/App.tsx');
+      open('src/steep.ts');
+      open('lib/App.tsx');
+    });
+    expect(names()).toEqual(['App.tsxsrc', 'steep.ts', 'App.tsxlib']);
+  });
+  it('goes to a tab on click, closes with the button and with the middle button', async () => {
+    act(() => {
+      open('a.ts');
+      open('b.ts');
+      open('c.ts');
+    });
+    await userEvent.click(within(list()).getByRole('button', { name: 'a.ts' }));
+    expect(screen.getByRole('textbox', { name: 'text of a.ts' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Close b.ts' }));
+    await waitFor(() => expect(names()).toEqual(['a.ts', 'c.ts']));
+    const row = within(list()).getByText('c.ts').closest('li') as HTMLElement;
+    fireEvent(row, new MouseEvent('auxclick', { button: 1, bubbles: true }));
+    await waitFor(() => expect(names()).toEqual(['a.ts']));
+  });
+  it('works with the arrow keys and Delete', async () => {
+    act(() => {
+      open('a.ts');
+      open('b.ts');
+      open('c.ts');
+    });
+    within(list()).getByRole('button', { name: 'c.ts' }).focus();
+    await userEvent.keyboard('{ArrowUp}{Delete}');
+    await waitFor(() => expect(names()).toEqual(['a.ts', 'c.ts']));
+  });
+  it('says which tab is not saved and who is editing a file', () => {
+    act(() => {
+      patchTab(open('a.ts'), { dirty: true });
+      useAgents.setState({
+        connected: [{ id: 'ag', name: 'Claude Code', color: 3 } as never],
+        focus: { x: { sessionId: 'x', agentId: 'ag', path: 'a.ts', doing: 'edit' } as never },
+      });
+    });
+    expect(within(list()).getByRole('button', { name: /not saved/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Claude Code is editing this' })).toBeTruthy();
+  });
+});
+
+describe('views', () => {
+  it('stay alive behind other tabs and when they move across', async () => {
+    let a = '';
+    act(() => {
+      a = open('a.ts');
+    });
+    await userEvent.type(screen.getByRole('textbox', { name: 'text of a.ts' }), 'half a thought');
+    act(() => void open('b.ts'));
+    act(() => void openView('editor', { path: 'c.ts' }, { beside: true }));
+    const { moveTab } = await import('./store');
+    act(() => moveTab(a, s().panes[1]?.id ?? ''));
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'text of a.ts' }).value).toBe(
+      'half a thought',
+    );
+  });
+  it('take the keyboard along when it was in a view, and leave it in the chat', async () => {
+    act(() => void open('a.ts'));
+    screen.getByRole('textbox', { name: 'text of a.ts' }).focus();
+    fireEvent.keyDown(document.activeElement as Element, { key: '\\', code: 'Backslash', ctrlKey: true });
+    const right = () => document.querySelector(`[data-view="${s().panes[1]?.active}"]`);
+    await waitFor(() => expect(right()?.contains(document.activeElement)).toBe(true));
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    act(() => void open('b.ts'));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(document.activeElement).toBe(message);
+  });
+  it('are built only once someone looks at them', () => {
+    act(() => {
+      open('a.ts');
+      useWorkspace.setState((st) => ({
+        tabs: {
+          ...st.tabs,
+          late: {
+            id: 'late',
+            type: 'editor',
+            params: { path: 'late.ts' },
+            key: 'editor:late.ts',
+            preview: false,
+            dirty: false,
+          },
+        },
+        panes: st.panes.map((p) => ({ ...p, tabs: [...p.tabs, 'late'] })),
+      }));
+    });
+    expect(lives.mock.calls.some(([path]) => path === 'late.ts')).toBe(false);
+  });
+  it('that break say so, leave the rest alone, and can be tried again', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    broken = true;
+    act(() => void open('a.ts'));
+    expect(screen.getByRole('alert').textContent).toContain('a.ts stopped working');
+    expect(screen.getByText('The pen ran dry')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy details' })).toBeTruthy();
+    expect(list()).toBeTruthy();
+    broken = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('textbox', { name: 'text of a.ts' })).toBeTruthy();
+    quiet.mockRestore();
+  });
+});
+
+describe('files dragged from the sidebar', () => {
+  const paths = () => s().panes.map((p) => p.tabs.map((id) => pathOfTab(s().tabs[id])).join(' '));
+  it('open here, or beside what is open, on either side', () => {
+    act(() => openFiles(['src/steep.ts'], 'all'));
+    act(() => openFiles(['src/App.tsx', 'lib/App.tsx'], 'left'));
+    expect(paths()).toEqual(['src/App.tsx lib/App.tsx', 'src/steep.ts']);
+    act(() => openFiles(['src/App.tsx'], 'right'));
+    expect(paths()).toEqual(['src/App.tsx lib/App.tsx', 'src/steep.ts src/App.tsx']);
+  });
+});
+
+describe('panels', () => {
+  it('keep what someone typed while they are closed', async () => {
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'hello');
+    act(() => togglePanel('right'));
+    expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Chat with your agents (2)' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Message' }).value).toBe('hello');
+  });
+});
+
+describe('the command box', () => {
+  const box = () => screen.getByRole('combobox');
+  const rows = () => screen.queryAllByRole('option').map((r) => r.textContent ?? '');
+  it('finds files and functions together and goes there', async () => {
+    await userEvent.keyboard('{Control>}p{/Control}');
+    await userEvent.type(box(), 'steep');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(rows()[0]).toContain('steep.ts');
+    expect(rows()[1]).toContain('steepSeconds');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'text of src/steep.ts' })).toBeTruthy());
+    const [reveal] = Object.values(s().reveals);
+    expect(reveal?.range.start.line).toBe(4);
+  });
+  it('runs commands after >', async () => {
+    act(() => void open('a.ts'));
+    await userEvent.keyboard('{Control>}{Shift>}P{/Shift}{/Control}');
+    await userEvent.type(box(), 'close tab');
+    await waitFor(() => expect(rows()[0]).toContain('Close tab'));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(Object.keys(s().tabs)).toHaveLength(0));
+  });
+  it('knows this file with @ and its lines with :', async () => {
+    act(() => void open('src/steep.ts'));
+    act(() => useCommandBox.getState().show('@'));
+    expect(rows()).toHaveLength(1);
+    await userEvent.clear(box());
+    await userEvent.type(box(), ':99');
+    await waitFor(() => expect(rows()[0]).toContain('Go to line 40'));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(Object.values(s().reveals)[0]?.range.start.line).toBe(40));
+  });
+  it('keeps up with someone who asks for the next file right away', async () => {
+    for (const path of ['src/steep.ts', 'lib/App.tsx']) {
+      await userEvent.keyboard('{Control>}p{/Control}');
+      await userEvent.type(box(), path);
+      await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+      await userEvent.keyboard('{Enter}');
+    }
+    await waitFor(() => expect(names()).toEqual(['steep.ts', 'App.tsx']));
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+  it('says so when nothing matches, and Escape closes it', async () => {
+    act(() => useCommandBox.getState().show(''));
+    await userEvent.type(box(), 'zzqq');
+    await waitFor(() => expect(screen.getByText(/Nothing here is called/)).toBeTruthy());
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});

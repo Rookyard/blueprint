@@ -1,0 +1,202 @@
+/* Nothing dims: the box is quick and the work behind it stays readable. */
+.around {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  -webkit-app-region: no-drag;
+}
+/* Its first row lies exactly over the field in the title bar, so the field seems to open. */
+.box {
+  position: fixed;
+  z-index: 46;
+  top: 5px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, calc(100% - 32px));
+  max-height: min(540px, calc(100% - 24px));
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  transform: translateX(-50%);
+  animation: unfold var(--fast) var(--ease-out);
+  -webkit-app-region: no-drag;
+}
+.field {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  align-items: center;
+  height: 40px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.field svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 14px;
+  user-select: text;
+}
+.field input::placeholder {
+  color: var(--ink-3);
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  padding: 5px;
+  overflow: hidden auto;
+  scroll-padding: 5px;
+}
+.rows[hidden] {
+  display: none;
+}
+.heading {
+  padding: 7px 9px 4px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.heading:first-child {
+  padding-top: 3px;
+}
+.row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-m);
+  white-space: nowrap;
+}
+.row[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.row > svg,
+.symbol svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.row[aria-selected='true'] > svg,
+.row[aria-selected='true'] .symbol svg {
+  color: var(--ink-2);
+}
+.indent {
+  padding-left: 27px;
+}
+.symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.symbol i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.detail {
+  flex: 1 1 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+}
+.row[aria-selected='true'] .detail,
+.row[aria-selected='true'] .end {
+  color: var(--ink-2);
+}
+.row mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 680;
+}
+.end {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.row > :last-child:not(.name, .detail) {
+  flex: none;
+}
+.name:last-child {
+  margin-right: auto;
+}
+.end + *,
+.name + [class*='keys'] {
+  margin-left: auto;
+  color: var(--ink-2);
+}
+.end + * {
+  margin-left: 0;
+}
+.nothing {
+  padding: var(--space-4) var(--space-4) var(--space-5);
+}
+.nothing small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.footer {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.footer button {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+}
+.footer button:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.footer button kbd {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.fill {
+  flex: 1;
+}
+.tip kbd,
+.row kbd {
+  opacity: 1;
+}
+.tip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin-left: 12px;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
