@@ -10,6 +10,27 @@ import { createTerminalService, type TerminalService } from './service';
 /** These run a real shell. On Windows the end-to-end tests cover the same ground. */
 const unix = process.platform !== 'win32';
 
+describe('starting on Windows', () => {
+  it("falls back to Windows' own console engine when ours can't start", async () => {
+    const tries: unknown[] = [];
+    const service = createTerminalService(new Emitter(), () => null, {
+      computer: {
+        platform: 'win32',
+        env: { SystemRoot: 'C:\\Windows', Path: 'C:\\Windows' },
+        exists: async (file) => file.endsWith('cmd.exe'),
+        registry: async () => '',
+      },
+      spawn: ((_file: string, _args: string[], options: { useConptyDll?: boolean }) => {
+        tries.push(options.useConptyDll);
+        if (options.useConptyDll) throw new Error('Cannot launch conpty');
+        return { pid: 1, onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }), kill() {} };
+      }) as never,
+    });
+    expect(await service.create()).toMatchObject({ title: 'Command Prompt', running: true });
+    expect(tries).toEqual([true, undefined]);
+  });
+});
+
 describe.runIf(unix)('real terminals', () => {
   let folder: string;
   let emitter: Emitter;

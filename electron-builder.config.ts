@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import type { Configuration } from 'electron-builder';
 import { listInstalledFiles } from './packaging/after-pack';
+import { drawInstallerArt } from './packaging/installer-art';
 import { shippedPackages } from './packaging/shipped';
 import { PRODUCT } from './src/shared/product';
 
@@ -74,6 +75,7 @@ const config: Configuration = {
     uninstallDisplayName: PRODUCT.name,
     runAfterFinish: true,
     removeDefaultUninstallWelcomePage: true,
+    installerSidebar: drawInstallerArt('out/packaging/sidebar.bmp'),
     include: 'packaging/installer.nsh',
     artifactName: `${PRODUCT.name}-Setup-\${version}-\${arch}.\${ext}`,
     differentialPackage: false,
