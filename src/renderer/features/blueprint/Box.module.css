@@ -1,0 +1,407 @@
+/* Row heights here match model/measure.ts: 30 for the name, 22 for each row, 25 for the foot. */
+.box {
+  --pin: 9px;
+
+  position: relative;
+  border-radius: var(--radius-m);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition: box-shadow var(--fast);
+}
+.box:hover {
+  box-shadow: 0 0 0 1px var(--kind);
+}
+.box[data-selected] {
+  box-shadow:
+    0 0 0 1px var(--kind),
+    0 0 0 3px color-mix(in srgb, var(--kind) 45%, var(--paper));
+}
+.box[data-live] {
+  box-shadow: 0 0 0 2.5px var(--agent);
+}
+.box[data-draft] {
+  outline: 1.5px dashed var(--kind);
+  outline-offset: 3px;
+}
+.box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.box[data-fresh] {
+  animation: arrive var(--slow) var(--ease-out);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--kind);
+  color: var(--box-ink);
+}
+.head svg {
+  flex: none;
+}
+.name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kind {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: var(--text-xs);
+}
+.where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 22px;
+  padding: 1px 10px 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.where > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Boxes around the edges of a picture are drawn lighter than what the picture is about. */
+.box[data-look='short'] .name {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.box[data-outside] {
+  background: var(--paper);
+}
+.box[data-outside] .head {
+  background: transparent;
+  color: var(--ink);
+}
+.box[data-outside] .head svg {
+  color: var(--kind);
+}
+.box[data-outside] .where {
+  margin-top: -5px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.chip svg {
+  flex: none;
+  color: var(--kind);
+}
+.chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pins. The dot sits exactly on the edge of the box, where its wire ends. */
+.pins {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: var(--text-s);
+}
+.pins li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  white-space: nowrap;
+}
+.pins ul:first-child {
+  min-width: 0;
+  padding-left: 13px;
+}
+.pins ul:first-child li {
+  max-width: 158px;
+  overflow: hidden;
+}
+.pins ul:last-child li {
+  justify-content: flex-end;
+}
+.pins i {
+  color: var(--ink-3);
+  font-style: normal;
+}
+.type,
+.quiet {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+.quiet {
+  font-size: var(--text-s);
+}
+.input {
+  position: absolute;
+  left: calc(-13px - var(--pin) / 2);
+  width: var(--pin);
+  height: var(--pin);
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--card);
+}
+.output {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  max-width: 170px;
+  padding: 0 13px 0 6px;
+  border: 0;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+  background: none;
+  color: var(--ink-3);
+  font-size: inherit;
+}
+.output > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.output[data-wired] {
+  color: var(--ink);
+}
+.output:hover {
+  background: color-mix(in srgb, var(--kind) 14%, transparent);
+  color: var(--ink);
+}
+.dot {
+  position: absolute;
+  right: calc(var(--pin) / -2);
+  width: var(--pin);
+  height: var(--pin);
+  border: 1.5px solid var(--kind);
+  border-radius: 50%;
+  background: var(--card);
+}
+.output[data-wired] .dot {
+  background: var(--kind);
+}
+.output[data-more] .dot {
+  border-style: dotted;
+}
+
+/* Where wires arrive: a small wedge pointing in, so it's clear which way a wire runs. */
+.socket {
+  position: absolute;
+  top: 10px;
+  left: -5px;
+  z-index: 1;
+  width: 9px;
+  height: 10px;
+  background: var(--kind);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.rows {
+  padding: 6px 0;
+  font-size: var(--text-s);
+}
+.row {
+  position: relative;
+  height: 22px;
+  padding: 0 5px;
+}
+.row > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  text-align: left;
+}
+.row > button:hover {
+  background: color-mix(in srgb, var(--kind) 14%, transparent);
+}
+.row > .quiet {
+  padding: 0 6px;
+  line-height: 22px;
+}
+.row[data-live] > button {
+  box-shadow: inset 0 0 0 1.5px var(--agent);
+}
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile {
+  flex: none;
+  width: 7px;
+  height: 11px;
+  border-radius: 1.5px;
+  background: var(--kind);
+}
+.tiles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.tiles small {
+  margin-left: 3px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+}
+.rowIn,
+.rowOut {
+  position: absolute;
+  top: 6.5px;
+  background: var(--wire);
+}
+.rowIn {
+  left: -4px;
+  width: 8px;
+  height: 9px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.rowOut {
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.foot {
+  height: 25px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot span {
+  color: var(--ink-2);
+}
+.notes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 17px;
+  margin-right: -5px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--changed-soft);
+  color: var(--changed);
+  font-size: 10.5px;
+}
+
+/* Beside the box, not in it: who changed it, and what isn't shown. */
+.caption {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px 1px 1px;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.caption:hover {
+  color: var(--ink);
+}
+.caption span {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.stub {
+  position: absolute;
+  top: 29px;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.stub:hover {
+  color: var(--ink);
+}
+.stub::before {
+  width: 16px;
+  border-top: 1.5px dotted currentColor;
+  content: '';
+}
+.stub[data-side='out'] {
+  left: calc(100% + 1px);
+}
+.stub[data-side='in'] {
+  right: calc(100% + 1px);
+  flex-direction: row-reverse;
+}
+.stub span {
+  padding: 1px 4px;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+.stub:hover span {
+  background: var(--panel-3);
+}
+.tags {
+  position: absolute;
+  /* Fits in the space between two boxes. */
+  bottom: calc(100% + 3px);
+  left: -2px;
+  display: flex;
+  gap: 3px;
+}
+.tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 17px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--ink-3);
+  color: var(--box-ink);
+  font-size: 10.5px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+.tag [aria-hidden] {
+  color: inherit;
+}

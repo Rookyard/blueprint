@@ -1,0 +1,150 @@
+.bar {
+  container-type: inline-size;
+  position: relative;
+  z-index: 8;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.crumbs > button {
+  margin-left: -6px;
+}
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* A short wire between the places you came through. */
+.joint {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0 2px;
+}
+.joint::before {
+  width: 9px;
+  height: 1.5px;
+  background: var(--line-2);
+  content: '';
+}
+.joint::after {
+  width: 6px;
+  height: 7px;
+  background: var(--line-2);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  content: '';
+}
+.crumb {
+  flex: 0 1 auto;
+  min-width: 26px;
+  overflow: hidden;
+}
+.crumb :focus-visible {
+  outline-offset: -2px;
+}
+.crumb[data-last] {
+  flex-shrink: 0.05;
+}
+.crumb > * {
+  display: block;
+  max-width: 200px;
+  height: 24px;
+  padding: 0 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb > button:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.crumb[data-last] > span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.away {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.away:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.away > span:first-child {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.awayText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.steps {
+  margin-right: 4px;
+}
+.changed {
+  padding: 0 8px;
+  color: var(--ink-2);
+  font-weight: 440;
+}
+.changed[data-on] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+@container (max-width: 860px) {
+  .changed span {
+    display: none;
+  }
+}
+@container (max-width: 620px) {
+  .away .awayText {
+    display: none;
+  }
+}
+@container (max-width: 560px) {
+  /* Only the last two places. The rest is a step or two out. */
+  .crumb:not([data-last], :nth-last-child(3)),
+  .joint:not(:nth-last-child(2)) {
+    display: none;
+  }
+}
+@container (max-width: 380px) {
+  .steps {
+    display: none;
+  }
+}

@@ -1,0 +1,124 @@
+.zoom,
+.block {
+  position: absolute;
+  z-index: 6;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.zoom {
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--radius-m);
+}
+.zoom output {
+  width: 40px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.key {
+  position: absolute;
+  z-index: 6;
+  bottom: 12px;
+  left: 134px;
+  display: flex;
+  align-items: center;
+  gap: 0 14px;
+  max-width: calc(100% - 134px - 278px);
+  height: 28px;
+  overflow: hidden;
+  padding: 0 11px;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.key li {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.likely {
+  color: var(--ink-3);
+}
+.block {
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  border-radius: var(--radius-s);
+}
+.block dl {
+  display: grid;
+  grid-template-rows: 24px repeat(3, 20px);
+  width: 118px;
+  margin: 0;
+  border-left: 1px solid var(--line-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.block dd {
+  margin: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block dd + dd {
+  border-top: 1px solid var(--line);
+}
+.block .title {
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 24px;
+}
+.block button {
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.map:global(.react-flow__minimap) {
+  position: static;
+  margin: 0;
+}
+@container sheet (max-width: 900px) {
+  .key .likely {
+    display: none;
+  }
+}
+@container sheet (max-width: 700px) {
+  .key {
+    display: none;
+  }
+}
+@container sheet (max-width: 560px) {
+  .map:global(.react-flow__minimap) {
+    display: none;
+  }
+  .block dl {
+    border-left: 0;
+  }
+}
+@container sheet (max-height: 420px) {
+  .block {
+    display: none;
+  }
+}
+@container sheet (max-width: 280px) {
+  .block {
+    display: none;
+  }
+}

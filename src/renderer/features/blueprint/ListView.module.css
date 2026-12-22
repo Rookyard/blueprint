@@ -1,0 +1,113 @@
+.list {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.columns,
+.line {
+  display: grid;
+  grid-template-columns: minmax(180px, 2.4fr) minmax(80px, 1.4fr) 62px 48px;
+  align-items: center;
+  padding: 0 14px;
+}
+.columns {
+  flex: none;
+  height: 28px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.columns span:nth-child(n + 3),
+.line > span:nth-child(n + 3) {
+  text-align: right;
+}
+.scroller {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+}
+.scroller > div {
+  position: relative;
+}
+.line {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.line:hover {
+  background: var(--panel-2);
+}
+.line[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.line:focus-visible {
+  outline-offset: -2px;
+}
+.what {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.what svg {
+  flex: none;
+}
+.what > svg:first-child {
+  color: var(--ink-3);
+  transition: transform var(--fast);
+}
+.what > svg[data-open] {
+  transform: rotate(90deg);
+}
+.line[data-under] .what {
+  padding-left: 18px;
+}
+.line[data-under] .what > small:first-child {
+  width: 52px;
+  text-align: right;
+}
+.glyph {
+  color: var(--kind);
+}
+.name,
+.where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  font-size: 12.5px;
+}
+.where,
+.line small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.line small {
+  flex: none;
+  font-size: var(--text-xs);
+}
+.line[aria-selected='true'] :is(small, .where) {
+  color: var(--ink-2);
+}
+.line .note {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--changed-soft);
+  color: var(--changed);
+}
+.line > span:nth-child(n + 3) {
+  color: var(--ink-2);
+}
+.help {
+  flex: none;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}

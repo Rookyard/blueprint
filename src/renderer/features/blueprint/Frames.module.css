@@ -1,0 +1,60 @@
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -2;
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--paper));
+  pointer-events: none;
+}
+.title {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px 0 14px;
+  border-radius: 9px 9px 0 0;
+  background: var(--accent-soft);
+  color: var(--ink);
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+.title input,
+.title button {
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 560;
+}
+.title input {
+  flex: 1;
+  min-width: 0;
+  background: var(--card);
+}
+.title button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title .remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--ink-2);
+  opacity: 0;
+}
+.title:hover .remove,
+.title .remove:focus-visible {
+  opacity: 1;
+}
+.title .remove:hover {
+  background: var(--card);
+}
