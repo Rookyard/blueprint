@@ -19,14 +19,50 @@
 .canvas :global(.react-flow__node.dragging) {
   cursor: grabbing;
 }
-.canvas :global(.react-flow__viewport) {
-  transition: opacity 160ms;
+/* Going in: everything but the box someone goes into steps back. Then what's inside comes up. */
+.canvas :global(.react-flow__node),
+.canvas svg[data-wires] {
+  transition: opacity 130ms;
 }
-.canvas[data-phase='leaving'] :global(.react-flow__viewport) {
+.canvas[data-phase='leaving'] :global(.react-flow__node):not(.through),
+.canvas[data-phase='leaving'] svg[data-wires] {
   opacity: 0;
 }
+.canvas[data-phase='arriving'] :global(.react-flow__viewport) {
+  animation: come 200ms var(--ease-out);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+.door {
+  position: absolute;
+  z-index: 5;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line-2);
+  pointer-events: none;
+}
+.door[data-way='in'] {
+  animation: go 220ms var(--ease-out) forwards;
+}
+.door[data-way='out'] {
+  animation: come 170ms var(--ease-out);
+}
+.door > div {
+  color: var(--box-ink);
+  font-weight: 620;
+}
+@keyframes go {
+  to {
+    opacity: 0;
+  }
+}
 .canvas[data-phase='moving'] :global(.react-flow__node) {
-  transition: transform 260ms var(--ease-out);
+  transition:
+    transform 260ms var(--ease-out),
+    opacity 130ms;
 }
 .canvas[data-phase='moving'] svg[data-wires] {
   opacity: 0;

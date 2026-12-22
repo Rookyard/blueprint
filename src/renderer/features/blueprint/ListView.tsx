@@ -146,6 +146,7 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
               ? `${side === 'in' ? 'Used by' : `${verb(link.kind)}`} ${box.name}, ${kindWord(box.kind)}`
               : `${box.name}, ${kindWord(box.kind)}, ${sayConnections(box.id, atlas)}${noteCount ? `, ${count(noteCount, 'note')}` : ''}, in ${shortPath(box.path)}`;
             return (
+              // biome-ignore lint/a11y/useKeyWithClickEvents: the tree around it handles the keys
               <div
                 key={line.key}
                 role="treeitem"
