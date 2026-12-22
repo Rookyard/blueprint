@@ -5,6 +5,8 @@
 # It goes on after a failure, so one run tells as much as possible, and says at the end what was wrong.
 param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New)
 $ErrorActionPreference = 'Stop'
+# A test that fails is counted below, not a reason to stop.
+$PSNativeCommandUseErrorActionPreference = $false
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '../..')
 $name = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).productName
@@ -57,7 +59,7 @@ Check ($entries.Count -eq 1) "Windows Settings lists it once ($($entries.Count))
 Check ($entries[0].DisplayVersion -eq $after) "as $after (it says $($entries[0].DisplayVersion))"
 
 Show 'What the updater said' (Join-Path $data 'updates.log')
-Show 'What it remembers' (Join-Path $data 'updates.json')
+Show 'What it remembers' (Join-Path $data 'data/updates.json')
 Write-Host "`n--- Programs still running"
 Get-Process | Where-Object { $_.ProcessName -like "*$name*" -or $_.ProcessName -like 'Un_*' } |
   Format-Table ProcessName, Id, StartTime | Out-Host

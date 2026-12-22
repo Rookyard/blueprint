@@ -8,7 +8,7 @@ From that moment, every installed Blueprint finds the new version within a few h
 
 1. **Pick the number.** `npm version 1.1.0 --no-git-tag-version` changes `package.json` and
    `package-lock.json`. It's three numbers: a fix raises the last, something new the middle.
-2. **Write what's new** in `docs/releases/1.1.0.md`. A few lines, for the people who use it. The app shows
+2. **Write what's new** in `docs/releases`, in a file called `1.1.0.md`. A few lines, for the people who use it. The app shows
    them after the update, so no pictures. Links have to start with `https://`.
 3. **Check it.** `npm run typecheck`, `npm run lint` and `npm test`. Then start the workflows `Windows`
    and `Mac` by hand (Actions, "Run workflow"). `Windows` also installs an older copy and lets it update itself.
@@ -24,13 +24,13 @@ version that's published.
 
 ## What's in it
 
-| File | For |
-| --- | --- |
-| `Blueprint-Setup-…-x64.exe` | Windows. Updates itself. |
-| `Blueprint-Portable-…-x64.zip` | Windows, without installing. Only says when there's a new version. |
-| `Blueprint-…-arm64.dmg`, `Blueprint-…-x64.dmg` | Macs with Apple silicon, and with Intel. |
-| The other zips and `.blockmap` files | What a signed Mac app downloads to update itself. |
-| `latest.yml`, `latest-mac.yml` | What the app reads: the newest number, the notes, and the size and SHA-512 of each file. A download that isn't exactly that is thrown away. |
+| File                                           | For                                                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Blueprint-Setup-…-x64.exe`                    | Windows. Updates itself.                                                                                                                    |
+| `Blueprint-Portable-…-x64.zip`                 | Windows, without installing. Only says when there's a new version.                                                                          |
+| `Blueprint-…-arm64.dmg`, `Blueprint-…-x64.dmg` | Macs with Apple silicon, and with Intel.                                                                                                    |
+| The other zips and `.blockmap` files           | What a signed Mac app downloads to update itself.                                                                                           |
+| `latest.yml`, `latest-mac.yml`                 | What the app reads: the newest number, the notes, and the size and SHA-512 of each file. A download that isn't exactly that is thrown away. |
 
 `scripts/release.mjs` checks those sums before it sends anything. Leave the names as they are.
 
