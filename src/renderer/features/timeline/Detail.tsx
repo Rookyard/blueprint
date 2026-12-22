@@ -65,7 +65,9 @@ export function Detail({
           <div className={css.heading}>
             <h2 className={kind === 'turn' ? 'voice selectable' : 'selectable'}>{heading}</h2>
             <p className={css.meta}>
-              <Who actor={moment.actor} />
+              <span>
+                <Who actor={moment.actor} />
+              </span>
               <Tooltip text={sayFull(moment.at)}>
                 <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
               </Tooltip>

@@ -13,7 +13,7 @@
   min-height: 46px;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
-  background: var(--changed-soft);
+  background: var(--panel-2);
 }
 .header > svg {
   flex: none;
@@ -51,6 +51,10 @@
 .space {
   flex: 1;
 }
+.same {
+  color: var(--ink-2);
+  line-height: var(--control);
+}
 .stage {
   position: relative;
   flex: 1;
@@ -64,5 +68,9 @@
   }
   .title {
     flex: 1;
+  }
+  .choice {
+    order: 1;
+    flex-basis: 100%;
   }
 }
