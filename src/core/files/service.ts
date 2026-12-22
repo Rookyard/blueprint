@@ -12,7 +12,16 @@ import type {
   SearchHit,
   SearchQuery,
 } from '../../shared';
-import { AppError, baseName, extensionOf, folderOf, isInside, joinPath, toProjectPath } from '../../shared';
+import {
+  AppError,
+  baseName,
+  extensionOf,
+  folderOf,
+  isInside,
+  joinPath,
+  system,
+  toProjectPath,
+} from '../../shared';
 import { type FileStat, type Folder, sha256 } from '../platform';
 import type { Attribution } from '../ports';
 import { RULES_FILE } from './ignore';
@@ -314,7 +323,8 @@ export class FilesService implements FilesApi {
 
   async trash(inputs: ProjectPath[]): Promise<void> {
     const all = [...new Set(inputs.map(toProjectPath))];
-    if (all.includes('')) throw new AppError('no', "The project's own folder can't go to the Recycle Bin.");
+    if (all.includes(''))
+      throw new AppError('no', `The project's own folder can't go to the ${system.trash}.`);
     // A folder takes its contents along, so they aren't moved a second time.
     const paths = all.filter((path) => !all.some((other) => other !== path && isInside(path, other)));
     const { told, problem } = await this.changes.run(async () => {
@@ -495,8 +505,8 @@ function notTrashed(left: ProjectPath[], error: unknown): AppError {
   const what = left.length === 1 ? baseName(left[0] ?? '') : `${left.length} things`;
   return new AppError(
     'not-trashed',
-    `Windows couldn't move ${what} to the Recycle Bin.`,
-    'Another program may have it open, or the drive has no Recycle Bin.',
+    `${system.name} couldn't move ${what} to the ${system.trash}.`,
+    `Another program may have it open, or the drive has no ${system.trash}.`,
   );
 }
 function isInIgnored(folder: ProjectPath, known: Map<ProjectPath, boolean>): boolean {

@@ -2,7 +2,7 @@
 import { ChangeSet, StateEffect, StateField, Text } from '@codemirror/state';
 import { closeHoverTooltips, Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import type { Location, Range, SymbolId } from '../../../../shared';
-import { nameOfSymbol } from '../../../../shared';
+import { isMac, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { useGraph } from '../../../state/graph';
 import { toast } from '../../../ui';
@@ -127,8 +127,7 @@ const linkField = StateField.define<{ from: number; to: number } | null>({
         : Decoration.none,
     ),
 });
-const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac OS');
-const goes = (event: MouseEvent | KeyboardEvent) => (mac ? event.metaKey : event.ctrlKey) && !event.altKey;
+const goes = (event: MouseEvent | KeyboardEvent) => (isMac ? event.metaKey : event.ctrlKey) && !event.altKey;
 
 export const ctrlClick = [
   linkField,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanEnvironment, freshPath } from './environment';
+import { cleanEnvironment, freshPath, languageOnMac } from './environment';
 import { type Computer, findShells, registryValues } from './shells';
 
 function windows(options: {
@@ -94,6 +94,33 @@ describe('finding shells on Windows', () => {
         args: ['-d', 'Ubuntu-24.04'],
       },
     ]);
+  });
+});
+
+describe('finding shells on a Mac', () => {
+  const mac = (files: string[], SHELL?: string): Computer => ({
+    platform: 'darwin',
+    env: { SHELL },
+    exists: async (file) => files.includes(file),
+    registry: async () => '',
+  });
+  const every = ['/bin/zsh', '/bin/bash', '/bin/sh'];
+
+  it("starts with the person's own, as a login shell, so it reads their files", async () => {
+    const [first, ...others] = await findShells(mac([...every, '/opt/homebrew/bin/fish'], '/bin/zsh'));
+    expect(first).toEqual({ id: 'zsh', name: 'zsh', path: '/bin/zsh', args: ['-l'] });
+    expect(others.map((s) => s.path)).toEqual(['/bin/bash', '/opt/homebrew/bin/fish']);
+  });
+  it('takes the newer bash someone installed over the old one of the same name', async () => {
+    const shells = await findShells(mac([...every, '/opt/homebrew/bin/bash'], '/opt/homebrew/bin/bash'));
+    expect(shells.map((s) => s.path)).toEqual(['/opt/homebrew/bin/bash', '/bin/zsh']);
+  });
+  it('gives programs a language, because an app from the Dock has none', async () => {
+    const has = async (file: string) => file === '/usr/share/locale/nl_NL.UTF-8/LC_COLLATE';
+    expect(await languageOnMac({}, has, 'nl-NL')).toEqual({ LANG: 'nl_NL.UTF-8' });
+    expect(await languageOnMac({}, has, 'en-NL')).toEqual({ LANG: 'en_US.UTF-8' });
+    expect(await languageOnMac({}, has, 'nl')).toEqual({ LANG: 'en_US.UTF-8' });
+    expect(await languageOnMac({ LANG: 'C' }, has, 'nl-NL')).toEqual({});
   });
 });
 

@@ -9,7 +9,7 @@ import type {
   PromptInput,
   Settings,
 } from '../../../shared';
-import { AppError, baseName, newId, toProjectPath } from '../../../shared';
+import { AppError, baseName, newId, system, toProjectPath } from '../../../shared';
 import type { Emitter } from '../../emitter';
 import { rewrite, textOf } from '../../files/text';
 import { type Folder, toText } from '../../platform';
@@ -702,7 +702,7 @@ export class Talk {
       console.error('[chats] Not removed.', error);
       throw new AppError(
         'not-removed',
-        `${baseName(path)} isn't on the timeline and couldn't go to the Recycle Bin, so it stays.`,
+        `${baseName(path)} isn't on the timeline and couldn't go to the ${system.trash}, so it stays.`,
         'The person can remove it themselves.',
       );
     }

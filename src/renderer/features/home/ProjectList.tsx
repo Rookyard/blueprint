@@ -1,8 +1,9 @@
 /** Every project the app remembers, in a plain list: for the keyboard, and for more than fit in town. */
 import { DotsThree, FolderOpen, MagnifyingGlass, Plus, PushPin } from '@phosphor-icons/react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
-import { useProject } from '../../state/project';
+import { sayFolder, useProject } from '../../state/project';
 import { Button, Dialog, IconButton, Menu, TextField } from '../../ui';
+import { isDelete } from '../../workspace/keys';
 import css from './Dialogs.module.css';
 import {
   type Arrival,
@@ -30,7 +31,7 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
   const shown = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     return recent.filter((p) => {
-      const all = `${p.name} ${p.root}`.toLowerCase();
+      const all = `${p.name} ${p.root} ${sayFolder(p.root)}`.toLowerCase();
       return words.every((word) => all.includes(word));
     });
   }, [recent, text]);
@@ -92,7 +93,7 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
                 disabled={busy}
                 onClick={() => void openRecent(project, arrival)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'Delete') return;
+                  if (!isDelete(e)) return;
                   const all = rows();
                   const next = all[all.indexOf(e.currentTarget) + 1] ?? all.at(-2);
                   void takeOff(project).then(() => next?.focus());
@@ -101,7 +102,7 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
                 <TinyHouse project={project} />
                 <span className={css.what}>
                   <strong>{project.name}</strong>
-                  <span>{project.root}</span>
+                  <span>{sayFolder(project.root)}</span>
                 </span>
                 <span className={css.when}>
                   {project.id === current

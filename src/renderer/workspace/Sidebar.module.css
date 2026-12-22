@@ -21,6 +21,9 @@
   /* The scrollbar sits in the gap beside the list, so rows keep their width. */
   margin-right: -8px;
 }
+:global([data-system='mac']) .tabs {
+  margin-right: 0;
+}
 .line,
 .grip {
   position: relative;
