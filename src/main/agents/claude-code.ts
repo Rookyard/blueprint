@@ -129,6 +129,8 @@ class ClaudeSession implements DriverSession {
   /** Files as they were before the step with this id. */
   private bases = new Map<string, Promise<string | null>>();
   private trouble: { kind: string; text: string } | null = null;
+  /** What its notes are about, by step. */
+  private notes = new Map<string, Json>();
   private tasks = new Map<string, { text: string; status: 'todo' | 'doing' | 'done' }>();
   private spent = 0;
   private canInterrupt = false;
@@ -685,6 +687,7 @@ class ClaudeSession implements DriverSession {
     const input = (block.input ?? {}) as Json;
     if (this.plan(tool, id, input) || QUIET.has(tool)) return;
     const kind = kindOf(tool, bridge?.name);
+    if (kind === 'note') this.notes.set(id, input);
     const file = talk.path(fileOf(input));
     const line = typeof input.offset === 'number' ? { line: input.offset } : {};
     const step = talk.step(id, {
@@ -749,6 +752,7 @@ class ClaudeSession implements DriverSession {
       // What a file says is on the screen already. What a command said isn't.
       const quiet = !failed && ['read', 'edit', 'note'].includes(step.kind);
       talk.step(id, { status: failed ? 'failed' : 'done', edits, ...(quiet || !output ? {} : { output }) });
+      if (step.kind === 'note' && !failed) await talk.noted(id, this.notes.get(id));
     }
   }
 

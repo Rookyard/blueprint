@@ -1,7 +1,7 @@
 /** Starts the app with a fresh, empty home of its own, and talks to its window. */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,6 +26,12 @@ const programFolders = (home: Home) =>
     ...(process.env.PATH ?? '').split(path.delimiter).filter((folder) => !holdsAgent(folder)),
   ].join(path.delimiter);
 
+/** This computer without its agents. A login shell puts together a PATH of its own: see `makeHome`. */
+const quietComputer = (home: Home): NodeJS.ProcessEnv => ({
+  ...process.env,
+  ...(windows ? {} : { PATH: programFolders(home), HOME: home.folder }),
+});
+
 export interface Home {
   folder: string;
   data: string;
@@ -40,6 +46,8 @@ export async function makeHome(): Promise<Home> {
     // Stories type `node` into the terminal, and its usual folder may be left out below.
     await mkdir(path.join(folder, 'bin'));
     await symlink(process.execPath, path.join(folder, 'bin/node'));
+    for (const name of ['.profile', '.bash_profile', '.bashrc', '.zprofile', '.zshrc'])
+      await writeFile(path.join(folder, name), `export PATH="${programFolders(home)}"\n`);
   }
   return home;
 }
@@ -75,7 +83,7 @@ export class App {
    * The installed app has the door for test tools locked (`--inspect` is switched off for good), so
    * this comes in through Chromium's own debugging port. It works the same way for both.
    */
-  static async start(home: Home): Promise<App> {
+  static async start(home: Home, env = quietComputer(home)): Promise<App> {
     const port = await freePort();
     const program =
       installed ?? path.join(root, 'node_modules/electron/dist', windows ? 'electron.exe' : 'electron');
@@ -89,8 +97,7 @@ export class App {
       ],
       {
         env: {
-          ...process.env,
-          ...(windows ? {} : { PATH: programFolders(home), HOME: home.folder }),
+          ...env,
           NODE_OPTIONS: '',
           BLUEPRINT_DATA: home.data,
           BLUEPRINT_DOCUMENTS: home.documents,

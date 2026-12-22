@@ -8,7 +8,7 @@ import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { askPerson, toast, toastError } from '../../ui';
 import { goTo, useWorkspace } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import type { Naming } from './rows';
 import { askForFocus, selectOnly, stopNaming, useTree } from './tree';
 
@@ -135,7 +135,7 @@ function tellUsers(users: ProjectPath[], moved: Array<{ from: ProjectPath; to: P
       ? {
           label: 'Ask an agent',
           run: () =>
-            draftMessage({
+            askAgent({
               text: `I renamed ${first?.from} to ${first?.to}. Please update the imports.`,
               attach: users.map((path) => ({ kind: 'file', path })),
             }),

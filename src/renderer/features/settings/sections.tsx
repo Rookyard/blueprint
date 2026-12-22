@@ -382,7 +382,7 @@ export function TimelineSettings() {
       </Row>
       <NumberRow
         label="Keep changes for"
-        help="Older moments are cleaned up when a project opens, except the ones you pinned."
+        help="Older points are cleaned up when a project opens, except the ones you pinned."
         keywords="days history"
         value={history.keepDays}
         options={[14, 30, 90, 180, 365, 1095, 3650]}
@@ -391,7 +391,7 @@ export function TimelineSettings() {
       />
       <NumberRow
         label="Use at most"
-        help="Per project. When it's full, the oldest moments go first."
+        help="Per project. When it's full, the oldest points go first."
         keywords="size limit disk"
         value={history.maxSizeMb}
         options={[250, 500, 1000, 2000, 5000, 20000]}
@@ -445,7 +445,7 @@ function StorageUsed({ limit }: { limit: number }) {
       </div>
       <p>
         {said} of {size(limit)} in {project.name}, for {used.moments}{' '}
-        {used.moments === 1 ? 'moment' : 'moments'}
+        {used.moments === 1 ? 'point' : 'points'}
         {used.oldest && (
           <>
             {' '}
@@ -498,7 +498,7 @@ export function FileSettings() {
       />
       <Row
         label="Never show"
-        help={`Files and folders with these names stay out of ${PRODUCT.name}: the organizer, the blueprint and the timeline.`}
+        help={`Files and folders with these names stay out of ${PRODUCT.name}: the file list, the blueprint and the timeline.`}
         keywords="hide exclude node_modules"
         wide
       >

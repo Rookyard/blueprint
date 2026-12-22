@@ -541,6 +541,7 @@ class CodexSession implements DriverSession {
           ...(about ? { places: [{ path: about }] } : {}),
           ...(output && !ours ? { output: this.masked(output) } : {}),
         });
+        if (note && status === 'done') await talk.noted(id, input);
         return;
       }
       case 'webSearch':

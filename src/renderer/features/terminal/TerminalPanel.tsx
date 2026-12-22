@@ -392,8 +392,22 @@ function Find() {
           Aa
         </button>
       </Tooltip>
-      <IconButton icon={ArrowUp} size="s" label="Previous" keys="Shift+Enter" onClick={() => go(-1)} />
-      <IconButton icon={ArrowDown} size="s" label="Next" keys="Enter" onClick={() => go(1)} />
+      <IconButton
+        icon={ArrowUp}
+        size="s"
+        label="Previous"
+        keys="Shift+Enter"
+        disabled={!count}
+        onClick={() => go(-1)}
+      />
+      <IconButton
+        icon={ArrowDown}
+        size="s"
+        label="Next"
+        keys="Enter"
+        disabled={!count}
+        onClick={() => go(1)}
+      />
       <IconButton icon={X} size="s" label="Stop finding" keys="Escape" onClick={close} />
     </search>
   );

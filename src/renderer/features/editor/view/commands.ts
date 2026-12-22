@@ -21,6 +21,7 @@ import type { Settings } from '../../../../shared';
 import { changeSettings, settingsNow } from '../../../state/settings';
 import { toast } from '../../../ui';
 import { goTo, useWorkspace } from '../../../workspace/store';
+import { takeApart } from '../../parts/public';
 import { saveAll, saveFile } from '../buffers';
 import { findNext, findPrevious } from './find';
 import { showCard } from './hover';
@@ -125,6 +126,14 @@ export const editorCommands: EditorCommand[] = [
     group: 'Go',
     keys: 'Alt+B',
     run: (view, s) => goTo({ blueprint: functionAt(view)?.node.id ?? s.path }),
+  },
+  {
+    id: 'editor.apart',
+    title: 'Take this function apart',
+    group: 'Code',
+    keys: 'Alt+A',
+    // Outside any function, the whole file is what there is to take apart.
+    run: (view, s) => takeApart(functionAt(view)?.node.id ?? s.path),
   },
   {
     id: 'editor.nextProblem',

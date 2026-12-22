@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Actor, PromptInput } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { togglePanel } from '../../workspace/store';
+import { connectAgent } from '../agents/public';
 import css from './Said.module.css';
 import { addToDraft, openSession, useChat } from './store';
 
@@ -13,6 +14,11 @@ export { beforeAnswering } from './asking';
 export function draftMessage(input: Partial<PromptInput>): void {
   addToDraft(useChat.getState().open, input);
   togglePanel('right', 'chat', true);
+}
+/** The same, for a button inside a project: with nobody to talk to yet, it asks who that should be. */
+export function askAgent(input: Partial<PromptInput> = {}): void {
+  draftMessage(input);
+  if (useAgents.getState().connected.length === 0) connectAgent();
 }
 /** Opens one conversation. */
 export function showSession(sessionId: string): void {

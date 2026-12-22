@@ -8,12 +8,12 @@ import { toDate } from '../../styles/clock';
 import { useSky } from '../../styles/sky-clock';
 import { isFading, tryTheme } from '../../styles/ThemeProvider';
 import { type Theme, themes } from '../../styles/themes';
-import { cx, toastError } from '../../ui';
+import { cx, dateFormat, toastError } from '../../ui';
 import css from './ThemePicker.module.css';
 import { tinySky } from './tiny-sky';
 
 type Choice = 'auto' | ThemeId;
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
 
 /** Theme choice with live samples. Used in setup and in settings. */
 export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) {

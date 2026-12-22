@@ -7,7 +7,7 @@ import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
 import { settleEverything } from '../../app/closing';
 import { startAgents, useAgents } from '../../state/agents';
-import { startProject } from '../../state/project';
+import { startProject, useProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
@@ -16,7 +16,7 @@ import { useWorkspace } from '../../workspace/store';
 import { closeSignIn } from '../agents/store';
 import './index';
 import { ChatPanel } from './ChatPanel';
-import { draftMessage, showSession } from './public';
+import { askAgent, draftMessage, showSession } from './public';
 import { RowView } from './Rows';
 import { toRows } from './rows';
 import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
@@ -83,6 +83,22 @@ describe('the panel', () => {
     await userEvent.click(screen.getByRole('button', { name: /practice agent/ }));
     await waitFor(() => expect(writingBox()).toBeTruthy());
     expect(useAgents.getState().connected.map((a) => a.kind)).toEqual(['practice']);
+  });
+
+  it('shows the way to a real agent when only the practice agent is there for a project of their own', async () => {
+    await begin([agent('practice', 'Practice agent', 0)]);
+    show();
+    expect(screen.queryByRole('button', { name: 'Connect an agent' })).toBeNull();
+    act(() => useProject.setState((s) => ({ current: s.current && { ...s.current, isSample: false } })));
+    expect(screen.getByRole('button', { name: 'Connect an agent' })).toBeTruthy();
+  });
+
+  it('asks who to talk to when someone wants to ask an agent and has none', async () => {
+    await begin([]);
+    act(() => askAgent({ attach: [{ kind: 'file', path: 'src/App.tsx' }] }));
+    expect(await screen.findByRole('dialog', { name: 'Connect an agent' })).toBeTruthy();
+    expect(useChat.getState().drafts[NEW]?.attach).toEqual([{ kind: 'file', path: 'src/App.tsx' }]);
+    await userEvent.keyboard('{Escape}');
   });
 
   it('starts a conversation with Enter, and keeps new lines with Shift+Enter', async () => {

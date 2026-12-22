@@ -17,7 +17,7 @@ import { lastChangeTo, useHistory } from '../../../state/history';
 import { type MenuItem, toast } from '../../../ui';
 import { keysNow } from '../../../workspace/keys';
 import { goTo } from '../../../workspace/store';
-import { draftMessage } from '../../chat/public';
+import { askAgent } from '../../chat/public';
 import { writeNote } from '../../notes/public';
 import { takeApart, worthTakingApart } from '../../parts/public';
 import { showChangesTo } from '../../timeline/public';
@@ -89,7 +89,14 @@ export function menuFor(session: Session): MenuItem[] {
       run: () => goTo({ blueprint: here?.node.id ?? path }),
     },
     ...(here && worthTakingApart(here.node)
-      ? [{ label: `Take ${name} apart`, icon: ArrowsOutLineVertical, run: () => takeApart(here.node.id) }]
+      ? [
+          {
+            label: `Take ${name} apart`,
+            icon: ArrowsOutLineVertical,
+            keys: keysNow('editor.apart'),
+            run: () => takeApart(here.node.id),
+          },
+        ]
       : []),
     ...(lastChangeTo(
       useHistory.getState().moments.filter((m) => m.kind !== 'start'),
@@ -113,7 +120,7 @@ export function menuFor(session: Session): MenuItem[] {
       label: selected ? 'Ask an agent about the selection' : `Ask an agent about ${name ?? 'this line'}`,
       icon: ChatText,
       run: () =>
-        draftMessage({
+        askAgent({
           attach: [
             {
               kind: 'selection',

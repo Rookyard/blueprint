@@ -12,10 +12,15 @@ function focusView(view: HTMLElement) {
 /** A dialog that opened meanwhile, the command box included, keeps the keyboard. */
 const dialogOpen = () => document.querySelector('[role="dialog"][data-state="open"]') !== null;
 
-/** The view in front. A new one takes a moment to appear, and may take the keyboard by itself. */
-export function focusFront(tries = 12, from = document.activeElement) {
+/**
+ * The view in front. A new one takes a moment to appear, and may take the keyboard by itself.
+ * `gentle` when nobody asked for it: whoever started typing somewhere else meanwhile stays there.
+ */
+export function focusFront(tries = 12, from = document.activeElement, gentle = false) {
   requestAnimationFrame(() => {
     if (dialogOpen()) return;
+    const now = document.activeElement;
+    if (gentle && now && now !== document.body && now !== from && !now.closest('[data-view]')) return;
     const id = activeTab()?.id;
     const view = id ? document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"]`) : null;
     if (view?.contains(document.activeElement) && document.activeElement !== view) return;
@@ -28,7 +33,7 @@ export function focusFront(tries = 12, from = document.activeElement) {
         const at = document.activeElement;
         // Whoever went elsewhere meanwhile stays there. Before the view is drawn, that's not `from`.
         const waiting = at === view || (!view && at === from);
-        if (!at || at === document.body || waiting) focusFront(tries - 1, from);
+        if (!at || at === document.body || waiting) focusFront(tries - 1, from, true);
       }, 30);
     }
   });
@@ -42,7 +47,7 @@ export function focusFollows() {
     const at = document.activeElement;
     const nowhere = !at || at === document.body;
     const inOther = at?.closest<HTMLElement>('[data-view]')?.dataset.view !== activeTab()?.id;
-    if (nowhere || (at.closest('[data-view]') && inOther)) focusFront();
+    if (nowhere || (at.closest('[data-view]') && inOther)) focusFront(undefined, undefined, true);
   });
 }
 export function focusSide(index: number) {

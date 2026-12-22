@@ -6,7 +6,7 @@ import { nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { Button, IconButton, toastError, useActor, When } from '../../../ui';
 import { goTo } from '../../../workspace/store';
-import { draftMessage, SaidIn } from '../../chat/public';
+import { askAgent, SaidIn } from '../../chat/public';
 import { attachNote, editNote } from '../write/open';
 import { removeNote, stillRight, tick } from './actions';
 import { excerpt } from './excerpt';
@@ -159,7 +159,7 @@ function SheetActions({ note, onReply }: { note: Note; onReply: () => void }) {
         size="s"
         label="Ask an agent about this"
         onClick={() =>
-          draftMessage({
+          askAgent({
             text:
               note.state === 'older'
                 ? `This note about ${about} was written before the code changed: “${note.title}”. Check whether it's still right, and write a new one if it isn't.`

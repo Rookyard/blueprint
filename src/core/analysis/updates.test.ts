@@ -101,6 +101,17 @@ describe('following changes', () => {
     await p.write({ 'a.ts': files['a.ts'] });
     expect((await p.service.get()).files).toEqual(before.files);
   });
+  it('draws the first function in a new file, also with a typo behind it', async () => {
+    const p = readProject({ 'hello.ts': '', 'hello.py': '' });
+    await p.service.get();
+    await p.write({
+      'hello.ts': 'export function hello() {\n  return 1;\n}\n\n}',
+      'hello.py': 'def hello():\n    return 1\n\n)',
+    });
+    const { files, symbols } = await p.service.get();
+    expect(Object.keys(symbols)).toEqual(expect.arrayContaining(['hello.ts#hello', 'hello.py#hello']));
+    expect(files['hello.ts']?.problem).toMatch(/^Line 5: /);
+  });
   it('follows folders that are moved or removed as one', async () => {
     const p = readProject({
       'lib/x/a.ts': 'export const a = 1;',
