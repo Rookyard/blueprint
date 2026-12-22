@@ -24,6 +24,23 @@ export function cleanEnvironment(
 }
 
 /**
+ * An app from the Dock gets no language, and without one programs take é for two strange characters.
+ * Terminal.app fills it in the same way: the person's own language and region where macOS has it.
+ */
+export async function languageOnMac(
+  env: Record<string, string | undefined>,
+  exists: (file: string) => Promise<boolean>,
+  locale = Intl.DateTimeFormat().resolvedOptions().locale,
+): Promise<Record<string, string>> {
+  if (env.LC_ALL || env.LC_CTYPE || env.LANG) return {};
+  const [language, ...rest] = locale.split('-');
+  const region = rest.findLast((part) => /^[A-Z]{2}$/.test(part));
+  const own = region ? `${language}_${region}.UTF-8` : null;
+  const known = own !== null && (await exists(`/usr/share/locale/${own}/LC_COLLATE`));
+  return { LANG: known ? own : 'en_US.UTF-8' };
+}
+
+/**
  * A program installed while Blueprint is open is on the new PATH, not on ours. Reads the PATH that
  * Windows would give a new program and adds what's missing, so "npm isn't recognized" doesn't happen.
  */
