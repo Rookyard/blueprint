@@ -34,6 +34,7 @@
 }
 .plot[data-near] .sign {
   background: var(--sign-ink);
+  box-shadow: inset 0 0 0 2px var(--sign);
   color: var(--sign);
 }
 .plot:active .sign {
@@ -74,6 +75,7 @@
 }
 .all:hover {
   background: var(--sign-ink);
+  box-shadow: inset 0 0 0 2px var(--sign);
   color: var(--sign);
 }
 @keyframes arrive {
