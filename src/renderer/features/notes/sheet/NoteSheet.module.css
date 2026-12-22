@@ -1,0 +1,208 @@
+.sheet {
+  position: relative;
+  padding: 11px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+.tape {
+  position: absolute;
+  top: -5px;
+  left: 14px;
+  width: 30px;
+  height: 9px;
+  rotate: -2deg;
+}
+.head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 19px;
+}
+.head h4 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 660;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.head h4 button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+}
+.head h4 button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.kind {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.kind[data-kind='careful'],
+.kind[data-kind='todo'] {
+  color: var(--changed);
+}
+.sheet[data-done='true'] .kind {
+  color: var(--added);
+}
+.sheet[data-done='true'] h4 {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Boxes on a drawing are square. */
+.tick {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 3px;
+  appearance: none;
+  background: var(--panel);
+}
+/* Easier to hit than it looks. */
+.tick::after {
+  position: absolute;
+  inset: -7px;
+  content: '';
+}
+.tick:hover {
+  border-color: var(--ink);
+}
+.tick:checked {
+  border-color: var(--added);
+  background: var(--added);
+}
+.tick:checked::before {
+  display: block;
+  width: 4px;
+  height: 7px;
+  margin: 1px 0 0 4px;
+  border: solid var(--panel);
+  border-width: 0 2px 2px 0;
+  rotate: 42deg;
+  content: '';
+}
+
+/* Over the kind, which steps aside: nothing moves when they appear. */
+.actions {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  display: flex;
+  background: var(--panel-2);
+  opacity: 0;
+}
+.sheet:hover > .head .actions,
+.sheet:focus-within > .head .actions {
+  opacity: 1;
+}
+.text {
+  margin-top: 3px;
+}
+.sheet[data-small='true'] .text p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 7px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.who {
+  color: var(--ink);
+  font-weight: 540;
+}
+.foot time {
+  font-variant-numeric: tabular-nums;
+}
+.quiet {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foot button,
+.older button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+}
+.foot button:hover,
+.older button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.foot .end {
+  margin-left: auto;
+}
+.older {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 2px;
+  color: var(--changed);
+  font-size: var(--text-s);
+}
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--line-2);
+}
+.replies .text {
+  margin-top: 0;
+}
+.replies .foot {
+  align-items: center;
+  margin-top: 3px;
+}
+.dab {
+  width: 8px;
+  height: 8px;
+  margin-right: -2px;
+  border-radius: 2px;
+}
+.reply {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.reply textarea {
+  flex: 1 0 100%;
+  min-height: 52px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  user-select: text;
+  resize: vertical;
+}
+.reply textarea:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}

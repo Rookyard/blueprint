@@ -60,6 +60,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
   let recent: RecentProject[] = options.recent ?? [];
   let open: { info: Project; project: OpenProject } | null = null;
   const disk = new MemoryFolder('Kettle', sampleFiles());
+  const sampleData = new MemoryFolder('data');
 
   const service = new AgentsService(
     {
@@ -95,11 +96,12 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         root: null,
         isSample: true,
         folder: disk,
-        data: new MemoryFolder('data'),
+        data: sampleData,
         hide: () => settings.files.hide,
         trash: async (paths) => {
           for (const path of paths) await disk.remove(path);
         },
+        keepNotesIn: () => settings.notes.keepIn,
       },
       emitter,
     );

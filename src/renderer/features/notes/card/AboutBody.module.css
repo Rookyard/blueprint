@@ -1,0 +1,207 @@
+.body {
+  display: flex;
+  flex-direction: column;
+}
+.band {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 6px 0 var(--space-3);
+  color: var(--box-ink);
+}
+.band h3 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-l);
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.actions button {
+  width: 26px;
+  height: 26px;
+  color: inherit;
+}
+.actions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--box-ink) 18%, transparent);
+  color: inherit;
+}
+.actions button:focus-visible {
+  outline-color: var(--box-ink);
+  outline-offset: -2px;
+}
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px var(--space-3) var(--space-3);
+}
+.signature {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-left: 1.6em;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  line-height: 1.55;
+  text-indent: -1.6em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+.fn {
+  color: var(--code-function);
+}
+.param {
+  color: var(--code-property);
+}
+.type {
+  color: var(--code-type);
+}
+.place {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.problem {
+  color: var(--removed);
+}
+.gone {
+  padding: var(--space-3);
+  color: var(--ink-2);
+}
+.inside {
+  padding: 0 var(--space-3) var(--space-3);
+}
+.inside h4 {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+.inside h4 b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.inside ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  max-height: 126px;
+  margin-left: -6px;
+  overflow-y: auto;
+}
+.inside li {
+  max-width: 100%;
+}
+.inside button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 7px 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  font-size: var(--text-s);
+}
+.inside button:hover {
+  background: var(--panel-3);
+}
+.inside button:focus-visible {
+  outline-offset: -2px;
+}
+.pin {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4) var(--space-3) 0;
+}
+.allNotes {
+  align-self: flex-start;
+  margin: -4px 0 0 -8px;
+  padding: 0 var(--space-2);
+  color: var(--accent-text);
+}
+.change,
+.still {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--line-2);
+}
+.still {
+  padding: 8px var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: 100%;
+  min-height: 42px;
+  padding: 0;
+  border-width: 1px 0 0;
+  background: none;
+  font-size: var(--text-s);
+  text-align: left;
+}
+.change > * {
+  display: flex;
+  align-items: center;
+  padding: 5px var(--space-3);
+}
+.change > * + * {
+  border-left: 1px solid var(--line-2);
+}
+.change time {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.change:hover {
+  background: var(--panel-2);
+}
+.change:focus-visible {
+  outline-offset: -2px;
+}
+.change .what {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.what small {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.what > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

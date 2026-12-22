@@ -2,6 +2,15 @@ import type { Actor, IsoTime, ProjectPath, SymbolId } from './common';
 
 export type NoteKind = 'why' | 'how' | 'careful' | 'todo';
 
+/** An answer under a note. */
+export interface NoteReply {
+  id: string;
+  /** Markdown. */
+  body: string;
+  author: Actor;
+  at: IsoTime;
+}
+
 export interface Note {
   id: string;
   /** What the note is about. Null symbolId means the whole file. */
@@ -24,6 +33,8 @@ export interface Note {
    */
   state: 'fresh' | 'older' | 'lost';
   done: boolean;
+  /** Oldest first. */
+  replies?: NoteReply[];
 }
 
 export interface NoteDraft {
@@ -41,6 +52,8 @@ export interface NotesApi {
     id: string,
     patch: Partial<Pick<Note, 'title' | 'body' | 'kind' | 'done' | 'symbolId' | 'path'>>,
   ): Promise<Note>;
+  /** Answers under a note. */
+  reply(id: string, body: string): Promise<Note>;
   remove(id: string): Promise<void>;
   /** Brings back a note that was just removed. */
   restore(id: string): Promise<Note>;
