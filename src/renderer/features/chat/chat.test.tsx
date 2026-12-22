@@ -232,6 +232,13 @@ describe('entries', () => {
     expect(document.querySelector('img, script')).toBeNull();
     expect([...document.querySelectorAll('a')].every((a) => a.href.startsWith('https://'))).toBe(true);
   });
+  it('says where a link goes when its words name another place', async () => {
+    const text =
+      'See [**github.com**/kettle](https://evil.example/kettle) and [the docs](https://nodejs.org).';
+    await one([{ id: 'a', at, type: 'agent', text, streaming: false }]);
+    const links = [...document.querySelectorAll('a')].map((a) => a.textContent);
+    expect(links).toEqual(['github.com/kettle (evil.example)', 'the docs']);
+  });
 
   it('shows what changed and takes it out again', async () => {
     const client = await begin([agent('practice', 'Practice agent', 0)]);
