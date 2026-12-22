@@ -8,6 +8,7 @@ import {
   TreeStructure,
 } from '@phosphor-icons/react';
 import type { Theme } from '../../../src/renderer/styles/themes';
+import { PRODUCT } from '../../../src/shared/product';
 import { house, houseAt, project, realSky } from './dots';
 import { fits, measure, type Point, Sheet } from './kit';
 
@@ -27,7 +28,7 @@ export function how(theme: Theme): string {
     theme,
     WIDTH,
     HEIGHT,
-    'How it works. You and your agents write code into your project and leave notes about why. Blueprint reads the project and draws it as boxes and wires with the notes on them. The timeline keeps every change, and can bring any of them back.',
+    `How it works. You and your agents write code into your project and leave notes about why. ${PRODUCT.name} reads the project and draws it as boxes and wires with the notes on them. The timeline keeps every change, and can bring any of them back.`,
   );
   const c = theme.colors;
   const teal = theme.agents[5];

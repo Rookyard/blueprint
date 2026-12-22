@@ -3,6 +3,7 @@ import { moonStamp, sunStamp } from '../../../src/renderer/field/sky';
 import type { Stamp } from '../../../src/renderer/field/dots';
 import { ink } from '../../../src/renderer/field/dots';
 import type { Theme } from '../../../src/renderer/styles/themes';
+import { PRODUCT } from '../../../src/shared/product';
 import { blank, drawn, hex, house, project, reach, realSky, strokes } from './dots';
 import { type BoxPlan, fits, measure, type Point, Sheet } from './kit';
 import { num } from './type';
@@ -20,7 +21,7 @@ export function hero(theme: Theme): string {
     theme,
     WIDTH,
     HEIGHT,
-    'Blueprint. See what your coding agents are building. A small town under a wide sky, where a crane sets a box into a drawing of connected boxes.',
+    `${PRODUCT.name}. See what your coding agents are building. A small town under a wide sky, where a crane sets a box into a drawing of connected boxes.`,
   );
   const dark = theme.sky.star !== null;
   const c = theme.colors;
@@ -30,7 +31,7 @@ export function hero(theme: Theme): string {
     project('greenhouse', 40),
     project('barn', 90, { pinned: true }),
     project('clock', 20),
-    project('flat', 900),
+    project('flat', 40),
     project('shed', 200),
   ]);
   const { inks, ground } = sky;
@@ -120,54 +121,62 @@ export function hero(theme: Theme): string {
   const out = (b: BoxPlan): Point => ({ x: b.x + b.w, y: b.y + measure(b).head / 2 });
   const into = (b: BoxPlan): Point => ({ x: b.x, y: b.y + measure(b).head / 2 });
 
-  // The crane: carry it over, let it down, go back up, and wait.
-  const total = 5200;
+  // The crane: carry one over, let it down, fetch the next one, and stay with it.
+  const total = 7600;
   const start = 900;
-  const landed = start + total * 0.6;
+  const landed = start + total * 0.42;
+  const second = start + total * 0.94;
   const middle = brew.x + brew.w / 2;
-  const rest = { x: 1186, y: 76 };
-  const begin = { x: 1142, y: 60 };
+  const SLING = 20;
+  const rest = { x: Math.round((teas.x + teas.w / 2) / DOT) * DOT, y: teas.y - SLING };
+  const begin = { x: 1142, y: 48 };
   const at = (px: number) => num(px / DOT, 2);
   const rope = (y: number) => num((y - (JIB + 2) * DOT) / (rest.y - (JIB + 2) * DOT), 3);
   const both = 'animation-timing-function:cubic-bezier(.5,0,.3,1)';
+  const high = at(begin.y - rest.y);
+  const low = at(brew.y - SLING - rest.y);
   sheet.moving(
-    `@keyframes go{0%{transform:translateX(${at(begin.x - rest.x)}px);${both}}36%,74%{transform:translateX(${at(middle - rest.x)}px);${both}}to{transform:none}}` +
-      `@keyframes rope{0%,36%{transform:scaleY(${rope(begin.y)});${both}}58%,64%{transform:scaleY(${rope(brew.y - 10)});${both}}76%,to{transform:none}}` +
-      `@keyframes hook{0%,36%{transform:translateY(${at(begin.y - rest.y)}px);${both}}58%,64%{transform:translateY(${at(brew.y - 10 - rest.y)}px);${both}}76%,to{transform:none}}` +
-      `@keyframes load{0%{opacity:0;transform:translate(${num(begin.x - middle)}px,${num(begin.y - brew.y + 10)}px)}4%{opacity:1;transform:translate(${num(begin.x - middle)}px,${num(begin.y - brew.y + 10)}px);${both}}36%{transform:translate(0,${num(begin.y - brew.y + 10)}px);${both}}58%,to{transform:none}}` +
-      `.go,.rope,.hook,.load{animation:${total}ms ${start}ms both}.go{animation-name:go}.rope{animation-name:rope;transform-origin:0 ${JIB + 2}px}.hook{animation-name:hook}.load{animation-name:load}`,
+    `@keyframes go{0%{transform:translateX(${at(begin.x - rest.x)}px);${both}}25%,56%{transform:translateX(${at(middle - rest.x)}px);${both}}76%,to{transform:none}}` +
+      `@keyframes rope{0%,25%{transform:scaleY(${rope(begin.y)});${both}}42%,47%{transform:scaleY(${rope(brew.y - SLING)});${both}}57%,76%{transform:scaleY(${rope(begin.y)});${both}}94%,to{transform:none}}` +
+      `@keyframes hook{0%,25%{transform:translateY(${high}px);${both}}42%,47%{transform:translateY(${low}px);${both}}57%,76%{transform:translateY(${high}px);${both}}94%,to{transform:none}}` +
+      `@keyframes load{0%{opacity:0;transform:translate(${num(begin.x - middle)}px,${num(begin.y - brew.y + SLING)}px)}4%{opacity:1;transform:translate(${num(begin.x - middle)}px,${num(begin.y - brew.y + SLING)}px);${both}}25%{transform:translate(0,${num(begin.y - brew.y + SLING)}px);${both}}42%,to{transform:none}}` +
+      `@keyframes next{0%,71%{opacity:0;transform:translateY(${num(begin.y - rest.y)}px)}76%{opacity:1;transform:translateY(${num(begin.y - rest.y)}px);${both}}94%,to{transform:none}}` +
+      `.go,.rope,.hook,.load,.next{animation:${total}ms ${start}ms both}.go{animation-name:go}.rope{animation-name:rope;transform-origin:0 ${JIB + 2}px}.hook{animation-name:hook}.load{animation-name:load}.next{animation-name:next}`,
   );
   const x = rest.x / DOT;
+  const y = rest.y / DOT;
   const metal = hex(steel);
+  // A block of light on the rope, and under it two cords that hold the box.
+  const cords = [1, 2, 3].map((n) => `M${x - n * 2} ${y + n + 1}.5h2M${x + n * 2 - 2} ${y + n + 1}.5h2`).join('');
   dots.push(
-    `<g class="${comes(crane.x, ground - 2)}"><g class="go"><path stroke="${metal}" stroke-width="2" d="M${x - 2} ${JIB + 1.5}h4"/><path class="rope" stroke="${metal}" d="M${x - 0.5} ${num((JIB + 2 + rest.y / DOT) / 2)}h1" stroke-width="${rest.y / DOT - JIB - 2}"/><path class="hook" stroke="${hex(inks.window)}" stroke-width="2" d="M${x - 1.5} ${rest.y / DOT + 1}h3"/></g></g>`,
+    `<g class="${comes(crane.x, ground - 2)}"><g class="go"><path stroke="${metal}" stroke-width="2" d="M${x - 2} ${JIB + 1.5}h4"/><path class="rope" stroke="${metal}" d="M${x - 0.5} ${num((JIB + 2 + y) / 2)}h1" stroke-width="${y - JIB - 2}"/><g class="hook"><path stroke="${metal}" d="${cords}"/><path stroke="${hex(inks.window)}" stroke-width="2" d="M${x - 1.5} ${y + 1}h3"/></g></g></g>`,
   );
 
   const wires = [
     { d: sheet.way(out(timer), into(brew)), delay: landed + 150 },
     { d: sheet.way(out(timer), into(clock)), delay: landed + 350 },
-    { d: sheet.way(out(brew), into(teas)), delay: landed + 900 },
+    { d: sheet.way(out(brew), into(teas)), delay: second + 100 },
   ];
   const line = c.frameInk;
   const crisp: string[] = wires.map(({ d, delay }) => sheet.wire(d, { color: line, width: 4, delay, ms: 650 }));
   // Something travels along the wires, like on the ones in the town.
   for (const [i, { d }] of wires.entries()) {
     const name = sheet.loop('0%{stroke-dashoffset:.06;opacity:1}22%{stroke-dashoffset:-1;opacity:1}22.1%,to{stroke-dashoffset:-1;opacity:0}', 6400, {
-      delay: landed + 1800 + i * 500,
+      delay: second + 1200 + i * 500,
     });
     crisp.push(
       `<path class="${name}" opacity="0" d="${d}" fill="none" stroke="${theme.sky.sun}" stroke-width="8" pathLength="1" stroke-dasharray=".05 2" stroke-dashoffset=".06"/>`,
     );
   }
-  crisp.push(sheet.box(timer), sheet.box(clock), `<g class="${sheet.enter({ from: 'opacity:0;transform:translateY(14px)', ms: 420, delay: landed + 700 })}">${sheet.box(teas)}</g>`, `<g class="load">${sheet.box(brew)}</g>`);
+  crisp.push(sheet.box(timer), sheet.box(clock), `<g class="next">${sheet.box(teas)}</g>`, `<g class="load">${sheet.box(brew)}</g>`);
   for (const [i, point] of [out(timer), into(clock), into(teas)].entries()) {
-    const name = sheet.enter({ from: 'opacity:0', ms: 200, delay: landed + i * 350 });
+    const name = sheet.enter({ from: 'opacity:0', ms: 200, delay: i === 2 ? second : landed + i * 350 });
     crisp.push(`<g class="${name}">${sheet.pin(point, line, 7, c.panel)}</g>`);
   }
   for (const point of [into(brew), out(brew)]) crisp.push(`<g class="load">${sheet.pin(point, line, 7, c.panel)}</g>`);
 
   crisp.push(
-    sheet.text('Blueprint', 60, 196, { size: 128, weight: 700, casl: 1 }, c.frameInk),
+    sheet.text(PRODUCT.name, 60, 196, { size: 128, weight: 700, casl: 1 }, c.frameInk),
     sheet.lines(['See what your coding', 'agents are building.'], 64, 262, { size: 40, weight: 600 }, c.frameInk, 'left', 1.22),
   );
 

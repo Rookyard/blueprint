@@ -39,9 +39,12 @@ export function realSky(
   height: number,
   horizon: number,
   projects: TownProject[] = [],
+  /** Rows of field below the picture. The further away its end, the calmer it is under the words. */
+  below = 0,
 ) {
-  const open = fieldOf(theme, width, height, horizon, false);
-  const full = fieldOf(theme, width, height, horizon, true, projects);
+  const far = (height * horizon) / (height + below);
+  const open = fieldOf(theme, width, height + below, far, false);
+  const full = fieldOf(theme, width, height + below, far, true, projects);
   const inks = full['inks'];
   if (!inks) throw new Error('The sky has no inks.');
   const at = (picture: Uint32Array) => (x: number, y: number) => picture[y * width + x] ?? 0;

@@ -3,6 +3,7 @@ import { change } from './change';
 import { hero } from './hero';
 import { how } from './how';
 import { levels } from './levels';
+import { parts } from './parts';
 import { timeline } from './timeline';
 
 export { themes } from '../../../src/renderer/styles/themes';
@@ -13,4 +14,5 @@ export const pictures: Record<string, (theme: Theme) => string> = {
   'blueprint-levels': levels,
   timeline,
   change,
+  parts,
 };
