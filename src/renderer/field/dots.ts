@@ -18,7 +18,7 @@ export function mix(a: Ink, b: Ink, share: number): Ink {
 }
 
 /** 8x8 ordered dither pattern, 0 to 1. The same trick old printers and handhelds used. */
-const BAYER = (() => {
+export const BAYER = (() => {
   const base = [0, 2, 3, 1];
   const out = new Float32Array(64);
   for (let y = 0; y < 8; y++) {
