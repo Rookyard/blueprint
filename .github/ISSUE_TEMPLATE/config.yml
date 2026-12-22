@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Something that could hurt people
+    url: https://github.com/Rookyard/blueprint/security/policy
+    about: Please tell us in private first. This page says how.
+  - name: How do I...?
+    url: https://github.com/Rookyard/blueprint/blob/main/docs/GUIDE.md
+    about: The guide goes through every part of the app, with all the shortcuts.

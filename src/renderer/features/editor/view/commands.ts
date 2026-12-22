@@ -20,6 +20,7 @@ import type { EditorView, KeyBinding } from '@codemirror/view';
 import type { Settings } from '../../../../shared';
 import { changeSettings, settingsNow } from '../../../state/settings';
 import { toast } from '../../../ui';
+import { keysOf } from '../../../workspace/keys';
 import { goTo, useWorkspace } from '../../../workspace/store';
 import { takeApart } from '../../parts/public';
 import { saveAll, saveFile } from '../buffers';
@@ -236,6 +237,7 @@ export function toEditorKey(keys: string): string {
     .split('+')
     .map((part) => {
       if (part === 'Ctrl') return 'Mod';
+      if (part === 'Control') return 'Ctrl';
       if (/^(Up|Down|Left|Right)$/.test(part)) return `Arrow${part}`;
       return part.length === 1 ? part.toLowerCase() : part;
     })
@@ -247,7 +249,7 @@ export function toEditorKey(keys: string): string {
  */
 export function keysFor(session: Session, own: Settings['keys']): KeyBinding[] {
   return editorCommands.flatMap((command) => {
-    const keys = command.id in own ? own[command.id] : command.keys;
+    const keys = keysOf(command, own);
     if (!keys) return [];
     return {
       key: toEditorKey(keys),
