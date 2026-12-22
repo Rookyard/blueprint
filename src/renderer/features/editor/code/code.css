@@ -1,0 +1,59 @@
+/* Code colors. Global on purpose: the same names are used in the editor, in boxes and in diffs. */
+.c-keyword {
+  color: var(--code-keyword);
+}
+.c-string {
+  color: var(--code-string);
+}
+.c-number {
+  color: var(--code-number);
+}
+/* Comments are words a person or an agent wrote, so they get the handwritten voice. Widths stay the same. */
+.c-comment {
+  --casl: 1;
+  --slnt: -7;
+  color: var(--code-comment);
+}
+.c-function {
+  color: var(--code-function);
+}
+.c-type {
+  color: var(--code-type);
+}
+.c-property {
+  color: var(--code-property);
+}
+.c-operator {
+  color: var(--code-operator);
+}
+.c-tag {
+  color: var(--code-tag);
+}
+.c-heading {
+  color: var(--code-keyword);
+  font-weight: 680;
+}
+.c-strong {
+  font-weight: 700;
+}
+.c-emphasis {
+  --slnt: -12;
+}
+.c-strike {
+  text-decoration: line-through;
+}
+.c-link {
+  color: var(--code-type);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+.c-inserted {
+  color: var(--added);
+}
+.c-deleted {
+  color: var(--removed);
+}
+.c-invalid {
+  color: var(--removed);
+}
