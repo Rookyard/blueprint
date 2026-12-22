@@ -34,17 +34,17 @@ touch, to be put on a list of known clients.
 
 ## How each one runs
 
-| Agent | Started as | Way of talking | Second account | API key | Knows if it's signed in |
-|---|---|---|---|---|---|
-| Claude Code | `claude -p` with JSON lines both ways | its documented non-interactive mode | yes, `CLAUDE_CONFIG_DIR` | yes, `ANTHROPIC_API_KEY` | yes, `claude auth status` |
-| Codex | `codex app-server` | JSON-RPC lines | yes, `CODEX_HOME` | no, see below | yes, `codex login status` |
-| GitHub Copilot CLI | `copilot --acp --stdio` | Agent Client Protocol | no | no | no |
-| Antigravity CLI | `agy acp` | Agent Client Protocol | no | yes, `GEMINI_API_KEY` | no |
-| Gemini CLI | `gemini --acp` | Agent Client Protocol | yes, `GEMINI_CLI_HOME` | yes, `GEMINI_API_KEY` | no |
-| Grok Build | `grok agent stdio` | Agent Client Protocol | no | yes, `XAI_API_KEY` | no |
-| OpenCode | `opencode acp` | Agent Client Protocol | no | set up inside it | no |
-| goose | `goose acp` | Agent Client Protocol | no | set up inside it | no |
-| Another agent | the command the person types | Agent Client Protocol | add it twice | set up inside it | no |
+| Agent              | Started as                            | Way of talking                      | Second account           | API key                  | Knows if it's signed in   |
+| ------------------ | ------------------------------------- | ----------------------------------- | ------------------------ | ------------------------ | ------------------------- |
+| Claude Code        | `claude -p` with JSON lines both ways | its documented non-interactive mode | yes, `CLAUDE_CONFIG_DIR` | yes, `ANTHROPIC_API_KEY` | yes, `claude auth status` |
+| Codex              | `codex app-server`                    | JSON-RPC lines                      | yes, `CODEX_HOME`        | no, see below            | yes, `codex login status` |
+| GitHub Copilot CLI | `copilot --acp --stdio`               | Agent Client Protocol               | no                       | no                       | no                        |
+| Antigravity CLI    | `agy acp`                             | Agent Client Protocol               | no                       | yes, `GEMINI_API_KEY`    | no                        |
+| Gemini CLI         | `gemini --acp`                        | Agent Client Protocol               | yes, `GEMINI_CLI_HOME`   | yes, `GEMINI_API_KEY`    | no                        |
+| Grok Build         | `grok agent stdio`                    | Agent Client Protocol               | no                       | yes, `XAI_API_KEY`       | no                        |
+| OpenCode           | `opencode acp`                        | Agent Client Protocol               | no                       | set up inside it         | no                        |
+| goose              | `goose acp`                           | Agent Client Protocol               | no                       | set up inside it         | no                        |
+| Another agent      | the command the person types          | Agent Client Protocol               | add it twice             | set up inside it         | no                        |
 
 "No" under second account means the maker documents no separate place for a second sign-in, or keeps
 the sign-in in the system's own key store, where both would share it. When a program can't say whether
@@ -99,7 +99,7 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 ## How sure this is
 
 - Claude Code: checked against the real program (version 2.1.355) with a pretend server and an empty
-  profile, so without an account: starting, talking, edits, permission questions and stopping. Run it
+  profile, so without an account: starting, talking, edits, questions, stopping and picking up later. Run it
   again with `REAL_CLAUDE=/path/to/claude npx vitest run tests/node/agents/claude-real.test.ts`.
 - Codex and every agent that speaks the Agent Client Protocol: checked against pretend programs written
   from the published types. **None of these were run for real yet.**
@@ -109,6 +109,7 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 ## Sources
 
 **Claude Code** (Anthropic)
+
 - What's allowed: https://code.claude.com/docs/en/legal-and-compliance
 - Install and plans: https://code.claude.com/docs/en/setup
 - Sign-in, accounts: https://code.claude.com/docs/en/authentication and
@@ -119,17 +120,20 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
   https://code.claude.com/docs/en/mcp
 
 **Codex** (OpenAI)
+
 - App server, "a deep integration inside your own product": https://learn.chatgpt.com/docs/app-server
 - Protocol and project trust: https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md
 - Sign-in: https://learn.chatgpt.com/docs/auth
 - Install: https://github.com/openai/codex#quickstart
 
 **GitHub Copilot CLI**
+
 - Running it in other apps, a public preview:
   https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server
 - Install and sign-in: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli
 
 **Gemini CLI and Antigravity CLI** (Google)
+
 - Gemini in other apps: https://geminicli.com/docs/cli/acp-mode/
 - Gemini terms. Using its Google sign-in in other software breaks them, running the program itself is
   its documented mode: https://geminicli.com/docs/resources/tos-privacy/
@@ -139,6 +143,7 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 - Antigravity terms, section 6: https://antigravity.google/terms
 
 **Grok Build** (SpaceXSI, earlier the Cursor CLI)
+
 - Overview, install, sign-in: https://docs.grok.com/build/overview
 - The change from Cursor, 30 November 2026: https://forum.cursor.com/t/cursor-is-now-grok-build/179623
 - Terms, last changed 27 October 2026: https://spacexsi.com/legal/terms-of-service

@@ -36,7 +36,10 @@ if (flag('--resume') && mode === 'forgets') {
   process.exit(1);
 }
 
+// Read while starting, like the real one. The app removes these files soon after.
 const config = JSON.parse(readFileSync(flag('--mcp-config'), 'utf8'));
+const guideFile = flag('--append-system-prompt-file');
+const guide = guideFile && readFileSync(guideFile, 'utf8');
 const [, server, tool] = flag('--permission-prompt-tool').split('__');
 async function mayI(tool_name, input, tool_use_id) {
   const { url, headers } = config.mcpServers[server];
@@ -193,10 +196,9 @@ const scripts = {
     process.exit(9);
   },
   async flags() {
-    const guide = flag('--append-system-prompt-file');
     const text = JSON.stringify({
       args,
-      guide: guide && readFileSync(guide, 'utf8'),
+      guide,
       servers: Object.keys(config.mcpServers),
     });
     await answer([{ type: 'text', text }], 'end_turn');
