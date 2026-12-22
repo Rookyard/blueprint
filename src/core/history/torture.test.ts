@@ -1,5 +1,5 @@
 /** Tries hard to make the timeline lose something. Every run is seeded, so a failure repeats. */
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Actor, Moment, Settings } from '../../shared';
 import { Emitter } from '../emitter';
 import { type Folder, toBytes, toText } from '../platform';
@@ -473,6 +473,44 @@ describe('failures at every single step', () => {
       }
       if (!reached) break;
     }
+  });
+});
+
+describe('a full disk', () => {
+  test('is said once, tried again, and nothing is missing afterwards', async () => {
+    const world = new World({ 'a.txt': 'one\n' });
+    const failing = new FailingFolder(world.data);
+    world.data = failing as unknown as MemoryFolder;
+    await world.start();
+    const said: boolean[] = [];
+    world.emitter.on('history:held', (held) => said.push(held));
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    failing.failAt = failing.count;
+    failing.keepsFailing = true;
+    for (const text of ['two\n', 'three\n']) {
+      world.now += 200_000;
+      await world.folder.write('a.txt', toBytes(text));
+      await world.history.record(['a.txt'], you);
+    }
+    expect(said).toEqual([true]);
+    expect(await world.history.writeHeld()).toBe(false);
+    // Going back would write over things that aren't safely kept yet.
+    const plan = await world.history.planGoBack({
+      momentId: (await world.moments())[1]?.id ?? '',
+      side: 'after',
+      scope: { kind: 'project' },
+    });
+    await expect(world.history.goBack(plan.id)).rejects.toMatchObject({ code: 'no-safety-copy' });
+    expect(await snapshot(world.folder)).toEqual({ 'a.txt': 'three\n' });
+    failing.failAt = Number.POSITIVE_INFINITY;
+    failing.keepsFailing = false;
+    expect(await world.history.writeHeld()).toBe(true);
+    expect(said).toEqual([true, false]);
+    quiet.mockRestore();
+    await world.restart(true);
+    const [newest, middle] = await world.moments();
+    expect((await world.history.fileAt(middle?.id ?? '', 'a.txt', 'after')).text).toBe('two\n');
+    expect((await world.history.fileAt(newest?.id ?? '', 'a.txt', 'after')).text).toBe('three\n');
   });
 });
 

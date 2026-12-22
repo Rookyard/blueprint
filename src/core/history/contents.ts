@@ -69,6 +69,9 @@ export class Contents {
     return this.where.has(key);
   }
 
+  get isHolding(): boolean {
+    return this.held.size > 0;
+  }
   /** Keeps contents. If the disk refuses, they stay in memory and are tried again later. */
   async keep(bytes: Uint8Array): Promise<string> {
     const key = await sha256(bytes);

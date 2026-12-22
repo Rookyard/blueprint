@@ -101,6 +101,9 @@ export class Log {
       return false;
     }
   }
+  get isWaiting(): boolean {
+    return this.waiting.length > 0;
+  }
   /** Writes whatever is still waiting. Throws when the disk refuses. */
   async settle(): Promise<void> {
     if (this.waiting.length === 0) return;
