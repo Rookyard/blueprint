@@ -71,6 +71,11 @@ const scripts = {
     });
     tell('item/completed', { item: { type: 'agentMessage', id: 'm3', text: decision } });
   },
+  /** Says what came with the message. */
+  async what() {
+    const text = JSON.stringify(turn.input.slice(0, -1));
+    tell('item/completed', { item: { type: 'agentMessage', id: 'w1', text } });
+  },
   async run() {
     const item = {
       type: 'commandExecution',

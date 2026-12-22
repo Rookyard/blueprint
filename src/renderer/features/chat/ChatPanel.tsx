@@ -48,6 +48,12 @@ export function ChatPanel({ visible }: { visible: boolean }) {
     if (now === NEW && !drafts[NEW]) openSession(newest.id);
   }, [projectId, newest, since]);
 
+  /** Ctrl+F looks through what was said, which the list of conversations does. */
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    if (!listing) setFinding(false);
+  }, [listing]);
+
   const session = open === NEW ? undefined : sessions[open];
   useEffect(() => {
     if (open !== NEW && !sessions[open]) useChat.setState({ open: NEW });
@@ -63,10 +69,19 @@ export function ChatPanel({ visible }: { visible: boolean }) {
 
   if (connected.length === 0 && !newest) return <NobodyYet project={project} />;
   return (
-    <div className={css.panel}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: listens for Ctrl+F from anything inside
+    <div
+      className={css.panel}
+      onKeyDown={(e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'f') return;
+        e.preventDefault();
+        setFinding(true);
+        useChat.setState({ listing: true });
+      }}
+    >
       <Header session={session} listing={listing} />
       {listing ? (
-        <SessionList current={open} />
+        <SessionList current={open} finding={finding} />
       ) : (
         <>
           {session ? (
@@ -181,9 +196,14 @@ async function removeSession(session: AgentSession) {
   if (answer === 'yes') await api.agents.end(session.id).catch(toastError);
 }
 
-function SessionList({ current }: { current: string }) {
+function SessionList({ current, finding }: { current: string; finding: boolean }) {
   const sessions = useAgents((s) => s.sessions);
   const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (finding) search.current?.focus();
+  }, [finding]);
   const all = Object.values(sessions).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
   const words = query.trim().toLowerCase();
   const found = words ? all.filter((s) => s.title.toLowerCase().includes(words)) : all;
@@ -209,18 +229,28 @@ function SessionList({ current }: { current: string }) {
     );
   }
   return (
-    <div className={css.list}>
-      {all.length > 3 && (
-        <label className={css.search}>
-          <MagnifyingGlass size={14} aria-hidden="true" />
-          <input
-            value={query}
-            placeholder="Find something you talked about"
-            aria-label="Find something you talked about"
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-      )}
+    <div ref={list} className={css.list}>
+      <label className={css.search}>
+        <MagnifyingGlass size={14} aria-hidden="true" />
+        <input
+          ref={search}
+          value={query}
+          placeholder="Find something you talked about"
+          aria-label="Find something you talked about"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              // The writing box takes the keyboard next, and this Enter isn't meant for it.
+              e.preventDefault();
+              if (words) list.current?.querySelector<HTMLElement>('li button')?.click();
+            }
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            if (query) setQuery('');
+            else useChat.setState((s) => ({ listing: false, focus: s.focus + 1 }));
+          }}
+        />
+      </label>
       {busy.length > 0 && <SessionGroup title="Going on now" sessions={busy} current={current} />}
       {rest.length > 0 && (
         <SessionGroup title={busy.length > 0 ? 'Before' : ''} sessions={rest} current={current} />

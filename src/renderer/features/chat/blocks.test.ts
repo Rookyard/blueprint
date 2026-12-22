@@ -45,5 +45,8 @@ it('colors code and never changes it', () => {
   const pieces = colorCode(code, 'ts');
   expect(pieces.map((p) => p.text).join('')).toBe(code);
   expect(pieces.find((p) => p.text === 'export')?.kind).toBe('keyword');
+  const diff = colorCode('--- a.ts\n- old\n+ new\n same', 'diff');
+  expect(diff.map((p) => p.kind)).toEqual(['', 'removed', 'added', '']);
+  expect(diff.map((p) => p.text).join('')).toBe('--- a.ts\n- old\n+ new\n same');
   expect(colorCode('anything', 'nope')).toEqual([{ text: 'anything', kind: '' }]);
 });
