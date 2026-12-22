@@ -54,7 +54,9 @@ export function messageReader(take: (message: DebugProtocol.ProtocolMessage) => 
         if (all.length > LONGEST_HEAD) all = all.subarray(all.length - 1024);
         break;
       }
-      const length = Number(/content-length: *(\d+)/i.exec(all.toString('latin1', 0, end))?.[1] ?? Number.NaN);
+      const length = Number(
+        /content-length: *(\d+)/i.exec(all.toString('latin1', 0, end))?.[1] ?? Number.NaN,
+      );
       const start = end + HEAD_END.length;
       if (!(length <= LONGEST)) {
         all = all.subarray(start);
@@ -173,7 +175,8 @@ export class DapClient {
       else waiting.fail(new DapRefusal(waiting.command, refusalText(response)));
     } else if (message.type === 'event') {
       const event = message as DebugProtocol.Event;
-      for (const take of [...(this.events.get(event.event) ?? [])]) (take as (body: unknown) => void)(event.body ?? {});
+      for (const take of [...(this.events.get(event.event) ?? [])])
+        (take as (body: unknown) => void)(event.body ?? {});
     } else if (message.type === 'request') void this.answer(message as DebugProtocol.Request);
   }
 
@@ -215,6 +218,9 @@ const gone = () => new AppError('debugger-gone', 'The program has ended.');
 /** `{ format: "Unable to eval {expr}", variables: {...} }`, or just a text. */
 function refusalText(response: DebugProtocol.Response): string {
   const error = (response.body as DebugProtocol.ErrorResponse['body'] | undefined)?.error;
-  const long = error?.format?.replace(/\{([^{}]+)\}/g, (whole, name: string) => error.variables?.[name] ?? whole);
+  const long = error?.format?.replace(
+    /\{([^{}]+)\}/g,
+    (whole, name: string) => error.variables?.[name] ?? whole,
+  );
   return (long || response.message || 'The debugger refused.').trim();
 }
