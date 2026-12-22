@@ -71,7 +71,8 @@ Written like a friend who's good at this: short, plain, and never cute when some
 
 - Buttons say what happens: "Go back to here", "Move to Recycle Bin". Never "OK" or "Submit".
 - Errors say what happened and what to do next. Never "Oops".
-- Say box, wire, blueprint, timeline, moment, notes, agent, swarm, "go back". Don't say node, edge,
+- Say box, wire, blueprint, timeline, point, notes, agent, swarm, "go back". A point is what the code
+  calls a `Moment`. Don't say node, edge,
   graph, snapshot, checkpoint hash, revert, instance, entity.
 - No exclamation marks outside greetings. No dashes as punctuation. No emoji.
 - The person has a name (`settings.name`). Agents are called by the name the person gave them.

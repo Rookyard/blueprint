@@ -131,7 +131,7 @@ function changedItems({ scope, moments, agents, onGo }: Props): MenuItem[] {
   ];
   const recent = moments.slice(0, 6);
   if (recent.length > 0) {
-    items.push('divider', { heading: 'Since a moment' });
+    items.push('divider', { heading: 'Since a point on the timeline' });
     const seen = new Set<string>();
     for (const m of recent) {
       const title = m.title.length > 38 ? `${m.title.slice(0, 37)}…` : m.title;
