@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AppError, type FileChange } from '../../shared';
+import { AppError, type FileChange, PRODUCT } from '../../shared';
 import { ChangeAttribution } from '../attribution';
 import { sha256, toBytes } from '../platform';
 import { MemoryFolder } from '../platform/memory';
@@ -186,6 +186,13 @@ describe('reading and saving', () => {
     expect((await project.history.fileAt(mine?.id ?? '', 'a.txt', 'before')).text).toBe(
       'from another program',
     );
+  });
+  it('keeps our own folder in the project off the timeline, also when somebody edits in it', async () => {
+    const path = `${PRODUCT.projectFolder}/notes.json`;
+    const { project } = await openMemoryProject({ 'a.txt': 'one', [path]: '{}' });
+    const { hash } = await project.files.read(path);
+    await project.files.save({ path, text: '{ }', baseHash: hash });
+    expect((await project.history.list({})).moments.map((m) => m.kind)).toEqual(['start']);
   });
   it('lets only one of many saves from the same start win', async () => {
     const { files, told } = open({ 'a.txt': 'start' });
