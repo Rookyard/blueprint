@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { Actor, PromptInput } from '../../../shared';
 import { useAgents } from '../../state/agents';
+import { focusPanel } from '../../workspace/focus';
 import { togglePanel } from '../../workspace/store';
 import { connectAgent } from '../agents/public';
 import css from './Said.module.css';
@@ -20,10 +21,11 @@ export function askAgent(input: Partial<PromptInput> = {}): void {
   draftMessage(input);
   if (useAgents.getState().connected.length === 0) connectAgent();
 }
-/** Opens one conversation. */
+/** Opens one conversation. The keyboard goes along, which also shows where it is when it's open already. */
 export function showSession(sessionId: string): void {
   openSession(sessionId);
   togglePanel('right', 'chat', true);
+  focusPanel('right');
 }
 /** The name of whoever did something. An agent's name opens the conversation it did it in. */
 export function SaidIn({
