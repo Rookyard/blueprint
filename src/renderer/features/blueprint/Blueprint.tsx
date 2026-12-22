@@ -14,6 +14,7 @@ import css from './Blueprint.module.css';
 import { BoxTools } from './BoxTools';
 import { Canvas, type CanvasHandle } from './Canvas';
 import { Drawer, type DrawerContent } from './Drawer';
+import { addFrame } from './Frames';
 import { ListView } from './ListView';
 import { useDrafts, useLive } from './live';
 import { boxMenu, paperMenu } from './menus';
@@ -31,7 +32,7 @@ import {
   scopeKey,
   settle,
 } from './model/scope';
-import { makeHot, type Sheet, type SheetActions, SheetContext } from './sheet';
+import { allPicked, makeHot, type Sheet, type SheetActions, SheetContext } from './sheet';
 import { TitleBlock } from './TitleBlock';
 import { Toolbar } from './Toolbar';
 
@@ -76,6 +77,8 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   const canvas = useRef<CanvasHandle>(null);
   const find = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  /** The mouse was used last. Then the keyboard stays on the drawing, so no hover card pops up. */
+  const byHand = useRef(false);
   /** Put the keyboard on this box once it's on the sheet. */
   const landing = useRef<string | null>(null);
 
@@ -105,7 +108,12 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
         }
         return to;
       });
-      hot.setState({ selected: select ?? (to.at === 'box' ? to.id : null), hovered: null, pin: null });
+      hot.setState({
+        selected: select ?? (to.at === 'box' ? to.id : null),
+        others: nobody,
+        hovered: null,
+        pin: null,
+      });
       landing.current = select ?? (to.at === 'box' ? to.id : null);
       setDrawer((d) => (d?.kind === 'wire' ? null : d));
     },
@@ -157,9 +165,9 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
     return {
       enter,
       select: (id) => {
-        hot.setState({ selected: id });
+        hot.setState({ selected: id, others: nobody });
         if (id) {
-          canvas.current?.focus(id);
+          canvas.current?.focus(id, byHand.current);
           setDrawer((d) => (d ? { kind: 'box', id } : d));
         } else setDrawer((d) => (d?.kind === 'wire' ? null : d));
       },
@@ -188,7 +196,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
     const inside = root.current?.contains(document.activeElement) || document.activeElement === document.body;
     const timer = setTimeout(() => {
       landing.current = null;
-      if (inside) canvas.current?.focus(id);
+      if (inside) canvas.current?.focus(id, byHand.current);
     }, 520);
     return () => clearTimeout(timer);
   }, [scene, visible]);
@@ -225,6 +233,15 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
     },
     [hot],
   );
+  const frame = useCallback(
+    (id?: string) => {
+      const picked = allPicked(hot.getState());
+      const here = new Set(now.current.scene.boxes.map((b) => b.id));
+      const boxes = (id && !picked.includes(id) ? [id] : picked).filter((b) => here.has(b));
+      if (boxes.length > 0) addFrame(`${project?.id ?? ''} ${now.current.scene.key}`, boxes);
+    },
+    [hot, project],
+  );
   const onWire = useCallback((wire: SceneWire) => {
     const only = wire.links.length === 1 ? wire.links[0] : undefined;
     const site = only?.sites[0];
@@ -247,7 +264,14 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const menuBox = menuFor ? scene.boxes.find((b) => b.id === menuFor) : undefined;
   const menu = menuBox
-    ? boxMenu(menuBox, atlas, { enter: actions.enter, focusOn, peek, scope })
+    ? boxMenu(menuBox, atlas, {
+        enter: actions.enter,
+        focusOn,
+        peek,
+        frame,
+        scope,
+        picked: allPicked(hot.getState()),
+      })
     : paperMenu({
         fit: () => canvas.current?.fit(),
         out: outOf(scope, atlas) ? goOut : undefined,
@@ -280,7 +304,17 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   return (
     <SheetContext value={sheet}>
       <ReactFlowProvider>
-        <div ref={root} data-place-root="" className={css.view} data-drawer={drawer ? true : undefined}>
+        <div
+          ref={root}
+          data-place-root=""
+          className={css.view}
+          onPointerDownCapture={() => {
+            byHand.current = true;
+          }}
+          onKeyDownCapture={() => {
+            byHand.current = false;
+          }}
+        >
           <Toolbar
             crumbs={crumbs}
             scope={scope}
@@ -331,6 +365,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
                       onOut={() => (drawer ? setDrawer(null) : goOut())}
                       onFocusOn={focusOn}
                       onPeek={peek}
+                      onFrame={frame}
                       tools={tools}
                     />
                     <TitleBlock

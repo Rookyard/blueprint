@@ -1,6 +1,7 @@
 /** What the right mouse button offers, on a box and on the paper. */
 import {
   ArrowBendUpLeft,
+  BoundingBox,
   Broom,
   ChatCircleDots,
   ClockCounterClockwise,
@@ -37,11 +38,20 @@ export function boxMenu(
     enter: (id: string) => void;
     focusOn: (id: string) => void;
     peek: (id: string) => void;
+    frame: (id: string) => void;
+    picked: string[];
     scope: Scope;
   },
 ): MenuItem[] {
+  const many = go.picked.length > 1 && go.picked.includes(box.id);
+  const frame: MenuItem = {
+    label: many ? `Put a frame around these ${go.picked.length}` : 'Put a frame around this',
+    icon: BoundingBox,
+    keys: 'C',
+    run: () => go.frame(box.id),
+  };
   if (box.look === 'group' || box.kind === 'area' || box.kind === 'folder') {
-    return [{ label: 'Go in', icon: SignIn, keys: 'Enter', run: () => go.enter(box.id) }];
+    return [{ label: 'Go in', icon: SignIn, keys: 'Enter', run: () => go.enter(box.id) }, frame];
   }
   const isFile = !box.id.includes('#');
   const path = atlas.box(box.id)?.path ?? box.id;
@@ -100,7 +110,11 @@ export function boxMenu(
       run: () => goTo({ momentId: change.id }),
     });
   }
-  items.push('divider', { label: 'Show in the file list', icon: FolderOpen, run: () => showInFiles(path) });
+  items.push('divider', frame, {
+    label: 'Show in the file list',
+    icon: FolderOpen,
+    run: () => showInFiles(path),
+  });
   return items;
 }
 
