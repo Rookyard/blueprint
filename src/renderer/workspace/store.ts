@@ -55,7 +55,8 @@ export interface WorkspaceState {
   reveals: Record<string, Reveal>;
   sidebar: {
     open: boolean;
-    width: number /** The tab list scrolls when it's taller than this. */;
+    width: number;
+    /** The tab list scrolls when it's taller than this. */
     tabsHeight?: number;
   };
   right: { open: boolean; panel: string; width: number };
