@@ -15,16 +15,19 @@ export function Line({
   text,
   trouble,
   action,
+  kind,
   children,
 }: {
   name: string;
   text: string;
   trouble?: boolean;
   action: React.ReactNode;
+  /** So the keyboard can be brought here. */
+  kind?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <li className={css.line}>
+    <li className={css.line} data-kind={kind}>
       <span className={css.socket} aria-hidden="true" />
       <div className={css.what}>
         <strong>{name}</strong>

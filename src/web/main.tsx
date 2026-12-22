@@ -33,7 +33,24 @@ const api = createMemoryApi({
           { kind: 'codex', found: true, version: '0.150', signedIn: 'no' },
           { kind: 'gemini-cli', found: true, version: '0.71', signedIn: 'unknown' },
         ]
-      : [],
+      : query.get('programs') === 'apps'
+        ? [
+            {
+              kind: 'claude-code',
+              found: false,
+              signedIn: 'unknown',
+              desktopApp: { name: 'Claude', why: 'no-program' },
+              looked: ['C:\\Users\\you\\.local\\bin', 'C:\\Users\\you\\AppData\\Roaming\\npm'],
+              linux: ['Ubuntu'],
+            },
+            {
+              kind: 'codex',
+              found: false,
+              signedIn: 'unknown',
+              desktopApp: { name: 'ChatGPT', why: 'locked' },
+            },
+          ]
+        : [],
   agents:
     query.get('agent') === 'practice'
       ? [
