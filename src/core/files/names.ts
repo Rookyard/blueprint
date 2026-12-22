@@ -1,5 +1,7 @@
 /** Which names a file or folder may have. Windows is the strictest, so its rules count everywhere. */
+import { system } from '../../shared';
 
+const isWindows = system.system === 'windows';
 const LONGEST = 255;
 const deviceNames = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)$/i;
 
@@ -11,14 +13,21 @@ export function problemWithName(name: string): string | null {
   if (name.trim() === '') return 'Type a name first.';
   if (name === '.' || name === '..') return `"${name}" already means a folder. Pick another name.`;
   const forbidden = /[<>:"|?*/\\]/.exec(name)?.[0];
-  if (forbidden) return `Windows doesn't allow ${forbidden} in a name.`;
+  if (forbidden)
+    return isWindows
+      ? `Windows doesn't allow ${forbidden} in a name.`
+      : `A name with ${forbidden} doesn't work on Windows.`;
   for (const char of name) {
     if (char.charCodeAt(0) < 32) return "That name has a character in it that can't be seen.";
   }
   if (/[. ]$/.test(name)) {
-    return `Windows doesn't allow a name that ends with a ${name.endsWith('.') ? 'dot' : 'space'}.`;
+    const end = name.endsWith('.') ? 'dot' : 'space';
+    return isWindows
+      ? `Windows doesn't allow a name that ends with a ${end}.`
+      : `A name that ends with a ${end} doesn't work on Windows.`;
   }
   const stem = (name.split('.')[0] ?? '').trimEnd();
+  // The same words everywhere: it's Windows that does this, also for someone who gets the project later.
   if (deviceNames.test(stem)) return `Windows keeps the name ${stem} for itself.`;
   if (name.length > LONGEST) return 'That name is too long.';
   return null;

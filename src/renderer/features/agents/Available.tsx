@@ -2,6 +2,7 @@
 import { ArrowClockwise, CaretDown, CaretRight, Info } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AgentKindInfo, ConnectedAgent, Detected } from '../../../shared';
+import { isMac, system } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { Button, cx, IconButton, TextField, toastError, Working } from '../../ui';
@@ -302,7 +303,7 @@ function Missing({ info }: { info: AgentKindInfo }) {
     >
       {open && info.install && (
         <div id={id} className={css.about}>
-          <p>Open PowerShell, paste this and press Enter:</p>
+          <p>{`Open ${system.terminal}, paste this and press ${isMac ? 'Return' : 'Enter'}:`}</p>
           <CommandLine command={info.install.command} />
           <p>
             That's the command from <WebLink to={info.install.docs}>its own instructions</WebLink>.{' '}

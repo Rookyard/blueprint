@@ -5,7 +5,7 @@
 import type { Terminal } from '@xterm/xterm';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { type ConnectedAgent, PRODUCT } from '../../../shared';
+import { type ConnectedAgent, isMac, PRODUCT } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { Button, Dialog, toastError, Working } from '../../ui';
@@ -193,7 +193,9 @@ function SmallTerminal({ id, label }: { id: string; label: string }) {
       made.open(place);
       made.attachCustomKeyEventHandler((event) => {
         const { key, shiftKey } = event;
-        const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
+        // On a Mac, copying and pasting are Command's, and Control+C still interrupts.
+        const ctrl =
+          (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey;
         // Tab leaves the terminal, or the keyboard would be stuck in here.
         if (key === 'Tab') return false;
         // Left to the window, which turns these into pasting. Sign-ins often want a code.

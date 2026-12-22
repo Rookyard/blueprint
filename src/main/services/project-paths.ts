@@ -3,7 +3,7 @@
  * so the Windows rules can be tested anywhere.
  */
 import path from 'node:path';
-import { AppError } from '../../shared';
+import { AppError, system } from '../../shared';
 
 type Platform = NodeJS.Platform;
 const rules = (platform: Platform) => (platform === 'win32' ? path.win32 : path.posix);
@@ -84,6 +84,7 @@ const LONGEST_ROOT = 240;
 export const isTooLong = (root: string, platform: Platform): boolean =>
   platform === 'win32' && root.length > LONGEST_ROOT;
 
+const onWindows = system.system === 'windows';
 /** Says what's wrong with a name for a new folder, following the Windows rules everywhere. */
 export function folderNameProblem(name: string): { message: string; hint: string } | null {
   if (!name) return { message: 'Give the project a name.', hint: 'Its folder gets the same name.' };
@@ -92,13 +93,17 @@ export function folderNameProblem(name: string): { message: string; hint: string
   if (bad) {
     const shown = bad < ' ' ? 'an invisible character' : bad;
     return {
-      message: `Windows doesn't allow ${shown} in a folder name.`,
+      message: onWindows
+        ? `Windows doesn't allow ${shown} in a folder name.`
+        : `A folder name with ${shown} doesn't work on Windows.`,
       hint: 'Letters, numbers, spaces and dashes are safe.',
     };
   }
   if (/[. ]$/.test(name)) {
     return {
-      message: "Windows doesn't allow a folder name that ends with a dot or a space.",
+      message: onWindows
+        ? "Windows doesn't allow a folder name that ends with a dot or a space."
+        : "A folder name that ends with a dot or a space doesn't work on Windows.",
       hint: 'Take off the end.',
     };
   }

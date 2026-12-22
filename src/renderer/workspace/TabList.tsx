@@ -2,6 +2,7 @@
 import { X } from '@phosphor-icons/react';
 import { type KeyboardEvent, type LiHTMLAttributes, memo, useEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { system } from '../../shared';
 import { api } from '../api';
 import { closeTabsSafely } from '../app/closing';
 import { showInFiles } from '../features/files/public';
@@ -11,7 +12,7 @@ import { useProject } from '../state/project';
 import { cx, type MenuItem, RightClickMenu, Tooltip, toast, toastError } from '../ui';
 import { moveToOtherSide } from './commands';
 import { useDrag, useTabDrag } from './drag';
-import { keysNow } from './keys';
+import { isDelete, keysNow } from './keys';
 import { hintsFor, titleOf } from './names';
 import { openView, patchTab, pathOfTab, reopenTab, showTab, type Tab, useWorkspace } from './store';
 import { TabIcon } from './TabIcon';
@@ -45,7 +46,7 @@ export function TabList() {
     if (to !== undefined) {
       e.preventDefault();
       buttons[Math.max(0, Math.min(buttons.length - 1, to))]?.focus();
-    } else if (e.key === 'Delete') {
+    } else if (isDelete(e)) {
       e.preventDefault();
       const next = buttons[at + 1]?.parentElement?.dataset.tab ?? buttons[at - 1]?.parentElement?.dataset.tab;
       void closeTabsSafely([row.dataset.tab ?? '']).then(() =>
@@ -241,7 +242,7 @@ function menuFor(tab: Tab, paneId: string): MenuItem[] {
     path !== null && 'divider',
     path !== null && { label: 'Show in the file list', run: () => showInFiles(path) },
     inWindows && {
-      label: 'Show in Explorer',
+      label: system.showInFolders,
       run: () => void api.app.revealInFolder(path).catch(toastError),
     },
     path !== null && {
