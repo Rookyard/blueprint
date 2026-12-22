@@ -8,6 +8,7 @@ import { connectApi } from '../../api';
 import { startGraph, useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { startNotes, useNotes } from '../../state/notes';
+import { commandById } from '../../workspace/registry';
 import { useWorkspace } from '../../workspace/store';
 import '../../app/features';
 import { Toasts } from '../../ui/Toasts';
@@ -66,6 +67,22 @@ test('with the keyboard: Alt+Enter opens the card and moves into it, Escape goes
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(document.activeElement?.textContent).toBe('row');
+});
+
+test('a box that takes the focus for its contents opens the card of what is inside', async () => {
+  const command = commandById('notes.about');
+  render(
+    <button type="button" data-testid="box">
+      <About target={{ symbolId: steep }}>
+        <span>inside</span>
+      </About>
+    </button>,
+  );
+  expect(command?.when?.()).toBe(false);
+  screen.getByTestId('box').focus();
+  expect(command?.when?.()).toBe(true);
+  act(() => void command?.run());
+  await screen.findByRole('dialog', { name: 'About steepSeconds' });
 });
 
 test('clicks inside the card never reach the thing it is about', async () => {
