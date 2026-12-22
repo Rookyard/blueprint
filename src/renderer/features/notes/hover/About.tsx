@@ -24,16 +24,18 @@ export interface AboutProps {
   /** One element that passes on its handlers: a plain tag, or a component that spreads its props. */
   children: ReactElement;
   side?: Side;
+  /** False leaves the notes out of the card, for places that already show them. */
+  notes?: boolean;
 }
 export const targetId = (target: AboutTarget): string =>
   'symbolId' in target ? target.symbolId : target.path;
 
-export function About({ target, children, side }: AboutProps) {
-  const latest = useRef({ target, side });
+export function About({ target, children, side, notes }: AboutProps) {
+  const latest = useRef({ target, side, notes });
   const element = useRef<Element | null>(null);
   const id = targetId(target);
   useEffect(() => {
-    latest.current = { target, side };
+    latest.current = { target, side, notes };
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a card about something else has to close
   useEffect(

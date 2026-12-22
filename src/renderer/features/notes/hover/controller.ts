@@ -12,6 +12,8 @@ export interface Anchor {
   element: Element;
   target: AboutTarget;
   side?: Side;
+  /** False where the notes are already on the screen. */
+  notes?: boolean;
 }
 interface OpenCard {
   anchor: Anchor;
