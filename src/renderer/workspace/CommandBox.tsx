@@ -43,7 +43,8 @@ interface Row {
   id: string;
   /** A line of text above the first row of a group. */
   heading?: string;
-  icon: ReactNode;
+  /** Files and functions have one. Commands don't, so the list stays even. */
+  icon?: ReactNode;
   name: Marked;
   detail?: Marked;
   /** Quiet words at the end. */
@@ -447,18 +448,22 @@ function listedCommands(): Command[] {
   const inProject = usePhase.getState().phase === 'workspace';
   return availableCommands()
     .filter((c) => c.id !== 'go.command' && (inProject || worksAtHome(c)))
-    .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
+    .sort(
+      (a, b) =>
+        rank(a.group) - rank(b.group) ||
+        a.group.localeCompare(b.group) ||
+        // Getting around the whole project before getting around one file.
+        Number(b.id.startsWith('go.')) - Number(a.id.startsWith('go.')),
+    );
 }
 function commandRows(text: string): Answer {
   const commands = listedCommands();
   const lately = latelyRun();
   const own = settingsNow().keys;
   const toRow = (command: Command, name: Marked, end?: string, heading?: string): Row => {
-    const Glyph = command.icon;
     return {
       id: command.id,
       heading,
-      icon: <span className={css.symbol}>{Glyph && <Glyph size={16} aria-hidden="true" />}</span>,
       name,
       end,
       keys: keysOf(command, own),
