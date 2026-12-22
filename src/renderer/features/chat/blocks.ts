@@ -53,3 +53,24 @@ export function readFence(info: string): { language: string; path?: string; line
   return { language: first.toLowerCase(), path: named?.[1], line: named?.[2] ? Number(named[2]) : undefined };
 }
 const extension = (path: string) => path.split('.').pop()?.toLowerCase() ?? '';
+
+/**
+ * The last piece while it's still being written: marks that opened and haven't closed yet are
+ * closed or left out, so half a word in bold doesn't flicker as stars first.
+ */
+export function finishBlock(text: string): string {
+  const fences = text.match(/^\s*(`{3,}|~{3,})/gm)?.length ?? 0;
+  if (fences % 2 === 1) return text;
+  let next = text
+    // Half a link: keep its words. Half a picture or footnote: nothing yet.
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*$/, '$1')
+    .replace(/\[([^\]\n]*)$/, '$1');
+  const ticks = next.match(/`/g)?.length ?? 0;
+  if (ticks % 2 === 1) return next.endsWith('`') ? next.slice(0, -1) : `${next}\``;
+  next = next.replace(/(^|\s)[*_]{1,3}$/, '$1');
+  const plain = next.replace(/`[^`]*`/g, '');
+  if ((plain.match(/\*\*/g)?.length ?? 0) % 2 === 1) {
+    next = next.endsWith('*') && !next.endsWith('**') ? `${next}*` : `${next.trimEnd()}**`;
+  }
+  return next;
+}

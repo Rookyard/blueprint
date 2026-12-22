@@ -47,7 +47,7 @@ export function ConflictDialog({
           ? `The project doesn't have this file as text anymore. ${name} changed it.`
           : both && both.agent === null
             ? `${name} removed this file, and it changed in the project since.`
-            : `The project and ${name} both changed the same lines. Whatever you pick, the timeline keeps the other one.`
+            : `The project and ${name} both changed the same lines. If you use ${name}'s, the timeline still has the project's version.`
       }
       actions={
         <>
@@ -58,7 +58,7 @@ export function ConflictDialog({
             Keep the project's
           </Button>
           <Button disabled={busy} onClick={() => settle('agent')}>
-            {both?.agent === null ? 'Remove it' : `Use ${name}'s`}
+            {both?.agent === null ? 'Remove it' : "Use the agent's"}
           </Button>
           {canAsk && (
             <Button look="primary" disabled={busy} onClick={() => settle('ask')}>
