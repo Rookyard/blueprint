@@ -59,6 +59,16 @@ it's signed in, connecting it sends one short "hello", which uses a little of th
 - Reading, writing and commands that go through Blueprint (the Agent Client Protocol allows that) are
   refused outside the project.
 - A finished plan is always shown to the person.
+- Programs decide for themselves what they ask about. Claude Code and Codex go ahead with commands that only
+  look around, also when the person wants to be asked about everything. The settings say so.
+- Our own three tools never ask. A step counts as one of them only by the tool's exact name, or by the
+  server Gemini CLI names with it. Never by words inside a command.
+
+### When something goes wrong
+
+A driver throws an `AppError`. Its code says what would help (`core/agents/fix.ts`): signing in, a new key
+or installing. The conversation shows the message, the hint and the button for it. A program that threw is
+started again with the next message. One that only reported a problem keeps running, and keeps its memory.
 
 ### Setup that comes with a project
 
@@ -103,6 +113,8 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
   again with `REAL_CLAUDE=/path/to/claude npx vitest run tests/node/agents/claude-real.test.ts`.
 - Codex and every agent that speaks the Agent Client Protocol: checked against pretend programs written
   from the published types. **None of these were run for real yet.**
+- **Never try a real sign-in command to test something.** To look at the desktop app with agents, give
+  `scripts/look.mjs --desktop --agents <folder>` a folder with pretend ones. Without it none are found.
 - Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked with a
   pretend Windows computer on Linux. **Try them once on a real one.**
 
@@ -111,7 +123,8 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 **Claude Code** (Anthropic)
 
 - What's allowed: https://code.claude.com/docs/en/legal-and-compliance
-- Install and plans: https://code.claude.com/docs/en/setup
+- Install and plans: https://code.claude.com/docs/en/setup. The installer it recommends keeps itself up to
+  date, the one from WinGet doesn't
 - Sign-in, accounts: https://code.claude.com/docs/en/authentication and
   https://code.claude.com/docs/en/env-vars
 - Non-interactive mode: https://code.claude.com/docs/en/headless and
@@ -134,7 +147,8 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 
 **Gemini CLI and Antigravity CLI** (Google)
 
-- Gemini in other apps: https://geminicli.com/docs/cli/acp-mode/
+- Gemini in other apps, and how it marks the tools of a server we gave it:
+  https://geminicli.com/docs/cli/acp-mode/
 - Gemini terms. Using its Google sign-in in other software breaks them, running the program itself is
   its documented mode: https://geminicli.com/docs/resources/tos-privacy/
 - Who can still use Gemini CLI since 18 June 2026: the announcement of 19 May 2026 on
@@ -168,7 +182,8 @@ src/main/agents/trust.ts     projects whose own setup may be used
 src/main/agents/claude-code.ts, codex.ts, acp.ts    the three ways of talking
 src/main/agents/host.ts      puts it together for main/index.ts
 src/renderer/features/agents the screens
-tests/node/agents            pretend programs, and the tests that use them
+tests/node/agents            pretend programs, and the tests that use them. `together.test.ts` goes from
+                             message to screen with each of them, and with the real notes bridge
 ```
 
 To add an agent that speaks the Agent Client Protocol: one entry in the catalog, one in `programs.ts`,
