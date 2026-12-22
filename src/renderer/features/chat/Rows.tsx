@@ -17,6 +17,7 @@ import { DiffView } from '../editor/public';
 import { fileIcon } from '../files/public';
 import { About } from '../notes/public';
 import { Attachments, Pictures } from './Attachments';
+import { beforeAnswering } from './asking';
 import { AgentText, CodeBlock } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './rows';
@@ -342,13 +343,17 @@ function AskRow({
   }
   const order = { allow: 0, always: 1, deny: 2 };
   const options = [...item.options].sort((a, b) => order[a.meaning] - order[b.meaning]);
-  const isPermission = item.always !== undefined;
+  const { warnings, always } = beforeAnswering(item, name);
   return (
     <OnWire mark="busy" tail={tail}>
       <section className={css.ask} data-risk={item.risk} aria-label={`${name} asks`}>
         <p className={css.askTitle}>{item.title}</p>
         {item.detail && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
-        {item.outside && <p className={css.askNote}>This reaches outside the project's folder.</p>}
+        {warnings.map((words) => (
+          <p key={words} className={css.askNote}>
+            {words}
+          </p>
+        ))}
         <div className={css.askButtons}>
           {options.map((option, index) => (
             <Button
@@ -367,12 +372,7 @@ function AskRow({
             </Button>
           ))}
         </div>
-        {isPermission && options.some((o) => o.meaning === 'always') && (
-          <p className={css.askNote}>
-            Always means: {item.always?.replace(/^./, (c) => c.toLowerCase())}, for {name}, in this project
-            only.
-          </p>
-        )}
+        {always && <p className={css.askNote}>{always}</p>}
       </section>
     </OnWire>
   );

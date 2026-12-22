@@ -173,6 +173,12 @@ test('opening a project somebody else made runs nothing of it', async () => {
   await app.call('projects', 'open', folder);
   await app.page.reload();
   await app.page.waitForTimeout(2500);
+  await app.page
+    .getByRole('tab', { name: 'Notes' })
+    .or(app.page.getByRole('button', { name: 'Notes' }))
+    .first()
+    .click();
+  await app.page.waitForTimeout(800);
   await app.shot('40-somebody-elses-project');
   expect(await app.page.evaluate(() => 'planted' in window)).toBe(false);
   expect(await app.call<unknown[]>('notes', 'list')).toHaveLength(1);
