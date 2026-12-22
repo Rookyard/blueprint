@@ -144,7 +144,7 @@ function projectScene(atlas: Atlas): Sheet {
   const { areas } = atlas.graph;
   const filled = areas.filter((a) => a.files.length > 0);
   // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
-  const main = filled.filter((a) => !BESIDE.has(a.id));
+  const main = filled.filter((a) => !BESIDE.has(a.id) && a.files.some((f) => atlas.inFile(f).length > 0));
   const only = filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined;
   if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
     const sheet = filesScene(atlas, only, only.files, only.folder);
@@ -154,7 +154,11 @@ function projectScene(atlas: Atlas): Sheet {
   }
   const weight = new Map(filled.map((a) => [a.id, a.files.length] as const));
   const shown = keepBest(filled, MOST_BOXES, (a) => weight.get(a.id) ?? 0);
-  const boxes = shown.map((area) => groupBox(atlas, area.id, 'area', area.name, area.folder, area.files));
+  const boxes = shown.map((area) =>
+    main.length > 0 && BESIDE.has(area.id)
+      ? sideArea(atlas, area)
+      : groupBox(atlas, area.id, 'area', area.name, area.folder, area.files),
+  );
   const known = new Set(shown.map((a) => a.id));
   const wires = new WireSet();
   for (const link of everyLink(atlas, Object.keys(atlas.graph.files))) {
@@ -327,21 +331,25 @@ function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number):
   const reach = (s: SymbolNode) => {
     const links = [...atlas.usedIn(s.id).map((l) => l.to), ...atlas.usersOf(s.id).map((l) => l.from)];
     const far = links.filter((id) => pathOfSymbol(id) !== path).length;
-    return (quiet(s) ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
+    const isPlain = quiet(s) === 1 && atlas.methodsOf(s.id).length === 0;
+    return (isPlain ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
   };
-  const best = keepBest(tops, most, reach);
   // One class in a file is all the file is about, so there's room for what it can do.
-  const room = most - tops.length;
-  const methods = new Map(tops.map((s) => [s.id, room > 0 ? atlas.methodsOf(s.id) : []]));
-  const all = [...methods.values()].flat();
-  const shown = new Set(keepBest(all, room, (s) => atlas.degree(s.id)));
-  const rows: Row[] = best.flatMap((s) => [
-    { id: s.id, name: s.name, kind: s.kind },
-    ...(methods.get(s.id) ?? [])
-      .filter((m) => shown.has(m))
-      .map((m): Row => ({ id: m.id, name: m.name, kind: m.kind, inner: true })),
-  ]);
-  const left = tops.length - best.length + (room > 0 ? all.length - shown.size : 0);
+  const inside = new Map(tops.map((s) => [s.id, atlas.methodsOf(s.id)]));
+  const methods = new Set([...inside.values()].flat());
+  const best = new Set(
+    keepBest([...tops, ...methods], most, (s) => (methods.has(s) ? 500 + atlas.degree(s.id) : reach(s))),
+  );
+  const rows: Row[] = tops.flatMap((s) => {
+    if (!best.has(s)) return [];
+    const own = (inside.get(s.id) ?? []).filter((m) => best.has(m));
+    return [
+      { id: s.id, name: s.name, kind: s.kind },
+      ...own.map((m): Row => ({ id: m.id, name: m.name, kind: m.kind, inner: true })),
+    ];
+  });
+  const isDeep = rows.some((row) => row.inner);
+  const left = tops.length + (isDeep ? methods.size : 0) - rows.length;
   if (left > 0) rows.push({ id: `${path}…`, name: '', kind: 'file', more: left });
   const file = atlas.graph.files[path];
   const at = path.lastIndexOf('/');
