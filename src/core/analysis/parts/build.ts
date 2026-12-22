@@ -70,6 +70,24 @@ function longestRun(parts: Draft[]): [number, number] | undefined {
   return best;
 }
 
+/** When the function runs that is given to `onMounted`, `watch` and the like. */
+function momentOf(name: string, args: Say[]): string | undefined {
+  if (/^(onMounted|onMount)$/.test(name)) return 'When it appears';
+  if (name === 'onBeforeMount') return 'Before it appears';
+  if (/^(onUnmounted|onDestroy)$/.test(name)) return 'When it goes away';
+  if (name === 'onBeforeUnmount') return 'Before it goes away';
+  if (name === 'onUpdated') return 'When it has changed';
+  if (/^(watch(Post|Sync)?Effect|\$effect)$/.test(name)) return 'Whenever something it uses changes';
+  const [source] = args;
+  if (name !== 'watch' || args.length < 2 || !source) return undefined;
+  const names = (source.t === 'list' ? source.items : [source])
+    .filter((item) => item.t !== 'function')
+    .map(thing)
+    .filter(Boolean);
+  if (names.length === 0) return 'When what it looks at changes';
+  return `When ${listed(names).replace(/ and ([^,]+)$/, ' or $1')} changes`;
+}
+
 const over = (a: Range, b: Range): Range => ({ start: a.start, end: b.end });
 /** What a comment says, when it reads like a label. */
 const told = (comment: string | undefined) => {
@@ -229,9 +247,10 @@ class Builder {
     if (doing.length === 0) return first?.label ?? '';
     if (doing.length === 1) return doing[0] ?? '';
     const [one = '', two = ''] = doing;
-    return doing.length === 2 && one.length + two.length < 60
-      ? `${one} and ${lower(two)}`
-      : `${one} and ${doing.length - 1} more`;
+    if (doing.length === 2 && one.length + two.length < 60) return `${one} and ${lower(two)}`;
+    // "Set the size and 3 more" is already a few of them.
+    const [, start, more = 0] = /^(.*) and (\d+) more$/.exec(one) ?? [];
+    return `${start ?? one} and ${doing.length - 1 + Number(more)} more`;
   }
 
   private step(step: Step): Draft[] {
@@ -457,6 +476,12 @@ class Builder {
       const fn = what.args.find((arg) => arg.t === 'function');
       const callback = fn?.t === 'function' ? fn : undefined;
 
+      // How Vue and Svelte say when something runs. `list.watch()` of a class can be anything.
+      const moment = what.fn.t === 'name' ? momentOf(name, what.args) : undefined;
+      const does = what.args[name === 'watch' ? 1 : 0];
+      if (moment && does?.t === 'function') return [this.effect(what, does, range, moment)];
+      if (moment && does)
+        return [{ kind: 'effect', label: `${moment}, run ${thing(does)}`, range, children: [] }];
       if (/^use[A-Z]\w*Effect$|^useEffect$/.test(name) && callback)
         return [this.effect(what, callback, range)];
       if ((name === 'forEach' || name === 'map') && callback && what.fn.t === 'member') {
@@ -505,12 +530,13 @@ class Builder {
     call: Extract<Say, { t: 'call' }>,
     fn: Extract<Say, { t: 'function' }>,
     range: Range,
+    moment?: string,
   ): Draft {
     const inner = this.callback(fn.body);
     const main =
       inner.find((d) => d.kind !== 'check' && d.kind !== 'output' && !d.vague) ?? inner[inner.length - 1];
-    const deps = call.args.find((arg) => arg.t === 'list');
-    let when = 'After every update';
+    const deps = moment ? undefined : call.args.find((arg) => arg.t === 'list');
+    let when = moment ?? 'After every update';
     if (deps?.t === 'list') {
       const names = deps.items.map(thing).filter(Boolean);
       when =
@@ -519,7 +545,7 @@ class Builder {
           : `When ${listed(names).replace(/ and ([^,]+)$/, ' or $1')} changes`;
     }
     const does = main ? lower(main.label).replace(/^afterwards, /, '') : '';
-    if (main?.kind === 'output' && inner.length === 1) {
+    if (!moment && main?.kind === 'output' && inner.length === 1) {
       when =
         when === 'Once at the start'
           ? 'When it goes away'
