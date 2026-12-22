@@ -88,6 +88,26 @@ describe('the whole project', () => {
     });
     expect(ids(scene)).toEqual(['src/a/x.ts', 'src/a/y.ts']);
   });
+  it('shows the files of the only folder with code in it, with tests and examples beside them', () => {
+    const graph = makeGraph(
+      { 'src/a/core.ts': 'one', 'src/a/types.ts': 'two', 'src/a/words.ts': 'say', 'tests/t.ts': 'test' },
+      ['one>two', 'one>say', ...Array.from({ length: 9 }, (_, i) => `test>say calls ${i + 2}`)],
+    );
+    graph.areas = [
+      { ...graph.areas[0], files: Object.keys(graph.files).filter((f) => f.startsWith('src')) },
+      { id: 'area:tests', name: 'Tests', folder: 'tests', files: ['tests/t.ts'] },
+      { id: 'area:examples', name: 'Examples', folder: 'examples', files: ['examples/e.ts'] },
+    ] as typeof graph.areas;
+    const scene = sceneOf(graph, { at: 'project' });
+    expect(ids(scene)).toEqual([
+      'area:examples',
+      'area:tests',
+      'src/a/core.ts',
+      'src/a/types.ts',
+      'src/a/words.ts',
+    ]);
+    expect(box(scene, 'area:tests')).toMatchObject({ look: 'short', outside: true });
+  });
 });
 
 describe('an area', () => {
