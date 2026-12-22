@@ -162,12 +162,19 @@ async function start() {
     emitter,
     settings: () => settings.now(),
     data,
+    root,
     close: () =>
       new Promise((resolve) => {
+        closing?.(false);
         closing = resolve;
         emitter.emit('app:before-close', { reason: 'update' });
       }),
+    leave: async () => {
+      window?.close();
+      await projects.close();
+    },
   });
+  projects.comeBackTo(await updates.comeBack());
 
   /** Calls whichever project is open at that moment. */
   const live = <T extends object>(pick: () => T): T =>
@@ -245,6 +252,9 @@ async function start() {
       quitting = false;
       // Command+Q also reaches an app that's hidden or in the Dock, where nobody would see the question.
       if (isMac && (opened.isMinimized() || !opened.isVisible())) reveal();
+      // They stayed when a new version asked, so this is an ordinary goodbye.
+      closing?.(false);
+      closing = null;
       emitter.emit('app:before-close', { reason: leaving ? 'quit' : 'window' });
     });
     opened.on('closed', () => {

@@ -22,6 +22,7 @@ import {
   type SettingsPatch,
   settingsSchema,
   type UpdateState,
+  type UpdatesApi,
 } from '../shared';
 import { pretendDebug } from './pretend-debug';
 import { type GitStory, pretendGit } from './pretend-git';
@@ -70,6 +71,8 @@ export interface MemoryApiOptions {
   update?: UpdateState;
   /** Where the made-up story of the project's git starts. */
   git?: GitStory;
+  /** As if it opens for the first time after an update. */
+  news?: Awaited<ReturnType<UpdatesApi['whatsNew']>>;
 }
 
 export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
@@ -248,6 +251,6 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     },
     git: pretendGit(emitter, () => open?.project ?? null, options.git),
     debug: pretendDebug(emitter, () => open?.project ?? null),
-    updates: pretendUpdates(options.update),
+    updates: pretendUpdates(emitter, options.update, options.news),
   };
 }

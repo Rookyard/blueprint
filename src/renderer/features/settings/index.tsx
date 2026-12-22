@@ -36,7 +36,7 @@ for (const section of [
   { id: 'files', title: 'Files', icon: Folder, component: sections.FileSettings },
   { id: 'terminal', title: 'Terminal', icon: TerminalWindow, component: sections.TerminalSettings },
   { id: 'keyboard', title: 'Keyboard', icon: KeyboardIcon, component: Keyboard, keywords: 'shortcuts keys' },
-  { id: 'about', title: 'About', icon: Info, component: About, keywords: 'version' },
+  { id: 'about', title: 'About', icon: Info, component: About, keywords: 'version updates' },
 ].map((section, index) => ({ ...section, order: (index + 1) * 10 }))) {
   registerSettings(section);
 }

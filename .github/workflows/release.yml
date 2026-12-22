@@ -1,0 +1,107 @@
+# Builds the installers and puts them in a DRAFT release, which only people who can write to this
+# repository see. It never publishes: a person reads the draft and presses the button. Running it again
+# replaces the files of the same draft. docs/RELEASING.md has the whole story.
+#
+# Only a tag or "Run workflow" starts it, and both need the right to write here. No pull request can.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Two at once would mix their files.
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    if: github.repository == 'Rookyard/blueprint'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      began: ${{ steps.begin.outputs.began }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the draft, or find it
+        id: begin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "began=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          node scripts/release.mjs begin
+
+  # Each system on its own: when one fails, the other's files still arrive.
+  windows:
+    needs: draft
+    runs-on: windows-2025
+    timeout-minutes: 30
+    # For the last step alone. No other step is given the key.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Keep Electron and the installer tools between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: windows-tools-${{ hashFiles('package-lock.json') }}
+          restore-keys: windows-tools-
+      - run: npm ci --no-audit --no-fund
+      - run: npm run dist:win
+      - name: Send them to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs add windows
+
+  macos:
+    needs: draft
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run dist:mac
+      - name: Send them to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs add mac
+
+  check:
+    needs: [draft, windows, macos]
+    if: ${{ !cancelled() && needs.draft.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Drafts are only shown to those who can write.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What's in the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_BEGAN: ${{ needs.draft.outputs.began }}
+        run: node scripts/release.mjs check

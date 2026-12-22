@@ -15,6 +15,7 @@ const arch = process.argv[2] ?? 'x64';
 const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
 const own = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (process.env.BLUEPRINT_VERSION) own.version = process.env.BLUEPRINT_VERSION;
 const problems = [];
 const need = (ok, problem) => ok || problems.push(problem);
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1).padStart(7)} MB`;
@@ -103,7 +104,23 @@ if (mac && process.platform !== 'win32') {
   need((mode & 0o111) === 0o111, "The terminal's helper has no permission to run, so no shell would start.");
 }
 
-// 5. How big it is.
+// 5. Where it looks for new versions. A key in here would be everybody's.
+const feed = path.join(resources, 'app-update.yml');
+const source = existsSync(feed) ? readFileSync(feed, 'utf8') : '';
+need(/^provider: github$/m.test(source), "It doesn't know where new versions come from.");
+need(!/token|private|secret/i.test(source), 'app-update.yml holds something secret.');
+
+const latest = path.join(release, 'latest.yml');
+if (existsSync(latest)) {
+  const text = readFileSync(latest, 'utf8');
+  need(text.includes(`version: ${own.version}\n`), 'latest.yml names another version.');
+  need(
+    /^ {2}- url: \S+-Setup-\S+\n {4}sha512: \S+\n {4}size: \d+$/m.test(text),
+    "latest.yml doesn't describe the installer.",
+  );
+}
+
+// 6. How big it is.
 const sizeOf = (target) =>
   // A Mac framework is full of links to its own parts.
   lstatSync(target).isDirectory()
