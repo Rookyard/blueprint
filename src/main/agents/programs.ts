@@ -26,6 +26,8 @@ export interface Program {
   status?: { args: string[]; read(result: { code: number | null; output: string }): Status };
   /** ACP sign-in methods that need no window: with our key, and with the sign-in it already has. */
   methods?: { key?: string; own?: string };
+  /** Reads files from the disk by itself, because it can't take our word for one that isn't there. */
+  readsItself?: boolean;
   /** What `--version` says when it's a different program that happens to share the name. */
   otherProgram?: RegExp;
 }
@@ -97,6 +99,7 @@ export const programs: Record<string, Program> = {
     keyVariable: 'GEMINI_API_KEY',
     overrides: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
     methods: { key: 'gemini-api-key' },
+    readsItself: true,
   },
   'grok-build': {
     names: ['grok'],

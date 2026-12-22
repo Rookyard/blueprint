@@ -19,7 +19,7 @@ Before it's public:
 
 The app:
 
-- Try every agent with a real account. Only Claude Code was started for real, and nobody was signed in.
+- Try every agent with a real account. Nobody was signed in yet, in any of them.
 - Screens at 125% and 150%, with a graphics card, and with a screen reader, on a real computer.
 - C# and Rust in the blueprint, and wires from HTML pages to their scripts.
 - Pictures for agents that use an API key.

@@ -42,9 +42,9 @@ when it asks. It follows a script in a small practice project and needs no accou
 
 ## What doesn't yet
 
-- Only Claude Code was tried with the real program, and without an account. The others were tested against
-  pretend ones written from their documentation, so expect surprises.
-  [docs/AGENTS.md](docs/AGENTS.md) says how sure we are of each.
+- Claude Code, Codex, Gemini CLI and OpenCode were tried with the real programs, but without an account. The
+  others were tested against pretend ones, so expect surprises. [docs/AGENTS.md](docs/AGENTS.md) says how
+  sure we are of each.
 - It's built and tested on GitHub's Windows computers, but few people have used it on their own. The
   installer isn't signed, and the app doesn't update itself.
 - Mac and Linux aren't supported. It runs on Linux well enough to work on it there.

@@ -40,7 +40,9 @@ export function startFakeChat(project) {
       };
       const wanted = Object.keys(calls).find((words) => last.includes(words));
       const call = !aside && !answered && wanted ? calls[wanted] : null;
-      const text = aside ? 'A title' : answered ? 'All done with that.' : 'Hello from the pretend one.';
+      // Gemini CLI asks which model fits, and other programs ask for a title.
+      const side = google ? '{"complexity_reasoning":"","complexity_score":10}' : 'A title';
+      const text = aside ? side : answered ? 'All done with that.' : 'Hello from the pretend one.';
       if (google) {
         const parts = call ? [{ functionCall: { name: call[0], args: call[1] } }] : [{ text }];
         const usageMetadata = { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 };

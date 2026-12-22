@@ -25,15 +25,20 @@ const PROGRAMS = [
     file: process.env.REAL_GEMINI ?? '',
     args: ['--acp'],
     key: 'pretend',
-    methods: { key: 'gemini-api-key' },
+    program: { methods: { key: 'gemini-api-key' }, readsItself: true },
     env: (home: string, api: Api) => ({
       GEMINI_CLI_HOME: home,
       GEMINI_API_KEY: 'pretend',
       GOOGLE_GEMINI_BASE_URL: api.url,
       GEMINI_TELEMETRY_ENABLED: 'false',
     }),
-    prepare: async (home: string) => {
+    prepare: async (home: string, _api: Api, root: string) => {
       await mkdir(path.join(home, '.gemini'), { recursive: true });
+      // It only starts tool servers, ours too, in a folder that the person trusted in Gemini CLI itself.
+      await writeFile(
+        path.join(home, '.gemini/trustedFolders.json'),
+        JSON.stringify({ [root]: 'TRUST_FOLDER' }),
+      );
       const settings = { privacy: { usageStatisticsEnabled: false }, general: { enableAutoUpdate: false } };
       await writeFile(path.join(home, '.gemini/settings.json'), JSON.stringify(settings));
     },
@@ -43,7 +48,7 @@ const PROGRAMS = [
     file: process.env.REAL_OPENCODE ?? '',
     args: ['acp'],
     key: undefined,
-    methods: undefined,
+    program: {},
     env: (home: string) => ({
       XDG_CONFIG_HOME: path.join(home, 'config'),
       XDG_DATA_HOME: path.join(home, 'data'),
@@ -86,7 +91,7 @@ for (const program of PROGRAMS)
       home = await mkdtemp(path.join(os.tmpdir(), 'acp-home-'));
       b = await bench({ name: program.name, ...(program.key ? { auth: 'api-key', hasKey: true } : {}) });
       api = await startFakeChat(b.root);
-      await program.prepare(home, api);
+      await program.prepare(home, api, b.root);
       driver = acpDriver({
         handles: () => true,
         extras: {
@@ -110,7 +115,7 @@ for (const program of PROGRAMS)
             args: program.args,
             signIn: [],
             overrides: [],
-            ...(program.methods ? { methods: program.methods } : {}),
+            ...program.program,
           },
           secrets: [],
         }),

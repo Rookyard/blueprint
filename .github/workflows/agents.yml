@@ -27,7 +27,7 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - name: The programs
-        run: npm install --prefix "$env:RUNNER_TEMP\agents" --no-audit --no-fund @openai/codex@0.179.0 @anthropic-ai/claude-code@2.1.355
+        run: npm install --prefix "$env:RUNNER_TEMP\agents" --no-audit --no-fund @openai/codex@0.179.0 @anthropic-ai/claude-code@2.1.355 @google/gemini-cli@0.74.1 opencode-ai@1.19.6
       - name: Codex
         run: |
           $env:REAL_CODEX = "$env:RUNNER_TEMP\agents\node_modules\.bin\codex.cmd"
@@ -37,3 +37,9 @@ jobs:
         run: |
           $env:REAL_CLAUDE = "$env:RUNNER_TEMP\agents\node_modules\.bin\claude.cmd"
           npm test -- tests/node/agents/claude-real
+      - name: Gemini CLI and OpenCode
+        if: ${{ !cancelled() }}
+        run: |
+          $env:REAL_GEMINI = "$env:RUNNER_TEMP\agents\node_modules\.bin\gemini.cmd"
+          $env:REAL_OPENCODE = "$env:RUNNER_TEMP\agents\node_modules\.bin\opencode.cmd"
+          npm test -- tests/node/agents/acp-real
