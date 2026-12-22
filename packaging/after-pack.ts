@@ -8,11 +8,15 @@ export async function listInstalledFiles({ appOutDir, packager }: AfterPackConte
   const items = await readdir(appOutDir, { withFileTypes: true });
   const lines = items
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((item) => (item.isDirectory() ? `  RMDir /r "$INSTDIR\\${item.name}"` : `  Delete "$INSTDIR\\${item.name}"`));
+    .map((item) =>
+      item.isDirectory() ? `  RMDir /r "$INSTDIR\\${item.name}"` : `  Delete "$INSTDIR\\${item.name}"`,
+    );
   const folder = path.join(packager.projectDir, 'out/packaging');
   await mkdir(folder, { recursive: true });
   await writeFile(
     path.join(folder, 'installed.nsh'),
-    ['; Written by packaging/after-pack.ts', '!macro removeInstalledFiles', ...lines, '!macroend', ''].join('\r\n'),
+    ['; Written by packaging/after-pack.ts', '!macro removeInstalledFiles', ...lines, '!macroend', ''].join(
+      '\r\n',
+    ),
   );
 }

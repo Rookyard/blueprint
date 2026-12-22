@@ -1,7 +1,12 @@
-/** What other areas may use from the terminal. v0: the arguments are the promise. */
+/** What other areas may use from the terminal. */
 import { togglePanel } from '../../workspace/store';
+import { showOne, startTerminals, takeFocus } from './terminals';
 
 /** Opens the terminal panel, on one terminal when an id is given. */
-export function showTerminal(_id?: string): void {
-  togglePanel('bottom', 'terminal', true);
+export function showTerminal(id?: string): void {
+  void startTerminals().then(() => {
+    if (id) showOne(id);
+    togglePanel('bottom', 'terminal', true);
+    takeFocus();
+  });
 }
