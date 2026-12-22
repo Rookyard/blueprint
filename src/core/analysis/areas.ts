@@ -79,7 +79,7 @@ const HOLDERS = new Set([
   'internal',
   'pkg',
 ]);
-const WRAPPERS = new Set(['src', 'source', 'app', 'lib', 'main', 'java', 'python']);
+const WRAPPERS = new Set(['src', 'source', 'sources', 'app', 'lib', 'main', 'java', 'python']);
 const TEST_FOLDERS = new Set([
   'test',
   'tests',
@@ -103,10 +103,11 @@ export function isTestFile(path: ProjectPath): boolean {
   const name = baseName(path);
   return (
     /\.(test|spec|e2e|cy|stories)\.[a-z]+$/i.test(name) ||
-    /^test_.+\.py$|_test\.(py|go)$|^conftest\.py$/.test(name)
+    /^test_.+\.py$|_test\.(py|go)$|^conftest\.py$|[a-z]Tests?\.swift$/.test(name)
   );
 }
 const isSetupFile = (path: ProjectPath) =>
+  /(^|\/)Package(@swift-[\d.]+)?\.swift$/.test(path) ||
   /(^|\/)([^/]*\.config|\.[^/]*rc)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
     path,
   );

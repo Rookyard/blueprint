@@ -1,6 +1,7 @@
-/** Python, Go and Java source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
+/** Python, Go, Java and Swift source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
 import type { Language, Parser, TreeCursor } from 'web-tree-sitter';
 import type { AnalysisAssets } from './assets';
+import { readySwift } from './swift/ready';
 import { Lines } from './text';
 
 export interface CodeNode {
@@ -28,8 +29,8 @@ export interface CodeTree {
 
 export type ReadTree = (text: string) => CodeTree;
 
-export type TreeLanguage = 'python' | 'go' | 'java';
-const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go', java: 'Java' };
+export type TreeLanguage = 'python' | 'go' | 'java' | 'swift';
+const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go', java: 'Java', swift: 'Swift' };
 
 const loading = new Map<TreeLanguage, Promise<ReadTree>>();
 let starting: Promise<void> | undefined;
@@ -60,7 +61,14 @@ async function load(name: TreeLanguage, assets: AnalysisAssets): Promise<ReadTre
   parser.setLanguage(language);
   return (text) => {
     // Old Windows line ends confuse nothing here, but a tab-only file still needs its real columns.
-    const tree = parser.parse(text);
+    let tree = parser.parse(name === 'swift' ? readySwift(text) : text);
+    if (name === 'swift' && tree?.rootNode.hasError && /#else/.test(text)) {
+      // Both sides of an `#else` don't always make sense together.
+      const other = parser.parse(readySwift(text, true));
+      const isBetter = other && !other.rootNode.hasError;
+      (isBetter ? tree : other)?.delete();
+      if (isBetter) tree = other;
+    }
     if (!tree) throw new Error(`The ${TITLE[name]} parser gave no answer.`);
     try {
       return plain(tree.walk(), text, name);
@@ -80,8 +88,10 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
     if (!cursor.gotoFirstChild()) return;
     do {
       const { nodeType, startIndex: start, endIndex: end } = cursor;
-      const type = /^(line|block)_comment$/.test(nodeType) ? 'comment' : nodeType;
-      if (cursor.nodeIsMissing || type === 'ERROR') {
+      const type = /^(line|block|multiline)_comment$/.test(nodeType) ? 'comment' : nodeType;
+      // Swift's `()` is nothing at all, and the grammar misses something in it.
+      const isEmpty = cursor.nodeIsMissing && language === 'swift' && text[start - 1] === '(';
+      if ((cursor.nodeIsMissing && !isEmpty) || type === 'ERROR') {
         problem ??= `Line ${lines.at(start).line}: this doesn't read as ${TITLE[language]}.`;
       }
       if (type === 'comment') {
