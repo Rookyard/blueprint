@@ -28,8 +28,14 @@ export function startFakeApi(project) {
       send({
         type: 'message_start',
         message: {
-          id, type: 'message', role: 'assistant', model: question.model, content: [], stop_reason: null,
-          stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 },
+          id,
+          type: 'message',
+          role: 'assistant',
+          model: question.model,
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 1 },
         },
       });
       let index = 0;
@@ -40,14 +46,23 @@ export function startFakeApi(project) {
         index++;
       };
       const say = (text) =>
-        block({ type: 'text', text: '' }, text.match(/.{1,6}/gs).map((t) => ({ type: 'text_delta', text: t })));
+        block(
+          { type: 'text', text: '' },
+          text.match(/.{1,6}/gs).map((t) => ({ type: 'text_delta', text: t })),
+        );
       const use = (name, input) =>
         block(
           { type: 'tool_use', id: `toolu_fake_${count}`, name, input: {} },
-          JSON.stringify(input).match(/.{1,12}/gs).map((t) => ({ type: 'input_json_delta', partial_json: t })),
+          JSON.stringify(input)
+            .match(/.{1,12}/gs)
+            .map((t) => ({ type: 'input_json_delta', partial_json: t })),
         );
       const end = (stop_reason) => {
-        send({ type: 'message_delta', delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 20 } });
+        send({
+          type: 'message_delta',
+          delta: { stop_reason, stop_sequence: null },
+          usage: { output_tokens: 20 },
+        });
         send({ type: 'message_stop' });
         response.end();
       };

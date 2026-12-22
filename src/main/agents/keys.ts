@@ -24,9 +24,7 @@ export class Keys {
     private vault: () => Vault,
     private platform: NodeJS.Platform = process.platform,
   ) {
-    this.file = new JsonFile(folder, 'keys.json', (raw) =>
-      z.record(z.string(), z.string()).parse(raw ?? {}),
-    );
+    this.file = new JsonFile(folder, 'keys.json', (raw) => z.record(z.string(), z.string()).parse(raw ?? {}));
   }
   private all() {
     this.saved ??= this.file.read();
@@ -54,7 +52,8 @@ export class Keys {
       return this.file.write(rest);
     }
     const clean = key.trim();
-    if (!clean) throw new AppError('empty-key', 'That key is empty.', "Paste it again from the provider's page.");
+    if (!clean)
+      throw new AppError('empty-key', 'That key is empty.', "Paste it again from the provider's page.");
     if (/\s/.test(clean) || clean.length > 4096) {
       throw new AppError(
         'bad-key',

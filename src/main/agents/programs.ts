@@ -179,12 +179,14 @@ export async function prepare(
   const set: Record<string, string> = {};
   const unset: string[] = [];
   if (agent.profileFolder) {
-    if (!program.profileVariable) throw new AppError('one-account', `${agent.name} can only use one account.`);
+    if (!program.profileVariable)
+      throw new AppError('one-account', `${agent.name} can only use one account.`);
     set[program.profileVariable] = agent.profileFolder;
     if (agent.auth === 'own-sign-in') unset.push(...program.overrides);
   }
   if (agent.auth === 'api-key') {
-    if (!program.keyVariable) throw new AppError('no-key', `${agent.name} signs in by itself, without a key.`);
+    if (!program.keyVariable)
+      throw new AppError('no-key', `${agent.name} signs in by itself, without a key.`);
     if (!key) {
       throw new AppError('no-key', `The key for ${agent.name} is gone.`, 'Add it again in Settings.');
     }

@@ -6,8 +6,16 @@ import path from 'node:path';
 import { applyPatch, parsePatch, reversePatch } from 'diff';
 import type { AgentDriver, AskInput, DriverContext, DriverSession, TurnResult } from '../../core/ports';
 import { AppError, type ConnectedAgent, PRODUCT, type PromptInput, type ToolKind } from '../../shared';
-import { Conversation, type Extras, openBridge, promptText, type ToolItem, type ToolsBridge, within } from './conversation';
-import { sayHello } from './hello';
+import {
+  Conversation,
+  type Extras,
+  openBridge,
+  promptText,
+  type ToolItem,
+  type ToolsBridge,
+  within,
+} from './conversation';
+import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
 import type { Ready } from './programs';
@@ -31,7 +39,12 @@ export function codexDriver(parts: CodexParts): AgentDriver {
       throw error;
     }
   };
-  return { handles: parts.handles, start, check: (agent, key) => sayHello(start, agent, key) };
+  return {
+    handles: parts.handles,
+    start,
+    check: (agent, key) => sayHello(start, agent, key),
+    models: (agent, key) => listModels(start, agent, key),
+  };
 }
 
 type Json = Record<string, unknown>;
@@ -49,13 +62,21 @@ const MODES: Array<{ id: string; name: string; description: string; policy(root:
     id: 'ask',
     name: 'Ask first',
     description: 'Asks before it changes files or runs anything but simple reading commands.',
-    policy: (root) => ({ approvalPolicy: 'untrusted', sandbox: 'workspace-write', sandboxPolicy: inside(root) }),
+    policy: (root) => ({
+      approvalPolicy: 'untrusted',
+      sandbox: 'workspace-write',
+      sandboxPolicy: inside(root),
+    }),
   },
   {
     id: 'folder',
     name: 'Work freely in the project',
     description: 'Changes files and runs commands inside the project. Asks before going further.',
-    policy: (root) => ({ approvalPolicy: 'on-request', sandbox: 'workspace-write', sandboxPolicy: inside(root) }),
+    policy: (root) => ({
+      approvalPolicy: 'on-request',
+      sandbox: 'workspace-write',
+      sandboxPolicy: inside(root),
+    }),
   },
   {
     id: 'look',
@@ -126,7 +147,14 @@ class CodexSession implements DriverSession {
     this.ready = await this.parts.prepare(context.agent, await context.key());
     const { file, args, env, secrets } = this.ready;
     this.bridge ??= await openBridge(this.parts.extras, context);
-    const program = await launch({ file, args, env, secrets, cwd: talk.root, onLine: (line) => this.hear(line) });
+    const program = await launch({
+      file,
+      args,
+      env,
+      secrets,
+      cwd: talk.root,
+      onLine: (line) => this.hear(line),
+    });
     this.program = program;
     void program.ended.then(async () => {
       await this.queue;
@@ -183,7 +211,9 @@ class CodexSession implements DriverSession {
     };
     const old = this.thread;
     if (old) {
-      const again = await this.ask('thread/resume', { threadId: old, ...settings }, patience).catch(() => null);
+      const again = await this.ask('thread/resume', { threadId: old, ...settings }, patience).catch(
+        () => null,
+      );
       if (again) return;
       this.startedOver = true;
     }
@@ -286,7 +316,11 @@ class CodexSession implements DriverSession {
     this.stopped.abort();
     void this.interrupt();
     const patience = (this.parts.patience?.stop ?? 5) * 1000;
-    const settled = await within(turn.then(() => true), patience, () => false);
+    const settled = await within(
+      turn.then(() => true),
+      patience,
+      () => false,
+    );
     if (!settled) await this.program?.end(0);
     await turn;
   }
@@ -329,7 +363,13 @@ class CodexSession implements DriverSession {
         .then(
           (result) => this.say({ id, result }),
           (error) =>
-            this.say({ id, error: { code: error instanceof RpcError ? error.code : -32603, message: String(error?.message) } }),
+            this.say({
+              id,
+              error: {
+                code: error instanceof RpcError ? error.code : -32603,
+                message: String(error?.message),
+              },
+            }),
         );
       return;
     }
@@ -359,7 +399,8 @@ class CodexSession implements DriverSession {
         return;
       case 'item/commandExecution/outputDelta': {
         const step = talk.tool(itemId);
-        if (step) talk.step(itemId, { output: (step.output ?? '') + this.masked(String(params.delta ?? '')) });
+        if (step)
+          talk.step(itemId, { output: (step.output ?? '') + this.masked(String(params.delta ?? '')) });
         return;
       }
       case 'item/started':
@@ -374,7 +415,10 @@ class CodexSession implements DriverSession {
         );
         return;
       case 'thread/tokenUsage/updated': {
-        const last = ((params.tokenUsage as Json | undefined)?.last ?? {}) as Record<string, number | undefined>;
+        const last = ((params.tokenUsage as Json | undefined)?.last ?? {}) as Record<
+          string,
+          number | undefined
+        >;
         const old = this.usage ?? { input: 0, output: 0 };
         this.usage = {
           input: old.input + (last.inputTokens ?? 0),
@@ -398,8 +442,13 @@ class CodexSession implements DriverSession {
   private over(turn: Json) {
     const { settle, usage, name } = this;
     if (!settle) return;
-    const error = turn.error as { message?: string; codexErrorInfo?: unknown; additionalDetails?: string } | null;
-    if (turn.status === 'interrupted' || this.stopped.signal.aborted) return settle.resolve({ reason: 'stopped', usage });
+    const error = turn.error as {
+      message?: string;
+      codexErrorInfo?: unknown;
+      additionalDetails?: string;
+    } | null;
+    if (turn.status === 'interrupted' || this.stopped.signal.aborted)
+      return settle.resolve({ reason: 'stopped', usage });
     if (turn.status !== 'failed') return settle.resolve({ reason: 'done', usage });
     const info = typeof error?.codexErrorInfo === 'string' ? error.codexErrorInfo : '';
     const words = this.masked(error?.message ?? 'It stopped with an error.');
@@ -407,7 +456,9 @@ class CodexSession implements DriverSession {
     if (/policy|violation/i.test(info)) return settle.resolve({ reason: 'refused', message: words, usage });
     if (info === 'unauthorized') return settle.reject(this.withKey ? refusedKey(name) : notSignedIn(name));
     if (info === 'serverOverloaded') {
-      return settle.reject(new AppError('busy', "OpenAI's service is busy right now.", 'Try again in a moment.'));
+      return settle.reject(
+        new AppError('busy', "OpenAI's service is busy right now.", 'Try again in a moment.'),
+      );
     }
     settle.reject(new RpcError(words));
   }
@@ -426,7 +477,8 @@ class CodexSession implements DriverSession {
       case 'agentMessage':
       case 'reasoning': {
         if (!over) return;
-        const words = item.type === 'agentMessage' ? item.text : ((item.summary as string[]) ?? []).join('\n\n');
+        const words =
+          item.type === 'agentMessage' ? item.text : ((item.summary as string[]) ?? []).join('\n\n');
         if (!this.written.has(id) && words) {
           talk.write(item.type === 'agentMessage' ? 'agent' : 'thought', this.masked(String(words)));
         }
@@ -435,7 +487,8 @@ class CodexSession implements DriverSession {
       }
       case 'commandExecution': {
         const actions = (item.commandActions as Json[] | undefined) ?? [];
-        const output = typeof item.aggregatedOutput === 'string' ? this.masked(item.aggregatedOutput) : undefined;
+        const output =
+          typeof item.aggregatedOutput === 'string' ? this.masked(item.aggregatedOutput) : undefined;
         const { kind, title, places } = this.commandStep(plainCommand(String(item.command ?? '')), actions);
         talk.step(id, { kind, title, places, status, ...(output ? { output } : {}) });
         return;
@@ -449,21 +502,35 @@ class CodexSession implements DriverSession {
         const note = ours && item.tool === 'leave_note';
         const tool = String(item.tool).replaceAll('_', ' ');
         const result = item.result as { content?: Json[] } | null;
-        const output = result?.content?.flatMap((c) => (c.type === 'text' ? [String(c.text)] : [])).join('\n');
+        const output = result?.content
+          ?.flatMap((c) => (c.type === 'text' ? [String(c.text)] : []))
+          .join('\n');
         const input = item.arguments as Json | undefined;
         talk.step(id, {
           kind: note ? 'note' : ours ? 'read' : 'other',
-          title: note ? `Note: ${String(input?.title ?? '')}`.slice(0, 60) : ours ? firstUp(tool) : `Use ${tool} from ${item.server}`,
+          title: note
+            ? `Note: ${String(input?.title ?? '')}`.slice(0, 60)
+            : ours
+              ? firstUp(tool)
+              : `Use ${tool} from ${item.server}`,
           status,
           ...(output && !ours ? { output: this.masked(output) } : {}),
         });
         return;
       }
       case 'webSearch':
-        talk.step(id, { kind: 'fetch', title: `Search the web for ${short(String(item.query ?? ''), 40)}`, status });
+        talk.step(id, {
+          kind: 'fetch',
+          title: `Search the web for ${short(String(item.query ?? ''), 40)}`,
+          status,
+        });
         return;
       case 'collabAgentToolCall':
-        talk.step(id, { kind: 'think', title: short(String(item.prompt ?? 'Hand part of this to a helper')), status });
+        talk.step(id, {
+          kind: 'think',
+          title: short(String(item.prompt ?? 'Hand part of this to a helper')),
+          status,
+        });
         return;
     }
   }
@@ -478,11 +545,17 @@ class CodexSession implements DriverSession {
       const names = reads.map((a) => this.talk.nameOf(String(a.path)));
       return { kind: 'read', title: short(`Read ${[...new Set(names)].join(', ')}`), places };
     }
-    if (only?.type === 'search') return { kind: 'search', title: `Search for ${short(String(only.query ?? ''), 40)}`, places };
+    if (only?.type === 'search')
+      return { kind: 'search', title: `Search for ${short(String(only.query ?? ''), 40)}`, places };
     if (only?.type === 'listFiles') return { kind: 'search', title: 'Look through the files', places };
     return { kind: 'run', title: `Run ${short(command)}`, places };
   }
-  private async fileStep(id: string, changes: Change[], status: ToolItem['status'], over: boolean): Promise<ToolItem> {
+  private async fileStep(
+    id: string,
+    changes: Change[],
+    status: ToolItem['status'],
+    over: boolean,
+  ): Promise<ToolItem> {
     const { talk } = this;
     const old = talk.tool(id);
     const edits: ToolItem['edits'] = [];
@@ -499,7 +572,8 @@ class CodexSession implements DriverSession {
       const now = await talk.read(over ? (moved ?? file) : file);
       const text = String(diff ?? '');
       if (kind?.type === 'add') edits.push({ path: file, before: null, after: text });
-      else if (kind?.type === 'delete') edits.push({ path: file, before: known?.before ?? now ?? text, after: '' });
+      else if (kind?.type === 'delete')
+        edits.push({ path: file, before: known?.before ?? now ?? text, after: '' });
       else if (known) edits.push(over && status === 'done' ? { ...known, after: now ?? known.after } : known);
       else edits.push({ path: moved ?? file, ...patched(now ?? '', text) });
     }
@@ -543,7 +617,11 @@ class CodexSession implements DriverSession {
       case 'item/commandExecution/requestApproval': {
         const command = plainCommand(String(params.command ?? ''));
         const network = params.networkApprovalContext as { host?: string } | null | undefined;
-        const title = network?.host ? `Connect to ${network.host}` : command ? `Run ${short(command)}` : 'Run a command';
+        const title = network?.host
+          ? `Connect to ${network.host}`
+          : command
+            ? `Run ${short(command)}`
+            : 'Run a command';
         const decision = await decide({
           title,
           detail: [command, reason].filter(Boolean).join('\n\n') || undefined,
@@ -571,12 +649,16 @@ class CodexSession implements DriverSession {
           risk: 'high',
         });
         const yes = decision.startsWith('accept');
-        return { permissions: yes ? params.permissions : {}, scope: decision === 'acceptForSession' ? 'session' : 'turn' };
+        return {
+          permissions: yes ? params.permissions : {},
+          scope: decision === 'acceptForSession' ? 'session' : 'turn',
+        };
       }
       case 'mcpServer/elicitation/request': {
         const meta = params._meta as Json | null | undefined;
         // A form or a web page of a tool server. Only its plain "may I" can be answered here.
-        if (meta?.codex_approval_kind !== 'mcp_tool_call') return { action: 'decline', content: null, _meta: null };
+        if (meta?.codex_approval_kind !== 'mcp_tool_call')
+          return { action: 'decline', content: null, _meta: null };
         const decision = await decide({
           title: `Use a tool from ${String(params.serverName)}`,
           detail: String(params.message ?? '') || undefined,
@@ -599,9 +681,10 @@ const short = (value: string, most = 60) => {
 };
 /** It wraps commands in a shell: `bash -lc "npm test"`. The person only wants the last part. */
 export function plainCommand(command: string): string {
-  const found = /^\S*(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?["']?\s+(?:-(?:NoProfile|lc|c|l|Command)\s+)+([\s\S]+)$/i.exec(
-    command.trim(),
-  );
+  const found =
+    /^\S*(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?["']?\s+(?:-(?:NoProfile|lc|c|l|Command)\s+)+([\s\S]+)$/i.exec(
+      command.trim(),
+    );
   const inner = found?.[1]?.trim();
   if (!inner) return command;
   const quoted = /^(["'])([\s\S]*)\1$/.exec(inner);

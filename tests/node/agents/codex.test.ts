@@ -27,7 +27,9 @@ const parts = (mode = '', more: Partial<CodexParts> = {}): CodexParts => ({
   patience: { start: 4, stop: 0.4 },
   ...more,
 });
-async function begin(options: { mode?: string; agent?: Partial<ConnectedAgent>; more?: Partial<CodexParts> } = {}) {
+async function begin(
+  options: { mode?: string; agent?: Partial<ConnectedAgent>; more?: Partial<CodexParts> } = {},
+) {
   const b = await bench({ name: 'Codex', ...options.agent });
   open.push(b);
   const session = await codexDriver(parts(options.mode, options.more)).start(b.context);
@@ -57,7 +59,11 @@ describe('Codex', () => {
     expect(step).toMatchObject({
       status: 'done',
       edits: [
-        { path: 'src/cart.ts', before: expect.stringContaining('return 1'), after: 'export function total() {\n  return 2;\n}\n' },
+        {
+          path: 'src/cart.ts',
+          before: expect.stringContaining('return 1'),
+          after: 'export function total() {\n  return 2;\n}\n',
+        },
         { path: 'new.ts', before: null, after: 'export const n = 1;\n' },
       ],
     });
@@ -75,7 +81,9 @@ describe('Codex', () => {
     const { b, say } = await begin();
     await say('run');
     await say('read');
-    expect(b.asked).toMatchObject([{ risk: 'high', title: 'Run echo "hi"', detail: 'echo "hi"\n\nTo greet' }]);
+    expect(b.asked).toMatchObject([
+      { risk: 'high', title: 'Run echo "hi"', detail: 'echo "hi"\n\nTo greet' },
+    ]);
     expect(b.items()).toMatchObject([
       { kind: 'run', title: 'Run echo "hi"', output: 'hi\n', status: 'done' },
       { kind: 'read', title: 'Read cart.ts', places: [{ path: 'src/cart.ts' }] },
@@ -87,8 +95,17 @@ describe('Codex', () => {
     expect(b.said()).toBe('-32601 -32601 decline');
   });
   test('the notes tool, the guide, the model and the mode arrive', async () => {
-    const bridge = async () => ({ name: 'blueprint', command: 'node', args: ['b'], env: { S: 'x' }, close: async () => {} });
-    const { b, session, say } = await begin({ agent: { model: 'a' }, more: { extras: { bridge, guide: () => 'Leave notes.' } } });
+    const bridge = async () => ({
+      name: 'blueprint',
+      command: 'node',
+      args: ['b'],
+      env: { S: 'x' },
+      close: async () => {},
+    });
+    const { b, session, say } = await begin({
+      agent: { model: 'a' },
+      more: { extras: { bridge, guide: () => 'Leave notes.' } },
+    });
     await session.setMode?.('look');
     await say('settings');
     const { thread, turn } = JSON.parse(b.said());
@@ -117,8 +134,14 @@ describe('Codex', () => {
   });
   test('a crash says so, and starting over is admitted', async () => {
     const { say } = await begin({ mode: 'forgets' });
-    await expect(say('crash')).rejects.toMatchObject({ code: 'agent-ended', hint: 'Its last words: Error: lost the thread' });
-    expect(await say('hello')).toMatchObject({ reason: 'done', message: expect.stringContaining('started again') });
+    await expect(say('crash')).rejects.toMatchObject({
+      code: 'agent-ended',
+      hint: 'Its last words: Error: lost the thread',
+    });
+    expect(await say('hello')).toMatchObject({
+      reason: 'done',
+      message: expect.stringContaining('started again'),
+    });
   });
   test('limits and sign-ins', async () => {
     const { say } = await begin();
@@ -137,7 +160,10 @@ describe('Codex', () => {
 test.each([
   [`/bin/bash -lc "npm test"`, 'npm test'],
   [`bash -lc 'echo '\\''a'\\'''`, "echo 'a'"],
-  [`"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command 'Get-ChildItem'`, 'Get-ChildItem'],
+  [
+    `"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command 'Get-ChildItem'`,
+    'Get-ChildItem',
+  ],
   ['npm run build', 'npm run build'],
 ])('plain command: %s', (given, wanted) => expect(plainCommand(given)).toBe(wanted));
 

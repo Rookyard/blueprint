@@ -4,6 +4,9 @@
  * the timeline, everything it asks goes to the person, and nothing outside the project is reachable
  * through us.
  */
+
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   type AnyMessage,
   type ClientConnection,
@@ -22,8 +25,6 @@ import {
   type ToolCallContent,
   type ToolCallUpdate,
 } from '@agentclientprotocol/sdk';
-import { pathToFileURL } from 'node:url';
-import path from 'node:path';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../core/ports';
 import { AppError, type ConnectedAgent, PRODUCT, type PromptInput, type ToolKind } from '../../shared';
 import {
@@ -37,9 +38,9 @@ import {
   toolVerb,
   within,
 } from './conversation';
-import { sayHello } from './hello';
+import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
-import { fromProgram, isLimit, stoppedByItself, tooSlow } from './problems';
+import { fromProgram, stoppedByItself, tooSlow } from './problems';
 import type { Ready } from './programs';
 import { Commands } from './terminals';
 
@@ -62,7 +63,12 @@ export function acpDriver(parts: AcpParts): AgentDriver {
       throw error;
     }
   };
-  return { handles: parts.handles, start, check: (agent, key) => sayHello(start, agent, key) };
+  return {
+    handles: parts.handles,
+    start,
+    check: (agent, key) => sayHello(start, agent, key),
+    models: (agent, key) => listModels(start, agent, key),
+  };
 }
 
 const KINDS: Record<string, ToolKind> = {
@@ -104,7 +110,11 @@ class AcpSession implements DriverSession {
   private bridge: ToolsBridge | null = null;
   private id = '';
   private ready: Ready | null = null;
-  private can: { resume: boolean; load: boolean; embed: boolean } = { resume: false, load: false, embed: false };
+  private can: { resume: boolean; load: boolean; embed: boolean } = {
+    resume: false,
+    load: false,
+    embed: false,
+  };
   /** Names of the options that hold the model and the mode, when the program has them as options. */
   private modelOption?: string;
   private modeOption?: string;
@@ -226,7 +236,10 @@ class AcpSession implements DriverSession {
     const method = this.withKey ? about.methods?.key : about.methods?.own;
     if (method && hello.authMethods?.some((m) => m.id === method)) {
       const wait = this.parts.patience?.start ?? 45;
-      await this.ask(agent.request(methods.agent.authenticate, { methodId: method, _meta: { headless: true } }), wait);
+      await this.ask(
+        agent.request(methods.agent.authenticate, { methodId: method, _meta: { headless: true } }),
+        wait,
+      );
     }
 
     const where: { cwd: string; mcpServers: McpServer[] } = {
@@ -249,7 +262,11 @@ class AcpSession implements DriverSession {
       this.replaying = true;
       const how = this.can.resume ? methods.agent.session.resume : methods.agent.session.load;
       try {
-        answer = (await this.ask(agent.request<Partial<NewSessionResponse>>(how, { sessionId: before, ...where }), wait)) ?? {};
+        answer =
+          (await this.ask(
+            agent.request<Partial<NewSessionResponse>>(how, { sessionId: before, ...where }),
+            wait,
+          )) ?? {};
         await this.queue;
       } finally {
         this.replaying = false;
@@ -279,7 +296,9 @@ class AcpSession implements DriverSession {
     }
     const old = answer.models?.availableModels;
     if (!this.modelOption && old) {
-      this.models = old.flatMap(({ modelId, name }) => (modelId ? [{ id: modelId, name: name ?? modelId }] : []));
+      this.models = old.flatMap(({ modelId, name }) =>
+        modelId ? [{ id: modelId, name: name ?? modelId }] : [],
+      );
     }
   }
   private readOptions(options: SessionConfigOption[]) {
@@ -287,7 +306,11 @@ class AcpSession implements DriverSession {
       if (option.type !== 'select') continue;
       const choices: Choices = option.options
         .flatMap((o) => ('group' in o ? o.options : [o]))
-        .map((o) => ({ id: o.value, name: o.name, ...(o.description ? { description: o.description } : {}) }));
+        .map((o) => ({
+          id: o.value,
+          name: o.name,
+          ...(o.description ? { description: o.description } : {}),
+        }));
       if (option.category === 'model') {
         this.modelOption = option.id;
         this.models = choices;
@@ -401,7 +424,11 @@ class AcpSession implements DriverSession {
         .catch(() => {});
     }
     // A program that doesn't listen is ended. The next message starts it again.
-    const settled = await within(turn.then(() => true), (this.parts.patience?.stop ?? 5) * 1000, () => false);
+    const settled = await within(
+      turn.then(() => true),
+      (this.parts.patience?.stop ?? 5) * 1000,
+      () => false,
+    );
     if (!settled) await this.program?.end(0);
     await turn;
   }
@@ -451,7 +478,9 @@ class AcpSession implements DriverSession {
         if (!params.line && params.limit == null) return { content: text };
         const lines = text.split('\n');
         const from = Math.max(0, (params.line ?? 1) - 1);
-        return { content: lines.slice(from, params.limit == null ? undefined : from + params.limit).join('\n') };
+        return {
+          content: lines.slice(from, params.limit == null ? undefined : from + params.limit).join('\n'),
+        };
       })
       .onRequest(calls.fs.writeTextFile, async ({ params }) => {
         if (this.stopped.signal.aborted) throw RequestError.requestCancelled();
@@ -463,7 +492,8 @@ class AcpSession implements DriverSession {
         const args = params.args ?? [];
         const line = [params.command, ...args].join(' ');
         const inside = params.cwd ? talk.path(params.cwd) : '';
-        if (inside === null) throw RequestError.invalidParams(undefined, `${params.cwd} is outside the project`);
+        if (inside === null)
+          throw RequestError.invalidParams(undefined, `${params.cwd} is outside the project`);
         if (!(await this.mayRun(line))) throw RequestError.requestCancelled();
         try {
           const terminalId = await this.commands.start({
@@ -538,7 +568,12 @@ class AcpSession implements DriverSession {
     const choice = await talk.ask(
       {
         title: step.title,
-        detail: typeof input?.command === 'string' ? input.command : outside ? 'This is outside the project.' : undefined,
+        detail:
+          typeof input?.command === 'string'
+            ? input.command
+            : outside
+              ? 'This is outside the project.'
+              : undefined,
         toolId: step.id,
         risk: calm ? 'low' : 'high',
         options: options.map((o) => ({

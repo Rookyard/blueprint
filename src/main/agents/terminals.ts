@@ -31,7 +31,8 @@ export class Commands {
       listeners: new Set(),
     };
     // Some agents send the whole line as the command. That one is for the shell.
-    const file = input.args.length > 0 || !/\s/.test(input.command) ? await findProgram([input.command]) : null;
+    const file =
+      input.args.length > 0 || !/\s/.test(input.command) ? await findProgram([input.command]) : null;
     if (!file && input.args.length > 0) {
       throw new AppError('no-program', `"${input.command}" wasn't found on this computer.`);
     }

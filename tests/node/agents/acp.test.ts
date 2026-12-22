@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { DriverSession } from '../../../src/core/ports';
 import { type AcpParts, acpDriver } from '../../../src/main/agents/acp';
-import { programEnv } from '../../../src/main/agents/launch';
 import { sayHello } from '../../../src/main/agents/hello';
+import { programEnv } from '../../../src/main/agents/launch';
 import type { ConnectedAgent } from '../../../src/shared';
 import { type Bench, bench } from './bench';
 
@@ -77,11 +77,18 @@ describe('a conversation', () => {
     });
     expect(words).toMatchObject({ text: 'Changed.' });
     expect(b.asked).toMatchObject([
-      { title: 'Edit cart.ts', risk: 'low', toolId: tool?.id, options: [{ meaning: 'allow' }, { meaning: 'always' }, { meaning: 'deny' }] },
+      {
+        title: 'Edit cart.ts',
+        risk: 'low',
+        toolId: tool?.id,
+        options: [{ meaning: 'allow' }, { meaning: 'always' }, { meaning: 'deny' }],
+      },
     ]);
     expect(b.written).toEqual(['src/cart.ts']);
     expect(await readFile(path.join(b.root, 'src/cart.ts'), 'utf8')).toContain('return 2;');
-    expect(b.focus).toContainEqual(expect.objectContaining({ doing: 'edit', path: 'src/cart.ts', symbolId: 'src/cart.ts#total' }));
+    expect(b.focus).toContainEqual(
+      expect.objectContaining({ doing: 'edit', path: 'src/cart.ts', symbolId: 'src/cart.ts#total' }),
+    );
   });
 
   test('a no is a no', async () => {
@@ -126,7 +133,13 @@ describe('a conversation', () => {
     const { b, session } = await begin();
     await session.send({ text: 'what', attach: [{ kind: 'file', path: 'src/cart.ts' }] });
     expect(JSON.parse(b.said())).toMatchObject([
-      { type: 'resource', resource: { uri: expect.stringMatching(/^file:.*my%20project\/src\/cart\.ts$/), text: expect.stringContaining('total') } },
+      {
+        type: 'resource',
+        resource: {
+          uri: expect.stringMatching(/^file:.*my%20project\/src\/cart\.ts$/),
+          text: expect.stringContaining('total'),
+        },
+      },
     ]);
   });
 
@@ -147,7 +160,13 @@ describe('a conversation', () => {
 
   test('gets the notes tool and the words about it once', async () => {
     let closed = 0;
-    const bridge = async () => ({ name: 'blueprint', command: 'node', args: ['b.js'], env: { S: '1' }, close: async () => void closed++ });
+    const bridge = async () => ({
+      name: 'blueprint',
+      command: 'node',
+      args: ['b.js'],
+      env: { S: '1' },
+      close: async () => void closed++,
+    });
     const { b, session, say } = await begin({ more: { extras: { bridge, guide: () => 'Leave notes.' } } });
     await say('what');
     await say('what');
@@ -183,7 +202,10 @@ describe('stopping', () => {
     await wait(() => b.said().includes('Not listening'));
     await session.stop();
     expect(await turn).toEqual({ reason: 'stopped' });
-    expect(await say('hello')).toEqual({ reason: 'done', message: expect.stringContaining('had to be started again') });
+    expect(await say('hello')).toEqual({
+      reason: 'done',
+      message: expect.stringContaining('had to be started again'),
+    });
   });
   test('a question nobody answered is withdrawn', async () => {
     const { b, session, say } = await begin();
@@ -239,7 +261,10 @@ describe('programs that misbehave', () => {
   });
   test('limits and sign-ins that run out are told apart', async () => {
     const { say } = await begin();
-    expect(await say('limit')).toEqual({ reason: 'limit', message: expect.stringContaining('Resets at 5pm') });
+    expect(await say('limit')).toEqual({
+      reason: 'limit',
+      message: expect.stringContaining('Resets at 5pm'),
+    });
     await expect(say('signedOut')).rejects.toMatchObject({ code: 'sign-in' });
   });
 });
@@ -252,7 +277,10 @@ describe('keys', () => {
     expect(b.said()).not.toContain('good-key');
     const other = await begin();
     await other.say('environment');
-    expect(JSON.parse(other.b.said())).toMatchObject({ key: null, cwd: expect.stringContaining('my project') });
+    expect(JSON.parse(other.b.said())).toMatchObject({
+      key: null,
+      cwd: expect.stringContaining('my project'),
+    });
   });
   test('a refused one says so without showing it', async () => {
     const work = begin({ key: 'bad-secret-key', agent: { auth: 'api-key', hasKey: true } });

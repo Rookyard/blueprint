@@ -7,7 +7,13 @@ import { agentCatalog, CUSTOM_KIND, kindInfo, PRACTICE_KIND } from '../../core/a
 import { practiceDriver } from '../../core/agents/drivers/practice';
 import type { AgentHost } from '../../core/agents/service';
 import type { AgentDriver } from '../../core/ports';
-import { type AgentKind, AppError, type ConnectedAgent, type Detected, type TerminalInfo } from '../../shared';
+import {
+  type AgentKind,
+  AppError,
+  type ConnectedAgent,
+  type Detected,
+  type TerminalInfo,
+} from '../../shared';
 import { JsonFile } from '../json-file';
 import type { DiskFolder } from '../platform/disk';
 import { acpDriver } from './acp';
@@ -17,7 +23,7 @@ import type { Extras } from './conversation';
 import { type Computer, findProgram, searchFolders, thisComputer } from './find';
 import { Keys, type Vault } from './keys';
 import { runOnce } from './launch';
-import { look, prepare, type Program, programs, signInCommand } from './programs';
+import { look, type Program, prepare, programs, signInCommand } from './programs';
 
 /** Opens a terminal the person can see. `main/terminal` has this as `start`. */
 export interface SignInTerminal {
@@ -157,9 +163,13 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
         throw new AppError('no-sign-in', `${agent.name} doesn't sign in this way.`);
       }
       const place = await findProgram(program.names, computer);
-      if (!place) throw new AppError('not-installed', `${name} isn't installed on this computer.`, 'Install it first.');
+      if (!place)
+        throw new AppError('not-installed', `${name} isn't installed on this computer.`, 'Install it first.');
       const { command, shell } = await signInCommand(place, program, computer);
-      const env = agent.profileFolder && program.profileVariable ? { [program.profileVariable]: agent.profileFolder } : {};
+      const env =
+        agent.profileFolder && program.profileVariable
+          ? { [program.profileVariable]: agent.profileFolder }
+          : {};
       if (!parts.terminal) {
         throw new AppError(
           'no-terminal',

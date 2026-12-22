@@ -50,7 +50,10 @@ async function begin(
   await options.before?.(b);
   const file = await program(path.dirname(b.root));
   const given = parts(options.mode, options.more);
-  const driver = claudeDriver({ ...given, prepare: async (a, k) => ({ ...(await given.prepare(a, k)), file }) });
+  const driver = claudeDriver({
+    ...given,
+    prepare: async (a, k) => ({ ...(await given.prepare(a, k)), file }),
+  });
   const session = await driver.start(b.context);
   open.push(session);
   return { b, session, driver, say: (text: string) => session.send({ text }) };
@@ -85,7 +88,9 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     const drafts = b.focus.flatMap((f) => (f?.draft ? [f.draft] : []));
     expect(drafts.length).toBeGreaterThan(1);
     expect(after.startsWith((drafts[0] as string).split('\n}')[0] as string)).toBe(true);
-    expect(b.focus).toContainEqual(expect.objectContaining({ path: 'src/cart.ts', symbolId: 'src/cart.ts#total' }));
+    expect(b.focus).toContainEqual(
+      expect.objectContaining({ path: 'src/cart.ts', symbolId: 'src/cart.ts#total' }),
+    );
   });
   test('a no reaches it, with the wish not to try around it', async () => {
     const { b, say } = await begin();
@@ -109,7 +114,12 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     await say('tasks');
     const plans = b.items().filter((i) => i.type === 'plan');
     expect(plans).toMatchObject([
-      { steps: [{ text: 'Look', status: 'done' }, { text: 'Build', status: 'doing' }] },
+      {
+        steps: [
+          { text: 'Look', status: 'done' },
+          { text: 'Build', status: 'doing' },
+        ],
+      },
     ]);
   });
 
@@ -129,8 +139,18 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     expect(args.join(' ')).toContain('--model big --resume 5e0c0000-0000-4000-8000-000000000001');
   });
   test('secrets stay off the command line, and the notes tool goes along', async () => {
-    const bridge = async () => ({ name: 'blueprint', command: 'node', args: [], env: { SECRET: 'pipe-secret' }, close: async () => {} });
-    const all = await begin({ key: 'my-api-key', agent: { auth: 'api-key' }, more: { extras: { bridge, guide: () => 'Leave notes.' } } });
+    const bridge = async () => ({
+      name: 'blueprint',
+      command: 'node',
+      args: [],
+      env: { SECRET: 'pipe-secret' },
+      close: async () => {},
+    });
+    const all = await begin({
+      key: 'my-api-key',
+      agent: { auth: 'api-key' },
+      more: { extras: { bridge, guide: () => 'Leave notes.' } },
+    });
     const { args, guide, servers } = await flags(all);
     expect(guide).toBe('Leave notes.');
     expect(servers).toEqual(['blueprint-asks', 'blueprint']);
@@ -168,14 +188,20 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
   });
   test('a crash says so, and the next message works', async () => {
     const { say } = await begin();
-    await expect(say('crash')).rejects.toMatchObject({ code: 'agent-ended', hint: 'Its last words: Error: the bridge is out' });
+    await expect(say('crash')).rejects.toMatchObject({
+      code: 'agent-ended',
+      hint: 'Its last words: Error: the bridge is out',
+    });
     expect((await say('hello')).reason).toBe('done');
   });
   test('a conversation it no longer knows starts over and says so', async () => {
     const { say } = await begin({ mode: 'forgets' });
     await say('hello');
     await expect(say('crash')).rejects.toThrow();
-    expect(await say('hello')).toMatchObject({ reason: 'done', message: expect.stringContaining('started again') });
+    expect(await say('hello')).toMatchObject({
+      reason: 'done',
+      message: expect.stringContaining('started again'),
+    });
   });
 
   test.each([
@@ -185,12 +211,17 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     await expect(begin({ mode })).rejects.toMatchObject(error);
   });
   test('at the start: silent', async () => {
-    await expect(begin({ mode: 'silent', more: { patience: { start: 0.5 } } })).rejects.toMatchObject({ code: 'too-slow' });
+    await expect(begin({ mode: 'silent', more: { patience: { start: 0.5 } } })).rejects.toMatchObject({
+      code: 'too-slow',
+    });
   });
   test('a sign-in that ran out and a used-up plan are told apart', async () => {
     const { b, say } = await begin();
     await expect(say('signedOut')).rejects.toMatchObject({ code: 'sign-in' });
-    expect(await say('limit')).toEqual({ reason: 'limit', message: "You've hit your session limit · resets 5pm" });
+    expect(await say('limit')).toEqual({
+      reason: 'limit',
+      message: "You've hit your session limit · resets 5pm",
+    });
     expect(b.said()).toBe('');
   });
 
@@ -241,7 +272,11 @@ describe('the permission desk', () => {
       fetch(url, {
         method: 'POST',
         body,
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers,
+        },
       }).then((r) => r.status);
     const right = { authorization: `Bearer ${door.secret}` };
     expect(await knock(right)).toBe(200);

@@ -47,7 +47,9 @@ describe('keys', () => {
     });
     const error = await new Keys(folder, () => broken).get('a').catch((e) => e);
     expect(error).toMatchObject({ code: 'locked-key' });
-    expect(`${error.message} ${error.hint} ${error.cause ?? ''} ${logged.mock.calls}`).not.toContain('secret');
+    expect(`${error.message} ${error.hint} ${error.cause ?? ''} ${logged.mock.calls}`).not.toContain(
+      'secret',
+    );
   });
   test('that are clearly not keys are turned down', async () => {
     const keys = new Keys(new MemoryFolder(), vault);
