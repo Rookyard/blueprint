@@ -130,7 +130,7 @@ export function Summary({
   const marks = Object.fromEntries(boxes.filter((b) => symbols[b.id]).map((b) => [b.id, agent.color]));
 
   return (
-    <>
+    <div className={css.done} data-map={(center && reach > 0) || undefined}>
       <header className={css.doneHead}>
         <h2>
           <span className={css.dot} style={{ background: agent.color }} />
@@ -223,19 +223,19 @@ export function Summary({
             </ul>
           </section>
         )}
-
-        {center && reach > 0 && (
-          <section className={css.around} aria-label="Where it landed in the blueprint">
-            <MiniBlueprint
-              center={center.id}
-              reach={reach}
-              marks={marks}
-              onPick={(symbolId) => goTo({ symbolId })}
-            />
-          </section>
-        )}
       </div>
-    </>
+      {/* Beside the words and never under them, where only a strip of it would show. */}
+      {center && reach > 0 && (
+        <section className={css.around} aria-label="Where it landed in the blueprint">
+          <MiniBlueprint
+            center={center.id}
+            reach={reach}
+            marks={marks}
+            onPick={(symbolId) => goTo({ symbolId })}
+          />
+        </section>
+      )}
+    </div>
   );
 }
 

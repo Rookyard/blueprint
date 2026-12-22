@@ -12,18 +12,21 @@ export const ZOOM_MAX = 2.5;
 /** Below this, words can't be read, so a sheet that doesn't fit shows its start instead of all of it. */
 const READABLE = 0.8;
 /** When it nearly fits, seeing all of it beats the last bit of size. */
-const SQUEEZED = 0.7;
+const SQUEEZED = 0.66;
 /** On a big screen a small sheet is drawn a little larger than life. */
 const ROOMY = 1.2;
-const edgeOf = (pane: Size) => (pane.width < 480 ? 20 : 44);
-/** The key and the title block sit here. */
-const FOOT = 84;
+/** Air around the sheet: less of it in a narrow pane, where the boxes need the room. */
+const edgeOf = (pane: Size) => Math.min(44, Math.max(20, 20 + (pane.width - 600) * 0.12));
+/** The key and the title block sit here. In a short pane the title block keeps itself small. */
+const footOf = (pane: Size) => (pane.height > SHORT ? 106 : 84);
+/** Also in `TitleBlock.module.css`. */
+const SHORT = 520;
 
 /** Shows everything when it can be read. `all` shows everything no matter what. */
 export function fitCamera(bounds: Bounds, pane: Size, all = false, keep?: Bounds): Camera {
   const edge = edgeOf(pane);
   const wide = Math.max(40, pane.width - edge * 2);
-  const tall = Math.max(40, pane.height - edge - FOOT);
+  const tall = Math.max(40, pane.height - edge - footOf(pane));
   const fits = Math.min(wide / Math.max(1, bounds.width), tall / Math.max(1, bounds.height), ROOMY);
   const zoom = all || fits >= SQUEEZED ? Math.max(ZOOM_MIN, fits) : READABLE;
   const axis = (start: number, length: number, room: number, focus?: { start: number; length: number }) => {

@@ -86,9 +86,10 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
 
   if (total === 0) return <NothingYet />;
   return (
-    <section
+    // Without a name of its own: the view around it is already called "Notes".
+    // biome-ignore lint/a11y/noStaticElementInteractions: only a shortcut, for whatever has the keyboard inside
+    <div
       className={css.view}
-      aria-label="Notes"
       onKeyDown={(e) => {
         if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
         e.preventDefault();
@@ -103,7 +104,7 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
       ) : (
         <Lines key={by} lines={lines} by={by} marked={marked?.id ?? null} />
       )}
-    </section>
+    </div>
   );
 }
 
@@ -245,7 +246,7 @@ function NothingYet() {
   const off = useSettings((s) => s.agents.notes === 'off');
   const { name } = useActor({ kind: 'you' });
   return (
-    <section className={css.nothing} aria-label="Notes">
+    <section className={css.nothing}>
       <Drawing />
       <h2>Nothing written down yet{name === 'You' ? '' : `, ${name}`}</h2>
       <p>

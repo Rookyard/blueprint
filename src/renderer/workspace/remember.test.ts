@@ -156,16 +156,37 @@ describe('making room', () => {
   const { panes, sidebar, right } = initialWorkspace();
   const two = [...panes, ...panes];
   it('docks everything in a normal window', () => {
-    expect(fits(1440, { panes, sidebar, right })).toEqual({ sidebarFloats: false, rightFloats: false });
+    expect(fits(1440, { panes, sidebar, right })).toMatchObject({
+      sidebarFloats: false,
+      rightFloats: false,
+      tight: false,
+      sidebarWidth: 264,
+      rightWidth: 380,
+    });
     expect(fits(1440, { panes: two, sidebar, right }).rightFloats).toBe(false);
   });
+  it('makes the sides narrower before anything lies over the work', () => {
+    // Beside the work, which keeps enough room for a small project's blueprint in one piece.
+    const laptop = fits(1152, { panes, sidebar, right });
+    expect(laptop).toMatchObject({ rightFloats: false, tight: false, sidebarWidth: 264 });
+    expect(1152 - 2 * 8 - (264 + 8) - (8 + laptop.rightWidth)).toBeGreaterThanOrEqual(520);
+    // Someone who asks for the panel here gets it next to the work and not on top of it.
+    const small = fits(1000, { panes, sidebar, right });
+    expect(small).toMatchObject({ rightFloats: false, tight: true, sidebarWidth: 208, rightWidth: 320 });
+    expect(fits(1000, { panes, sidebar, right: { ...right, open: false } }).sidebarWidth).toBe(264);
+  });
+  it('leaves a panel that was pulled wider as wide as it can be', () => {
+    const wide = { ...right, width: 420 };
+    expect(fits(1152, { panes, sidebar, right: wide }).rightWidth).toBe(416);
+    expect(fits(1440, { panes, sidebar, right: wide }).rightWidth).toBe(420);
+  });
   it('lets the right panel float first', () => {
-    expect(fits(860, { panes, sidebar, right })).toEqual({ sidebarFloats: false, rightFloats: true });
+    expect(fits(860, { panes, sidebar, right })).toMatchObject({ sidebarFloats: false, rightFloats: true });
   });
   it('docks the right panel once the sidebar is away', () => {
     expect(fits(900, { panes, sidebar: { ...sidebar, open: false }, right }).rightFloats).toBe(false);
   });
   it('lets both float when it is really tight', () => {
-    expect(fits(640, { panes, sidebar, right })).toEqual({ sidebarFloats: true, rightFloats: true });
+    expect(fits(640, { panes, sidebar, right })).toMatchObject({ sidebarFloats: true, rightFloats: true });
   });
 });

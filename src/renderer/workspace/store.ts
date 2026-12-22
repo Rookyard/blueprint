@@ -73,6 +73,8 @@ export interface WorkspaceState {
   trail: { places: Place[]; at: number };
 }
 
+/** The panel on the right, until someone pulls at its edge. */
+export const RIGHT_WIDTH = 380;
 export const firstPane: Pane = { id: 'pane_1', tabs: [], active: null };
 export const initialWorkspace = (): WorkspaceState => ({
   tabs: {},
@@ -80,7 +82,7 @@ export const initialWorkspace = (): WorkspaceState => ({
   activePane: firstPane.id,
   reveals: {},
   sidebar: { open: true, width: 264 },
-  right: { open: true, panel: 'chat', width: 380 },
+  right: { open: true, panel: 'chat', width: RIGHT_WIDTH },
   bottom: { open: false, panel: 'terminal', height: 260 },
   split: 0.5,
   recent: [],
