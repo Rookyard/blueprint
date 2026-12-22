@@ -49,12 +49,19 @@ export const useSymbol = (id: SymbolId | null | undefined): SymbolNode | undefin
 
 /** Every update since the project was opened has arrived here, from the first one on. */
 let isWhole = false;
+/** Goes up with every project and every question, so a late answer about another project is dropped. */
+let asked = 0;
 async function reload() {
   // Asking for the version starts the reading, and its updates bring the graph piece by piece. All of
   // a big project at once would hold the window up, so that's only for a window that came later.
+  const mine = ++asked;
   const version = await api.graph.version();
-  if (isWhole && useGraph.getState().graph.version >= version) return;
-  useGraph.setState(indexed(await api.graph.get()));
+  if (mine !== asked || (isWhole && useGraph.getState().graph.version >= version)) return;
+  const graph = await api.graph.get();
+  if (mine !== asked) return;
+  // Updates that came meanwhile can be newer. Without the ones before them, they aren't enough.
+  if (graph.version >= useGraph.getState().graph.version) useGraph.setState(indexed(graph));
+  else if (!isWhole) void reload();
 }
 export function startGraph(): void {
   api.on('graph:changed', (delta) => {
@@ -69,6 +76,7 @@ export function startGraph(): void {
   api.on('projects:opened', () => void reload());
   api.on('projects:closed', () => {
     isWhole = false;
+    asked++;
     useGraph.setState(indexed(empty));
   });
   void api.projects.current().then((project) => (project ? reload() : undefined));

@@ -10,7 +10,7 @@ import { useNotes } from '../../state/notes';
 import { useSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
-import { openView, resetWorkspace, useWorkspace } from '../../workspace/store';
+import { goTo, openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import './index';
 import { unsavedWork } from './buffers';
 import { drafts, MemoryDrafts } from './buffers/drafts';
@@ -185,6 +185,27 @@ it('finds, counts and replaces', async () => {
   expect(view.state.doc.toString()).toBe(text.replaceAll('pour', 'fill'));
   await user.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'tea.ts' })).toBeTruthy();
+});
+
+it('goes to where a function is now, also with unsaved lines above it', async () => {
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: '\n\n\n' }, userEvent: 'input.type' }));
+  act(() => goTo({ symbolId: `${path}#brew` }));
+  await waitFor(() => {
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    expect(line.text).toBe('export function brew() {');
+  });
+});
+
+it("goes to where a wire's place in the saved file is now", async () => {
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: '\n\n\n' }, userEvent: 'input.type' }));
+  const [site] = useGraph.getState().graph.wires.w?.sites ?? [];
+  act(() => goTo({ path, range: site, saved: true }));
+  await waitFor(() => {
+    const { from } = view.state.selection.main;
+    expect(view.state.sliceDoc(from, from + 7)).toBe('pour(2)');
+  });
 });
 
 it('says what a function connects to, and lists its uses', async () => {

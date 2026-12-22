@@ -2,6 +2,7 @@
 import { type KeyboardEvent, memo, useRef } from 'react';
 import { baseName } from '../../../shared';
 import { cx, When } from '../../ui';
+import { About } from '../notes/public';
 import type { Place } from './locate';
 import { changedMarks } from './replay';
 import { rowsOf, type Step } from './steps';
@@ -108,35 +109,45 @@ export const Trail = memo(function Trail({
           const place = places[step.id];
           const saying = sayStep(step, place);
           const size = sizeOf(step);
+          const target = place?.symbolId ? { symbolId: place.symbolId } : step.path && { path: step.path };
+          const button = (
+            <button
+              type="button"
+              className={css.stop}
+              aria-current={current === step.id}
+              tabIndex={tabbable(step.id)}
+              onClick={() => onPick(step)}
+            >
+              <span
+                className={css.pin}
+                data-edit={Boolean(step.edit)}
+                style={step.edit ? { background: color, borderColor: color } : undefined}
+              />
+              <span className={css.stopText} title={sentence(saying)}>
+                {saying.verb} <span className={cx(saying.what && 'code')}>{saying.what}</span>
+                {saying.where && <span className={css.quietInline}> in {saying.where}</span>}
+                {step.status === 'failed' && <span className={css.failed}> didn’t work</span>}
+              </span>
+              {size && (
+                <span className={css.size}>
+                  {size.plus > 0 && <span className={css.plus}>+{size.plus}</span>}
+                  {size.minus > 0 && <span className={css.minus}>−{size.minus}</span>}
+                </span>
+              )}
+              <span className={css.stopSide}>
+                <When at={step.at} />
+              </span>
+            </button>
+          );
           return (
             <li key={step.id}>
-              <button
-                type="button"
-                className={css.stop}
-                aria-current={current === step.id}
-                tabIndex={tabbable(step.id)}
-                onClick={() => onPick(step)}
-              >
-                <span
-                  className={css.pin}
-                  data-edit={Boolean(step.edit)}
-                  style={step.edit ? { background: color, borderColor: color } : undefined}
-                />
-                <span className={css.stopText} title={sentence(saying)}>
-                  {saying.verb} <span className={cx(saying.what && 'code')}>{saying.what}</span>
-                  {saying.where && <span className={css.quietInline}> in {saying.where}</span>}
-                  {step.status === 'failed' && <span className={css.failed}> didn’t work</span>}
-                </span>
-                {size && (
-                  <span className={css.size}>
-                    {size.plus > 0 && <span className={css.plus}>+{size.plus}</span>}
-                    {size.minus > 0 && <span className={css.minus}>−{size.minus}</span>}
-                  </span>
-                )}
-                <span className={css.stopSide}>
-                  <When at={step.at} />
-                </span>
-              </button>
+              {target ? (
+                <About target={target} side="left">
+                  {button}
+                </About>
+              ) : (
+                button
+              )}
             </li>
           );
         })}

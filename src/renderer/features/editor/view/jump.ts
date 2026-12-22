@@ -1,5 +1,5 @@
 /** Going places: to where a thing is made, to where it's used, to a line. */
-import { StateEffect, StateField } from '@codemirror/state';
+import { ChangeSet, StateEffect, StateField, Text } from '@codemirror/state';
 import { closeHoverTooltips, Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import type { Location, Range, SymbolId } from '../../../../shared';
 import { nameOfSymbol } from '../../../../shared';
@@ -7,6 +7,8 @@ import { api } from '../../../api';
 import { useGraph } from '../../../state/graph';
 import { toast } from '../../../ui';
 import { goTo } from '../../../workspace/store';
+import type { Buffer } from '../buffers';
+import { editsBetween } from '../buffers/merge';
 import { positionOf, spanOf } from './position';
 import { sessionOf } from './session';
 import { namedAt, symbolsIn, wiredAt } from './symbols';
@@ -224,6 +226,19 @@ export const revealField = StateField.define<{ from: number; to: number } | null
       return Decoration.set(list);
     }),
 });
+/** Where a place in the saved file is now, with changes that aren't saved yet. */
+export function sinceSaved(buffer: Buffer, range: Range): Range {
+  if (!buffer.dirty) return range;
+  const saved = Text.of(buffer.savedText.split('\n'));
+  const { from, to } = spanOf(saved, range);
+  const edits = ChangeSet.of(editsBetween(buffer.savedText, buffer.text), saved.length);
+  const start = edits.mapPos(from, 1);
+  return {
+    start: positionOf(buffer.doc, start),
+    end: positionOf(buffer.doc, Math.max(start, edits.mapPos(to, -1))),
+  };
+}
+
 const pending = new WeakMap<EditorView, ReturnType<typeof setTimeout>>();
 
 /** Brings a place into view and marks its lines for a moment. Doesn't scroll when it's already in sight. */

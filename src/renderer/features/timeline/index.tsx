@@ -19,6 +19,8 @@ registerView<TimelineParams>({
   icon: ClockCounterClockwise,
   title: () => 'Timeline',
   key: () => 'timeline',
+  // The moment it was on may be cleaned up by then.
+  comesBackWith: {},
   component: later(() => import('./Timeline').then((m) => m.Timeline)),
   tile: { order: 2, params: {}, label: 'Timeline' },
 });

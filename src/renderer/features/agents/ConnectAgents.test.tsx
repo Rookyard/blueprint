@@ -7,6 +7,7 @@ import { AppError } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { connectApi } from '../../api';
 import { startAgents, useAgents } from '../../state/agents';
+import { useProject } from '../../state/project';
 import { settingsNow, startSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
 import { ConnectAgents, connectAgent } from './public';
@@ -95,6 +96,25 @@ beforeEach(() => {
 afterEach(async () => {
   if (screen.queryByRole('dialog', { name: 'Connect an agent' })) await user.keyboard('{Escape}');
   cleanup();
+});
+
+it('in a browser preview, never asks for a key and says what the installed app does', async () => {
+  computer = [];
+  api = createMemoryApi();
+  connectApi(api);
+  await Promise.all([startSettings(), startAgents()]);
+  const { app } = useProject.getState();
+  useProject.setState({ app: { ...app, isPreview: true } });
+  render(
+    <UiProvider>
+      <ConnectAgents mode="manage" />
+    </UiProvider>,
+  );
+  expect(await screen.findByText(/This is a preview in your browser/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add a key' })).toBeNull();
+  await press(/Connect Practice agent/i);
+  await waitFor(() => expect(names()).toEqual(['Practice agent']));
+  useProject.setState({ app });
 });
 
 describe('in setup', () => {

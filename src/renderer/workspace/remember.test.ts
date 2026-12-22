@@ -12,6 +12,14 @@ import { closeTab, initialWorkspace, openView, patchTab, togglePanel, useWorkspa
 const icon = (() => null) as never;
 const component = () => null;
 registerView<{ path: string }>({ type: 'editor', icon, title: (p) => p.path, key: (p) => p.path, component });
+registerView<unknown>({
+  type: 'timeline',
+  icon,
+  title: () => 'Timeline',
+  key: () => 't',
+  component,
+  comesBackWith: {},
+});
 registerView<unknown>({ type: 'blueprint', icon, title: () => 'Blueprint', key: () => 'b', component });
 
 let onDisk: string[] = [];
@@ -46,6 +54,14 @@ describe('remembering each project', () => {
   it('shows the blueprint the first time', () => {
     go('one');
     expect(open()).toEqual(['blueprint']);
+  });
+  it('brings the timeline back without the moment it was on, which may be gone', () => {
+    go('one');
+    openView('timeline', { momentId: 'm1' });
+    go(null);
+    go('one');
+    const { tabs } = useWorkspace.getState();
+    expect(Object.values(tabs).find((tab) => tab.type === 'timeline')?.params).toEqual({});
   });
   it('brings tabs, sides and panels back, project by project', () => {
     go('one');

@@ -1,5 +1,5 @@
 /**
- * Reads the project's code and keeps the graph up to date. Owned by the `analysis` area.
+ * Reads the project's code and keeps the graph up to date.
  *
  * Runs in this same thread for tests and the browser preview, and in a process of its own on the
  * desktop (`main/analysis`). Long work is cut into short slices either way.
@@ -10,6 +10,7 @@ import type {
   Diagnostic,
   GraphApi,
   HoverInfo,
+  LanguageId,
   Location,
   Part,
   ProjectPath,
@@ -23,15 +24,7 @@ import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
 import { isTestFile, makeAreas } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
-import {
-  isGoSettings,
-  isMadeByTools,
-  isScript,
-  languageOf,
-  listedAs,
-  type Readable,
-  tooMuch,
-} from './languages';
+import { isGoSettings, isMadeByTools, isScript, languageOf, tooMuch } from './languages';
 import { scriptParts } from './parts';
 import { Slice } from './slices';
 import { GraphStore } from './store';
@@ -232,7 +225,7 @@ export class GraphService implements GraphReader {
   }
 
   /** Python and Go have parsers that are loaded when they're first needed. */
-  private async prepare(language: Readable) {
+  private async prepare(language: LanguageId) {
     if (!isTree(language) || this.parsers.has(language)) return;
     try {
       this.parsers.set(language, await loadTree(language, this.assets));
@@ -271,7 +264,7 @@ export class GraphService implements GraphReader {
       this.store.setLinks(path, { wires: [], through: [], gives: [] });
       const lines = text.split('\n').length;
       this.store.setFile(
-        { path, language: listedAs(language), lines, symbols: [], imports: [], packages: [], problem: skip },
+        { path, language, lines, symbols: [], imports: [], packages: [], problem: skip },
         [],
       );
       return known && !known.problem ? 'outside' : 'inside';
@@ -291,7 +284,7 @@ export class GraphService implements GraphReader {
         this.store.setFile(
           {
             path,
-            language: listedAs(language),
+            language,
             lines: module.lines,
             symbols: module.symbols.map((s) => s.id),
             imports: known?.imports ?? [],
@@ -314,7 +307,7 @@ export class GraphService implements GraphReader {
       this.store.setFile(
         {
           path,
-          language: singleOf(file.source)?.language ?? listedAs(language),
+          language: singleOf(file.source)?.language ?? language,
           lines: file.outline.lines,
           symbols: file.outline.symbols.map((s) => s.id),
           imports: known?.imports ?? [],
@@ -328,10 +321,7 @@ export class GraphService implements GraphReader {
       console.error(`[analysis] ${path}`, error);
       const lines = text.split('\n').length;
       const problem = "Blueprint couldn't read this file.";
-      this.store.setFile(
-        { path, language: listedAs(language), lines, symbols: [], imports: [], packages: [], problem },
-        [],
-      );
+      this.store.setFile({ path, language, lines, symbols: [], imports: [], packages: [], problem }, []);
       return 'outside';
     }
   }
@@ -788,7 +778,7 @@ export class GraphService implements GraphReader {
 }
 
 const TREE_LANGUAGES: TreeLanguage[] = ['python', 'go', 'java'];
-const isTree = (language: Readable): language is TreeLanguage =>
+const isTree = (language: LanguageId): language is TreeLanguage =>
   TREE_LANGUAGES.some((known) => known === language);
 const isSettings = (path: ProjectPath) => isConfigFile(path) || isGoSettings(path);
 

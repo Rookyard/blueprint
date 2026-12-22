@@ -194,7 +194,7 @@ export function piecesOf(hits: readonly SearchHit[]): Piece[] {
 export function jumpTo(row: ResultRow, how: 'glance' | 'stay' | 'beside' = 'glance'): void {
   set({ focus: row.key });
   const range = row.kind === 'line' ? row.hits[0]?.range : undefined;
-  goTo({ path: row.path, range }, { preview: how === 'glance', beside: how === 'beside' });
+  goTo({ path: row.path, range, saved: true }, { preview: how === 'glance', beside: how === 'beside' });
 }
 /** Goes to the next or previous result from anywhere in the app. */
 export function step(by: 1 | -1): void {

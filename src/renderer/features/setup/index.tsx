@@ -1,4 +1,4 @@
-/** Owned by the `setup` area. */
+/** The first run: name, look, agent. */
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import { settleEverything } from '../../app/closing';
 import { enter } from '../../app/phase';

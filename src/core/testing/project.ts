@@ -1,10 +1,14 @@
 import { readHere } from '../analysis/service';
 import { Emitter } from '../emitter';
 import { MemoryFolder } from '../platform/memory';
-import { OpenProject } from '../project';
+import { OpenProject, type OpenProjectOptions } from '../project';
 
 /** An open project in memory, for tests. */
-export async function openMemoryProject(files: Record<string, string>) {
+export async function openMemoryProject(
+  files: Record<string, string>,
+  options: Partial<OpenProjectOptions> = {},
+) {
+  const emitter = new Emitter();
   const folder = new MemoryFolder('test', files);
   const project = new OpenProject(
     {
@@ -18,9 +22,10 @@ export async function openMemoryProject(files: Record<string, string>) {
       trash: async (paths) => {
         for (const path of paths) await folder.remove(path);
       },
+      ...options,
     },
-    new Emitter(),
+    emitter,
   );
   await project.start();
-  return { project, folder };
+  return { project, folder, emitter };
 }

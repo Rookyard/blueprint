@@ -1,8 +1,8 @@
 /** What the organizer knows and remembers: folders that were read, which are open, what's selected. */
 import { create } from 'zustand';
 import { RULES_FILE } from '../../../core/files/ignore';
-import type { FileChange, FileEntry, ProjectPath } from '../../../shared';
-import { AppError, baseName, folderOf, isInside, placeAfter } from '../../../shared';
+import type { FileChange, FileEntry, ProjectPath, SymbolId } from '../../../shared';
+import { AppError, baseName, folderOf, isInside, pathOfSymbol, placeAfter } from '../../../shared';
 import { api } from '../../api';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
@@ -182,14 +182,28 @@ function follow(moved: ReadonlyMap<ProjectPath, ProjectPath>): void {
   const next: Record<string, Tab> = {};
   let changes = false;
   for (const [id, tab] of Object.entries(tabs)) {
-    const params = tab.params as { path?: ProjectPath } | null;
-    // Text that isn't saved goes along: the editor puts it down for the new name first.
-    const path = tab.type === 'editor' ? params?.path : undefined;
-    const to = path && swap(path) !== path ? swap(path) : undefined;
-    next[id] = to ? { ...tab, params: { ...params, path: to }, key: `editor:${to}` } : tab;
-    changes ||= to !== undefined;
+    next[id] = movedTab(tab, swap);
+    changes ||= next[id] !== tab;
   }
   if (changes) useWorkspace.setState({ tabs: next });
+}
+
+/** An open file, or one that's taken apart, under its new name. */
+function movedTab(tab: Tab, swap: (path: ProjectPath) => ProjectPath): Tab {
+  const params = tab.params as { path?: ProjectPath; symbolId?: SymbolId } | null;
+  // Text that isn't saved goes along: the editor puts it down for the new name first.
+  if (tab.type === 'editor' && params?.path) {
+    const path = swap(params.path);
+    if (path !== params.path) return { ...tab, params: { ...params, path }, key: `editor:${path}` };
+  }
+  if (tab.type === 'parts' && params?.symbolId) {
+    const from = pathOfSymbol(params.symbolId);
+    const symbolId = swap(from) + params.symbolId.slice(from.length);
+    if (symbolId !== params.symbolId) {
+      return { ...tab, params: { ...params, symbolId }, key: `parts:${symbolId}` };
+    }
+  }
+  return tab;
 }
 
 // Opening, closing, arranging

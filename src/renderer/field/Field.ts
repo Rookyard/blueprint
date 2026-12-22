@@ -21,7 +21,7 @@ import {
   skyInks,
   sunStamp,
 } from './sky';
-import { type Building, drawBuilding, planTown, type TownProject } from './town';
+import { type Building, chimneyOf, drawBuilding, planTown, type TownProject } from './town';
 
 export interface FieldOptions {
   /** CSS pixels per dot. Very large windows get slightly bigger dots. */
@@ -771,9 +771,10 @@ export class Field {
     return houses.reduce<Building | null>((best, b) => (!best || score(b) > score(best) ? b : best), null);
   }
   private drawSmoke(b: Building, inks: SkyInks, ground: number, time: number) {
-    if (this.calm || !b.chimney) return;
-    const x = b.x + b.width - Math.max(4, Math.round(b.width / 4)) + 1;
-    const top = ground - b.height - Math.round(b.width / 3) - 1;
+    const chimney = chimneyOf(b);
+    if (this.calm || !chimney) return;
+    const x = b.x + chimney.x + Math.floor((chimney.width - 1) / 2);
+    const top = ground - chimney.top - 1;
     for (let i = 0; i < 4; i++) {
       const t = (time / 6400 + i / 4 + b.x * 0.013) % 1;
       const r = 1 + t * 2.6;

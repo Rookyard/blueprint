@@ -1,4 +1,4 @@
-/** "Watch your agent build". Owned by the `watch` area. */
+/** "Watch your agent build". */
 import { ArrowsOut, Binoculars } from '@phosphor-icons/react';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';

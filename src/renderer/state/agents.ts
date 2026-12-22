@@ -21,8 +21,6 @@ export const useAgents = create<AgentsState>(() => ({
   swarms: {},
 }));
 
-export const agentById = (id: string): ConnectedAgent | undefined =>
-  useAgents.getState().connected.find((a) => a.id === id);
 /** CSS color for an agent. Falls back to quiet ink when the agent was removed. */
 export function agentColor(agents: ConnectedAgent[], id: string): string {
   const agent = agents.find((a) => a.id === id);

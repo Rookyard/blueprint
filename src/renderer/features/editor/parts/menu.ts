@@ -3,20 +3,24 @@
 import type { EditorView } from '@codemirror/view';
 import {
   ArrowSquareOut,
+  ArrowsOutLineVertical,
   ChatText,
   ClipboardText,
+  ClockCounterClockwise,
   Copy,
   Graph,
-  ListBullets,
   ListMagnifyingGlass,
   NotePencil,
   Scissors,
 } from '@phosphor-icons/react';
+import { lastChangeTo, useHistory } from '../../../state/history';
 import { type MenuItem, toast } from '../../../ui';
+import { keysNow } from '../../../workspace/keys';
 import { goTo } from '../../../workspace/store';
 import { draftMessage } from '../../chat/public';
 import { writeNote } from '../../notes/public';
-import { takeApart } from '../../parts/public';
+import { takeApart, worthTakingApart } from '../../parts/public';
+import { showChangesTo } from '../../timeline/public';
 import { functionAt } from '../view/commands';
 import { goToDefinition, showUsesAt } from '../view/jump';
 import { positionOf } from '../view/position';
@@ -66,13 +70,13 @@ export function menuFor(session: Session): MenuItem[] {
           {
             label: 'Go to where this is made',
             icon: ArrowSquareOut,
-            keys: 'F12',
+            keys: keysNow('editor.definition'),
             run: () => void goToDefinition(view),
           },
           {
             label: 'Show what uses this',
             icon: ListMagnifyingGlass,
-            keys: 'Shift+F12',
+            keys: keysNow('editor.uses'),
             run: () => void showUsesAt(view),
           },
           'divider' as const,
@@ -81,10 +85,25 @@ export function menuFor(session: Session): MenuItem[] {
     {
       label: name ? `Show ${name} in the blueprint` : 'Show this file in the blueprint',
       icon: Graph,
-      keys: 'Alt+B',
+      keys: keysNow('editor.inBlueprint'),
       run: () => goTo({ blueprint: here?.node.id ?? path }),
     },
-    ...(here ? [{ label: `Take ${name} apart`, icon: ListBullets, run: () => takeApart(here.node.id) }] : []),
+    ...(here && worthTakingApart(here.node)
+      ? [{ label: `Take ${name} apart`, icon: ArrowsOutLineVertical, run: () => takeApart(here.node.id) }]
+      : []),
+    ...(lastChangeTo(
+      useHistory.getState().moments.filter((m) => m.kind !== 'start'),
+      path,
+      here?.node.id,
+    )
+      ? [
+          {
+            label: `See what changed in ${name ?? 'this file'}`,
+            icon: ClockCounterClockwise,
+            run: () => showChangesTo(here ? { symbolId: here.node.id } : { path }),
+          },
+        ]
+      : []),
     {
       label: name ? `Write a note about ${name}` : 'Write a note about this file',
       icon: NotePencil,

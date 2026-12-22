@@ -2,20 +2,23 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { ApiClient } from '../../../shared';
+import type { AgentSession, ApiClient, Note } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { connectApi } from '../../api';
+import { useAgents } from '../../state/agents';
 import { startGraph, useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { startNotes, useNotes } from '../../state/notes';
 import { commandById } from '../../workspace/registry';
-import { goTo, resetWorkspace, useWorkspace } from '../../workspace/store';
+import { activeTab, goTo, openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../../app/features';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { resetHover } from './hover/controller';
 import { About, AboutCard, writeNote } from './public';
 import { Markdown } from './sheet/Markdown';
+import { NoteSheet } from './sheet/NoteSheet';
+import { frontPath } from './view/front';
 import { NotesPanel } from './view/NotesPanel';
 import { NotesView } from './view/NotesView';
 
@@ -141,6 +144,39 @@ test('asked to show one note, the view lets go of a search that hides it', async
   await waitFor(() => expect(sheet?.getAttribute('data-marked')).toBe('true'));
 });
 
+test("a note's writer leads to the conversation, and what it's about leads to the code", async () => {
+  const user = userEvent.setup();
+  const note: Note = {
+    id: 'n1',
+    path: 'src/lib/steep.ts',
+    symbolId: steep,
+    symbolName: 'steepSeconds',
+    kind: 'why',
+    title: 'Rounded on purpose',
+    body: '',
+    author: { kind: 'agent', agentId: 'a', sessionId: 's1', name: 'Ada' },
+    createdAt: '2026-12-22T09:00:00.000Z',
+    updatedAt: '2026-12-22T09:00:00.000Z',
+    state: 'fresh',
+    done: false,
+  };
+  const view = () => (
+    <UiProvider>
+      <NoteSheet note={note} small showName />
+    </UiProvider>
+  );
+  const { rerender } = render(view());
+  // The conversation was removed: then it's only a name.
+  expect(screen.queryByRole('button', { name: 'Ada' })).toBeNull();
+  act(() => useAgents.setState({ sessions: { s1: { id: 's1' } as AgentSession } }));
+  rerender(view());
+  await user.click(screen.getByRole('button', { name: 'Ada' }));
+  expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
+  await user.click(screen.getByRole('button', { name: 'steepSeconds' }));
+  expect(activeTab()?.params).toEqual({ path: 'src/lib/steep.ts' });
+  act(() => useAgents.setState({ sessions: {} }));
+});
+
 test('the side panel follows the file in front', async () => {
   await act(() => api.notes.add({ path: 'src/lib/steep.ts', symbolId: steep, title: 'Rounded on purpose' }));
   render(
@@ -154,6 +190,16 @@ test('the side panel follows the file in front', async () => {
   act(() => goTo({ path: 'src/App.tsx' }));
   expect(screen.queryByText('Rounded on purpose')).toBeNull();
   expect(screen.getByText(/No notes on this file yet/)).toBeTruthy();
+});
+
+test('the side panel follows boxes and code that is taken apart too', () => {
+  const open = (type: string, params: unknown) => act(() => void openView(type, params));
+  open('blueprint', { focus: steep });
+  expect(frontPath()).toBe('src/lib/steep.ts');
+  open('parts', { symbolId: 'src/App.tsx' });
+  expect(frontPath()).toBe('src/App.tsx');
+  open('blueprint', { focus: 'area:src/lib' });
+  expect(frontPath()).toBeNull();
 });
 
 test('words typed into the form are still there after closing it by accident', async () => {

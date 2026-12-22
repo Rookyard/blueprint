@@ -290,7 +290,8 @@
   line-height: 18px;
   white-space: nowrap;
 }
-.meta > :not(:first-child)::before {
+/* A busy mark is a mark already, so it gets no dot in front. */
+.meta > :not(:first-child, [role='status'])::before {
   margin-right: var(--space-2);
   color: var(--ink-3);
   content: '·';
@@ -310,6 +311,11 @@
 .stop[data-picked='true'] :is(.files, .symbols, .quietTime),
 .stop[data-kind='safety'][data-picked='true'] .title {
   color: var(--ink-2);
+}
+.files [data-path]:hover,
+.symbols [data-path]:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .counts {
   display: flex;

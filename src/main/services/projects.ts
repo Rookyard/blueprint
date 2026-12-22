@@ -1,4 +1,4 @@
-/** Opening, closing and remembering projects. Owned by the `home` area. */
+/** Opening, closing and remembering projects. */
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';

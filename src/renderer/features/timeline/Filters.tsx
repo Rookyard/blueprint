@@ -5,6 +5,7 @@ import { baseName, type HistoryFilter, nameOfSymbol } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useSettings } from '../../state/settings';
 import { Button, IconButton, Select, Tooltip } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { setFilter, useTimeline } from './store';
 import css from './Timeline.module.css';
 
@@ -12,6 +13,7 @@ const say = (actor: HistoryFilter['actor']) =>
   actor === undefined ? 'all' : typeof actor === 'string' ? actor : `agent:${actor.agentId}`;
 
 export function Filters({ onSave }: { onSave: () => void }) {
+  const saveKeys = useKeysOf('timeline.save');
   const filter = useTimeline((s) => s.filter);
   const agents = useAgents((s) => s.connected);
   const me = useSettings((s) => s.name);
@@ -83,7 +85,7 @@ export function Filters({ onSave }: { onSave: () => void }) {
           onClick={() => setFilter({ pinnedOnly: !filter.pinnedOnly })}
         />
         <span className={css.space} />
-        <Tooltip text="Come back to how things are now, whenever you like" keys="Ctrl+Alt+S">
+        <Tooltip text="Come back to how things are now, whenever you like" keys={saveKeys}>
           <Button icon={FloppyDisk} onClick={onSave} aria-label="Save this point">
             <span>
               Save<span className={css.wide}> this point</span>

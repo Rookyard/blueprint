@@ -24,6 +24,10 @@ export interface Pane {
 }
 export interface Reveal {
   range: Range;
+  /** What is there. With changes that aren't saved yet it may have moved, and the editor knows where to. */
+  symbolId?: SymbolId;
+  /** The range is a place in the file as it was saved. */
+  saved?: boolean;
   /** Goes up each time, so asking for the same place twice works. */
   count: number;
   /** Put the cursor there, or only show it. */
@@ -111,8 +115,13 @@ const cursors = new Map<string, Range>();
 /** Editors may call this as the cursor moves. It draws nothing and saves nothing. */
 export const noteCursor = (tabId: string, range: Range): void => void cursors.set(tabId, range);
 
+/** One tab can be about several places: the blueprint of one box or another, this moment or that one. */
+const sameParams = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 const samePlace = (a: Place | undefined, b: Place) =>
-  a !== undefined && a.key === b.key && (!b.range || a.range?.start.line === b.range.start.line);
+  a !== undefined &&
+  a.key === b.key &&
+  sameParams(a.params, b.params) &&
+  (!b.range || a.range?.start.line === b.range.start.line);
 
 /** Every change to tabs goes through here, so what follows from them is always right. */
 function commit(patch: Partial<WorkspaceState>, range?: Range) {
@@ -132,8 +141,12 @@ function commit(patch: Partial<WorkspaceState>, range?: Range) {
   }
   if (now && !retracing) {
     const place: Place = { type: now.type, params: now.params, key: now.key, range };
-    const { at } = next.trail;
-    let { places } = next.trail;
+    let { places, at } = next.trail;
+    if (places.length === 0 && old) {
+      // This tab came back with the project, so nobody walked to it. It's still where we came from.
+      places = [{ type: old.type, params: old.params, key: old.key }];
+      at = 0;
+    }
     const here = places[at];
     if (!samePlace(here, place)) {
       const left = old && here?.key === old.key ? cursors.get(old.id) : undefined;
@@ -350,6 +363,13 @@ export const patchTab = (id: string, patch: Partial<Pick<Tab, 'dirty' | 'preview
     return { tabs: { ...s.tabs, [id]: next } };
   });
 
+/** Someone walked on inside a tab, for example into a box of the blueprint: a stop like any other. */
+export function walkTo(tabId: string, params: unknown): void {
+  const { tabs } = get();
+  const tab = tabs[tabId];
+  if (tab) commit({ tabs: { ...tabs, [tabId]: { ...tab, params } } });
+}
+
 /** Next or previous in the list, going around at the ends. */
 export function stepTab(by: 1 | -1) {
   const s = get();
@@ -414,17 +434,18 @@ export function retrace(by: 1 | -1) {
   set({ trail: { places: here && left ? places.with(at, { ...here, range: left }) : places, at: at + by } });
 }
 
-function reveal(tab: string, range: Range, select: boolean) {
+function reveal(tab: string, range: Range, select: boolean, about: Pick<Reveal, 'symbolId' | 'saved'> = {}) {
   if (select) cursors.set(tab, range);
   set((s) => ({
-    reveals: { ...s.reveals, [tab]: { range, select, count: (s.reveals[tab]?.count ?? 0) + 1 } },
+    reveals: { ...s.reveals, [tab]: { ...about, range, select, count: (s.reveals[tab]?.count ?? 0) + 1 } },
   }));
 }
 
 /** "Click something, it takes you there." The one way to jump anywhere in the app. */
 export type Target =
   | { symbolId: SymbolId }
-  | { path: ProjectPath; range?: Range }
+  /** `saved` when the range comes from the file as it was saved, like everything the project knows. */
+  | { path: ProjectPath; range?: Range; saved?: boolean }
   | { momentId: string }
   | { noteId: string }
   | { blueprint: SymbolId | ProjectPath | null };
@@ -453,5 +474,6 @@ export function goTo(target: Target, options: OpenOptions = {}): void {
     range = target.range;
   }
   const tab = open('editor', { path }, options, range);
-  if (tab && range) reveal(tab, range, !options.quietly);
+  const about = 'symbolId' in target ? { symbolId: target.symbolId } : { saved: target.saved };
+  if (tab && range) reveal(tab, range, !options.quietly, about);
 }

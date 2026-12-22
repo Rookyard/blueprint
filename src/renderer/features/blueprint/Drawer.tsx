@@ -4,7 +4,8 @@ import { type CSSProperties, useState } from 'react';
 import { Button, cx, IconButton, Splitter } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { CodeBox } from '../editor/public';
-import { takeApart } from '../parts/public';
+import { About } from '../notes/public';
+import { takeApart, worthTakingApart } from '../parts/public';
 import css from './Drawer.module.css';
 import { kindIcon } from './kindIcon';
 import type { Atlas, Link } from './model/atlas';
@@ -70,6 +71,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
   const users = atlas.usersOf(id);
   const uses = atlas.usedIn(id);
   const symbol = id.includes('#');
+  const known = atlas.graph.symbols[id];
   return (
     <>
       <header className={css.head} style={{ '--kind': kindColor(box.kind) } as CSSProperties}>
@@ -85,7 +87,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
       </div>
       <div className={css.actions}>
         <Button onClick={() => goTo(symbol ? { symbolId: id } : { path: id })}>Go to the code</Button>
-        {symbol && (
+        {known && worthTakingApart(known) && (
           <Button look="quiet" onClick={() => takeApart(id)}>
             Take it apart
           </Button>
@@ -131,16 +133,18 @@ function Connections({
           const Glyph = kindIcon(other.kind);
           return (
             <li key={link.id}>
-              <button
-                type="button"
-                title={sayLink(link, atlas)}
-                style={{ '--kind': kindColor(other.kind) } as CSSProperties}
-                onClick={() => onPick(other.id)}
-              >
-                <Glyph size={13} aria-hidden="true" />
-                <span className={cx('code', css.name)}>{other.name}</span>
-                <small>{shortPath(other.path)}</small>
-              </button>
+              <About target={{ symbolId: other.id }} side="left">
+                <button
+                  type="button"
+                  aria-label={sayLink(link, atlas)}
+                  style={{ '--kind': kindColor(other.kind) } as CSSProperties}
+                  onClick={() => onPick(other.id)}
+                >
+                  <Glyph size={13} aria-hidden="true" />
+                  <span className={cx('code', css.name)}>{other.name}</span>
+                  <small>{shortPath(other.path)}</small>
+                </button>
+              </About>
             </li>
           );
         })}
@@ -163,10 +167,12 @@ function WireDetails({ wire, atlas, onClose }: { wire: SceneWire; atlas: Atlas; 
           if (!from || !range) return null;
           return (
             <li key={link.id}>
-              <button type="button" onClick={() => goTo({ path: from.path, range })}>
-                {sayLink(link, atlas)}
-                <small>{shortPath(from.path)}</small>
-              </button>
+              <About target={{ symbolId: from.id }} side="left">
+                <button type="button" onClick={() => goTo({ path: from.path, range, saved: true })}>
+                  {sayLink(link, atlas)}
+                  <small>{shortPath(from.path)}</small>
+                </button>
+              </About>
             </li>
           );
         })}

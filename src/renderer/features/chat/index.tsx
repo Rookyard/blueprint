@@ -1,4 +1,4 @@
-/** Chat with your agents. Owned by the `chat` area. */
+/** Chat with your agents. */
 import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react';
 import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
