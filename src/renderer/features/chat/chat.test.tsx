@@ -359,6 +359,16 @@ it('says so when an agent waits for an answer out of sight', async () => {
   act(() => useAgents.setState({ sessions: session('asking') }));
   await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
   expect(useChat.getState().open).toBe('s');
+
+  // Answered somewhere else, in Watch for example: the message has nothing left to say.
+  const now = (status: 'asking' | 'working') =>
+    act(() => useAgents.setState((s) => ({ sessions: { s: { ...s.sessions.s!, status } } })));
+  act(() => useChat.setState({ open: NEW }));
+  now('working');
+  now('asking');
+  expect(await screen.findByText('Ada needs your answer.')).toBeTruthy();
+  now('working');
+  await waitFor(() => expect(screen.queryByText('Ada needs your answer.')).toBeNull());
 });
 
 it('asks before closing while an agent works', async () => {

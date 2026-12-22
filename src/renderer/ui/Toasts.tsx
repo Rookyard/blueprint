@@ -11,11 +11,14 @@ interface Toast {
   hint?: string;
   tone: 'plain' | 'problem';
   action?: { label: string; run: () => void };
+  /** Watches for the moment it's no longer true, and takes it away then. */
+  until?: (gone: () => void) => void;
 }
 const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 export function toast(text: string, options: Partial<Omit<Toast, 'id' | 'text'>> = {}) {
-  const next = { id: newId('t'), text, tone: 'plain' as const, ...options };
+  const next: Toast = { id: newId('t'), text, tone: 'plain', ...options };
   useToasts.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), next].slice(-3) }));
+  next.until?.(() => dismiss(next.id));
 }
 /** Says what went wrong in the error's own words. */
 export function toastError(error: unknown) {
