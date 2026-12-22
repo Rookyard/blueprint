@@ -599,9 +599,14 @@ function Agents({ shown }: { shown: string | null }) {
 function AgentTile({ session, shown, chosen }: { session: AgentSession; shown: boolean; chosen: boolean }) {
   const agent = useAgent(session.agentId);
   const doing = useDoing(session);
-  const end = useTurn(session.id)?.end?.reason;
+  const end = useAgents((s) => {
+    const swarm = s.swarms[session.swarmId ?? ''];
+    const last = s.items[session.id]?.at(-1);
+    const said = last?.type === 'turn-end' ? last.reason : undefined;
+    return swarm?.members.find((m) => m.sessionId === session.id)?.state ?? said;
+  });
   const asking = session.status === 'asking';
-  const says = asking ? 'Has a question' : !isBusy(session) && end ? ENDED[end] : doing;
+  const ended = isBusy(session) ? undefined : ENDED[end ?? ''];
   return (
     <button
       type="button"
@@ -614,14 +619,14 @@ function AgentTile({ session, shown, chosen }: { session: AgentSession; shown: b
       onClick={() => followWho(session.id)}
     >
       <AgentName session={session} />
-      <span className={css.agentDoing}>{says}</span>
+      <span className={css.agentDoing}>{asking ? 'Has a question' : (ended ?? doing)}</span>
     </button>
   );
 }
-const ENDED = {
+const ENDED: Record<string, string | undefined> = {
   done: 'Done',
   stopped: 'Stopped',
   limit: 'Reached a limit',
   refused: 'Chose not to do this',
   failed: 'Ran into a problem',
-} as const;
+};
