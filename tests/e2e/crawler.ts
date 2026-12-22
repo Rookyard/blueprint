@@ -81,7 +81,11 @@ export class Crawler {
       const item = (await this.find(path)) ?? (await this.find(path, scene));
       // Gone since: it was only there because of something pressed earlier.
       if (!item) continue;
-      await this.check(item, path);
+      if (!(await this.check(item, path))) {
+        // It may have done its thing already, for something pressed before. From a fresh start it can't.
+        const again = await this.find(path, { ...scene, back: undefined });
+        if (again && !(await this.check(again, path))) this.found(path, 'Nothing happened.');
+      }
       // Another part of the app has a scene of its own.
       if (path.length < this.rules.deepest && (await this.room()) === room) add(path, await this.items());
     }
@@ -130,25 +134,25 @@ export class Crawler {
     return count < (few?.most ?? OF_A_KIND[item.kind.split('|')[1] ?? ''] ?? 30);
   }
 
-  private async check(item: Item, path: string[]) {
+  /** Presses it. False when there was nothing to see. */
+  private async check(item: Item, path: string[]): Promise<boolean> {
     this.pressed.push(path.join(' > '));
     this.rules.tell(path.join(' > '));
     const problems = this.app.problems.length;
     const before = await this.look();
-    if (!(await this.press(item))) return;
+    if (!(await this.press(item))) return true;
     const late = Date.now() + PATIENCE;
     let after = before;
     while (after === before && Date.now() < late) {
       await this.page.waitForTimeout(60);
       after = await this.look();
     }
-    if (after === before && !item.chosen && !this.rules.quiet.some((r) => r.item.test(item.key)))
-      this.found(path, 'Nothing happened.');
     for (const problem of this.app.problems.slice(problems)) this.found(path, problem);
     for (const message of await this.page.locator('[role=status] [data-tone=problem] p').allInnerTexts()) {
       if (!this.messages.has(message)) this.rules.tell(`  MESSAGE ${message}`);
       this.messages.set(message, path);
     }
+    return after !== before || item.chosen || this.rules.quiet.some((r) => r.item.test(item.key));
   }
   private found(path: string[], what: string) {
     this.findings.push({ path, what });
