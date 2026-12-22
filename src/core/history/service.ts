@@ -243,10 +243,19 @@ export class HistoryService implements HistoryApi, ChangeLog {
     }
     const kind = actor.kind === 'agent' ? 'agent-turn' : actor.kind === 'outside' ? 'outside' : 'edit';
     const last = title === undefined ? this.joinable(kind, actor, changes) : null;
-    if (last) return this.extend(last.moment.id, changes, true);
+    if (last && !(await this.wipesOut(changes))) return this.extend(last.moment.id, changes, true);
     return this.push(kind, actor, changes, title);
   }
 
+  /** Most of a file is suddenly gone. That may be a slip, so what was there keeps its own place. */
+  private async wipesOut(changes: Change[]): Promise<boolean> {
+    for (const [, before, after] of changes) {
+      if (!before || !after || isBig(before) || isBig(after)) continue;
+      const old = (await this.read(before))?.length ?? 0;
+      if (old > 200 && ((await this.read(after))?.length ?? 0) < old / 2) return true;
+    }
+    return false;
+  }
   /** The moment these changes belong to as well, when they're one piece of work with it. */
   private joinable(kind: MomentKind, actor: Actor, changes: Change[]): Entry | null {
     const { entries, steps } = this.journal;
@@ -828,6 +837,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
 
 /** A file that left and one that arrived with the same contents are one move, in either order. */
 function completesMove(entry: Entry, changes: Change[]): boolean {
+  // The same file coming and going is no move, and its contents have to stay in reach.
+  if (changes.some(([path]) => entry.runs.has(path))) return false;
   const left = new Set<Key>();
   const arrived = new Set<Key>();
   for (const runs of entry.runs.values()) {

@@ -29,25 +29,27 @@ export function FileList({
           const isPicked = file.path === picked;
           return (
             <li key={file.path}>
-              <button
-                type="button"
-                className={css.file}
-                aria-current={isPicked}
-                title={file.from ? `${file.from} moved to ${file.path}` : file.path}
-                onClick={() => lookAt(file.path)}
-              >
-                <Glyph size={15} aria-hidden="true" />
-                <span className={css.name} data-change={file.change}>
-                  {baseName(file.path)}
-                  <small>{folderOf(file.path)}</small>
-                </span>
-                {CHANGE_WORDS[file.change] && (
-                  <span className={css.word} data-change={file.change}>
-                    {CHANGE_WORDS[file.change]}
+              <About target={{ path: file.path }} side="right">
+                <button
+                  type="button"
+                  className={css.file}
+                  aria-current={isPicked}
+                  title={file.from ? `${file.from} moved to ${file.path}` : file.path}
+                  onClick={() => lookAt(file.path)}
+                >
+                  <Glyph size={15} aria-hidden="true" />
+                  <span className={css.name} data-change={file.change}>
+                    {baseName(file.path)}
+                    <small>{folderOf(file.path)}</small>
                   </span>
-                )}
-                <Counts file={file} />
-              </button>
+                  {CHANGE_WORDS[file.change] && (
+                    <span className={css.word} data-change={file.change}>
+                      {CHANGE_WORDS[file.change]}
+                    </span>
+                  )}
+                  <Counts file={file} />
+                </button>
+              </About>
               {isPicked && file.symbols.length > 0 && (
                 <ul className={css.symbols}>
                   {file.symbols.map((symbol) => (
