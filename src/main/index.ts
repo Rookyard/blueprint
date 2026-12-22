@@ -1,0 +1,132 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { app, type BrowserWindow, Menu } from 'electron';
+import { AgentsService } from '../core/agents/service';
+import { Emitter } from '../core/emitter';
+import type { Project } from '../shared';
+import { PRODUCT } from '../shared';
+import { createAgentHost } from './agents/host';
+import { DiskFolder } from './platform/disk';
+import { sender, serveApi } from './rpc';
+import { appService } from './services/app';
+import { ProjectsService } from './services/projects';
+import { SettingsService } from './services/settings';
+import { createTerminalService } from './terminal/service';
+import { createWindow } from './window';
+
+let window: BrowserWindow | null = null;
+let mayClose = false;
+let current: Project | null = null;
+
+// Tests run several copies side by side, each with its own data folder.
+if (process.env.BLUEPRINT_DATA) app.setPath('userData', process.env.BLUEPRINT_DATA);
+if (process.env.BLUEPRINT_DOCUMENTS) app.setPath('documents', process.env.BLUEPRINT_DOCUMENTS);
+
+app.setName(PRODUCT.name);
+app.setAppUserModelId(PRODUCT.appId);
+Menu.setApplicationMenu(null);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  void app.whenReady().then(start);
+}
+
+async function start() {
+  const dataRoot = app.getPath('userData');
+  await fs.mkdir(path.join(dataRoot, 'data'), { recursive: true });
+  const data = new DiskFolder(path.join(dataRoot, 'data'));
+  const emitter = new Emitter();
+  const send = sender(() => window?.webContents ?? null);
+  const forward = emitter.emit;
+  emitter.emit = (event, payload) => {
+    forward(event, payload);
+    send(event, payload);
+  };
+  emitter.on('projects:opened', (project) => {
+    current = project;
+  });
+  emitter.on('projects:closed', () => {
+    current = null;
+  });
+
+  const settings = new SettingsService(data, emitter);
+  const projects = new ProjectsService(data, path.join(dataRoot, 'data'), emitter, () => settings.now());
+  await Promise.all([settings.load(), projects.load()]);
+  const terminal = createTerminalService(emitter, () => current?.root ?? null);
+  const agents = new AgentsService(
+    createAgentHost(data),
+    emitter,
+    () => settings.now(),
+    () => projects.active(),
+  );
+
+  /** Calls whichever project is open at that moment. */
+  const live = <T extends object>(pick: () => T): T =>
+    new Proxy({} as T, {
+      get:
+        (_target, method) =>
+        async (...args: unknown[]) => {
+          const target = pick() as Record<PropertyKey, (...a: unknown[]) => unknown>;
+          return target[method]?.(...args);
+        },
+    });
+
+  serveApi(
+    {
+      app: appService(
+        () => window,
+        () => current,
+        () => {
+          mayClose = true;
+          window?.close();
+        },
+      ),
+      settings,
+      projects,
+      files: live(() => projects.need().files),
+      graph: live(() => projects.need().graph),
+      history: live(() => projects.need().history),
+      notes: live(() => projects.need().notes),
+      agents,
+      terminal,
+    },
+    () => window?.webContents ?? null,
+  );
+
+  window = createWindow();
+  const report = () => {
+    if (!window) return;
+    emitter.emit('app:window-state', {
+      maximized: window.isMaximized(),
+      fullscreen: window.isFullScreen(),
+      focused: window.isFocused(),
+    });
+  };
+  for (const event of [
+    'maximize',
+    'unmaximize',
+    'focus',
+    'blur',
+    'enter-full-screen',
+    'leave-full-screen',
+  ] as const) {
+    window.on(event as 'focus', report);
+  }
+  window.on('close', (event) => {
+    if (mayClose || window?.webContents.isCrashed()) return;
+    event.preventDefault();
+    emitter.emit('app:before-close', { reason: 'window' });
+  });
+  window.on('closed', () => {
+    window = null;
+  });
+  app.on('will-quit', () => terminal.closeAll());
+  app.on('window-all-closed', () => {
+    void projects.close().finally(() => app.quit());
+  });
+}

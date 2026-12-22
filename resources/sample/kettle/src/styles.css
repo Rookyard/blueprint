@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+main {
+  max-width: 26rem;
+  margin: 3rem auto;
+}
+.dial {
+  text-align: center;
+}
+.dial strong {
+  font-size: 3rem;
+}
+.ring-back,
+.ring-fill {
+  fill: none;
+  stroke-width: 8;
+  stroke: color-mix(in srgb, currentColor 15%, transparent);
+}
+.ring-fill {
+  stroke: #2f7d5b;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}

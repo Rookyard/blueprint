@@ -1,0 +1,172 @@
+@import '@fontsource-variable/recursive/full.css';
+
+/*
+ * One type family does everything. Recursive changes along two axes:
+ *   --mono  0 for the app's own words, 1 for code
+ *   --casl  0 for tools, 1 for voices: greetings, and notes written by a person or an agent
+ */
+:root {
+  --font: 'Recursive Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --mono: 0;
+  --casl: 0;
+  --slnt: 0;
+
+  --text-xs: 11px;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 15px;
+  --text-xl: 20px;
+  --text-2xl: 28px;
+  --text-hero: clamp(40px, 5.4vw, 76px);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 11px;
+
+  --title-bar: 40px;
+  --row: 26px;
+  --control: 30px;
+
+  /* Leaving is faster than arriving. Nothing bounces. */
+  --fast: 110ms;
+  --normal: 200ms;
+  --slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --ease-both: cubic-bezier(0.65, 0, 0.25, 1);
+
+  /* Menus and dialogs lift off the page with a hard edge, not a soft cloud. */
+  --lift: 0 0 0 1px var(--line-2), 0 6px 0 -2px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+:root[data-motion='calm'] {
+  --fast: 1ms;
+  --normal: 1ms;
+  --slow: 1ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  font-variation-settings:
+    'MONO' var(--mono),
+    'CASL' var(--casl),
+    'slnt' var(--slnt),
+    'CRSV' 0.5;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  overflow: hidden;
+  background: var(--frame);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-m);
+  line-height: 1.45;
+  font-feature-settings: 'dlig' 0;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: default;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: var(--accent-text);
+}
+code,
+kbd,
+pre,
+.code {
+  --mono: 1;
+  font-family: var(--font);
+}
+.voice {
+  --casl: 1;
+}
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+::selection {
+  background: var(--code-selection);
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.on-frame :focus-visible,
+.on-frame:focus-visible {
+  outline-color: var(--frame-ink);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background: var(--line-2) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3) content-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+canvas.fill {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}

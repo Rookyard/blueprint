@@ -1,0 +1,102 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 520;
+  white-space: nowrap;
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    transform var(--fast);
+}
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.button:disabled {
+  color: var(--ink-3);
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+.l {
+  height: 42px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-l);
+}
+.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.plain {
+  background: var(--panel);
+  border-color: var(--line-2);
+}
+.plain:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.quiet:hover:not(:disabled) {
+  background: var(--panel-3);
+}
+.danger {
+  border-color: var(--removed);
+  color: var(--removed);
+}
+.danger:hover:not(:disabled) {
+  background: var(--removed-soft);
+}
+
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink-2);
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+.icon:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.icon[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.icon:disabled {
+  opacity: 0.45;
+}
+.icon-s {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-s);
+}
+.icon-l {
+  width: 36px;
+  height: 36px;
+}
+.onFrame {
+  color: var(--frame-ink-2);
+}
+.onFrame:hover:not(:disabled) {
+  background: var(--frame-hover);
+  color: var(--frame-ink);
+}
+.onFrame[aria-pressed='true'] {
+  background: var(--frame-active);
+  color: var(--frame-ink);
+}

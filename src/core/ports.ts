@@ -1,0 +1,109 @@
+/**
+ * How core services talk to each other. A service gets these through its constructor and
+ * never imports another service directly, so areas can be rewritten one at a time.
+ * Changing this file needs the lead's agreement.
+ */
+import type {
+  Actor,
+  ChatItem,
+  ConnectedAgent,
+  Focus,
+  Moment,
+  Note,
+  NoteDraft,
+  ProjectGraph,
+  ProjectPath,
+  PromptInput,
+} from '../shared';
+import type { Folder } from './platform';
+
+/** Written by whoever is about to change a file, read by whoever sees the file change. */
+export interface Attribution {
+  /** "The next change to this path in the coming moments is mine." */
+  expect(path: ProjectPath, actor: Actor): void;
+  /** Falls back to the only working agent, then to `outside`. */
+  actorFor(path: ProjectPath): Actor;
+  setWorking(sessionId: string, actor: Actor | null): void;
+}
+
+/** Implemented by the timeline. */
+export interface ChangeLog {
+  /** Everything this session changes until `endTurn` lands in one moment. */
+  beginTurn(input: { sessionId: string; actor: Actor; title: string; detail?: string }): Promise<void>;
+  /** Call after the bytes are on disk. Same bytes as before means nothing is recorded. */
+  record(paths: ProjectPath[], actor: Actor): Promise<Moment | null>;
+  /** Null when the turn changed nothing. */
+  endTurn(sessionId: string): Promise<Moment | null>;
+}
+
+export interface NoteBook {
+  add(draft: NoteDraft, author: Actor, momentId?: string): Promise<Note>;
+  list(): Promise<Note[]>;
+}
+
+export interface TurnResult {
+  reason: Extract<ChatItem, { type: 'turn-end' }>['reason'];
+  message?: string;
+  usage?: Extract<ChatItem, { type: 'turn-end' }>['usage'];
+}
+
+export interface AskInput {
+  title: string;
+  detail?: string;
+  toolId?: string;
+  risk: 'low' | 'high';
+  options: Extract<ChatItem, { type: 'ask' }>['options'];
+}
+
+/** What a driver may do while it runs one conversation. */
+export interface DriverContext {
+  sessionId: string;
+  agent: ConnectedAgent;
+  actor: Extract<Actor, { kind: 'agent' }>;
+  /** The project, or this agent's own copy of it. */
+  folder: Folder;
+  /** Absolute path of that folder. Null in the browser preview. */
+  root: string | null;
+  isSample: boolean;
+  /** The key for this agent, read at the moment it's needed. Never log it or store it. */
+  key(): Promise<string | null>;
+  /** Adds an entry to the conversation, or replaces the one with the same id. */
+  say(item: ChatItem): void;
+  focus(focus: Omit<Focus, 'sessionId' | 'agentId' | 'at'> | null): void;
+  /** Applies the person's asking rules first, and only shows a question when they call for one. */
+  ask(input: AskInput): Promise<string>;
+  /** Writes a file as this agent: attribution, timeline and overlap checks included. */
+  writeFile(path: ProjectPath, text: string): Promise<void>;
+  removeFile(path: ProjectPath): Promise<void>;
+  /** For programs that write to disk themselves: "I'm about to change this path". */
+  willChange(path: ProjectPath): void;
+  addNote(draft: NoteDraft): Promise<Note>;
+  graph(): Promise<ProjectGraph>;
+  /** What the settings say about notes. */
+  wantsNotes(): 'always' | 'when-asked' | 'off';
+}
+
+export interface DriverSession {
+  /** Resolves when the turn is over. Must settle soon after `stop()`. */
+  send(input: PromptInput): Promise<TurnResult>;
+  stop(): Promise<void>;
+  close(): Promise<void>;
+  models?: Array<{ id: string; name: string }>;
+  modes?: Array<{ id: string; name: string; description?: string }>;
+  setModel?(id: string): Promise<void>;
+  setMode?(id: string): Promise<void>;
+}
+
+/** One way of talking to an agent. */
+export interface AgentDriver {
+  handles(agent: ConnectedAgent): boolean;
+  start(context: DriverContext): Promise<DriverSession>;
+  check(
+    agent: ConnectedAgent,
+    key: () => Promise<string | null>,
+  ): Promise<{ ok: boolean; message: string; hint?: string }>;
+  models?(
+    agent: ConnectedAgent,
+    key: () => Promise<string | null>,
+  ): Promise<Array<{ id: string; name: string }>>;
+}

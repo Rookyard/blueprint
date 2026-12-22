@@ -1,0 +1,17 @@
+import { realpathSync } from 'node:fs';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+/** The app in a normal browser, with a practice project kept in memory. */
+export default defineConfig({
+  root: 'src/web',
+  base: './',
+  plugins: [react()],
+  build: { outDir: '../../out/web', emptyOutDir: true },
+  server: {
+    port: Number(process.env.PORT ?? 5180),
+    strictPort: true,
+    // Work trees share one node_modules through a link.
+    fs: { allow: ['.', realpathSync('node_modules')] },
+  },
+});
