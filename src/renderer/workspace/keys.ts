@@ -114,6 +114,16 @@ export function keysOf(command: Command, own = settingsNow().keys): string | nul
   const choice = own[command.id];
   return choice === undefined ? (command.keys ?? null) : choice;
 }
+/**
+ * Views and panels get a command from the frame, so each has a shortcut even when its area didn't
+ * think of one. An area's own command for the same thing goes first.
+ */
+export const STAND_IN = 'frame.';
+const isStandIn = (command: Command) => command.id.startsWith(STAND_IN);
+/** The area's own command that opens a view or panel: `blueprint.show`, `terminal.toggle`. */
+export const ownCommandFor = (name: string): Command | undefined =>
+  ['show', 'open', 'toggle'].map((verb) => commandById(`${name}.${verb}`)).find((c) => c !== undefined);
+
 /** Keeps the shortcut next to a button right after someone changes it. */
 export function useKeysOf(id: string): string | undefined {
   return useSettings(
@@ -126,6 +136,12 @@ export function useKeysOf(id: string): string | undefined {
     ),
   );
 }
+/** The shortcut that opens a view or panel, whoever made it. */
+export function useKeysTo(name: string): string | undefined {
+  const own = useKeysOf(ownCommandFor(name)?.id ?? '');
+  const ours = useKeysOf(`${STAND_IN}${name}`);
+  return own ?? ours;
+}
 
 const canRun = (command: Command) => {
   try {
@@ -135,22 +151,29 @@ const canRun = (command: Command) => {
   }
 };
 export const availableCommands = () => allCommands().filter(canRun);
-export function commandFor(pressed: string[]): Command | undefined {
+/** The command for these keys, and whether they work even in the editor and the terminal. */
+export function commandFor(pressed: string[]): { command: Command; anywhere: boolean } | undefined {
   if (pressed.length === 0) return undefined;
   const own = settingsNow().keys;
   const commands = allCommands();
+  // Someone's own choice beats a shortcut a command came with, and an area's command beats ours.
+  const rank = (c: Command) => (own[c.id] !== undefined ? 0 : isStandIn(c) ? 2 : 1);
   for (const keys of pressed) {
-    const matches = commands.filter((c) => {
-      const wanted = keysOf(c, own);
-      return wanted !== null && normalKeys(wanted) === keys;
-    });
-    // Someone's own choice beats a shortcut another command came with.
-    const chosen = matches.filter((c) => own[c.id] !== undefined).concat(matches);
-    const found = chosen.find(canRun);
-    if (found) return found;
+    const matches = commands
+      .filter((c) => {
+        const wanted = keysOf(c, own);
+        return wanted !== null && normalKeys(wanted) === keys && canRun(c);
+      })
+      .sort((a, b) => rank(a) - rank(b));
+    const [command] = matches;
+    if (command) return { command, anywhere: matches.some((c) => c.anywhere) };
   }
   return undefined;
 }
+/** Things about the app itself make sense on the home screen. The rest needs a project. */
+const HOME_GROUPS = ['App', 'Theme', 'Help', 'Project'];
+export const worksAtHome = (command: Command) => command.home ?? HOME_GROUPS.includes(command.group);
+
 export async function runCommand(command: Command): Promise<void> {
   try {
     await command.run();
@@ -182,14 +205,14 @@ export function startKeys(allowed: (command: Command) => boolean = () => true): 
   const handle = (event: KeyboardEvent, early: boolean) => {
     if (event.defaultPrevented || event.isComposing) return;
     const pressed = pressedKeys(event);
-    const command = commandFor(pressed);
-    if (!command || !allowed(command)) return;
-    if (early !== Boolean(command.anywhere)) return;
+    const found = commandFor(pressed);
+    if (!found || found.anywhere !== early || !allowed(found.command)) return;
+    const { command, anywhere } = found;
     const { target } = event;
     // A dialog or menu has the floor until it's closed. The command box makes way for itself.
     const open =
       target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
-    if (open && !(command.anywhere && open.matches('[data-command-box]'))) return;
+    if (open && !(anywhere && open.matches('[data-command-box]'))) return;
     if (!early && on(target, TYPING) && pressed.some(writesText)) return;
     event.preventDefault();
     event.stopPropagation();

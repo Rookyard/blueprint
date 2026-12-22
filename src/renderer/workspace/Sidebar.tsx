@@ -2,8 +2,7 @@
 import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileOrganizer } from '../features/files';
 import { IconButton, Splitter } from '../ui';
-import { STAND_IN } from './commands';
-import { useKeysOf } from './keys';
+import { useKeysTo } from './keys';
 import { allTiles, type ViewType } from './registry';
 import { Safe } from './Safe';
 import css from './Sidebar.module.css';
@@ -36,7 +35,7 @@ function Tiles() {
   );
 }
 function Tile({ view, active }: { view: ViewType; active: boolean }) {
-  const keys = useKeysOf(`${STAND_IN}${view.type}`);
+  const keys = useKeysTo(view.type);
   return (
     <IconButton
       icon={view.icon}
