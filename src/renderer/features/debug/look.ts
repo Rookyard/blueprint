@@ -123,10 +123,14 @@ async function readFrame(sessionId: string, frameId: string, turn: number): Prom
   set((s) => ({ scopes, inside: read.inside, seen: { ...s.seen, ...read.seen }, watched }));
 }
 
+/** The program that `before` and `seen` are about. */
+let readFor: string | null = null;
 /** Reads the stop: how it got here first, because that says where to look. */
 async function read(session: DebugSession, threadId: string | null): Promise<void> {
   const turn = get().turn + 1;
-  const same = get().sessionId === session.id;
+  // Not from the store: it forgets the program while that runs, and a breakpoint may take a while.
+  const same = readFor === session.id;
+  readFor = session.id;
   set((s) => ({ turn, before: same ? { ...s.before, ...s.seen } : {} }));
   const frames = await api.debug.stack(session.id, threadId ?? undefined).catch(() => [] as DebugFrame[]);
   if (get().turn !== turn) return;

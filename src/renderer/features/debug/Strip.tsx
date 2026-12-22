@@ -95,7 +95,6 @@ function Bar({ session }: { session: DebugSession }) {
         <small>{sayMore(session)}</small>
       </button>
       <Sessions />
-      {/* biome-ignore lint/a11y/useSemanticElements: a toolbar has no element of its own */}
       <div ref={bar} role="toolbar" aria-label="Step through it" className={css.tools} onKeyDown={rove}>
         {going && (
           <>
