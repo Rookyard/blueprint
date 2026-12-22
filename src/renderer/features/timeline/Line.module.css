@@ -71,6 +71,7 @@
   top: -8px;
   left: 0;
   height: 16px;
+  transition: transform var(--fast) var(--ease-out);
 }
 .span {
   position: absolute;
@@ -306,6 +307,10 @@
 .symbols {
   color: var(--ink-3);
 }
+.stop[data-picked='true'] :is(.files, .symbols, .quietTime),
+.stop[data-kind='safety'][data-picked='true'] .title {
+  color: var(--ink-2);
+}
 .counts {
   display: flex;
   flex: none;
@@ -322,4 +327,25 @@
 .counts del {
   color: var(--removed);
   text-decoration: none;
+}
+
+/* A change that just happened comes in. Ones that scroll into view don't. */
+.stop[data-new='true'] > .words,
+.stop[data-new='true'] > .counts {
+  animation: settle var(--normal) var(--ease-out);
+}
+.stop[data-new='true'] > .node {
+  animation: land var(--slow) var(--ease-out);
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
 }

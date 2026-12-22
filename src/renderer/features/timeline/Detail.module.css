@@ -204,6 +204,10 @@
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
+.file[aria-current='true'] small,
+.file[aria-current='true'] .word:not([data-change='added'], [data-change='removed']) {
+  color: var(--ink-2);
+}
 .word {
   color: var(--ink-3);
   font-size: var(--text-xs);
@@ -316,6 +320,8 @@
   overflow: auto;
 }
 .parts {
+  height: 100%;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
