@@ -1,0 +1,68 @@
+/** What the chat panel is showing, and what the person is in the middle of writing. */
+import { create } from 'zustand';
+import type { PromptInput } from '../../../shared';
+
+export type Attachment = NonNullable<PromptInput['attach']>[number];
+export interface Draft {
+  text: string;
+  attach: Attachment[];
+}
+/** The key for a conversation that hasn't started yet. */
+export const NEW = 'new';
+const blank: Draft = { text: '', attach: [] };
+
+interface ChatState {
+  /** The conversation on screen, or `NEW`. */
+  open: string;
+  /** The list of conversations is showing instead. */
+  listing: boolean;
+  /** Who a new conversation is with. Null means the default agent. */
+  agentId: string | null;
+  drafts: Record<string, Draft>;
+  /** Goes up when the writing box should take the keyboard. */
+  focus: number;
+}
+export const useChat = create<ChatState>(() => ({
+  open: NEW,
+  listing: false,
+  agentId: null,
+  drafts: {},
+  focus: 0,
+}));
+
+export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;
+export const setDraft = (key: string, patch: Partial<Draft>) =>
+  useChat.setState((s) => ({ drafts: { ...s.drafts, [key]: { ...draftOf(s, key), ...patch } } }));
+export const clearDraft = (key: string) =>
+  useChat.setState((s) => {
+    const { [key]: _gone, ...drafts } = s.drafts;
+    return { drafts };
+  });
+
+export function openSession(id: string, options: { focus?: boolean } = {}) {
+  useChat.setState((s) => ({ open: id, listing: false, focus: options.focus ? s.focus + 1 : s.focus }));
+}
+export function newConversation(agentId?: string) {
+  useChat.setState((s) => ({
+    open: NEW,
+    listing: false,
+    agentId: agentId ?? s.agentId,
+    focus: s.focus + 1,
+  }));
+}
+
+export const sameAttachment = (a: Attachment, b: Attachment): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+/** Adds to what's being written, without ever replacing the person's own words. */
+export function addToDraft(key: string, input: Partial<PromptInput>) {
+  useChat.setState((s) => {
+    const now = draftOf(s, key);
+    const more = (input.attach ?? []).filter((a) => !now.attach.some((b) => sameAttachment(a, b)));
+    const text = [now.text.trimEnd(), input.text ?? ''].filter(Boolean).join('\n\n');
+    return {
+      drafts: { ...s.drafts, [key]: { text, attach: [...now.attach, ...more] } },
+      listing: false,
+      focus: s.focus + 1,
+    };
+  });
+}

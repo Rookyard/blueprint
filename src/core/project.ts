@@ -25,6 +25,8 @@ export class OpenProject {
   readonly root: string | null;
   readonly isSample: boolean;
   readonly folder: Folder;
+  /** Blueprint's own folder for this project. */
+  readonly data: Folder;
   readonly attribution = new ChangeAttribution();
   readonly files: FilesService;
   readonly graph: GraphService;
@@ -39,6 +41,7 @@ export class OpenProject {
     this.root = options.root;
     this.isSample = options.isSample;
     this.folder = options.folder;
+    this.data = options.data;
     this.files = new FilesService(options.folder, {
       hide: options.hide,
       trash: options.trash,
@@ -54,7 +57,14 @@ export class OpenProject {
   async start() {
     await this.history.start();
   }
-  async stop() {}
+  async stop() {
+    for (const stopper of this.stoppers) await stopper();
+  }
+  private stoppers = new Set<() => Promise<void>>();
+  /** Work to finish while the project is still whole, such as ending agents' turns. */
+  beforeStop(stopper: () => Promise<void>) {
+    this.stoppers.add(stopper);
+  }
 
   /**
    * The one door for "files changed on disk". The person's saves, agents and the folder
