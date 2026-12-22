@@ -6,6 +6,7 @@ import { askPerson, toast, toastError } from '../../ui';
 import { goTo, openView } from '../../workspace/store';
 import css from './Plan.module.css';
 import { sayClock, sayDay } from './rows';
+import { pick } from './store';
 
 export type Side = 'before' | 'after';
 export interface GoBackInput {
@@ -36,7 +37,7 @@ export async function goBackTo(input: GoBackInput): Promise<Moment | null> {
       }
       const answer = await askPerson({
         title: question(moment, input),
-        text: <PlanText plan={plan} changedMeanwhile={changedMeanwhile} />,
+        text: <PlanText plan={plan} moment={moment} changedMeanwhile={changedMeanwhile} />,
         yes: input.scope.kind === 'project' ? 'Go back to here' : 'Bring it back',
         no: 'Stay here',
       });
@@ -82,6 +83,7 @@ async function carryOut<T>(
 }
 
 function offerUndo(went: Moment) {
+  pick(went.id);
   toast(went.undid ? 'Taken out. Everything after it is still there.' : 'Done. What you had is saved.', {
     action: { label: 'Undo', run: () => void undoGoingBack(went) },
   });
@@ -96,7 +98,10 @@ export async function undoGoingBack(went: Moment): Promise<void> {
     if (plan.yourLaterEdits.length > 0 || plan.skipped.length > 0) return void (await goBackTo(input));
     const undone = await carryOut((options) => api.history.goBack(plan.id, options));
     if (undone === 'outdated') return void (await goBackTo(input));
-    if (undone) toast('Undone. The project is as it was before.');
+    if (undone) {
+      pick(undone.id);
+      toast('Undone. The project is as it was before.');
+    }
   } catch (error) {
     toastError(error);
   }
@@ -201,12 +206,21 @@ function question(moment: Moment, { side, scope }: GoBackInput): string {
 }
 
 const SHOWN = 7;
-export function PlanText({ plan, changedMeanwhile }: { plan: GoBackPlan; changedMeanwhile: boolean }) {
+export function PlanText({
+  plan,
+  moment,
+  changedMeanwhile,
+}: {
+  plan: GoBackPlan;
+  moment: Moment;
+  changedMeanwhile: boolean;
+}) {
   const { files, yourLaterEdits, skipped, scope } = plan;
   const words = { write: 'changes back', remove: 'goes away', create: 'comes back' } as const;
   const edits = new Set(yourLaterEdits.map((e) => e.momentId)).size;
   return (
     <span className={css.plan}>
+      <span className={css.voice}>{moment.label ?? moment.title}</span>
       {changedMeanwhile && (
         <b className={css.careful}>The project changed while you were looking. This is what happens now:</b>
       )}

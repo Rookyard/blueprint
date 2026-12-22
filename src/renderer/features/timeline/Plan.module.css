@@ -16,8 +16,12 @@
 }
 .voice {
   --casl: 1;
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--ink);
   font-size: var(--text-l);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .file {
   display: grid;

@@ -74,22 +74,27 @@ export function OldVersion({ params, visible }: ViewProps<OldVersionParams>) {
           {moment.label ?? moment.title}
         </button>
         <span className={css.space} />
-        <Choice
-          label="What to show"
-          value={show}
-          onChange={setShow}
-          options={[
-            { value: 'then', label: 'As it was' },
-            { value: 'difference', label: 'Compared with now' },
-          ]}
-        />
-        <Button
-          icon={ArrowUUpLeft}
-          disabled={same}
-          onClick={() => void goBackTo({ momentId, side, scope: { kind: 'files', paths: [path] } })}
-        >
-          {same ? 'Same as now' : 'Bring it back'}
-        </Button>
+        <div className={css.choice}>
+          <Choice
+            label="What to show"
+            value={show}
+            onChange={setShow}
+            options={[
+              { value: 'then', label: 'As it was' },
+              { value: 'difference', label: 'Compared with now' },
+            ]}
+          />
+        </div>
+        {same ? (
+          <span className={css.same}>Same as now</span>
+        ) : (
+          <Button
+            icon={ArrowUUpLeft}
+            onClick={() => void goBackTo({ momentId, side, scope: { kind: 'files', paths: [path] } })}
+          >
+            Bring it back
+          </Button>
+        )}
       </header>
       <div className={css.stage}>
         {old.text === null ? (
