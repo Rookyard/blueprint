@@ -1,3 +1,3 @@
-export { Field, type Wipe } from './Field';
+export { Field, type FieldOptions, type LayerFrame, type SkyChange, type Wipe } from './Field';
 export { FieldView } from './FieldView';
 export type { TownProject } from './town';
