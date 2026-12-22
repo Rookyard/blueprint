@@ -1,11 +1,13 @@
 /** Real terminals: one pseudo terminal per tab, in the project's folder. */
 import { promises as fs } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import type { IPty, spawn as spawnPty } from 'node-pty';
 import type { Emitter } from '../../core/emitter';
-import { AppError, newId, type TerminalApi, type TerminalInfo } from '../../shared';
-import { cleanEnvironment, freshPath } from './environment';
+import { AppError, isMac, newId, system, type TerminalApi, type TerminalInfo } from '../../shared';
+import { endAll, familiesNow, familyOf } from '../family';
+import { cleanEnvironment, freshPath, languageOnMac } from './environment';
 import { Flow, Output } from './output';
 import { type Computer, findShells, type Shell, thisComputer } from './shells';
 
@@ -83,7 +85,9 @@ export function createTerminalService(
   async function run(terminal: Terminal) {
     const { input, shell } = terminal;
     const spawn = parts.spawn ?? (await loadPty());
-    const env = cleanEnvironment(computer.env, parts.version ?? '', input.env);
+    const language =
+      computer.platform === 'darwin' ? await languageOnMac(computer.env, computer.exists) : undefined;
+    const env = cleanEnvironment(computer.env, parts.version ?? '', { ...language, ...input.env });
     const fresh = await freshPath(computer);
     if (fresh !== undefined) {
       for (const name of Object.keys(env)) if (name.toLowerCase() === 'path') delete env[name];
@@ -143,7 +147,9 @@ export function createTerminalService(
       throw new AppError(
         'no-shell',
         'No shell was found on this computer.',
-        'Install PowerShell, then open a terminal again.',
+        isMac
+          ? 'Check in the Terminal app that your shell still starts.'
+          : 'Install PowerShell, then open a terminal again.',
       );
     }
     const title = cleanTitle(input.title);
@@ -179,11 +185,11 @@ export function createTerminalService(
     return tell(terminal);
   }
 
-  function end(terminal: Terminal) {
+  function end(terminal: Terminal, leaving = false) {
     const { pty } = terminal;
     terminal.pty = null;
     terminal.flow.stop();
-    if (pty) endPrograms(pty, windows);
+    if (pty) void endPrograms(pty, windows, leaving);
   }
 
   // A terminal belongs to the project it was opened in.
@@ -258,7 +264,7 @@ export function createTerminalService(
       tell(terminal, { running: false, closed: true });
     },
     closeAll() {
-      for (const terminal of terminals.values()) end(terminal);
+      for (const terminal of terminals.values()) end(terminal, true);
       terminals.clear();
     },
   };
@@ -267,15 +273,31 @@ export function createTerminalService(
 /** Loaded on first use, so the rest of the app still opens if this native part can't. */
 async function loadPty(): Promise<typeof spawnPty> {
   try {
-    return (await import('node-pty')).spawn;
+    const { spawn } = await import('node-pty');
+    if (process.platform === 'darwin') await letHelperRun();
+    return spawn;
   } catch (error) {
     console.error('[terminal] node-pty', error);
     throw new AppError(
       'terminal-broken',
-      "The terminal's Windows part didn't load.",
+      `The terminal's ${system.name} part didn't load.`,
       'Installing the app again usually fixes this.',
     );
   }
+}
+
+/**
+ * On a Mac, node-pty starts shells through a small program that its package holds without permission
+ * to run. The packaged app has that put right (`packaging/after-pack.ts`). This is for the others:
+ * the app from source, and tests.
+ */
+async function letHelperRun() {
+  const folder = path.dirname(createRequire(import.meta.url).resolve('node-pty/package.json'));
+  const helper = path.join(folder, 'prebuilds', `darwin-${process.arch}`, 'spawn-helper');
+  // Inside the archive these are other files with the same names, and those can't be changed.
+  if (helper.includes('app.asar')) return;
+  const { mode } = await fs.stat(helper).catch(() => ({ mode: 0o111 }));
+  if ((mode & 0o111) !== 0o111) await fs.chmod(helper, 0o755).catch(() => {});
 }
 
 /**
@@ -292,30 +314,25 @@ function openOnWindows(open: (options: object) => IPty): IPty {
 }
 
 /** Ends the shell and everything still running in it. Windows opened from it stay open. */
-function endPrograms(pty: IPty, windows: boolean) {
+async function endPrograms(pty: IPty, windows: boolean, leaving: boolean) {
   const { pid } = pty;
-  try {
-    // On Windows this closes the console, which ends every program attached to it.
-    pty.kill();
-  } catch {
-    // Already gone.
-  }
-  if (!windows) {
+  const hangUp = () => {
     try {
-      process.kill(-pid, 'SIGHUP');
+      // On Windows this closes the console, which ends every program attached to it.
+      pty.kill();
     } catch {
       // Already gone.
     }
-    setTimeout(() => {
-      for (const target of [-pid, pid]) {
-        try {
-          process.kill(target, 'SIGKILL');
-        } catch {
-          // Already gone.
-        }
-      }
-    }, 1500).unref();
-  }
+  };
+  if (windows) return hangUp();
+  // Every command in a shell is a group of its own, so ending the shell's group isn't enough. Asked
+  // first, because once the shell is gone nothing says what was started from it.
+  const family = leaving ? familiesNow([pid]) : await familyOf(pid);
+  hangUp();
+  endAll([-pid], 'SIGHUP');
+  // They get a moment to finish what they were doing. The app doesn't wait for that when it closes.
+  if (leaving) return endAll(family, 'SIGTERM');
+  setTimeout(() => endAll([...family, -pid, pid]), 1500).unref();
 }
 
 /** Waits for the prompt before typing, so nothing gets lost while the shell starts. */

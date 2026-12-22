@@ -16,7 +16,7 @@
   align-items: center;
   justify-content: flex-end;
   height: var(--title-bar);
-  padding-right: calc(100% - env(titlebar-area-width, 100%) + 8px);
+  padding-right: calc(var(--buttons-right) + 8px);
   -webkit-app-region: drag;
 }
 .corner {

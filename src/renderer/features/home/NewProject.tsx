@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useState } from 'react';
 import { AppError } from '../../../shared';
 import { api } from '../../api';
 import { settleEverything } from '../../app/closing';
-import { useProject } from '../../state/project';
+import { sayFolder, useProject } from '../../state/project';
 import { Button, Dialog, TextField, toastError, Working } from '../../ui';
 import css from './Dialogs.module.css';
 import { type Arrival, arrive, closeDialog, pick } from './projects';
@@ -63,7 +63,7 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
         <div className={css.place}>
           <span>Folder</span>
           <div>
-            <output className="selectable">{full}</output>
+            <output className="selectable">{sayFolder(full)}</output>
             {!preview && (
               <Button onClick={() => void pick('new').then((next) => next && setParent(next))}>Change</Button>
             )}

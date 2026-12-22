@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AppInfo, Project, RecentProject } from '../../shared';
+import { type AppInfo, isMac, type Project, type RecentProject } from '../../shared';
 import { api } from '../api';
 import { setDateHabits } from '../ui/dates';
 
@@ -13,6 +13,12 @@ export const useProject = create<ProjectState>(() => ({
   recent: [],
   app: { version: '', platform: 'web', isPreview: false, suggestedName: null },
 }));
+
+/** A folder's address for people to read. On a Mac their own folder is `~`. */
+export function sayFolder(root: string, home = useProject.getState().app.home): string {
+  if (!isMac || !home || !`${root}/`.startsWith(`${home}/`)) return root;
+  return `~${root.slice(home.length)}`;
+}
 
 export async function startProject(): Promise<void> {
   // Listening comes first. A project can open while the questions below are still being answered, and
