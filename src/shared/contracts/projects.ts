@@ -1,4 +1,4 @@
-import type { IsoTime } from './common';
+import type { AppErrorShape, IsoTime } from './common';
 
 export interface Project {
   /** Stable for one folder on this computer. */
@@ -69,4 +69,6 @@ export interface ProjectsEvents {
   'projects:opened': Project;
   'projects:closed': { id: string };
   'projects:recent-changed': RecentProject[];
+  /** Something went wrong that nobody was waiting for an answer to. */
+  'projects:trouble': AppErrorShape;
 }
