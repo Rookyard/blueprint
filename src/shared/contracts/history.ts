@@ -137,7 +137,7 @@ export interface HistoryApi {
   /** Tries again to write what the disk refused. False when it still refuses. */
   writeHeld(): Promise<boolean>;
   /** What's different between the project after one moment and after a later one. */
-  compare(earlier: string, later: string): Promise<FileEdit[]>;
+  compare?(earlier: string, later: string): Promise<FileEdit[]>;
 }
 export interface HistoryEvents {
   /**

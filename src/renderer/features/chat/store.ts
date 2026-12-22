@@ -106,17 +106,12 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => keepDrafts(useChat.getState()));
 }
 
-/** The person has this conversation on screen. */
+/** On screen: the conversation itself, or Watch or the Agents view, which name everyone who's waiting. */
 export function isInFront(sessionId: string): boolean {
-  const { right, focusMode } = useWorkspace.getState();
-  const { open, listing } = useChat.getState();
-  return right.open && !focusMode && right.panel === 'chat' && open === sessionId && !listing;
-}
-/** A question of this one doesn't go unseen: Watch and the Agents view name everyone who's waiting. */
-export function isInSight(sessionId: string): boolean {
-  if (isInFront(sessionId)) return true;
   const { right, focusMode, panes, tabs } = useWorkspace.getState();
-  if (right.open && !focusMode && right.panel === 'watch') return true;
+  const { open, listing } = useChat.getState();
+  const panel = right.open && !focusMode ? right.panel : null;
+  if (panel === 'watch' || (panel === 'chat' && open === sessionId && !listing)) return true;
   return panes.some((p) => p.active && ['watch', 'swarm'].includes(tabs[p.active]?.type ?? ''));
 }
 
