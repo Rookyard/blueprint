@@ -30,6 +30,7 @@ import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import { Frames } from './Frames';
 import type { Live } from './live';
+import { alike, keep } from './model/keep';
 import {
   type Bounds,
   frameOf,
@@ -90,6 +91,21 @@ type BoxNode = Node<BoxProps & Record<string, unknown>, 'box'>;
 
 /** Wires are drawn by `Wires`, which knows every pin. */
 const NO_HANDLES: NonNullable<BoxNode['handles']> = [];
+const CORNER = { x: 0, y: 0 };
+const NO_SIZE = { width: 0, height: 0 };
+const sameNode = (a: BoxNode, b: BoxNode) =>
+  a.position === b.position &&
+  a.measured === b.measured &&
+  a.zIndex === b.zIndex &&
+  a.className === b.className &&
+  alike(a.data, b.data);
+const sameWire = (a: DrawnWire, b: DrawnWire) =>
+  a.path === b.path &&
+  a.wire === b.wire &&
+  a.color === b.color &&
+  a.fresh === b.fresh &&
+  a.middle.x === b.middle.x &&
+  a.middle.y === b.middle.y;
 const nodeTypes = { box: ({ data }: NodeProps<BoxNode>) => <Box {...data} /> };
 
 /** Keeps the small buttons beside their box, and all of them in sight at the edge of a narrow pane. */
@@ -167,6 +183,19 @@ function DoorView({ door: { box, at, camera, way } }: { door: Door }) {
       </div>
     </div>
   );
+}
+/** Like `useMemo` for a list, where every part that didn't change stays the same object. */
+function useKept<T>(
+  make: () => T[],
+  id: (one: T) => string,
+  same: (a: T, b: T) => boolean,
+  when: unknown[],
+): T[] {
+  const last = useRef<T[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `when` says what the list is made from
+  const now = useMemo(() => keep(last.current, make(), id, same), when);
+  last.current = now;
+  return now;
 }
 const LEAVE = 190;
 const ARRIVE = 300;
@@ -416,17 +445,17 @@ export function Canvas(props: CanvasProps) {
     [project, show],
   );
 
-  const nodes = useMemo(
+  const nodes = useKept(
     () =>
       shown.scene.boxes.map((box): BoxNode => {
-        const size = shown.layout.sizes.get(box.id) ?? { width: 0, height: 0 };
+        const size = shown.layout.sizes.get(box.id) ?? NO_SIZE;
         return {
           id: box.id,
           type: 'box',
           className: box.id === goingInto ? css.through : undefined,
           // The box an agent is in, with its name above it, lies over its neighbors.
           zIndex: live.boxes.has(box.id) ? 4 : 0,
-          position: shown.layout.places.get(box.id) ?? { x: 0, y: 0 },
+          position: shown.layout.places.get(box.id) ?? CORNER,
           ...size,
           // Sizes come from the words, so nothing has to be measured: not at first, and not on every move of a drag.
           measured: size,
@@ -441,6 +470,8 @@ export function Canvas(props: CanvasProps) {
           },
         };
       }),
+    (node) => node.id,
+    sameNode,
     [shown, live, tabStop, goingInto],
   );
   const picked = useMemo(
@@ -448,7 +479,12 @@ export function Canvas(props: CanvasProps) {
     [shown, selected],
   );
   const pickedAt = rect(shown.layout, picked?.id ?? null);
-  const wires = useMemo(() => drawWires(shown.scene, shown.layout, shown.arrived), [shown]);
+  const wires = useKept(
+    () => drawWires(shown.scene, shown.layout, shown.arrived),
+    (drawn) => drawn.wire.id,
+    sameWire,
+    [shown],
+  );
   const counted = !shown.scene.boxes.some((b) => b.look === 'full');
 
   const onMoveFrame = (to: Array<[string, Point]>, done: boolean) => {
