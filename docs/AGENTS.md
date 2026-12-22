@@ -51,6 +51,53 @@ touch, to be put on a list of known clients.
 the sign-in in the system's own key store, where both would share it. When a program can't say whether
 it's signed in, connecting it sends one short "hello", which uses a little of the person's own plan.
 
+### Which copy is used
+
+A computer can have several copies of one program. The first that really starts (`--version`) is used, in
+this order:
+
+1. The one the person picked with "It's somewhere else". Kept per kind in `agent-programs.json`.
+2. Normal installs: the PATH a new terminal would get, then the folders installers use, then folders with
+   a version in their name (nvm, fnm, Codex's own releases), newest first by number.
+3. What the maker's desktop app brought along (`desktop-apps.ts`).
+
+The desktop apps replace their copy when they update, so a path is looked up again for every start and
+never kept. When nothing is found, `Detected` says which folders were looked in, whether the desktop app is
+here, and which Linux systems are inside Windows, where nothing is looked for.
+
+`Claude.exe` is also the name of the Claude app itself, and the one from the Store puts a link with that name
+on the PATH. Asking that one for its version opens a window. So `isWindowedApp` looks before anything is
+started: at where the link leads, and for the `app.asar` that such apps have beside them.
+
+### What the desktop apps bring along
+
+| App     | On           | Where its program is                                                                                                                                                             |
+| ------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude  | Windows      | `claude-code\<version>\claude.exe` in `%APPDATA%\Claude`, or for the Store kind in `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude`. For companies in `%LOCALAPPDATA%\Claude-3p` |
+| Claude  | Mac          | `claude-code/<version>/claude.app/Contents/MacOS/claude`, or `…/<version>/claude`, in `~/Library/Application Support/Claude`                                                     |
+| ChatGPT | Windows      | `%LOCALAPPDATA%\OpenAI\Codex\bin`, itself or a folder in it, newest file first. Then `~\.codex\plugins\.plugin-appserver`                                                       |
+| ChatGPT | Mac          | `Contents/Resources/codex` in `ChatGPT.app` or `Codex.app`                                                                                                                       |
+
+**Is that allowed?** Nothing found in either maker's pages forbids it. Anthropic asks that Claude Code runs
+"as published by Anthropic", unchanged and with every way of signing in intact, and each person signs in with
+their own account: this is that same program, started from where Anthropic put it. Codex is open source, and
+OpenAI offers its app server for other apps without saying which copy to run. What stays off limits is the
+apps' own data: no sign-in, conversation or setting of theirs is opened. "Still to decide" above counts for
+these copies too.
+
+**What's a guess.** Nobody has tried this with the real desktop apps yet. The folders come from Anthropic's
+page about its app for companies and from bug reports by users, and either maker can move them in any
+update. Also guessed: that the copy from the Claude app says it isn't signed in, that the copy in
+`OpenAI\Codex\bin` starts from outside, that `ChatGPT Classic` and `OpenAI.ChatGPT-Desktop` have no Codex,
+and everything about Claude on Linux (`~/.config/Claude`). A wrong guess costs a press on "Install it here".
+
+### Installing from here
+
+"Install it here" runs the command from the catalog, which is on the screen before the press, in a terminal the
+person can see and type in. The window can only name an agent, never send a command. `; exit` is added, so
+the end of the terminal says that it's time to look again. On Windows this one terminal gets
+`PSExecutionPolicyPreference=RemoteSigned`, because Windows starts out refusing every script and npm is one.
+
 ### What a program may do
 
 - Every question a program asks goes through `context.ask` with what it's about: the exact command,
@@ -124,6 +171,8 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 - An account that's really signed in, with any of them: **not tried yet.**
 - **Never try a real sign-in command to test something.** To look at the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with pretend ones. Without it none are found.
+- The folders of the desktop apps: built with stand-in programs, in `tests/e2e/desktop-apps.test.ts` and on a
+  real Windows by `tests/windows/desktop-apps.ps1`. **That Windows script has not run yet.**
 - Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked on GitHub's
   Windows computers with the same pretend programs, installed the way npm installs them.
 
@@ -143,8 +192,16 @@ The commands for a Mac are from the same install pages, read on 22 December 2026
 - Permissions and tool servers: https://code.claude.com/docs/en/permissions and
   https://code.claude.com/docs/en/mcp
 
+- What the desktop app keeps where: https://claude.com/docs/third-party/claude-desktop/data-storage.md and
+  https://github.com/anthropics/claude-code/issues/58421. The link called `Claude.exe`:
+  https://github.com/anthropics/claude-code/issues/25075
+
 **Codex** (OpenAI)
 
+- The copy the Windows app makes for itself:
+  https://community.openai.com/t/windows-regression-chatgpt-desktop-26-820-9563-0-26-825-3734-0-hangs-before-renderer-startup-when-bundled-runtime-relocation-fails/1393157
+  and the one for plugins: https://community.openai.com/t/codex-desktop-for-windows-sandbox-setup-refresh-fails-when-the-windowsapps-helper-cannot-launch-os-error-5/1389334
+- It shares `~/.codex` with the app: https://learn.chatgpt.com/codex/windows/windows-app
 - App server, "a deep integration inside your own product": https://learn.chatgpt.com/docs/app-server
 - Protocol and project trust: https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md
 - Sign-in: https://learn.chatgpt.com/docs/auth
@@ -186,6 +243,7 @@ https://agentclientprotocol.com/get-started/registry
 ```
 src/core/agents/catalog      who can be connected, with the words people read
 src/main/agents/find.ts      finds programs, also ones installed a minute ago
+src/main/agents/desktop-apps.ts    what the Claude and ChatGPT apps bring along
 src/main/agents/launch.ts    starts and ends them, .cmd files included
 src/main/agents/programs.ts  the table above, as code
 src/main/agents/keys.ts      encrypted keys
