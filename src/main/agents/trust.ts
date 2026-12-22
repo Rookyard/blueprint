@@ -20,9 +20,7 @@ const mark = (root: string, contents: string) =>
     .digest('hex');
 
 export function trustBook(data: Folder, name = 'trusted-projects.json'): Trust {
-  const file = new JsonFile<string[]>(data, name, (raw) =>
-    z.array(z.string()).parse(raw ?? []),
-  );
+  const file = new JsonFile<string[]>(data, name, (raw) => z.array(z.string()).parse(raw ?? []));
   return {
     has: async (root, contents) => (await file.read()).includes(mark(root, contents)),
     add: async (root, contents) => {
