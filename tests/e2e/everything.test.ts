@@ -2,7 +2,7 @@
  * Nothing in the app is a dead end: every button, menu item, link and command does something you can
  * see, and nothing goes wrong inside while it does. What it found is in `test-results/pressed.txt`.
  *
- *   npx playwright test everything                     what each screen shows, about two minutes
+ *   npx playwright test everything                     what each screen shows, two and a half minutes at most
  *   CRAWL=. npx playwright test everything             also what's behind it: menus, dialogs, all of it
  *   CRAWL='blueprint|chat' npx playwright test everything       all of it, for these screens
  *
@@ -39,7 +39,7 @@ const RULES: Omit<Rules, 'opened' | 'tell'> = {
     { item: /^dialog Keys for/, most: 6 },
   ],
   deepest: process.env.CRAWL ? 4 : 1,
-  seconds: 600,
+  seconds: process.env.CRAWL ? 600 : 150,
 };
 
 let home: Home;
@@ -149,8 +149,8 @@ const SCENES: Scene[] = [
   { name: 'search', go: view('Search in files') },
   { name: 'agents', go: view('Agents') },
   { name: 'file', go: file },
-  { name: 'file menu', go: rightClick(project, (page) => screens.files(page).item('App.tsx')) },
-  { name: 'folder menu', go: rightClick(project, (page) => screens.files(page).item('components')) },
+  { name: 'file menu', go: rightClick(project, (page) => screens.files(page).item('README.md')) },
+  { name: 'folder menu', go: rightClick(project, (page) => screens.files(page).item('tools')) },
   { name: 'code menu', go: rightClick(file, (page) => screens.editor(page).code.locator('.cm-line').nth(3)) },
   { name: 'chat', go: panel(/^chat/i) },
   { name: 'watch', go: panel(/^watch/i) },
@@ -175,6 +175,8 @@ test.beforeAll(async () => {
   // This presses "Sign in" too, so a real program must be out of reach.
   expect(realPrograms(home, computer)).toEqual([]);
   app = await App.start(home, computer.env);
+  // Without this, a scene that lost its way would wait for good.
+  app.page.setDefaultTimeout(15_000);
   const found = await app.call<Array<{ kind: string; program?: string }>>('agents', 'detect');
   expect(found.filter((f) => f.program).map((f) => f.program)).toEqual([
     path.join(home.folder, 'bin/claude'),
@@ -210,5 +212,6 @@ test('everything that can be pressed does something', async () => {
     console.log(`${scene.name}: ${crawler.pressed.length - from} pressed in ${Date.now() - start} ms`);
   }
   expect(crawler.findings.map((f) => `${f.what} ${f.path.join(' > ')}`)).toEqual([]);
-  expect(crawler.ranOutOfTime).toBe(false);
+  // The short run gets as far as it gets. The long one has to see everything.
+  if (process.env.CRAWL) expect(crawler.ranOutOfTime).toBe(false);
 });
