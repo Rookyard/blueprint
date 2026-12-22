@@ -3,8 +3,8 @@ import { ArrowsOut, Binoculars } from '@phosphor-icons/react';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { registerCommands, registerPanel, registerView, type ViewProps } from '../../workspace/registry';
-import { openView, togglePanel } from '../../workspace/store';
-import { followAgain, startWatching, useWatch } from './engine';
+import { togglePanel } from '../../workspace/store';
+import { followAgain, startWatching, useWatch, watchBig } from './engine';
 import { isBusy } from './scenes';
 import { Watch } from './Watch';
 
@@ -46,7 +46,7 @@ registerCommands(
     title: 'Watch your agent on the big stage',
     group: 'Agents',
     icon: ArrowsOut,
-    run: () => void openView('watch', {}),
+    run: watchBig,
     when: inProject,
   },
   {

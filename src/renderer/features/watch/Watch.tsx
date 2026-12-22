@@ -7,9 +7,8 @@ import { useMotion } from '../../app/motion';
 import { useAgents } from '../../state/agents';
 import { changeSettings, useSettings } from '../../state/settings';
 import { Button, cx, IconButton, Menu, type MenuItem, toastError, When, Working } from '../../ui';
-import { openView } from '../../workspace/store';
 import { showSession } from '../chat/public';
-import { followAgain, followWho, lookBack, type Scene, useWatch } from './engine';
+import { followAgain, followWho, lookBack, type Scene, useWatch, watchBig } from './engine';
 import { Idle } from './Idle';
 import type { Place } from './locate';
 import { ReplayView } from './ReplayView';
@@ -402,9 +401,7 @@ function Tools({ big }: { big: boolean }) {
   ];
   return (
     <>
-      {!big && (
-        <IconButton icon={ArrowsOut} label="Watch on the big stage" onClick={() => openView('watch', {})} />
-      )}
+      {!big && <IconButton icon={ArrowsOut} label="Watch on the big stage" onClick={watchBig} />}
       <Menu items={items} align="end">
         <button type="button" className={css.more} aria-label="How watching works">
           <DotsThree size={16} weight="bold" aria-hidden="true" />
