@@ -311,7 +311,7 @@ function LastChange({
         className={css.change}
         onClick={() => {
           onLeave();
-          goTo({ momentId: moment.id });
+          goTo({ momentId: moment.id, path, symbolId });
         }}
       >
         <span className={css.what}>

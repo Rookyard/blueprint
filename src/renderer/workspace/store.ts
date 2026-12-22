@@ -448,7 +448,8 @@ export type Target =
   | { symbolId: SymbolId }
   /** `saved` when the range comes from the file as it was saved, like everything the project knows. */
   | { path: ProjectPath; range?: Range; saved?: boolean }
-  | { momentId: string }
+  /** With what to look at in it, when that isn't simply the first file. */
+  | { momentId: string; path?: ProjectPath; symbolId?: SymbolId }
   | { noteId: string }
   | { blueprint: SymbolId | ProjectPath | null };
 
@@ -458,7 +459,7 @@ export function goTo(target: Target, options: OpenOptions = {}): void {
     return;
   }
   if ('momentId' in target) {
-    openView('timeline', { momentId: target.momentId }, options);
+    openView('timeline', { ...target }, options);
     return;
   }
   if ('noteId' in target) {

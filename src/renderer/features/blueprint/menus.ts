@@ -111,7 +111,7 @@ export function boxMenu(
     items.push({
       label: 'What changed here',
       icon: ClockCounterClockwise,
-      run: () => goTo({ momentId: change.id }),
+      run: () => goTo({ momentId: change.id, path, ...(isFile ? {} : { symbolId: box.id }) }),
     });
   }
   items.push('divider', frame, {

@@ -2,6 +2,7 @@
 import { NotePencil } from '@phosphor-icons/react';
 import { type CSSProperties, memo } from 'react';
 import type { Moment } from '../../../shared';
+import { pathOfSymbol } from '../../../shared';
 import { useHistory } from '../../state/history';
 import { useNotesFor } from '../../state/notes';
 import { cx, sayWhen, useActor, Working } from '../../ui';
@@ -295,16 +296,16 @@ function RowChangeBar({ moment }: { moment: Moment }) {
 function LastChange({ box }: { box: SceneBox }) {
   const moment = useLastChange(box);
   if (!moment || !isNews(moment)) return null;
-  return <Changed moment={moment} />;
+  return <Changed moment={moment} box={box} />;
 }
-function Changed({ moment }: { moment: Moment }) {
+function Changed({ moment, box }: { moment: Moment; box: SceneBox }) {
   const { name, color } = useActor(moment.actor);
   return (
     <button
       type="button"
       tabIndex={-1}
       className={cx(css.caption, 'nodrag')}
-      onClick={() => goTo({ momentId: moment.id })}
+      onClick={() => goTo({ momentId: moment.id, path: pathOfSymbol(box.id), symbolId: box.id })}
     >
       <span style={{ background: color }} aria-hidden="true" />
       {name}, {sayWhen(moment.at)}
