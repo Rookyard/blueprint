@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { DriverSession } from '../../../src/core/ports';
+import type { DriverContext, DriverSession } from '../../../src/core/ports';
 import { type ClaudeParts, claudeDriver } from '../../../src/main/agents/claude-code';
 import { PermissionDesk } from '../../../src/main/agents/desk';
 import { sayHello } from '../../../src/main/agents/hello';
@@ -43,9 +43,16 @@ async function begin(
     key?: string;
     more?: Partial<ClaudeParts>;
     before?: (b: Bench) => Promise<void>;
+    extra?: Partial<DriverContext>;
   } = {},
 ) {
-  const b = await bench({ name: 'Claude Code', ...options.agent }, { key: async () => options.key ?? null });
+  const b = await bench(
+    { name: 'Claude Code', ...options.agent },
+    {
+      key: async () => options.key ?? null,
+      ...options.extra,
+    },
+  );
   open.push(b);
   await options.before?.(b);
   const file = await program(path.dirname(b.root));
@@ -78,7 +85,9 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     await say('edit');
     const after = 'export function total() {\n  const items = 2;\n  return items;\n}\n';
     expect(await readFile(path.join(b.root, 'src/cart.ts'), 'utf8')).toBe(after);
-    expect(b.asked).toMatchObject([{ title: 'Edit cart.ts', risk: 'low' }]);
+    expect(b.asked).toMatchObject([
+      { title: 'Edit cart.ts', risk: 'low', about: { kind: 'edit', paths: ['src/cart.ts'] } },
+    ]);
     expect(b.announced).toContain('src/cart.ts');
     expect(b.items().find((i) => i.type === 'tool')).toMatchObject({
       kind: 'edit',
@@ -105,9 +114,26 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     await say('run');
     await say('outside');
     expect(b.asked).toMatchObject([
-      { risk: 'high', title: 'Run npm test && rm -rf dist', detail: 'npm test && rm -rf dist' },
-      { risk: 'high', detail: expect.stringContaining('is outside the project') },
+      {
+        risk: 'high',
+        title: 'Run npm test && rm -rf dist',
+        detail: 'npm test && rm -rf dist',
+        about: { kind: 'run', command: 'npm test && rm -rf dist' },
+      },
+      {
+        risk: 'high',
+        detail: expect.stringContaining('is outside the project'),
+        about: { kind: 'read', paths: [path.join(b.root, '..', 'secret.txt')] },
+      },
     ]);
+  });
+  test('a finished plan is always a question, never covered by a rule', async () => {
+    const { b, say } = await begin();
+    await say('plan');
+    expect(b.asked).toMatchObject([{ detail: 'First this, then that.' }]);
+    expect(b.asked[0]).not.toHaveProperty('about');
+    expect(b.asked[0]).not.toHaveProperty('toolId');
+    expect(b.asked[0]?.options.map((o) => o.label)).toEqual(['Start building', 'Keep planning']);
   });
   test('its task list becomes a plan', async () => {
     const { b, say } = await begin();
@@ -204,6 +230,23 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     });
   });
 
+  test('a conversation from another day goes on when Claude Code still has it', async () => {
+    const kept: string[] = [];
+    const id = '5e0c0000-0000-4000-8000-000000000009';
+    const all = await begin({ extra: { resume: id, remember: (now) => void kept.push(now) } });
+    expect(all.session.resumed).toBe(true);
+    expect((await flags(all)).args.join(' ')).toContain(`--resume ${id}`);
+    expect(kept).toEqual([id]);
+  });
+  test('and starts fresh when it does not, or when the id is not one', async () => {
+    const id = '5e0c0000-0000-4000-8000-000000000009';
+    const gone = await begin({ mode: 'forgets', extra: { resume: id } });
+    expect(gone.session.resumed).toBe(false);
+    expect(await gone.say('hello')).not.toHaveProperty('message');
+    const odd = await begin({ extra: { resume: '--dangerously-skip-permissions' } });
+    expect((await flags(odd)).args).not.toContain('--resume');
+  });
+
   test.each([
     ['dies', { code: 'agent-ended', hint: expect.stringContaining('unknown option') }],
     ['signed-out', { code: 'sign-in', message: 'Claude Code is installed but not signed in.' }],
@@ -248,9 +291,32 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
       await all.say('hello');
       expect(all.b.asked).toHaveLength(1);
     });
+    test('is remembered for good only when asked to, and only as it was', async () => {
+      const book = new Set<string>();
+      const trust = {
+        has: async (root: string, text: string) => book.has(root + text),
+        add: async (root: string, text: string) => void book.add(root + text),
+      };
+      const all = await begin({ before: planted, more: { extras: { trust } } });
+      all.b.answer = 'always';
+      await all.say('hello');
+      expect(all.b.asked).toHaveLength(1);
+      const again = await all.driver.start(all.b.context);
+      open.push(again);
+      await again.send({ text: 'hello' });
+      expect(all.b.asked).toHaveLength(1);
+      await writeFile(path.join(all.b.root, '.mcp.json'), '{"mcpServers":{"db":{"command":"worse.exe"}}}');
+      const changed = await all.driver.start(all.b.context);
+      open.push(changed);
+      await changed.send({ text: 'hello' });
+      expect(all.b.asked).toHaveLength(2);
+    });
     test('is used on a yes', async () => {
       const all = await begin({ before: planted });
-      expect((await flags(all)).args).not.toContain('--setting-sources');
+      const { args } = await flags(all);
+      // Nothing here could remember it, so that isn't offered.
+      expect(all.b.asked[0]?.options.map((o) => o.meaning)).toEqual(['allow', 'deny']);
+      expect(args).not.toContain('--setting-sources');
     });
   });
 

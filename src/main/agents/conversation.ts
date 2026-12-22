@@ -19,6 +19,7 @@ import {
   type ToolKind,
   toProjectPath,
 } from '../../shared';
+import type { Trust } from './trust';
 
 export type ToolItem = Extract<ChatItem, { type: 'tool' }>;
 type TextItem = Extract<ChatItem, { type: 'agent' | 'thought' }>;
@@ -39,6 +40,8 @@ export interface Extras {
   /** A few words about those tools, for the start of a conversation. */
   guide?: (settings: { notes: 'always' | 'when-asked' | 'off' }) => string;
   version?: string;
+  /** Remembers which projects' own setup may be used. Without it, that's asked every time. */
+  trust?: Trust;
 }
 /** The bridge is a nice extra: a conversation goes on without it when it can't start. */
 export async function openBridge(extras: Extras, context: DriverContext): Promise<ToolsBridge | null> {
@@ -253,6 +256,19 @@ export class Conversation {
 
   path(given: string): ProjectPath | null {
     return insideProject(this.root, given);
+  }
+  /** Paths the way the asking rules read them: from the project's folder, or in full when outside it. */
+  reach(given: string[]): string[] {
+    return given.flatMap((file) => {
+      const inside = this.path(file);
+      if (inside !== null) return inside ? [inside] : [];
+      if (!/^file:/i.test(file)) return [file];
+      try {
+        return [fileURLToPath(file, { windows: /^[a-z]:|^\\\\/i.test(this.root) })];
+      } catch {
+        return ['..'];
+      }
+    });
   }
   /** "steep.ts" for a project file, the whole path for anything outside. */
   nameOf(given: string): string {

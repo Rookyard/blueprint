@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { DriverSession } from '../../../src/core/ports';
+import type { DriverContext, DriverSession } from '../../../src/core/ports';
 import { type AcpParts, acpDriver } from '../../../src/main/agents/acp';
 import { sayHello } from '../../../src/main/agents/hello';
 import { programEnv } from '../../../src/main/agents/launch';
@@ -30,9 +30,18 @@ const parts = (mode = '', more: Partial<AcpParts> = {}): AcpParts => ({
   ...more,
 });
 async function begin(
-  options: { mode?: string; agent?: Partial<ConnectedAgent>; key?: string; more?: Partial<AcpParts> } = {},
+  options: {
+    mode?: string;
+    agent?: Partial<ConnectedAgent>;
+    key?: string;
+    more?: Partial<AcpParts>;
+    extra?: Partial<DriverContext>;
+  } = {},
 ) {
-  const b = await bench(options.agent, { key: async () => options.key ?? null });
+  const b = await bench(options.agent, {
+    key: async () => options.key ?? null,
+    ...options.extra,
+  });
   open.push(b);
   const session = await acpDriver(parts(options.mode, options.more)).start(b.context);
   open.push(session);
@@ -81,6 +90,7 @@ describe('a conversation', () => {
         title: 'Edit cart.ts',
         risk: 'low',
         toolId: tool?.id,
+        about: { kind: 'edit', paths: ['src/cart.ts'] },
         options: [{ meaning: 'allow' }, { meaning: 'always' }, { meaning: 'deny' }],
       },
     ]);
@@ -117,7 +127,10 @@ describe('a conversation', () => {
   test('commands ask first, run with their environment, and show their output', async () => {
     const { b, say } = await begin();
     await say('run');
-    expect(b.asked).toMatchObject([{ risk: 'high' }]);
+    // The exact command, because a standing yes is for that one only.
+    const command = b.asked[0]?.about?.command;
+    expect(b.asked).toMatchObject([{ risk: 'high', about: { kind: 'run' } }]);
+    expect(command).toMatch(/^node -e console/);
     expect(b.items().find((i) => i.type === 'tool')).toMatchObject({
       kind: 'run',
       title: 'Run echo hi',
@@ -127,6 +140,15 @@ describe('a conversation', () => {
     b.answer = 'deny';
     await say('run');
     expect(b.said()).toContain('No command then.');
+  });
+
+  test('a question about something outside the project says where', async () => {
+    const { b, say } = await begin();
+    await say('reach');
+    const outside = path.join(b.root, '..', 'secret.txt');
+    expect(b.asked).toMatchObject([
+      { risk: 'high', detail: `Outside the project: ${outside}`, about: { kind: 'edit', paths: [outside] } },
+    ]);
   });
 
   test('files, selections and functions go along with the message', async () => {
@@ -245,6 +267,21 @@ describe('programs that misbehave', () => {
     await expect(say('crash')).rejects.toThrow();
     expect(await say('hello')).toEqual({ reason: 'done' });
     expect(b.said()).not.toContain('played back');
+  });
+  test('a conversation from another day goes on when the program still has it', async () => {
+    const kept: string[] = [];
+    const extra = { resume: 'fake-session', remember: (id: string) => void kept.push(id) };
+    const { b, session, say } = await begin({ mode: 'loads', extra });
+    expect(session.resumed).toBe(true);
+    expect(await say('hello')).toEqual({ reason: 'done' });
+    expect(b.said()).toBe('Hello there.');
+    expect(kept).toEqual(['fake-session']);
+  });
+  test.each(['forgets', ''])('and starts fresh when it does not: %s', async (mode) => {
+    const { session, say } = await begin({ mode, extra: { resume: 'long-gone' } });
+    expect(session.resumed).toBe(false);
+    // Whoever started it knows, so there's no message about it.
+    expect(await say('hello')).toEqual({ reason: 'done' });
   });
   test.each([
     ['dies', { code: 'agent-ended', hint: expect.stringContaining('this computer is too old') }],

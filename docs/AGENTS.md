@@ -1,0 +1,170 @@
+# Agents
+
+How Blueprint finds, runs and signs in to coding agents, what their makers allow, and where each fact
+comes from. Everything below was read on 22 December 2026. Providers change their terms and commands
+often, so check the source before changing a line in `src/core/agents/catalog` or
+`src/main/agents/programs.ts`, and update the date here.
+
+## The rules we hold
+
+1. **People bring their own agent.** Blueprint runs the program that's already on the computer,
+   unchanged, with that program's own sign-in, or with an API key the person gives.
+2. **We never offer a provider's sign-in ourselves.** "Sign in" opens the program's own command in a
+   terminal. We don't show a login page, and we don't handle passwords or codes.
+3. **We never read, copy or store a program's sign-in.** The only question asked is the program's own
+   "am I signed in" command, where it has one.
+4. **We never ship their programs,** or a package that carries a copy of one.
+5. **A second account is for work and personal.** Agents never switch accounts by themselves, also not
+   when one reaches a limit.
+6. **Names in plain text only.** No logos, and nothing that suggests a maker built or endorses this.
+
+## For the owner to decide
+
+**Claude Code.** Anthropic's page says that "preinstalling or running Claude Code in your products or
+services (e.g. in hosted sandboxes or other agent infrastructure) requires agreeing to our Commercial
+Terms of Service", and sets two conditions: the program stays unmodified with every way of signing in
+intact, and nobody pays for or passes on usage for someone else. Blueprint meets both conditions: it
+runs the person's own copy, and they pay for their own use. Whether starting a program that someone
+installed themselves counts as "running Claude Code in your product" isn't spelled out. Before a public
+release, Rookyard should read those terms, and accept them or ask Anthropic.
+
+**Codex.** The app that runs Codex gives its name (`clientInfo.name`, here `blueprint`), which OpenAI
+uses in its compliance logs for companies. OpenAI asks makers of apps meant for enterprise use to get in
+touch, to be put on a list of known clients.
+
+## How each one runs
+
+| Agent | Started as | Way of talking | Second account | API key | Knows if it's signed in |
+|---|---|---|---|---|---|
+| Claude Code | `claude -p` with JSON lines both ways | its documented non-interactive mode | yes, `CLAUDE_CONFIG_DIR` | yes, `ANTHROPIC_API_KEY` | yes, `claude auth status` |
+| Codex | `codex app-server` | JSON-RPC lines | yes, `CODEX_HOME` | no, see below | yes, `codex login status` |
+| GitHub Copilot CLI | `copilot --acp --stdio` | Agent Client Protocol | no | no | no |
+| Antigravity CLI | `agy acp` | Agent Client Protocol | no | yes, `GEMINI_API_KEY` | no |
+| Gemini CLI | `gemini --acp` | Agent Client Protocol | yes, `GEMINI_CLI_HOME` | yes, `GEMINI_API_KEY` | no |
+| Grok Build | `grok agent stdio` | Agent Client Protocol | no | yes, `XAI_API_KEY` | no |
+| OpenCode | `opencode acp` | Agent Client Protocol | no | set up inside it | no |
+| goose | `goose acp` | Agent Client Protocol | no | set up inside it | no |
+| Another agent | the command the person types | Agent Client Protocol | add it twice | set up inside it | no |
+
+"No" under second account means the maker documents no separate place for a second sign-in, or keeps
+the sign-in in the system's own key store, where both would share it. When a program can't say whether
+it's signed in, connecting it sends one short "hello", which uses a little of the person's own plan.
+
+### What a program may do
+
+- Every question a program asks goes through `context.ask` with what it's about: the exact command,
+  the paths (in full when they're outside the project) or the web address. The person's asking rules
+  decide from that, not from the program's own words.
+- "Always allow" is remembered by Blueprint and never handed to the program, so taking it back works.
+- Reading, writing and commands that go through Blueprint (the Agent Client Protocol allows that) are
+  refused outside the project.
+- A finished plan is always shown to the person.
+
+### Setup that comes with a project
+
+A project someone downloaded can hold settings that make an agent run commands.
+
+- **Claude Code** skips its "do you trust this folder" question in the mode used here. So Blueprint
+  looks first: with hooks, tool servers, sign-in helpers or skills that allow themselves commands, it
+  asks before anything starts. On a no, Claude Code runs with `--setting-sources user`. "Always use it
+  here" holds for exactly that setup in that folder. A change to it brings the question back.
+- **Codex** marks a Git project as trusted, for good, when a thread starts with permission to write.
+  So threads start read-only, and what it may really do goes along with every message. Project
+  settings then only count when the person trusted that project in Codex itself.
+- The other agents follow their own rules, the same as in a terminal.
+
+### Keys
+
+- Kept with the system's own encryption (`safeStorage`: DPAPI on Windows). When that isn't available,
+  saving is refused.
+- Given to a program only through the variable its maker documents, and only to that one program.
+- Hidden in anything shown or logged, and removed when the agent is disconnected.
+
+### Second accounts
+
+The program gets its own settings folder in Blueprint's data folder and signs in there by itself.
+Disconnecting runs the program's own sign-out, then removes the folder. Variables that would quietly
+win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) are left out for it.
+
+## Left out, and why
+
+- **An API key for Codex.** Its pages name no variable that gives a key to the app server. People can
+  sign in to Codex itself with a key, and it works here from then on.
+- **The Cursor CLI.** Its pages now lead to Grok Build, and its makers describe the switch as an
+  update, so Grok Build is on the list instead.
+- **`claude-agent-acp` and `codex-acp`,** the adapters in the protocol's registry. Both carry their own
+  copy of the program instead of using the person's.
+- **The Claude Agent SDK.** It brings its own copy too.
+
+## How sure this is
+
+- Claude Code: checked against the real program (version 2.1.355) with a pretend server and an empty
+  profile, so without an account: starting, talking, edits, permission questions and stopping. Run it
+  again with `REAL_CLAUDE=/path/to/claude npx vitest run tests/node/agents/claude-real.test.ts`.
+- Codex and every agent that speaks the Agent Client Protocol: checked against pretend programs written
+  from the published types. **None of these were run for real yet.**
+- Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked with a
+  pretend Windows computer on Linux. **Try them once on a real one.**
+
+## Sources
+
+**Claude Code** (Anthropic)
+- What's allowed: https://code.claude.com/docs/en/legal-and-compliance
+- Install and plans: https://code.claude.com/docs/en/setup
+- Sign-in, accounts: https://code.claude.com/docs/en/authentication and
+  https://code.claude.com/docs/en/env-vars
+- Non-interactive mode: https://code.claude.com/docs/en/headless and
+  https://code.claude.com/docs/en/cli-reference
+- Permissions and tool servers: https://code.claude.com/docs/en/permissions and
+  https://code.claude.com/docs/en/mcp
+
+**Codex** (OpenAI)
+- App server, "a deep integration inside your own product": https://learn.chatgpt.com/docs/app-server
+- Protocol and project trust: https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md
+- Sign-in: https://learn.chatgpt.com/docs/auth
+- Install: https://github.com/openai/codex#quickstart
+
+**GitHub Copilot CLI**
+- Running it in other apps, a public preview:
+  https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server
+- Install and sign-in: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli
+
+**Gemini CLI and Antigravity CLI** (Google)
+- Gemini in other apps: https://geminicli.com/docs/cli/acp-mode/
+- Gemini terms. Using its Google sign-in in other software breaks them, running the program itself is
+  its documented mode: https://geminicli.com/docs/resources/tos-privacy/
+- Who can still use Gemini CLI since 18 June 2026: the announcement of 19 May 2026 on
+  https://developers.googleblog.com
+- Antigravity in other apps: https://antigravity.google/docs/ide/extensions/acp
+- Antigravity terms, section 6: https://antigravity.google/terms
+
+**Grok Build** (SpaceXSI, earlier the Cursor CLI)
+- Overview, install, sign-in: https://docs.grok.com/build/overview
+- The change from Cursor, 30 November 2026: https://forum.cursor.com/t/cursor-is-now-grok-build/179623
+- Terms, last changed 27 October 2026: https://spacexsi.com/legal/terms-of-service
+
+**OpenCode**: https://opencode.ai/docs/acp and https://github.com/anomalyco/opencode#installation
+
+**goose**: https://goose-docs.ai/docs/guides/acp-clients and
+https://goose-docs.ai/docs/getting-started/installation
+
+**Agent Client Protocol**: https://agentclientprotocol.com and its registry,
+https://agentclientprotocol.com/get-started/registry
+
+## For whoever works on this
+
+```
+src/core/agents/catalog      who can be connected, with the words people read
+src/main/agents/find.ts      finds programs, also ones installed a minute ago
+src/main/agents/launch.ts    starts and ends them, .cmd files included
+src/main/agents/programs.ts  the table above, as code
+src/main/agents/keys.ts      encrypted keys
+src/main/agents/trust.ts     projects whose own setup may be used
+src/main/agents/claude-code.ts, codex.ts, acp.ts    the three ways of talking
+src/main/agents/host.ts      puts it together for main/index.ts
+src/renderer/features/agents the screens
+tests/node/agents            pretend programs, and the tests that use them
+```
+
+To add an agent that speaks the Agent Client Protocol: one entry in the catalog, one in `programs.ts`,
+and its sources here.

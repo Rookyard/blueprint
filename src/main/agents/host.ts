@@ -24,6 +24,7 @@ import { type Computer, findProgram, searchFolders, thisComputer } from './find'
 import { Keys, type Vault } from './keys';
 import { runOnce } from './launch';
 import { look, type Program, prepare, programs, signInCommand } from './programs';
+import { trustBook } from './trust';
 
 /** Opens a terminal the person can see. `main/terminal` has this as `start`. */
 export interface SignInTerminal {
@@ -68,11 +69,13 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
   const keys = new Keys(data, parts.vault ?? (() => electron.safeStorage), computer.platform);
   const profiles = path.join(data.root, 'profiles');
 
+  const extras: Extras = { trust: trustBook(data), ...parts };
+
   const speaks = (agent: ConnectedAgent, language: Program['speaks']) =>
     (agent.kind === CUSTOM_KIND ? 'acp' : programs[agent.kind]?.speaks) === language;
   const start = (agent: ConnectedAgent, key: string | null) => prepare(agent, key, computer);
   const driver = (language: Program['speaks'], make: typeof acpDriver) =>
-    make({ handles: (agent) => speaks(agent, language), prepare: start, extras: parts });
+    make({ handles: (agent) => speaks(agent, language), prepare: start, extras });
 
   // Looking takes seconds: every program is started once. Asking twice at the same time looks once.
   let looking: { key: string; work: Promise<Detected[]> } | null = null;

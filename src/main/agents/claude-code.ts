@@ -96,6 +96,8 @@ interface Block {
 class ClaudeSession implements DriverSession {
   models?: DriverSession['models'];
   modes: DriverSession['modes'] = MODES;
+  /** It still knows an earlier conversation. */
+  resumed = false;
 
   private talk: Conversation;
   private program: Running | null = null;
@@ -110,6 +112,8 @@ class ClaudeSession implements DriverSession {
   private stale = false;
   private startedOver = false;
   private projectSetup: 'ask' | 'use' | 'leave-out' = 'ask';
+  /** What the project's own setup says, word for word, so a yes is for this and nothing later. */
+  private projectText = '';
   private closed = false;
 
   private stopped = new AbortController();
@@ -132,6 +136,8 @@ class ClaudeSession implements DriverSession {
   ) {
     this.talk = new Conversation(context);
     this.model = context.agent.model;
+    // It ends up on a command line, so only something that looks like an id.
+    if (context.resume && /^\w[\w-]{7,99}$/.test(context.resume)) this.id = context.resume;
   }
   private get name() {
     return this.context.agent.name;
@@ -143,10 +149,18 @@ class ClaudeSession implements DriverSession {
   /** Starts right away when that's harmless, so the models are known and a missing sign-in shows early. */
   async begin(): Promise<void> {
     this.ready = await this.parts.prepare(this.context.agent, await this.context.key());
-    if ((await this.whatTheProjectBrings()).length === 0) {
+    const before = this.id;
+    if (await this.mayUseSetup()) {
       this.projectSetup = 'use';
-      await this.open();
+      await this.openAgain();
+      // Whoever started this gets to say what was said before, so nothing needs explaining.
+      this.startedOver = false;
     }
+    this.resumed = before !== null && this.id === before;
+  }
+  private async mayUseSetup(): Promise<boolean> {
+    if ((await this.whatTheProjectBrings()).length === 0) return true;
+    return (await this.parts.extras.trust?.has(this.talk.root, this.projectText)) ?? false;
   }
 
   /**
@@ -164,30 +178,40 @@ class ClaudeSession implements DriverSession {
       }
     };
     const brings = new Set<string>();
+    const texts: string[] = [];
     for (const file of ['settings.json', 'settings.local.json']) {
-      const settings = parse(await read('.claude', file));
+      const text = await read('.claude', file);
+      const settings = parse(text);
+      texts.push(text);
       if (settings.hooks) brings.add('commands that run at certain moments (hooks)');
       if (settings.env) brings.add('settings for the programs it starts');
       if (Object.keys(settings).some((k) => /helper$|refresh$|export$|^statusLine$/i.test(k))) {
         brings.add('programs that hand out sign-ins');
       }
     }
-    const servers = Object.keys((parse(await read('.mcp.json')).mcpServers as Json | undefined) ?? {});
+    const tools = await read('.mcp.json');
+    texts.push(tools);
+    const servers = Object.keys((parse(tools).mcpServers as Json | undefined) ?? {});
     if (servers.length > 0) brings.add(`tool servers it starts: ${servers.slice(0, 5).join(', ')}`);
     const skills = await readdir(path.join(root, '.claude', 'skills')).catch(() => []);
     for (const skill of skills.slice(0, 100)) {
       const top = (await read('.claude', 'skills', skill, 'SKILL.md')).split(/^---\s*$/m)[1] ?? '';
-      if (/^(hooks|allowed-tools)\s*:/m.test(top)) brings.add('skills that may run commands without asking');
+      if (!/^(hooks|allowed-tools)\s*:/m.test(top)) continue;
+      brings.add('skills that may run commands without asking');
+      texts.push(top);
     }
+    this.projectText = texts.join('\0');
     return [...brings];
   }
   private async trustProject(): Promise<void> {
     if (this.projectSetup !== 'ask') return;
-    const brings = await this.whatTheProjectBrings();
-    if (brings.length === 0) {
+    if (await this.mayUseSetup()) {
       this.projectSetup = 'use';
       return;
     }
+    const brings = await this.whatTheProjectBrings();
+    const { trust } = this.parts.extras;
+    const asked = this.projectText;
     const choice = await this.talk.ask(
       {
         title: "Use this project's own Claude Code setup?",
@@ -195,13 +219,14 @@ class ClaudeSession implements DriverSession {
         risk: 'high',
         options: [
           { id: 'use', label: 'Use it', meaning: 'allow' },
-          { id: 'always', label: 'Always use it here', meaning: 'always' },
+          ...(trust ? [{ id: 'always', label: 'Always use it here', meaning: 'always' as const }] : []),
           { id: 'leave-out', label: 'Leave it out', meaning: 'deny' },
         ],
       },
       this.stopped.signal,
     );
-    if (choice !== null) this.projectSetup = choice === 'leave-out' ? 'leave-out' : 'use';
+    if (choice === 'always') await trust?.add(this.talk.root, asked);
+    if (choice !== null) this.projectSetup = choice === 'use' || choice === 'always' ? 'use' : 'leave-out';
   }
 
   private async open(): Promise<void> {
@@ -456,6 +481,8 @@ class ClaudeSession implements DriverSession {
     const kind = kindOf(tool, bridge?.name);
     const file = fileOf(input);
     const outside = file !== '' && talk.path(file) === null;
+    // The end of planning is a question for the person, whatever the rules on asking say.
+    const planned = tool === 'ExitPlanMode';
     const calm = ['read', 'edit', 'note', 'think', 'search'].includes(kind) && !outside;
     const title = titleOf(tool, input, talk, bridge?.name);
     const step =
@@ -474,14 +501,22 @@ class ClaudeSession implements DriverSession {
       {
         title,
         detail,
-        toolId: step?.id,
+        ...(planned
+          ? {}
+          : {
+              toolId: step?.id,
+              about: {
+                kind,
+                ...(file ? { paths: talk.reach([file]) } : {}),
+                ...(typeof input.command === 'string' ? { command: input.command } : {}),
+                ...(typeof input.url === 'string' ? { address: input.url } : {}),
+              },
+            }),
         risk: calm ? 'low' : 'high',
         options: [
-          { id: 'allow', label: tool === 'ExitPlanMode' ? 'Start building' : 'Allow', meaning: 'allow' },
-          ...(tool === 'ExitPlanMode'
-            ? []
-            : [{ id: 'always', label: 'Always allow this', meaning: 'always' as const }]),
-          { id: 'deny', label: tool === 'ExitPlanMode' ? 'Keep planning' : "Don't allow", meaning: 'deny' },
+          { id: 'allow', label: planned ? 'Start building' : 'Allow', meaning: 'allow' },
+          ...(planned ? [] : [{ id: 'always', label: 'Always allow this', meaning: 'always' as const }]),
+          { id: 'deny', label: planned ? 'Keep planning' : "Don't allow", meaning: 'deny' },
         ],
       },
       AbortSignal.any([this.stopped.signal, gone]),
@@ -721,7 +756,10 @@ class ClaudeSession implements DriverSession {
 
   private result(message: Json) {
     const { settle } = this;
-    if (typeof message.session_id === 'string' && message.num_turns !== 0) this.id = message.session_id;
+    if (typeof message.session_id === 'string' && message.num_turns !== 0) {
+      this.id = message.session_id;
+      this.context.remember?.(this.id);
+    }
     const errors = Array.isArray(message.errors) ? message.errors.join(' ') : '';
     if (message.startup_failure_reason) {
       this.trouble = { kind: String(message.startup_failure_reason), text: errors };

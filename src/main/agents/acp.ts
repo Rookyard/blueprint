@@ -56,7 +56,7 @@ export function acpDriver(parts: AcpParts): AgentDriver {
   const start = async (context: DriverContext): Promise<DriverSession> => {
     const session = new AcpSession(context, parts);
     try {
-      await session.open();
+      await session.begin();
       return session;
     } catch (error) {
       await session.close();
@@ -128,7 +128,10 @@ class AcpSession implements DriverSession {
   private closed = false;
   /** Commands the person already said yes to, so running them through us doesn't ask twice. */
   private allowedRuns = 0;
-  private alwaysRuns = false;
+  /** It still knows an earlier conversation. */
+  resumed = false;
+  /** Every path a step is about, those outside the project too. */
+  private touched = new Map<string, Set<string>>();
   private watched = new Map<string, () => void>();
 
   constructor(
@@ -137,6 +140,7 @@ class AcpSession implements DriverSession {
   ) {
     this.talk = new Conversation(context);
     this.wanted.model = context.agent.model;
+    this.id = context.resume || '';
   }
 
   private get name() {
@@ -163,7 +167,13 @@ class AcpSession implements DriverSession {
     }
   }
 
-  async open(): Promise<void> {
+  async begin(): Promise<void> {
+    await this.open();
+    this.resumed = Boolean(this.context.resume) && !this.startedOver;
+    // Whoever started this gets to say what was said before, so nothing needs explaining.
+    this.startedOver = false;
+  }
+  private async open(): Promise<void> {
     const { context, talk } = this;
     const before = this.id;
     this.ready = await this.parts.prepare(context.agent, await context.key());
@@ -257,20 +267,10 @@ class AcpSession implements DriverSession {
     };
     const wait = this.parts.patience?.session ?? 60;
     let answer: Partial<NewSessionResponse> & OldModels;
-    if (before && (this.can.resume || this.can.load)) {
-      // Loading plays the whole conversation back, and it's on the screen already.
-      this.replaying = true;
-      const how = this.can.resume ? methods.agent.session.resume : methods.agent.session.load;
-      try {
-        answer =
-          (await this.ask(
-            agent.request<Partial<NewSessionResponse>>(how, { sessionId: before, ...where }),
-            wait,
-          )) ?? {};
-        await this.queue;
-      } finally {
-        this.replaying = false;
-      }
+    const known = before ? await this.pickUp(before, where, wait) : null;
+    if (known) {
+      answer = known;
+      this.told = true;
     } else {
       const fresh = await this.ask(
         agent.request<NewSessionResponse, typeof where>(methods.agent.session.new, where),
@@ -283,6 +283,29 @@ class AcpSession implements DriverSession {
     }
     this.readChoices(answer);
     await this.applyWanted();
+  }
+
+  /** Null when it doesn't have that conversation anymore, or can't go back to one. */
+  private async pickUp(
+    sessionId: string,
+    where: { cwd: string; mcpServers: McpServer[] },
+    wait: number,
+  ): Promise<Partial<NewSessionResponse> | null> {
+    if (!this.can.resume && !this.can.load) return null;
+    const how = this.can.resume ? methods.agent.session.resume : methods.agent.session.load;
+    // Loading plays the whole conversation back, and it's on the screen already.
+    this.replaying = true;
+    try {
+      const work = this.need().request<Partial<NewSessionResponse>>(how, { sessionId, ...where });
+      const answer = (await this.ask(work, wait)) ?? {};
+      await this.queue;
+      return answer;
+    } catch (error) {
+      if (!this.program?.running) throw error;
+      return null;
+    } finally {
+      this.replaying = false;
+    }
   }
 
   private readChoices(answer: Partial<NewSessionResponse> & OldModels) {
@@ -374,12 +397,14 @@ class AcpSession implements DriverSession {
       this.turn = null;
       for (const unwatch of this.watched.values()) unwatch();
       this.watched.clear();
+      this.touched.clear();
     }
   }
   private async run(input: PromptInput): Promise<TurnResult> {
     if (!this.program?.running) await this.open();
     if (this.stopped.signal.aborted) return { reason: 'stopped' };
     const prompt = await this.prompt(input);
+    if (this.can.resume || this.can.load) this.context.remember?.(this.id);
     const answer = await this.ask(
       this.need().request(methods.agent.session.prompt, { sessionId: this.id, prompt }),
     );
@@ -532,7 +557,6 @@ class AcpSession implements DriverSession {
 
   /** Commands run by us are asked about once: by the program, or else here. */
   private async mayRun(line: string): Promise<boolean> {
-    if (this.alwaysRuns) return true;
     if (this.allowedRuns > 0) {
       this.allowedRuns--;
       return true;
@@ -541,6 +565,7 @@ class AcpSession implements DriverSession {
       {
         title: `Run ${short(line)}`,
         detail: line,
+        about: { kind: 'run', command: line },
         risk: 'high',
         options: [
           { id: 'allow', label: 'Run it', meaning: 'allow' },
@@ -561,20 +586,27 @@ class AcpSession implements DriverSession {
     const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
     if (this.stopped.signal.aborted) return cancelled;
     const step = await this.tool({ ...toolCall, status: 'pending' }, true);
-    const outside = (toolCall.locations ?? []).some((l) => talk.path(l.path) === null);
+    const reached = [...(this.touched.get(toolCall.toolCallId) ?? [])];
+    const outside = reached.some((file) => talk.path(file) === null);
     const ours = step.kind === 'note';
     const calm = ours || (['read', 'search', 'edit', 'think'].includes(step.kind) && !outside);
-    const input = toolCall.rawInput as { command?: unknown } | undefined;
+    const input = toolCall.rawInput as { command?: unknown; url?: unknown } | undefined;
+    const line = typeof input?.command === 'string' ? input.command : undefined;
     const choice = await talk.ask(
       {
         title: step.title,
         detail:
-          typeof input?.command === 'string'
-            ? input.command
-            : outside
-              ? 'This is outside the project.'
-              : undefined,
+          line ??
+          (outside
+            ? `Outside the project: ${reached.filter((file) => talk.path(file) === null).join(', ')}`
+            : undefined),
         toolId: step.id,
+        about: {
+          kind: step.kind,
+          paths: talk.reach(reached),
+          ...(step.kind === 'run' ? { command: line ?? step.title } : {}),
+          ...(typeof input?.url === 'string' ? { address: input.url } : {}),
+        },
         risk: calm ? 'low' : 'high',
         options: options.map((o) => ({
           id: o.optionId,
@@ -590,10 +622,7 @@ class AcpSession implements DriverSession {
       return cancelled;
     }
     if (picked.kind.startsWith('allow')) {
-      if (step.kind === 'run') {
-        this.allowedRuns++;
-        if (picked.kind === 'allow_always') this.alwaysRuns = true;
-      }
+      if (step.kind === 'run') this.allowedRuns++;
       this.announce(talk.step(toolCall.toolCallId, { status: 'running' }));
     } else talk.step(toolCall.toolCallId, { status: 'failed' });
     return { outcome: { outcome: 'selected', optionId: picked.optionId } };
@@ -643,6 +672,10 @@ class AcpSession implements DriverSession {
     if (ours) patch.kind = 'note';
     else if (update.kind) patch.kind = KINDS[update.kind] ?? 'other';
     const kind = patch.kind ?? old?.kind ?? 'other';
+    const reached = this.touched.get(update.toolCallId) ?? new Set<string>();
+    this.touched.set(update.toolCallId, reached);
+    for (const { path: file } of update.locations ?? []) reached.add(file);
+    for (const part of update.content ?? []) if (part.type === 'diff') reached.add(part.path);
     if (update.locations) {
       patch.places = update.locations.flatMap(({ path: file, line }) => {
         const relative = talk.path(file);

@@ -32,7 +32,7 @@ export function codexDriver(parts: CodexParts): AgentDriver {
   const start = async (context: DriverContext): Promise<DriverSession> => {
     const session = new CodexSession(context, parts);
     try {
-      await session.open();
+      await session.begin();
       return session;
     } catch (error) {
       await session.close();
@@ -48,7 +48,7 @@ export function codexDriver(parts: CodexParts): AgentDriver {
 }
 
 type Json = Record<string, unknown>;
-type Policy = { approvalPolicy: string; sandbox: string; sandboxPolicy: Json };
+type Policy = { approvalPolicy: string; sandboxPolicy: Json };
 
 const inside = (root: string): Json => ({
   type: 'workspaceWrite',
@@ -57,6 +57,12 @@ const inside = (root: string): Json => ({
   excludeTmpdirEnvVar: false,
   excludeSlashTmp: false,
 });
+/**
+ * How a thread starts, whatever the mode. Codex takes a start that may write as "this project is
+ * trusted", saves that, and then runs what the project's own settings say. That's for the person to
+ * decide in Codex itself. What it may do is said again with every message, and that's what counts.
+ */
+const START_CAREFUL = 'read-only';
 const MODES: Array<{ id: string; name: string; description: string; policy(root: string): Policy }> = [
   {
     id: 'ask',
@@ -64,7 +70,6 @@ const MODES: Array<{ id: string; name: string; description: string; policy(root:
     description: 'Asks before it changes files or runs anything but simple reading commands.',
     policy: (root) => ({
       approvalPolicy: 'untrusted',
-      sandbox: 'workspace-write',
       sandboxPolicy: inside(root),
     }),
   },
@@ -74,7 +79,6 @@ const MODES: Array<{ id: string; name: string; description: string; policy(root:
     description: 'Changes files and runs commands inside the project. Asks before going further.',
     policy: (root) => ({
       approvalPolicy: 'on-request',
-      sandbox: 'workspace-write',
       sandboxPolicy: inside(root),
     }),
   },
@@ -84,7 +88,6 @@ const MODES: Array<{ id: string; name: string; description: string; policy(root:
     description: 'Reads and answers. Asks before it changes anything.',
     policy: () => ({
       approvalPolicy: 'on-request',
-      sandbox: 'read-only',
       sandboxPolicy: { type: 'readOnly', networkAccess: false },
     }),
   },
@@ -126,6 +129,10 @@ class CodexSession implements DriverSession {
   private written = new Set<string>();
   private usage: TurnResult['usage'];
   private startedOver = false;
+  /** It still knows an earlier conversation. */
+  resumed = false;
+  /** Every path a step wants to change, those outside the project too. */
+  private touched = new Map<string, string[]>();
   private closed = false;
 
   constructor(
@@ -134,6 +141,7 @@ class CodexSession implements DriverSession {
   ) {
     this.talk = new Conversation(context);
     this.model = context.agent.model;
+    this.thread = context.resume || null;
   }
   private get name() {
     return this.context.agent.name;
@@ -142,7 +150,13 @@ class CodexSession implements DriverSession {
     return this.context.agent.auth === 'api-key';
   }
 
-  async open(): Promise<void> {
+  async begin(): Promise<void> {
+    await this.open();
+    this.resumed = Boolean(this.context.resume) && !this.startedOver;
+    // Whoever started this gets to say what was said before, so nothing needs explaining.
+    this.startedOver = false;
+  }
+  private async open(): Promise<void> {
     const { context, talk } = this;
     this.ready = await this.parts.prepare(context.agent, await context.key());
     const { file, args, env, secrets } = this.ready;
@@ -187,13 +201,13 @@ class CodexSession implements DriverSession {
     await this.openThread(patience);
   }
   private async openThread(patience: number) {
-    const { approvalPolicy, sandbox } = this.mode.policy(this.talk.root);
+    const { approvalPolicy } = this.mode.policy(this.talk.root);
     const { bridge } = this;
     const guide = bridge ? this.parts.extras.guide?.({ notes: this.context.wantsNotes() }) : undefined;
     const settings: Json = {
       cwd: this.talk.root,
       approvalPolicy,
-      sandbox,
+      sandbox: START_CAREFUL,
       ...(this.model ? { model: this.model } : {}),
       ...(guide ? { developerInstructions: guide } : {}),
       ...(bridge
@@ -276,6 +290,7 @@ class CodexSession implements DriverSession {
       this.turn = null;
       this.turnId = null;
       this.written.clear();
+      this.touched.clear();
     }
   }
   private async run(input: PromptInput): Promise<TurnResult> {
@@ -298,6 +313,7 @@ class CodexSession implements DriverSession {
       ...(this.model ? { model: this.model } : {}),
     });
     this.turnId = String((answer.turn as Json | undefined)?.id ?? '') || this.turnId;
+    if (this.thread) this.context.remember?.(this.thread);
     // Stopped in the moment before it told us the turn's id.
     if (this.stopped.signal.aborted) void this.interrupt();
     const result = await over;
@@ -560,6 +576,8 @@ class CodexSession implements DriverSession {
     const old = talk.tool(id);
     const edits: ToolItem['edits'] = [];
     const kinds = new Set<ToolKind>();
+    const all = changes.flatMap((c) => [String(c.path), ...(c.kind?.move_path ? [c.kind.move_path] : [])]);
+    this.touched.set(id, all);
     for (const { path: given, kind, diff } of changes) {
       const file = talk.path(String(given));
       if (!file) continue;
@@ -626,6 +644,13 @@ class CodexSession implements DriverSession {
           title,
           detail: [command, reason].filter(Boolean).join('\n\n') || undefined,
           risk: 'high',
+          about: network?.host
+            ? { kind: 'fetch', address: network.host }
+            : {
+                kind: 'run',
+                command: command || 'a command',
+                paths: talk.reach([String(params.cwd ?? '.')]),
+              },
         });
         return { decision };
       }
@@ -638,6 +663,13 @@ class CodexSession implements DriverSession {
           title: step?.title ?? 'Change files',
           detail: wider ? `It wants to write in ${params.grantRoot}, outside the project.` : reason,
           risk: calm ? 'low' : 'high',
+          about: {
+            kind: step?.kind ?? 'edit',
+            paths: talk.reach([
+              ...(this.touched.get(id) ?? []),
+              ...(typeof params.grantRoot === 'string' ? [params.grantRoot] : []),
+            ]),
+          },
         });
         if (decision.startsWith('accept')) for (const e of step?.edits ?? []) this.context.willChange(e.path);
         return { decision };
