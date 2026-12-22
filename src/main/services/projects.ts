@@ -334,9 +334,7 @@ export class ProjectsService implements ProjectsApi {
       return await watchFolder(
         root,
         () => this.settings().files.hide,
-        async (changes) => {
-          await project.changed(changes.map((c) => ({ ...c, actor: project.attribution.actorFor(c.path) })));
-        },
+        (changes) => project.noticed(changes),
       );
     } catch (error) {
       console.error('[projects] this folder is not being watched:', codeOf(error) || String(error));
