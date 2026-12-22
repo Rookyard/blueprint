@@ -25,13 +25,11 @@ import {
   PushPin,
   Rows,
   SidebarSimple,
-  TreeView,
   X,
 } from '@phosphor-icons/react';
 import { api } from '../api';
 import { closeTabsSafely, goHome } from '../app/closing';
 import { usePhase } from '../app/phase';
-import { showInFiles } from '../features/files/public';
 import { openFolder } from '../features/home/public';
 import { zoomInterface } from '../features/settings/public';
 import { toast } from '../ui';
@@ -242,19 +240,6 @@ export const frameCommands: Command[] = [
     repeats: true,
     when: withTab,
     run: () => nudgeTab(-1),
-  },
-  {
-    id: 'tab.showInFiles',
-    title: 'Show this file in the sidebar',
-    group: 'Tabs',
-    icon: TreeView,
-    when: () => inProject() && pathOfTab(activeTab()) !== null,
-    run: () => {
-      const path = pathOfTab(activeTab());
-      if (!path) return;
-      if (!state().sidebar.open || state().focusMode) toggleSidebar();
-      showInFiles(path);
-    },
   },
 
   {

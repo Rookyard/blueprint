@@ -388,6 +388,8 @@ export const toggleSidebar = () =>
     sidebar: { ...s.sidebar, open: s.focusMode ? true : !s.sidebar.open },
     focusMode: false,
   }));
+/** For anything that's about to happen in the sidebar. Focus mode hides it, so that ends too. */
+export const showSidebar = () => set((s) => ({ sidebar: { ...s.sidebar, open: true }, focusMode: false }));
 export const toggleFocusMode = () => set((s) => ({ focusMode: !s.focusMode }));
 export const resetWorkspace = () => {
   cursors.clear();
