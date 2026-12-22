@@ -93,7 +93,8 @@ test('changes, going back and undoing survive closing the app, and a second copy
   expect((await fs.readdir(file('src'))).sort()).toEqual(['a.ts', 'deep', 'new.ts']);
 });
 
-test('a link is never followed into, or replaced', async () => {
+// Making links needs special rights on Windows.
+test.skipIf(process.platform === 'win32')('a link is never followed into, or replaced', async () => {
   await fs.writeFile(path.join(root, 'outside.txt'), 'not yours\n');
   await fs.symlink(path.join(root, 'outside.txt'), file('link.txt'));
   const project = await open();

@@ -129,6 +129,24 @@ describe('recording', () => {
     expect(await t.read('a.txt')).toBe('precious\n');
   });
 
+  test('wiping out a file by accident does not join the edit before it', async () => {
+    const t = await open({ 'a.txt': '1\n' });
+    const typed = await edit(t, 'a.txt', 'a long evening of work\n'.repeat(20));
+    const wiped = await edit(t, 'a.txt', '\n', you, 2000);
+    expect(wiped.id).not.toBe(typed.id);
+    await goBack(t.history, wiped.id, 'before');
+    expect(await t.read('a.txt')).toContain('a long evening of work');
+  });
+
+  test('a file made and deleted right away can still be brought back', async () => {
+    const t = await open({ 'a.txt': '1\n' });
+    const made = await edit(t, 'n.txt', 'precious\n');
+    const gone = await edit(t, 'n.txt', null, you, 500);
+    expect(gone.id).not.toBe(made.id);
+    await goBack(t.history, made.id);
+    expect(await t.read('n.txt')).toBe('precious\n');
+  });
+
   test('a saved moment is not added to anymore', async () => {
     const t = await open({ 'a.txt': '1\n' });
     const one = await edit(t, 'a.txt', '2\n');

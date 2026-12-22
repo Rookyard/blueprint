@@ -19,7 +19,7 @@ import { useGraph } from '../../state/graph';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, Who, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
-import { goBackTo, openBeside, setPinned, takeOut } from './actions';
+import { goBackTo, openBeside, setPinned, takeOut, undoGoingBack } from './actions';
 import { Change, type ReadSide } from './Change';
 import css from './Detail.module.css';
 import { FileList } from './FileList';
@@ -98,36 +98,14 @@ export function Detail({
                 <FlagPennant size={16} weight={moment.pinned ? 'fill' : 'regular'} aria-hidden="true" />
               </button>
             </Tooltip>
-            {moment.files.length > 0 && kind !== 'start' && (
+            {moment.files.length > 0 && kind !== 'back' && (
               <Tooltip text="Remove this change and keep everything after it">
                 <Button className={css.takeOut} icon={Scissors} onClick={() => void takeOut(moment)}>
                   Take out
                 </Button>
               </Tooltip>
             )}
-            {isLatest ? (
-              moment.files.length > 0 && (
-                <Button
-                  look="primary"
-                  icon={ArrowUUpLeft}
-                  onClick={() =>
-                    void goBackTo({ momentId: moment.id, side: 'before', scope: { kind: 'project' } })
-                  }
-                >
-                  Go back to before this
-                </Button>
-              )
-            ) : (
-              <Button
-                look="primary"
-                icon={ArrowUUpLeft}
-                onClick={() =>
-                  void goBackTo({ momentId: moment.id, side: 'after', scope: { kind: 'project' } })
-                }
-              >
-                Go back to here
-              </Button>
-            )}
+            <GoBackButton moment={moment} isLatest={isLatest} />
             <Menu items={() => menu(moment)} align="end">
               <button type="button" className={css.pin} aria-label="More for this point">
                 <DotsThree size={18} weight="bold" aria-hidden="true" />
@@ -169,6 +147,28 @@ export function Detail({
         <Nothing moment={moment} />
       )}
     </article>
+  );
+}
+
+/** Going back to the newest point means nothing, so there it's one step further. */
+function GoBackButton({ moment, isLatest }: { moment: Moment; isLatest: boolean }) {
+  if (isLatest && moment.files.length === 0) return null;
+  if (isLatest && moment.kind === 'went-back') {
+    return (
+      <Button look="primary" icon={ArrowUUpLeft} onClick={() => void undoGoingBack(moment)}>
+        Undo this
+      </Button>
+    );
+  }
+  const side = isLatest ? 'before' : 'after';
+  return (
+    <Button
+      look="primary"
+      icon={ArrowUUpLeft}
+      onClick={() => void goBackTo({ momentId: moment.id, side, scope: { kind: 'project' } })}
+    >
+      {isLatest ? 'Go back to before this' : 'Go back to here'}
+    </Button>
   );
 }
 
