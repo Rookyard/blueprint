@@ -21,12 +21,14 @@ export interface Found {
 export function findable(atlas: Atlas): Found[] {
   const { graph } = atlas;
   return [
-    ...Object.values(graph.symbols).map((s) => ({
-      id: s.id,
-      name: s.name,
-      where: shortPath(s.path),
-      kind: s.kind as BoxKind,
-    })),
+    ...Object.values(graph.symbols)
+      .filter((s) => s.kind !== 'file')
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        where: shortPath(s.path),
+        kind: s.kind as BoxKind,
+      })),
     ...Object.keys(graph.files).map((path) => ({
       id: path,
       name: path.split('/').pop() ?? path,

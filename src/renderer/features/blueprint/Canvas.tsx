@@ -53,6 +53,8 @@ interface CanvasProps {
   scene: Scene;
   /** Changes when the person asked to see something else here, so the drawing may move. */
   shape: string;
+  /** The code has been read completely. */
+  settled: boolean;
   live: Live;
   visible: boolean;
   onWire: (wire: SceneWire) => void;
@@ -91,7 +93,8 @@ const ARRIVE = 300;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Canvas(props: CanvasProps) {
-  const { scope, scene, shape, live, visible, onWire, onOut, onFocusOn, onPeek, onFrame, tools } = props;
+  const { scope, scene, shape, settled, live, visible, onWire, onOut, onFocusOn, onPeek, onFrame, tools } =
+    props;
   const { hot, actions, atlas } = useSheet();
   const project = useProject((s) => s.current?.id ?? '');
   const { calm } = useMotion();
@@ -105,8 +108,8 @@ export function Canvas(props: CanvasProps) {
   const [phase, setPhase] = useState<'still' | 'leaving' | 'arriving' | 'moving'>('still');
 
   const next = useMemo(
-    () => ({ scene, scope, ...layoutFor(project, scene, shape, hot.getState().selected) }),
-    [scene, scope, shape, project, hot],
+    () => ({ scene, scope, ...layoutFor(project, scene, shape, hot.getState().selected, settled) }),
+    [scene, scope, shape, project, hot, settled],
   );
   const [shown, setShown] = useState(next);
   const shownNow = useRef(shown);
@@ -350,10 +353,18 @@ export function Canvas(props: CanvasProps) {
   };
 
   const [hover, setHover] = useState<{ wire: SceneWire; x: number; y: number } | null>(null);
-  const onHover = useCallback((wire: SceneWire | null, at?: Point) => {
-    const box = frame.current?.getBoundingClientRect();
-    setHover(wire && at && box ? { wire, x: at.x - box.left, y: at.y - box.top } : null);
-  }, []);
+  const onHover = useCallback(
+    (wire: SceneWire | null, at?: Point) => {
+      const box = frame.current?.getBoundingClientRect();
+      hot.setState({ wire: wire?.id ?? null });
+      setHover(wire && at && box ? { wire, x: at.x - box.left, y: at.y - box.top } : null);
+    },
+    [hot],
+  );
+  // A wire that goes away doesn't say so.
+  const here = shown.scene.key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears when the picture changes
+  useEffect(() => onHover(null), [here, onHover]);
   const names = useMemo(() => new Map(shown.scene.boxes.map((b) => [b.id, b.name])), [shown]);
 
   return (
@@ -367,6 +378,13 @@ export function Canvas(props: CanvasProps) {
           if (e.shiftKey) hot.setState((h) => pickAnother(h, node.id));
           else if (isDoor(node.data.box)) actions.enter(node.id);
           else actions.select(node.id);
+        }}
+        onNodeDoubleClick={(_, node) => !isDoor(node.data.box) && actions.code(node.id)}
+        onNodeDragStop={(_, node) => rememberMoved(project, shownNow.current.scene, node.id)}
+        onPaneClick={() => actions.select(null)}
+        onMoveStart={(event) => {
+          if (event) steered.current = true;
+          onHover(null);
         }}
         minZoom={ZOOM_MIN}
         maxZoom={ZOOM_MAX}

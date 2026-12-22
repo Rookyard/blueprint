@@ -64,7 +64,8 @@ export class Atlas {
       for (const path of area.files) this.areaByPath.set(path, area);
     }
     for (const symbol of Object.values(graph.symbols)) {
-      push(this.symbolsByPath, symbol.path, symbol);
+      // A file's own code is a box, but not one of the things inside the file.
+      if (symbol.kind !== 'file') push(this.symbolsByPath, symbol.path, symbol);
       if (symbol.kind === 'method' && symbol.parentId) push(this.methods, symbol.parentId, symbol);
     }
     for (const list of this.symbolsByPath.values()) {

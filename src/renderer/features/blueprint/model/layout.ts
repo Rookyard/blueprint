@@ -210,6 +210,8 @@ function straighten(columns: Slot[][], ties: Tie[]) {
     }
   }
   for (let c = 1; c < columns.length; c++) settleColumn(columns[c] ?? [], 'both', false);
+  // The first column has the last word, so a lone caller ends up exactly level with what it calls.
+  settleColumn(columns[0] ?? [], 'right', false);
 }
 
 function gapBetween(above: Slot, below: Slot): number {

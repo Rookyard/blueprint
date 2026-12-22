@@ -11,22 +11,23 @@ export const ZOOM_MIN = 0.12;
 export const ZOOM_MAX = 2.5;
 /** Below this, words can't be read, so a sheet that doesn't fit shows its start instead of all of it. */
 const READABLE = 0.62;
-const EDGE = 44;
+const edgeOf = (pane: Size) => (pane.width < 480 ? 20 : 44);
 /** The key and the title block sit here. */
 const FOOT = 84;
 
 /** Shows everything when it can be read. `all` shows everything no matter what. */
 export function fitCamera(bounds: Bounds, pane: Size, all = false, keep?: Bounds): Camera {
-  const wide = Math.max(40, pane.width - EDGE * 2);
-  const tall = Math.max(40, pane.height - EDGE - FOOT);
+  const edge = edgeOf(pane);
+  const wide = Math.max(40, pane.width - edge * 2);
+  const tall = Math.max(40, pane.height - edge - FOOT);
   const fits = Math.min(wide / Math.max(1, bounds.width), tall / Math.max(1, bounds.height), 1);
   const zoom = Math.max(all ? ZOOM_MIN : READABLE, fits);
   const axis = (start: number, length: number, room: number, focus?: { start: number; length: number }) => {
     const slack = room - length * zoom;
-    if (slack >= -1) return EDGE + slack / 2 - start * zoom;
+    if (slack >= -1) return edge + slack / 2 - start * zoom;
     const at = focus ? (focus.start + focus.length / 2) * zoom - room / 2 : start * zoom;
     const most = (start + length) * zoom - room;
-    return EDGE - Math.min(Math.max(at, start * zoom), most);
+    return edge - Math.min(Math.max(at, start * zoom), most);
   };
   return {
     zoom,

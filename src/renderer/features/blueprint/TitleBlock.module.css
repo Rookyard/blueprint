@@ -26,9 +26,12 @@
   bottom: 12px;
   left: 134px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 0 14px;
+  max-width: calc(100% - 134px - 278px);
   height: 28px;
+  overflow: hidden;
   padding: 0 11px;
   border-radius: var(--radius-m);
   background: var(--panel);
@@ -37,6 +40,7 @@
   font-size: var(--text-s);
 }
 .key li {
+  height: 28px;
   display: flex;
   align-items: center;
   gap: 7px;

@@ -1,7 +1,7 @@
 .canvas {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   background: var(--paper);
 }
 .canvas :global(.react-flow) {

@@ -350,7 +350,7 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
   const all = [...atlas.inFile(path)];
   const self = atlas.box(path);
   const drafts = (options.drafts ?? []).filter((d) => d.path === path && !atlas.graph.symbols[d.id]);
-  if (self && !atlas.graph.symbols[path] && atlas.degree(path) > 0) all.push(self);
+  if (self && atlas.degree(path) > 0) all.push(self);
   const isLoose = (s: SymbolNode) => quiet(s) === 1 && atlas.degree(s.id) === 0;
   const main = all.filter((s) => !isLoose(s));
   const loose = all.filter(isLoose);
@@ -539,7 +539,8 @@ function symbolBox(
   const callers = atlas.usersOf(node.id);
   const parent = node.parentId ? atlas.box(node.parentId) : undefined;
   const line = node.kind === 'file' ? '' : `:${node.range.start.line}`;
-  const place = extra.home === node.path ? `line ${node.range.start.line}` : `${shortPath(node.path)}${line}`;
+  const file = parent ? nameOfSymbol(node.path) : shortPath(node.path);
+  const place = extra.home === node.path ? `line ${node.range.start.line}` : `${file}${line}`;
   const box: SceneBox = {
     ...blank,
     id: node.id,
@@ -696,7 +697,7 @@ function setAside(boxes: SceneBox[], wires: SceneWire[]) {
 function everyLink(atlas: Atlas, files: ProjectPath[]): Link[] {
   const links: Link[] = [];
   for (const path of files) {
-    if (!atlas.graph.symbols[path]) links.push(...atlas.usedIn(path));
+    links.push(...atlas.usedIn(path));
     for (const s of atlas.inFile(path)) {
       for (const link of atlas.usedIn(s.id)) if (link.kind !== 'has') links.push(link);
     }
