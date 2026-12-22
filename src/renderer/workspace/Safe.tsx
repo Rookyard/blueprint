@@ -18,7 +18,8 @@ interface State {
   where: string;
 }
 
-const ART = ['┌────┐     ┌────┐', '│    ├──╴ ╶┤    │', '└────┘     └────┘'].join('\n');
+/** A wire that came apart. */
+const ART = ['+------+       +------+', '|      o--   --o      |', '+------+       +------+'].join('\n');
 
 export class Safe extends Component<Props, State> {
   override state: State = { error: null, where: '' };

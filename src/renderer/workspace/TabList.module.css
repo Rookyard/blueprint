@@ -1,10 +1,19 @@
 .list {
   flex: 1;
   min-height: 0;
-  padding-right: 8px;
   overflow: hidden auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--frame-line) transparent;
+  scrollbar-gutter: stable;
+}
+.list::-webkit-scrollbar {
+  width: 8px;
+}
+.list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--frame-line) content-box;
+}
+.list::-webkit-scrollbar-thumb:hover {
+  background: var(--frame-ink-2) content-box;
 }
 .list ul {
   display: flex;
@@ -15,7 +24,11 @@
   margin-top: 6px;
 }
 .side {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   padding: 1px 0 3px 8px;
+  background: var(--frame);
   color: var(--frame-ink-2);
   font-size: var(--text-xs);
 }

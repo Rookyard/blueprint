@@ -66,7 +66,6 @@ export function CommandBox() {
   const { open, asked, hide } = useCommandBox();
   const after = useRef<Row | null>(null);
   const beside = useRef(false);
-  const before = useRef<Element | null>(null);
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && hide()}>
       <Dialog.Portal>
@@ -75,16 +74,16 @@ export function CommandBox() {
           className={css.box}
           data-command-box
           aria-describedby={undefined}
-          onOpenAutoFocus={() => {
-            before.current = document.activeElement;
-          }}
+          // The field takes the keyboard itself, with the cursor at the end.
+          onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => {
             const row = after.current;
             after.current = null;
-            if (!row) return;
-            // The box is gone by now, so whatever the row does can take the keyboard.
             e.preventDefault();
-            if (row.does === 'act' && before.current instanceof HTMLElement) before.current.focus();
+            const { before } = useCommandBox.getState();
+            if (row?.does !== 'go' && before instanceof HTMLElement) before.focus({ preventScroll: true });
+            // The box is gone by now, so whatever the row does can take the keyboard.
+            if (!row) return;
             row.run(beside.current);
             if (row.does === 'go') focusFront();
           }}
@@ -129,6 +128,7 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
 
   useLayoutEffect(() => {
     const field = input.current;
+    field?.focus();
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new question starts at the first answer

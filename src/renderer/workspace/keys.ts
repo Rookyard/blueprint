@@ -186,8 +186,10 @@ export function startKeys(allowed: (command: Command) => boolean = () => true): 
     if (!command || !allowed(command)) return;
     if (early !== Boolean(command.anywhere)) return;
     const { target } = event;
-    if (on(target, '[role="dialog"], [role="alertdialog"], [role="menu"]') && !command.anywhere) return;
-    if (on(target, '[role="dialog"][data-modal="question"]')) return;
+    // A dialog or menu has the floor until it's closed. The command box makes way for itself.
+    const open =
+      target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    if (open && !(command.anywhere && open.matches('[data-command-box]'))) return;
     if (!early && on(target, TYPING) && pressed.some(writesText)) return;
     event.preventDefault();
     event.stopPropagation();
