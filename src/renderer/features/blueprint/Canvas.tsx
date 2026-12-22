@@ -208,7 +208,7 @@ export function Canvas(props: CanvasProps) {
     if (from.scene.key === next.scene.key) {
       const glide = next.redrawn && !calm && pane.current.width > 0;
       show(next);
-      if (next.redrawn || !steered.current) {
+      if (pane.current.width > 0 && (next.redrawn || !steered.current)) {
         void flow.setViewport(fitted(next), { duration: calm ? 0 : 260 });
         steered.current = false;
       }

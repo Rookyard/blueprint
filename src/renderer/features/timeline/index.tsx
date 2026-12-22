@@ -1,13 +1,12 @@
 /** The timeline: every change, who made it, and the way back. */
-import { ClockCounterClockwise, FloppyDisk, HardDrives } from '@phosphor-icons/react';
+import { ClockCounterClockwise, FloppyDisk } from '@phosphor-icons/react';
 import { baseName } from '../../../shared';
 import { useProject } from '../../state/project';
-import { registerCommands, registerSettings, registerView } from '../../workspace/registry';
+import { registerCommands, registerView } from '../../workspace/registry';
 import { openView } from '../../workspace/store';
 import { savePoint } from './actions';
 import { nameMoment } from './NamePoint';
 import { OldVersion, type OldVersionParams } from './OldVersion';
-import { TimelineSettings } from './Settings';
 import { Timeline, type TimelineParams } from './Timeline';
 
 const hasProject = () => useProject.getState().current !== null;
@@ -50,11 +49,3 @@ registerCommands(
       }),
   },
 );
-registerSettings({
-  id: 'timeline',
-  title: 'Timeline',
-  order: 55,
-  icon: HardDrives,
-  component: TimelineSettings,
-  keywords: 'history storage disk space days size clean keep undo versions',
-});

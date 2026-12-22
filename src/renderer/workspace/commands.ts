@@ -29,9 +29,11 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { api } from '../api';
-import { closeTabsSafely, goHome, switchProject } from '../app/closing';
+import { closeTabsSafely, goHome } from '../app/closing';
 import { usePhase } from '../app/phase';
 import { showInFiles } from '../features/files/public';
+import { openFolder } from '../features/home/public';
+import { zoomInterface } from '../features/settings/public';
 import { toast } from '../ui';
 import { useCommandBox } from './box-state';
 import { focusNextPart, focusSide } from './focus';
@@ -61,13 +63,9 @@ const inProject = () => usePhase.getState().phase === 'workspace';
 const withTab = () => inProject() && activeTab() !== undefined;
 const withTwoSides = () => inProject() && state().panes.length > 1;
 
-export async function openAnotherFolder() {
-  const root = await api.projects.pickFolder();
-  if (root) await switchProject(root);
-}
+export const openAnotherFolder = () => openFolder();
 const zoom = async (direction: 'in' | 'out' | 'reset') => {
-  const factor = await api.app.zoom(direction);
-  toast(`Zoom ${Math.round(factor * 100)}%`);
+  toast(`Zoom ${Math.round((await zoomInterface(direction)) * 100)}%`);
 };
 
 export const frameCommands: Command[] = [

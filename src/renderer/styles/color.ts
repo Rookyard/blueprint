@@ -66,7 +66,7 @@ function oklab([r, g, b]: Triple): Triple {
   return [
     0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.4457846077 * m - 0.7663940468 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
 }
 /** How different two colors look, times 100. Around 2 is just visible, 10 is clearly another color. */

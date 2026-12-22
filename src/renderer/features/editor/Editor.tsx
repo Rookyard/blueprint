@@ -12,7 +12,7 @@ import { useMotion } from '../../app/motion';
 import { useSettings } from '../../state/settings';
 import { type MenuItem, RightClickMenu, toastError, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
-import { patchTab, useWorkspace } from '../../workspace/store';
+import { noteCursor, patchTab, useWorkspace } from '../../workspace/store';
 import { acquire, type Buffer, release, useBufferInfo } from './buffers';
 import { loadLanguage } from './code/languages';
 import { Compare } from './parts/Compare';
@@ -209,7 +209,12 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
         extensions: [
           fullEditor(session, own, { settings, calm, readonly, label: `Editing ${baseName(path)}` }),
           EditorView.updateListener.of((update) => {
-            if (update.selectionSet || update.docChanged) session.set({ cursor: cursorOf(update.state) });
+            if (!update.selectionSet && !update.docChanged) return;
+            const cursor = cursorOf(update.state);
+            session.set({ cursor });
+            // So "back" returns to this line.
+            const place = { line: cursor.line, column: cursor.column };
+            if (session.tabId) noteCursor(session.tabId, { start: place, end: place });
           }),
         ],
       }),

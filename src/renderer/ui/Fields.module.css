@@ -23,6 +23,7 @@
 .input:focus {
   border-color: var(--accent);
   outline: 1px solid var(--accent);
+  outline-offset: 0;
 }
 .input[aria-invalid='true'] {
   border-color: var(--removed);

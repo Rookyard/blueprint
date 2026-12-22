@@ -4,6 +4,7 @@
  */
 import { createElement } from 'react';
 import { api } from '../api';
+import { openProject } from '../features/home/public';
 import { useProject } from '../state/project';
 import { askPerson, toastError } from '../ui';
 import { titleOf } from '../workspace/names';
@@ -168,5 +169,5 @@ export async function goHome(): Promise<void> {
 /** Opens another project from inside this one. */
 export async function switchProject(root: string): Promise<void> {
   if (root === useProject.getState().current?.root) return;
-  if (await settleEverything()) await api.projects.open(root);
+  await openProject(root);
 }
