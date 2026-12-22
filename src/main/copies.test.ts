@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { OwnCopy } from '../core/agents/swarm/copies';
-import { readHere } from '../core/analysis/service';
 import { Emitter } from '../core/emitter';
 import { OpenProject } from '../core/project';
 import { diskCopies } from './copies';
@@ -30,7 +29,6 @@ async function make(files: Record<string, string>) {
       isSample: false,
       folder: new DiskFolder(root),
       data: new DiskFolder(data),
-      readGraph: readHere(new DiskFolder(root)),
       hide: () => ['.git', 'node_modules'],
       trash: async () => {},
     },
