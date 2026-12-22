@@ -18,6 +18,8 @@ export interface ViewType<P = AnyParams> {
   /** Two opens with the same key share one tab. */
   key: (params: P) => string;
   component: ComponentType<ViewProps<P>>;
+  /** What it comes back with the next time the app starts. Left out, that's whatever it had. */
+  comesBackWith?: P;
   /** Shown as an icon tile at the top of the sidebar, in this order. */
   tile?: { order: number; params: P; label: string };
 }

@@ -17,6 +17,8 @@ registerView<TimelineParams>({
   title: () => 'Timeline',
   key: () => 'timeline',
   component: Timeline,
+  // The moment it was on may be cleaned up by then.
+  comesBackWith: {},
   tile: { order: 2, params: {}, label: 'Timeline' },
 });
 registerView<OldVersionParams>({
