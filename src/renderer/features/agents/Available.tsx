@@ -6,7 +6,7 @@ import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { Button, cx, IconButton, TextField, toastError, Working } from '../../ui';
 import css from './Agents.module.css';
-import { AgentRow } from './Connected';
+import { AgentRow, OtherAccount } from './Connected';
 import { CommandLine, WebLink } from './Copy';
 import { KeyForm } from './KeyForm';
 import { About, Line } from './Parts';
@@ -120,6 +120,10 @@ export function Available({
             />
           ),
         )}
+        {mode !== 'setup' &&
+          here
+            .filter((info) => info.accounts === 'many' && of(info.kind).length > 0)
+            .map((info) => <SecondAccount key={`${info.kind} again`} info={info} />)}
         {elsewhere.map((info) => rows(info.kind))}
         {rows(own?.kind)}
         {rows(custom?.kind)}
@@ -239,6 +243,38 @@ function Found({
             <About info={info} onKey={() => setOpen('key')} />
           )}
         </div>
+      )}
+    </Line>
+  );
+}
+
+/** For someone who has two. The same is in the menu of the agent itself, where few would look for it. */
+function SecondAccount({ info }: { info: AgentKindInfo }) {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  return (
+    <Line
+      name={`Another ${info.name} account`}
+      text="With its own sign-in, to keep work and personal apart"
+      action={
+        <Button
+          ref={toggle}
+          aria-expanded={open}
+          aria-label={`Add another ${info.name} account`}
+          onClick={() => setOpen(!open)}
+        >
+          Add
+        </Button>
+      }
+    >
+      {open && (
+        <OtherAccount
+          info={info}
+          onClose={() => {
+            setOpen(false);
+            toggle.current?.focus();
+          }}
+        />
       )}
     </Line>
   );
