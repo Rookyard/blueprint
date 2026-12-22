@@ -2,7 +2,7 @@
 import { type CodeNode, field, fields } from '../tree';
 import type { Say, Step } from './model';
 import { TreeSteps } from './tree';
-import { thing, words } from './words';
+import { condition, thing } from './words';
 
 const NOTHING: Say = { t: 'word', value: 'nothing' };
 const lowered = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
@@ -159,6 +159,12 @@ export class JavaSteps extends TreeSteps {
     }
     if (node.type === 'switch_expression') return [this.choosing(node)];
     if (node.type === 'method_invocation') {
+      const checked =
+        /[nN]o[tn]Null$/.test(this.text(field(node, 'name'))) && field(node, 'arguments')?.children[0];
+      if (checked) {
+        const what: Say = { t: 'phrase', words: `Make sure ${thing(this.say(checked)) || 'it'} is there` };
+        return [{ ...base, s: 'do', what }];
+      }
       // `tea.setName(name)`
       const object = field(node, 'object');
       const [only, ...more] = field(node, 'arguments')?.children ?? [];
@@ -250,7 +256,7 @@ export class JavaSteps extends TreeSteps {
     const known = this.library(object, name, args);
     if (known) return known;
     if (SILENT.test(name) && object?.type === 'method_invocation') return this.value(object);
-    if (SILENT.test(name)) return this.say(node);
+    if (SILENT.test(name) && object) return this.say(node);
     const isAbove = node.children.some((child) => child.type === 'super');
     if (isAbove && object?.type !== 'method_invocation') {
       return { t: 'call', fn: { t: 'name', name: 'super' }, args: [] };
@@ -298,8 +304,10 @@ export class JavaSteps extends TreeSteps {
       const list: Say = { t: 'member', of: this.say(object), name };
       return { t: 'call', fn: list, args: [this.say(second)] };
     }
-    if (of === 'Objects' && name === 'requireNonNull' && first) return this.say(first);
-    if (/^Preconditions$|^Assertions$/.test(of) && first) return said(`Make sure that ${words(name)}`);
+    if (/^(assertNotNull|checkNotNull|requireNonNull|notNull)$/.test(name) && first) return this.say(first);
+    if (/^(assertCondition|checkArgument|checkState|assertTrue|isTrue)$/.test(name) && first) {
+      return said(`Make sure that ${condition(this.say(first))}`);
+    }
     return undefined;
   }
   private same(a: CodeNode, b: CodeNode): Say {

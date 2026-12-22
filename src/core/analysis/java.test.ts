@@ -233,7 +233,15 @@ describe('Java', () => {
     ).toEqual(mine.sort());
   });
   it('gets through anything', async () => {
-    for (const text of ['', 'class', 'class A {', 'class A { void a( { a(). } }', 'enum A { B(', '"""']) {
+    for (const text of [
+      '',
+      'class',
+      'class A {',
+      'class A { void a( { a(). } }',
+      'enum A { B(',
+      '"""',
+      'class A { void a() { of(1); collect(); } }',
+    ]) {
       const { service } = readProject({ 'A.java': text });
       const graph = await service.get();
       expect(graph.files['A.java']).toBeDefined();

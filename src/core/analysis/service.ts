@@ -599,13 +599,19 @@ export class GraphService implements GraphReader {
       symbols: file.symbols.flatMap((own) => this.store.symbols.get(own) ?? []),
       wires: this.store.wiresFrom(path),
     };
-    const script = this.scripts.files.get(path);
-    if (script) return scriptParts(id, script.source, script.outline, around);
-    const language = languageOf(path);
-    const parse = isTree(language) ? this.parsers.get(language) : undefined;
-    const reader = this.readerOf(path);
-    const bytes = parse && reader && (await this.folder.read(path));
-    return bytes ? reader.parts(id, parse(toText(bytes)), around) : [];
+    try {
+      const script = this.scripts.files.get(path);
+      if (script) return scriptParts(id, script.source, script.outline, around);
+      const language = languageOf(path);
+      const parse = isTree(language) ? this.parsers.get(language) : undefined;
+      const reader = this.readerOf(path);
+      const bytes = parse && reader && (await this.folder.read(path));
+      return bytes ? reader.parts(id, parse(toText(bytes)), around) : [];
+    } catch (error) {
+      // Code a thousand brackets deep is no reason to show nothing at all.
+      console.error(`[analysis] ${id} could not be taken apart.`, error);
+      return [];
+    }
   }
 
   async symbolAt(path: ProjectPath, line: number, column: number): Promise<SymbolId | null> {
