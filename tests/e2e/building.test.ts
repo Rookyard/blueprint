@@ -106,6 +106,7 @@ test('it makes the change that was asked for, where it can be watched', async ()
   // Editing files inside the project needs no question: the timeline can take it out again.
   await expect(chat.done).toBeVisible({ timeout: 30_000 });
   await expect(chat.question).toBeHidden();
+  await expect(app.page.getByText('Left a note on').first()).toContainText('total');
   await app.shot('44-done');
   expect(await read('src/cart.ts')).toContain('sum += priceOf(item)');
 });
