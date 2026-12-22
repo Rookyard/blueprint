@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient, ChatItem, ConnectedAgent } from '../../../shared';
@@ -9,6 +9,7 @@ import { settleEverything } from '../../app/closing';
 import { startAgents, useAgents } from '../../state/agents';
 import { startProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
+import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { allPanels, commandById, viewType } from '../../workspace/registry';
 import { useWorkspace } from '../../workspace/store';
@@ -262,6 +263,30 @@ describe('the agents view', () => {
     expect(parts.map((p) => p.value)).toEqual(['First', 'Second', 'Third']);
     expect(useAgents.getState().swarms).toEqual({});
   });
+});
+
+it('says so when an agent waits for an answer out of sight', async () => {
+  await begin([agent('a', 'Ada', 0)]);
+  render(
+    <UiProvider>
+      <Toasts />
+    </UiProvider>,
+  );
+  const session = (status: 'working' | 'asking') => ({
+    s: {
+      id: 's',
+      agentId: 'a',
+      title: 'T',
+      status,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'shared' as const,
+    },
+  });
+  act(() => useAgents.setState({ sessions: session('working') }));
+  act(() => useAgents.setState({ sessions: session('asking') }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
+  expect(useChat.getState().open).toBe('s');
 });
 
 it('asks before closing while an agent works', async () => {

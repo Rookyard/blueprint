@@ -108,7 +108,12 @@ function Header({ session, listing }: { session?: AgentSession; listing: boolean
           )}
         </button>
       )}
-      <IconButton icon={Plus} label="New conversation" keys="Ctrl+Alt+N" onClick={() => newConversation()} />
+      <IconButton
+        icon={Plus}
+        label="New conversation"
+        keys="Ctrl+Shift+N"
+        onClick={() => newConversation()}
+      />
       <Menu
         align="end"
         items={[

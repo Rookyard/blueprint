@@ -3,11 +3,12 @@ import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react
 import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
-import { askPerson, toastError } from '../../ui';
+import { askPerson, toast, toastError } from '../../ui';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
-import { openView, togglePanel } from '../../workspace/store';
+import { openView, togglePanel, useWorkspace } from '../../workspace/store';
 import { ChatPanel } from './ChatPanel';
-import { newConversation, useChat } from './store';
+import { agentName } from './Rows';
+import { newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';
 import { count, isBusy } from './words';
@@ -37,7 +38,7 @@ registerCommands(
     id: 'chat.new',
     title: 'New conversation with an agent',
     group: 'Agents',
-    keys: 'Ctrl+Alt+N',
+    keys: 'Ctrl+Shift+N',
     icon: ChatCircle,
     run: () => {
       newConversation();
@@ -91,6 +92,27 @@ async function stopAll() {
   );
   await Promise.all(working().map((s) => api.agents.stop(s.id)));
 }
+
+/** An agent that waits for an answer shouldn't wait unseen. */
+useAgents.subscribe((now, before) => {
+  if (now.sessions === before.sessions) return;
+  for (const session of Object.values(now.sessions)) {
+    if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
+    const { right } = useWorkspace.getState();
+    const { open, listing } = useChat.getState();
+    if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
+    toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
+      hint: session.title,
+      action: {
+        label: 'Answer',
+        run: () => {
+          openSession(session.id);
+          togglePanel('right', 'chat', true);
+        },
+      },
+    });
+  }
+});
 
 beforeClosing(async () => {
   const busy = working();
