@@ -6,7 +6,7 @@ import { useMotion } from '../../app/motion';
 import { changeSettings, useSettings } from '../../state/settings';
 import { toDate } from '../../styles/clock';
 import { useSky } from '../../styles/sky-clock';
-import { tryTheme } from '../../styles/ThemeProvider';
+import { isFading, tryTheme } from '../../styles/ThemeProvider';
 import { type Theme, themes } from '../../styles/themes';
 import { cx, toastError } from '../../ui';
 import css from './ThemePicker.module.css';
@@ -18,29 +18,41 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 /** Theme choice with live samples. Used in setup and in settings. */
 export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) {
   const theme = useSettings((s) => s.appearance.theme);
+  const mouse = useRef({ x: -1, y: -1 });
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const stopTrying = () => {
+  const later = (ms: number, then: () => void) => {
     clearTimeout(waiting.current);
-    tryTheme(null);
+    waiting.current = setTimeout(then, ms);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the picker goes away
-  useEffect(() => stopTrying, []);
+  useEffect(() => {
+    const follow = (e: globalThis.PointerEvent) => {
+      mouse.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointermove', follow, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', follow);
+      clearTimeout(waiting.current);
+      tryTheme(null);
+    };
+  }, []);
 
   const choose = (next: Choice) => {
-    changeSettings({ appearance: { theme: next } }).then(stopTrying, toastError);
+    clearTimeout(waiting.current);
+    changeSettings({ appearance: { theme: next } }).then(() => tryTheme(null), toastError);
   };
   /** Resting the mouse on a theme shows it on the whole app. Passing over it doesn't. */
-  const tries = (id: ThemeId) => ({
-    onPointerEnter: (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(waiting.current);
-      waiting.current = setTimeout(() => tryTheme(id), 380);
-    },
-    onPointerLeave: () => {
-      clearTimeout(waiting.current);
-      waiting.current = setTimeout(() => tryTheme(null), 120);
-    },
-  });
+  const rest = (e: PointerEvent, id: ThemeId) => {
+    if (e.pointerType === 'mouse') later(500, () => tryTheme(id));
+  };
+  const leave = () => {
+    // While the window fades, the browser says the mouse left everything. So look again afterwards.
+    if (isFading()) {
+      later(80, leave);
+      return;
+    }
+    const under = document.elementFromPoint(mouse.current.x, mouse.current.y);
+    if (!under?.closest('[data-theme-choice]')) tryTheme(null);
+  };
 
   return (
     <RadioGroup.Root
@@ -52,7 +64,13 @@ export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) 
       <div className={css.grid}>
         <WholeDay chosen={theme === 'auto'} />
         {THEME_IDS.map((id) => (
-          <OneTheme key={id} theme={themes[id]} chosen={theme === id} {...tries(id)} />
+          <OneTheme
+            key={id}
+            theme={themes[id]}
+            chosen={theme === id}
+            onPointerEnter={(e) => rest(e, id)}
+            onPointerLeave={() => later(120, leave)}
+          />
         ))}
       </div>
     </RadioGroup.Root>
@@ -88,6 +106,7 @@ function OneTheme({
     <RadioGroup.Item
       value={theme.id}
       className={css.choice}
+      data-theme-choice=""
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-line`}
       {...pointer}
