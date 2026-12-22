@@ -70,7 +70,9 @@ describe('reading code in another process', () => {
     client.warmUp();
     expect(starts()).toBe(1);
     expect(deltas).toEqual([]);
-    expect((await client.get()).status).toBe('ready');
+    const { status, wires } = await client.get();
+    expect(status).toBe('ready');
+    expect(Object.keys(wires)).toEqual(['a.ts#a>b.ts#b>calls']);
     expect(starts()).toBe(1);
     await client.stop();
   });
