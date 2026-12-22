@@ -1,0 +1,81 @@
+.layer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  isolation: isolate;
+  text-wrap: balance;
+}
+.layer[data-size='middle'] {
+  font-size: 0.8em;
+}
+.layer[data-size='small'] {
+  font-size: 0.66em;
+}
+.sentence {
+  display: inline-block;
+}
+.word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.longWord {
+  overflow-wrap: anywhere;
+}
+.letter {
+  position: relative;
+  display: inline-block;
+  font-kerning: none;
+}
+/* The sky's own ink around each letter, under all of them, keeps clouds and stars out of the words. */
+.real::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  color: var(--edge);
+  content: attr(data-text);
+  -webkit-text-stroke: 0.12em var(--edge);
+  stroke-linejoin: round;
+}
+.mark {
+  --mono: 1;
+  --casl: 0;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: none;
+  transform: translateX(-50%);
+  font-weight: 560;
+}
+.letter[data-state='empty'] > .real,
+.letter[data-state='running'] > .real,
+.letter[data-state='settling'] > .real {
+  visibility: hidden;
+}
+.letter[data-state='running'] > .mark,
+.letter[data-state='settling'] > .mark {
+  display: block;
+}
+.letter[data-state='settling'] > .mark {
+  animation: settle 280ms var(--ease-out) both;
+}
+/* The same letter, going from the code voice to the friendly one. */
+@keyframes settle {
+  from {
+    font-weight: 560;
+    font-variation-settings:
+      'MONO' 1,
+      'CASL' 0,
+      'slnt' 0,
+      'CRSV' 0.5;
+  }
+  to {
+    font-weight: 700;
+    font-variation-settings:
+      'MONO' 0,
+      'CASL' 1,
+      'slnt' 0,
+      'CRSV' 0.5;
+  }
+}

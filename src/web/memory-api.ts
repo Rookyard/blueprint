@@ -174,7 +174,18 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     projects: {
       current: async () => open?.info ?? null,
       recent: async () => recent,
-      pickFolder: async () => null,
+      pickFolder: async () => {
+        throw new AppError(
+          'preview',
+          "The preview can't see the folders on your computer.",
+          'Try the practice project here, or open your own in the installed app.',
+        );
+      },
+      newProjectPlace: async () => 'C:\\Users\\you\\Documents',
+      show: async () => {
+        throw new AppError('preview', "The preview keeps files in memory, so there's no folder to show.");
+      },
+      relink: async () => openSample(),
       open: async () => openSample(),
       create: async () => openSample(),
       openSample,

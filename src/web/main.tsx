@@ -3,15 +3,18 @@
  *   ?at=opening | setup | home | workspace   where to start
  *   &theme=night  &name=Sam  &motion=calm    settings
  *   &agent=practice                          with the practice agent connected
+ *   &projects=6                              with that many made-up projects in the recent list
  */
 import { mount } from '../renderer/app/mount';
 import type { ThemeId } from '../shared';
 import { createMemoryApi } from './memory-api';
+import { madeUpProjects } from './projects';
 
 const query = new URLSearchParams(location.search);
 const at = query.get('at');
 const settled = at === 'home' || at === 'workspace';
 const api = createMemoryApi({
+  recent: madeUpProjects(Number(query.get('projects') ?? 0)),
   settings: {
     name: query.get('name') ?? (settled ? 'Sam' : ''),
     setupDone: settled,

@@ -36,10 +36,12 @@ export type EventName = keyof ApiEvents;
 
 export type Emit = <E extends EventName>(event: E, payload: ApiEvents[E]) => void;
 
-/** What the preload script puts on `window`. Two functions and nothing else. */
+/** What the preload script puts on `window`, and nothing else. */
 export interface Bridge {
   call(domain: string, method: string, args: unknown[]): Promise<RpcReply>;
   on(event: string, listener: (payload: unknown) => void): Unsubscribe;
+  /** The address of a file or folder the person dropped on the window. Empty for anything else. */
+  pathOf(file: File): string;
 }
 export type RpcReply = { ok: true; value: unknown } | { ok: false; error: AppErrorShape };
 
