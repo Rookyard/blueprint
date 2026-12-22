@@ -17,7 +17,13 @@ export interface SwarmHome {
   settings(): Settings;
   agentName(id: string): Promise<string>;
   /** Makes a conversation without starting its program. */
-  create(input: { id: string; agentId: string; title: string; swarmId: string; copy?: OwnCopy }): Promise<Talk>;
+  create(input: {
+    id: string;
+    agentId: string;
+    title: string;
+    swarmId: string;
+    copy?: OwnCopy;
+  }): Promise<Talk>;
   talk(id: string): Talk | undefined;
   /** Conversations outside swarms that are busy right now. */
   othersWorking(): number;
@@ -80,7 +86,11 @@ export class Swarms {
     this.saveTimer ??= setTimeout(() => void this.saveNow(), 300);
     return next;
   }
-  private updateMember(id: string, match: (m: SwarmMember, i: number) => boolean, patch: Partial<SwarmMember>) {
+  private updateMember(
+    id: string,
+    match: (m: SwarmMember, i: number) => boolean,
+    patch: Partial<SwarmMember>,
+  ) {
     const swarm = this.list.get(id);
     if (!swarm) return;
     this.update(id, { members: swarm.members.map((m, i) => (match(m, i) ? { ...m, ...patch } : m)) });
@@ -332,10 +342,7 @@ export class Swarms {
         (o) => !same(o) && !(overlap.symbolId && o.path === path && !o.symbolId),
       );
       this.update(id, {
-        overlaps: [
-          ...rest,
-          { path, symbolId: overlap.symbolId, sessionIds, settled: overlap.harmless },
-        ],
+        overlaps: [...rest, { path, symbolId: overlap.symbolId, sessionIds, settled: overlap.harmless }],
       });
       if (overlap.harmless) continue;
       const news = this.news.get(sessionId) ?? new Map();

@@ -6,6 +6,7 @@ import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
 import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
+import { diskCopies } from './copies';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -63,6 +64,7 @@ async function start() {
     emitter,
     () => settings.now(),
     () => projects.active(),
+    diskCopies,
   );
 
   /** Calls whichever project is open at that moment. */

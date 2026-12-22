@@ -90,7 +90,13 @@ export function judge(input: AskInput, tool: Tool | undefined, root: string | nu
     const folder = kind === 'delete' ? slashes(away[0]) : folderAbove(away[0]);
     key = `${kind} outside ${folder}`;
     covers = `${kind === 'delete' ? 'Delete' : kind === 'read' || kind === 'search' ? 'Read files in' : 'Change files in'} ${folder}`;
-  } else if (kind === 'edit' || kind === 'delete' || kind === 'move' || kind === 'read' || kind === 'search') {
+  } else if (
+    kind === 'edit' ||
+    kind === 'delete' ||
+    kind === 'move' ||
+    kind === 'read' ||
+    kind === 'search'
+  ) {
     key = kind;
     covers = {
       edit: 'Change files in this project',

@@ -627,8 +627,7 @@ export class Talk {
     if (!door.open || this.turn?.stopped) return no.id;
     const tool = this.items?.findLast((i): i is Tool => i.type === 'tool' && i.id === input.toolId);
     const verdict = judge(input, tool, this.root);
-    const allowed =
-      !verdict.question && (await this.home.allowances.has(this.session.agentId, verdict.key));
+    const allowed = !verdict.question && (await this.home.allowances.has(this.session.agentId, verdict.key));
     if (yes && !mustAsk(verdict, this.home.settings().agents.ask, allowed)) return yes.id;
     // The turn may have been stopped while the saved answers were read.
     if (!door.open || this.turn?.stopped) return no.id;

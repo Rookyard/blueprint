@@ -44,9 +44,7 @@ export class Conversations {
       key: home.key,
       turnBegan: (talk) => this.swarms.turnBegan(talk.id),
       turnEnded: (talk, result, momentId) => {
-        void this.swarms
-          .turnEnded(talk, result, momentId)
-          .catch((error) => console.error('[swarm]', error));
+        void this.swarms.turnEnded(talk, result, momentId).catch((error) => console.error('[swarm]', error));
       },
       keepNote: (talk, draft) => void this.swarms.copy(talk.id)?.keepNote(draft),
     };
@@ -80,7 +78,8 @@ export class Conversations {
       if (this.talks.has(session.id)) continue;
       const agent = await this.home.agent(session.agentId).catch(() => null);
       const copy = this.swarms.copy(session.id);
-      const cut = session.status === 'working' || session.status === 'asking' || session.status === 'starting';
+      const cut =
+        session.status === 'working' || session.status === 'asking' || session.status === 'starting';
       const next: AgentSession = {
         ...session,
         status: session.status === 'failed' ? 'failed' : 'ready',
