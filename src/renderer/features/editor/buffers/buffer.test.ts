@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../../../../shared';
+import { useProject } from '../../../state/project';
 import { agent, fakeApi, settle } from '../testing/fake-api';
 import { Buffer } from './buffer';
 import { drafts, MemoryDrafts } from './drafts';
@@ -38,6 +40,7 @@ const typeAt = (view: EditorView, text: string, word: string) => {
 };
 
 beforeEach(() => {
+  useProject.setState({ current: { id: 'p1' } as Project });
   fake = fakeApi({ [path]: start });
   store = new MemoryDrafts();
   drafts.store = store;
@@ -251,6 +254,15 @@ describe('text that was never saved', () => {
     expect(again.text).toContain('mine');
     expect(again.info.clash).not.toBeNull();
   });
+  it('is kept every now and then while someone types without a pause', async () => {
+    const buffer = await openBuffer();
+    const view = viewOf(buffer);
+    for (let i = 0; i < 30; i++) {
+      view.dispatch({ changes: { from: 0, insert: 'x' }, userEvent: 'input.type' });
+      await settle(80);
+    }
+    expect([...store.kept.values()][0]?.text.startsWith('xxxxx')).toBe(true);
+  });
   it('comes back even when the file is gone', async () => {
     const buffer = await openBuffer();
     typeAt(viewOf(buffer), 'TWO', 'two');
@@ -269,6 +281,25 @@ describe('text that was never saved', () => {
     expect(store.kept.size).toBe(1);
     await buffer.save();
     expect(store.kept.size).toBe(0);
+  });
+});
+
+describe('another project with a file of the same name', () => {
+  it('never gets this text, and never puts its own in here', async () => {
+    const buffer = await openBuffer();
+    typeAt(viewOf(buffer), 'TWO', 'two');
+    // Between asking and answering, the other project is opened. It started from the same files.
+    fake.hooks.beforeSave = () => {
+      fake.disk.set(path, start.replace('six', 'other project'));
+      useProject.setState({ current: { id: 'p2' } as Project });
+    };
+    expect(await buffer.save()).toBe('failed');
+    expect(buffer.text).toBe(start.replace('two', 'TWO'));
+    fake.hooks.beforeSave = undefined;
+    fake.disk.set(path, start);
+    expect(await buffer.save()).toBe('failed');
+    await buffer.refresh(agent);
+    expect(fake.disk.get(path)).toBe(start);
   });
 });
 

@@ -10,7 +10,7 @@ import { startProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
-import { resetWorkspace, useWorkspace } from '../../workspace/store';
+import { openView, patchTab, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../editor';
 import './index';
 import { commandById, viewType } from '../../workspace/registry';
@@ -172,6 +172,20 @@ describe('the organizer', () => {
     await api.files.move('src/lib2', 'src/lib3');
     await screen.findByRole('treeitem', { name: 'lib3' });
     expect(screen.queryByRole('treeitem', { name: 'lib2' })).toBeNull();
+  });
+  it('takes tabs along when others move a file or its folder, saved or not', async () => {
+    const [a, b] = [
+      openView('editor', { path: 'src/lib/clock.ts' }, { preview: false }) ?? '',
+      openView('editor', { path: 'src/main.tsx' }, { preview: false }) ?? '',
+    ];
+    patchTab(a, { dirty: true });
+    await api.files.move('src/lib', 'src/tools');
+    await api.files.move('src/main.tsx', 'src/start.tsx');
+    const { tabs } = useWorkspace.getState();
+    expect([tabs[a]?.params, tabs[b]?.params]).toEqual([
+      { path: 'src/tools/clock.ts' },
+      { path: 'src/start.tsx' },
+    ]);
   });
   it('shows who changed what, and arranges by it', async () => {
     const user = userEvent.setup();
