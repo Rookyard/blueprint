@@ -7,7 +7,7 @@ import ts from 'typescript-api';
 import type { ProjectPath } from '../../../shared';
 import { extensionOf } from '../../../shared';
 import { type Outline, parseSource, readOutline } from './outline';
-import { type OutsideFiles, Resolver } from './resolve';
+import { absoluteJoin, type OutsideFiles, Resolver } from './resolve';
 
 export interface ScriptFile {
   path: ProjectPath;
@@ -20,6 +20,14 @@ export interface ScriptFile {
   problem?: string;
   /** Names of everything it imports, as written. */
   specs: string[];
+}
+
+export interface ParsedScript {
+  file: ScriptFile;
+  /** The syntax tree is the one from before: same text, or too broken to use. */
+  isKept: boolean;
+  /** Something that other files may be able to notice is written differently. */
+  isReshaped: boolean;
 }
 
 export const LIBRARY_FOLDER = '/type-libraries';
@@ -42,13 +50,21 @@ const OPTIONS: ts.CompilerOptions = {
   experimentalDecorators: true,
   maxNodeModuleJsDepth: 0,
   types: [],
+  // Every file is named up front. Following imports one inside the other runs out of stack when
+  // they form a long chain, and takes longer.
+  noResolve: true,
 };
+/** Types of packages are worth having, but not at any price. */
+const MOST_OUTSIDE = 4000;
 
 export class ScriptProject {
   readonly files = new Map<ProjectPath, ScriptFile>();
   readonly resolver: Resolver;
   private program: ts.Program | undefined;
   private outsideSources = new Map<string, ts.SourceFile | null>();
+  /** What a file outside the project asks for in turn. */
+  private outsideNeeds = new Map<string, string[]>();
+  private outsideNames: string[] | undefined;
   private libraries: Map<string, string> | undefined;
   private stale = true;
   /** Goes up with every change to any file. */
@@ -103,23 +119,62 @@ export class ScriptProject {
     return this.files.has(path) ? path : undefined;
   }
 
-  /** Takes in a file's new text. Says whether other files could notice the difference. */
-  set(path: ProjectPath, text: string): { file: ScriptFile; shapeChanged: boolean } {
+  /** Reads a file's new text without taking it in yet. */
+  parse(path: ProjectPath, text: string): ParsedScript {
     const before = this.files.get(path);
-    if (before && before.text === text) return { file: before, shapeChanged: false };
+    if (before && before.text === text) return { file: before, isKept: true, isReshaped: false };
     const version = (before?.version ?? 0) + 1;
     const source = parseSource(this.absolute(path), text);
     const outline = readOutline(path, source);
     const { problem } = outline;
-    const keepOld = problem !== undefined && before && !before.outline.problem;
-    const file: ScriptFile = keepOld
-      ? { ...before, text, version, problem }
-      : { path, text, version, source, outline, problem, specs: importsIn(source) };
-    this.files.set(path, file);
-    this.version++;
-    if (!keepOld) this.stale = true;
-    return { file, shapeChanged: !keepOld && before?.outline.shape !== outline.shape };
+    if (problem !== undefined && before && !before.outline.problem) {
+      return { file: { ...before, text, version, problem }, isKept: true, isReshaped: false };
+    }
+    return {
+      file: { path, text, version, source, outline, problem, specs: importsIn(source) },
+      isKept: false,
+      isReshaped: before?.outline.shape !== outline.shape,
+    };
   }
+  take({ file, isKept }: ParsedScript) {
+    const before = this.files.get(file.path);
+    if (before === file) return;
+    if (before?.specs.join('\n') !== file.specs.join('\n')) this.outsideNames = undefined;
+    this.files.set(file.path, file);
+    this.version++;
+    if (!isKept) this.stale = true;
+  }
+
+  /**
+   * What other files can see of this one: the type of everything at its top and in its classes.
+   * Two of these tell whether a change can matter anywhere else.
+   */
+  signatures(path: ProjectPath): Map<string, string> {
+    const found = new Map<string, string>();
+    const file = this.files.get(path);
+    if (!file) return found;
+    const checker = this.checker();
+    const flags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
+    const { boxes, visible } = file.outline;
+    for (const [node, box] of boxes) {
+      const text = visible.get(box.id);
+      if (text === undefined || found.has(box.id)) continue;
+      let type = '';
+      if (box.kind !== 'type') {
+        const symbol = this.symbolOf(checker, node);
+        if (symbol) type = checker.typeToString(checker.getTypeOfSymbol(symbol), undefined, flags);
+      }
+      // Names a type mentions can be read from the text; what's worked out can't.
+      found.set(box.id, type === '' || box.kind === 'class' ? `${text} ${type}` : type);
+    }
+    found.set('', file.outline.handsOut);
+    return found;
+  }
+  private symbolOf(checker: ts.TypeChecker, node: ts.Node): ts.Symbol | undefined {
+    const { name } = node as { name?: ts.Node };
+    return (name && checker.getSymbolAtLocation(name)) ?? (node as { symbol?: ts.Symbol }).symbol;
+  }
+
   remove(path: ProjectPath) {
     if (!this.files.delete(path)) return;
     this.version++;
@@ -132,7 +187,7 @@ export class ScriptProject {
   checker(): ts.TypeChecker {
     if (!this.program || this.stale) {
       this.program = ts.createProgram({
-        rootNames: [...this.files.keys()].map((path) => this.absolute(path)),
+        rootNames: [...[...this.files.keys()].map((path) => this.absolute(path)), ...this.packageFiles()],
         options: { ...OPTIONS, jsxImportSource: this.jsxSource, noLib: !this.libraries },
         host: this.host,
         oldProgram: this.program,
@@ -144,8 +199,59 @@ export class ScriptProject {
   /** Imports may lead somewhere else now that files came or went. */
   forgetImports() {
     this.program = undefined;
+    this.outsideNames = undefined;
     this.version++;
     this.stale = true;
+  }
+
+  /** Type files of every package the project imports, and what those need themselves. */
+  packageFiles(): string[] {
+    if (!this.outside) return [];
+    if (!this.outsideNames) {
+      const start = new Set<string>();
+      for (const file of this.files.values()) {
+        for (const spec of file.specs) {
+          const found = this.resolver.resolve(file.path, spec);
+          if (found.kind === 'package' && found.types) start.add(found.types.resolvedFileName);
+        }
+      }
+      this.outsideNames = this.withNeeds(start);
+    }
+    return this.outsideNames;
+  }
+  /** Adds everything these files lead to, one after the other instead of one inside the other. */
+  withNeeds(start: Iterable<string>): string[] {
+    const found = new Set(start);
+    for (const name of found) {
+      if (found.size > MOST_OUTSIDE) break;
+      let needs = this.outsideNeeds.get(name);
+      if (!needs) {
+        needs = this.needsOf(name);
+        this.outsideNeeds.set(name, needs);
+      }
+      for (const need of needs) found.add(need);
+    }
+    return [...found].filter((name) => this.toProject(name) === undefined);
+  }
+  private needsOf(name: string): string[] {
+    const text = this.outside?.read(name);
+    if (text === undefined) return [];
+    const info = ts.preProcessFile(text, true, false);
+    const folder = name.slice(0, name.lastIndexOf('/'));
+    const needs: string[] = [];
+    for (const { fileName } of info.referencedFiles) {
+      const path = absoluteJoin(folder, fileName);
+      if (this.outside?.fileExists(path)) needs.push(path);
+    }
+    for (const { fileName } of info.importedFiles) {
+      const types = this.resolver.typesFrom(name, fileName);
+      if (types) needs.push(types.resolvedFileName);
+    }
+    for (const { fileName } of info.typeReferenceDirectives) {
+      const types = this.resolver.globalTypes(name, fileName);
+      if (types) needs.push(types);
+    }
+    return needs;
   }
 
   sourceOf(name: string): ts.SourceFile | undefined {

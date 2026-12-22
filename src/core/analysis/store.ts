@@ -18,7 +18,8 @@ const MOST_SITES = 60;
 /** With more makers than this, an interface member says nothing about which one runs. */
 const MOST_MAKERS = 3;
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) =>
+  a === b || (a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b));
 const wireId = (from: SymbolId, to: SymbolId, kind: WireKind) => `${from}>${to}>${kind}`;
 
 export const emptyGraph = (): ProjectGraph => ({

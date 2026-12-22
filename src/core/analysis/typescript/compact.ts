@@ -19,6 +19,10 @@ interface Word {
 }
 
 const SPACE = /\s/;
+const SLASH = 47;
+const STAR = 42;
+const SEMICOLON = 59;
+const COMMA = 44;
 
 export class Compact {
   private out = '';
@@ -80,9 +84,16 @@ export class Compact {
     let length = 0;
     let next = 0;
     let at = 0;
+    // Letters are copied a run at a time, not one by one.
+    let run = -1;
+    const endRun = () => {
+      if (run !== -1) pieces.push(text.slice(run, at));
+      run = -1;
+    };
     while (at < text.length) {
       const hold = kept[next];
       if (hold && at >= hold.start) {
+        endRun();
         next++;
         if (hold.end <= at) continue;
         this.map.fill(length, at, hold.end);
@@ -92,29 +103,40 @@ export class Compact {
         continue;
       }
       this.map[at] = length;
-      const char = text[at]!;
-      if (char === '/' && text[at + 1] === '/') {
+      const char = text.charCodeAt(at);
+      const isWordy = (char >= 97 && char <= 122) || (char >= 65 && char <= 90) || (char >= 48 && char <= 57) || char > 127;
+      if (isWordy && !(char > 127 && SPACE.test(text[at]!))) {
+        if (run === -1) run = at;
+        length++;
+        at++;
+        continue;
+      }
+      if (char === SLASH && text.charCodeAt(at + 1) === SLASH) {
+        endRun();
         const line = text.indexOf('\n', at);
         const end = line === -1 ? text.length : line;
         this.map.fill(length, at, end);
         at = end;
         continue;
       }
-      if (char === '/' && text[at + 1] === '*') {
+      if (char === SLASH && text.charCodeAt(at + 1) === STAR) {
+        endRun();
         const close = text.indexOf('*/', at + 2);
         const end = close === -1 ? text.length : close + 2;
         this.map.fill(length, at, end);
         at = end;
         continue;
       }
-      if (SPACE.test(char) || char === ';' || (char === ',' && closes(text, at + 1))) {
+      if (char <= 32 || char > 127 || char === SEMICOLON || (char === COMMA && closes(text, at + 1))) {
+        endRun();
         at++;
         continue;
       }
-      pieces.push(char);
+      if (run === -1) run = at;
       length++;
       at++;
     }
+    endRun();
     this.map[text.length] = length;
     this.out = pieces.join('');
   }

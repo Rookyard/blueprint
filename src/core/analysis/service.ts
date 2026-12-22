@@ -33,7 +33,7 @@ import { contains, sameRange } from './text';
 import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
-import { ScriptProject } from './typescript/project';
+import { type ParsedScript, ScriptProject } from './typescript/project';
 import { isConfigFile, type OutsideFiles } from './typescript/resolve';
 
 export { makeAreas } from './areas';
@@ -199,10 +199,6 @@ export class GraphService implements GraphReader {
     }
   }
 
-  /** Reads one file from disk. Says what kind of difference it makes to others. */
-  private async readFile(path: ProjectPath) {
-    return this.takeBytes(path, await this.folder.read(path).catch(() => null));
-  }
   /** Asks the disk for a few files at a time, but hands them over in order. */
   private async *readAhead(paths: ProjectPath[], size = 16) {
     for (let i = 0; i < paths.length; i += size) {
@@ -216,7 +212,7 @@ export class GraphService implements GraphReader {
     return this.takeText(path, toText(bytes));
   }
 
-  private takeText(path: ProjectPath, text: string): 'nothing' | 'inside' | 'outside' {
+  private takeText(path: ProjectPath, text: string, ready?: ParsedScript): 'nothing' | 'inside' | 'outside' {
     const language = languageOf(path);
     const known = this.store.files.get(path);
     const skip = tooMuch(text);
@@ -256,7 +252,9 @@ export class GraphService implements GraphReader {
         return before?.shape === module.shape ? 'inside' : 'outside';
       }
       const before = this.scripts.files.get(path);
-      const { file, shapeChanged } = this.scripts.set(path, text);
+      const parsed = ready ?? this.scripts.parse(path, text);
+      const { file, isReshaped } = parsed;
+      this.scripts.take(parsed);
       if (file.problem && before && file.source === before.source) {
         this.note(path, file.problem);
         return 'nothing';
@@ -274,7 +272,7 @@ export class GraphService implements GraphReader {
         },
         file.outline.symbols,
       );
-      return shapeChanged ? 'outside' : 'inside';
+      return isReshaped ? 'outside' : 'inside';
     } catch (error) {
       console.error(`[analysis] ${path}`, error);
       const lines = text.split('\n').length;
@@ -309,24 +307,42 @@ export class GraphService implements GraphReader {
     let configChanged = false;
     let filesChanged = false;
 
+    const texts = new Map<ProjectPath, Uint8Array | null>();
     for (const path of paths) {
       if (baseName(path) === '.gitignore') {
         this.fromStart = true;
         return;
       }
+      const bytes = await this.folder.read(path).catch(() => null);
       if (isConfigFile(path) && !isMadeByTools(path)) {
-        const bytes = await this.folder.read(path).catch(() => null);
         const text = bytes ? toText(bytes) : undefined;
         if (text === this.configs.get(path)) continue;
         if (text === undefined) this.configs.delete(path);
         else this.configs.set(path, text);
         configChanged = true;
-        continue;
-      }
-      const known = this.store.files.has(path);
-      if (!known && !this.isWanted(path)) continue;
+      } else if (this.store.files.has(path) || this.isWanted(path)) texts.set(path, bytes);
+    }
+
+    // What others can see of these files, before and after.
+    const parsed = new Map<ProjectPath, ParsedScript>();
+    const before = new Map<ProjectPath, Map<string, string>>();
+    for (const [path, bytes] of texts) {
       if (languageOf(path) === 'python') await this.preparePython();
-      const change = await this.readFile(path);
+      if (!bytes || !this.scripts.files.has(path) || looksBinary(bytes)) continue;
+      const text = toText(bytes);
+      if (tooMuch(text)) continue;
+      const next = quietly(() => this.scripts.parse(path, text));
+      if (!next) continue;
+      parsed.set(path, next);
+      if (next.isReshaped) {
+        const seen = quietly(() => this.scripts.signatures(path));
+        if (seen) before.set(path, seen);
+      }
+    }
+    for (const [path, bytes] of texts) {
+      const known = this.store.files.has(path);
+      const ready = parsed.get(path);
+      const change = ready ? this.takeText(path, ready.file.text, ready) : this.takeBytes(path, bytes);
       const now = this.store.files.has(path);
       if (known !== now) filesChanged = true;
       if (change === 'nothing') continue;
@@ -335,7 +351,8 @@ export class GraphService implements GraphReader {
     }
     if (this.stopped) return;
 
-    const users = this.usersOf(outside);
+    // Who used these files before counts too: an import may have just been taken out.
+    const users = new Set(this.usersOf(outside));
     if (filesChanged || configChanged) {
       const all = await this.listFiles();
       this.scripts.resolver.setFiles(all);
@@ -343,16 +360,47 @@ export class GraphService implements GraphReader {
       this.scripts.forgetImports();
       this.store.setAreas(makeAreas([...this.store.files.keys()]));
     }
-    const moved = filesChanged || configChanged ? this.refreshImports() : this.refreshImports(first);
-    for (const path of moved) if (this.store.files.has(path)) first.add(path);
-    for (const path of users.near) if (this.store.files.has(path) && first.size < 60) first.add(path);
+    for (const path of this.refreshImports(filesChanged || configChanged ? undefined : first)) first.add(path);
+    const near = this.touchedBy(outside, before, users);
 
     // What was already waiting stays in line behind the news.
     const rest = [...this.toLink];
-    this.toLink = new Set(
-      [...first, ...users.near, ...users.far, ...rest].filter((p) => this.store.files.has(p)),
-    );
+    this.toLink = new Set([...first, ...near, ...rest].filter((path) => this.store.files.has(path)));
     this.first = first.size;
+  }
+
+  /** Files whose connections may be different now, although nobody touched them. */
+  private touchedBy(
+    changed: ProjectPath[],
+    before: Map<ProjectPath, Map<string, string>>,
+    users: Set<ProjectPath>,
+  ): ProjectPath[] {
+    const everyone: ProjectPath[] = [];
+    const found = new Set<ProjectPath>();
+    for (const path of changed) {
+      const old = before.get(path);
+      const now = old && quietly(() => this.scripts.signatures(path));
+      if (!old || !now) {
+        everyone.push(path);
+        continue;
+      }
+      const isOther = [...old].some(([key, value]) => key !== '' && now.get(key) !== value);
+      if (isOther) {
+        everyone.push(path);
+        continue;
+      }
+      // Something new only matters to files that already say its name.
+      const added = [...now.keys()].filter((key) => !old.has(key));
+      const names = added.map((key) => (key.split(/[.#]/).pop() ?? key).replace(/~\d+$/, ''));
+      const isAnything = old.get('') !== now.get('');
+      if (names.length === 0 && !isAnything) continue;
+      for (const user of this.usersOf([path])) {
+        const text = this.scripts.files.get(user)?.text ?? '';
+        if (isAnything || names.some((name) => text.includes(name))) found.add(user);
+      }
+    }
+    if (everyone.length > 0) for (const user of [...users, ...this.usersOf(everyone)]) found.add(user);
+    return [...found];
   }
 
   /** A folder that came or went stands for the files in it. */
@@ -409,11 +457,9 @@ export class GraphService implements GraphReader {
     return moved;
   }
 
-  /** Files that import these, directly and further away. */
-  private usersOf(paths: ProjectPath[]): { near: Set<ProjectPath>; far: Set<ProjectPath> } {
-    const near = new Set<ProjectPath>();
-    const far = new Set<ProjectPath>();
-    if (paths.length === 0) return { near, far };
+  /** Files that import these, the closest first. */
+  private usersOf(paths: ProjectPath[]): ProjectPath[] {
+    if (paths.length === 0) return [];
     const users = new Map<ProjectPath, ProjectPath[]>();
     for (const file of this.store.files.values()) {
       for (const target of file.imports) {
@@ -422,20 +468,14 @@ export class GraphService implements GraphReader {
         else users.set(target, [file.path]);
       }
     }
-    for (const path of paths) for (const user of users.get(path) ?? []) near.add(user);
-    const queue = [...near];
-    for (let path = queue.pop(); path !== undefined; path = queue.pop()) {
-      for (const user of users.get(path) ?? []) {
-        if (near.has(user) || far.has(user)) continue;
-        far.add(user);
-        queue.push(user);
-      }
-    }
+    const found = new Set<ProjectPath>();
+    for (const path of paths) for (const user of users.get(path) ?? []) found.add(user);
+    for (const path of found) for (const user of users.get(path) ?? []) found.add(user);
     // Calls that were matched by name can change when any class does.
     if (paths.some((path) => languageOf(path) === 'python')) {
-      for (const path of this.python.modules.keys()) if (!near.has(path)) far.add(path);
+      for (const path of this.python.modules.keys()) found.add(path);
     }
-    return { near, far };
+    return [...found];
   }
 
   /** Follows the calls of every waiting file. Stops early when something newer happened. */
@@ -443,6 +483,7 @@ export class GraphService implements GraphReader {
     const slice = new Slice();
     const total = this.toLink.size;
     let done = 0;
+    if (status === 'ready' && this.first === 0) this.say('ready');
     for (const path of [...this.toLink]) {
       if (this.stopped || this.fromStart || (status === 'ready' && this.toRead.size > 0)) return;
       this.toLink.delete(path);
@@ -455,7 +496,8 @@ export class GraphService implements GraphReader {
       }
       done++;
       if (status === 'ready') {
-        if (done === this.first) this.say('ready');
+        // The change itself goes out at once. What it did to others follows.
+        if (done === this.first || (done > this.first && performance.now() - this.lastBeat > BEAT)) this.say('ready');
       } else if (performance.now() - this.lastBeat > BEAT) {
         this.say('reading', { done: (total + done) >> 1, total });
       }
@@ -650,5 +692,14 @@ export class GraphService implements GraphReader {
     const name = /[\p{L}\p{N}_$]+$/u.exec(said)?.[0];
     if (!name) return site;
     return { start: { line: site.end.line, column: site.end.column - name.length }, end: site.end };
+  }
+}
+
+/** Some code sends the type checker in circles. That's never a reason to stop reading. */
+function quietly<T>(work: () => T): T | undefined {
+  try {
+    return work();
+  } catch {
+    return undefined;
   }
 }

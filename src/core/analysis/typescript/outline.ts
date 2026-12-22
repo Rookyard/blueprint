@@ -40,6 +40,10 @@ export interface Outline {
   lines: number;
   /** Changes when something other files could notice changes. */
   shape: string;
+  /** The same for each box that can be seen from outside, without the boxes inside it. */
+  visible: Map<SymbolId, string>;
+  /** `export { a as b }` and everything else at the top that isn't a box or an import. */
+  handsOut: string;
   /** The first syntax problem, in words. */
   problem?: string;
 }
@@ -111,24 +115,56 @@ class Reader {
       syntax: this.syntax,
       twins: this.twins,
       lines: this.source.getLineStarts().length,
-      shape: this.shape(),
+      ...this.shapes(),
       problem: problem
         ? `Line ${this.at(problem.start).line}: ${ts.flattenDiagnosticMessageText(problem.messageText, ' ')}`
         : undefined,
     };
   }
 
-  private shape(): string {
+  private shapes(): Pick<Outline, 'shape' | 'visible' | 'handsOut'> {
     this.hidden.sort((a, b) => a[0] - b[0]);
-    const pieces: string[] = [];
-    let from = 0;
-    for (const [start, end] of this.hidden) {
-      if (start < from) continue;
-      pieces.push(this.compact.slice(from, start));
-      from = end;
+    const cut = (start: number, end: number, holes: Array<[number, number]>) => {
+      const pieces: string[] = [];
+      let from = start;
+      for (const [open, close] of holes) {
+        if (open < from || open >= end) continue;
+        pieces.push(this.compact.slice(from, open));
+        from = close;
+      }
+      pieces.push(this.compact.slice(from, end));
+      return hashText(pieces.join('\u0000'));
+    };
+    const spanOf = (symbol: SymbolNode): [number, number] => {
+      const { whole } = this.syntax.get(symbol.id)!;
+      return [whole.getStart(this.source), whole.end];
+    };
+    const visible = new Map<SymbolId, string>();
+    const inside = new Map<SymbolId | undefined, SymbolNode[]>();
+    for (const symbol of this.symbols) {
+      const list = inside.get(symbol.parentId);
+      if (list) list.push(symbol);
+      else inside.set(symbol.parentId, [symbol]);
     }
-    pieces.push(this.compact.slice(from, this.text.length));
-    return hashText(pieces.join('\u0000'));
+    const look = (symbol: SymbolNode) => {
+      const isHolder = symbol.kind === 'class' || symbol.kind === 'value' || !this.syntax.get(symbol.id)?.fn;
+      const members = isHolder ? (inside.get(symbol.id) ?? []) : [];
+      const [start, end] = spanOf(symbol);
+      const holes = [...members.map(spanOf), ...this.hidden.filter(([open]) => open >= start && open < end)];
+      holes.sort((a, b) => a[0] - b[0]);
+      visible.set(symbol.id, cut(start, end, holes));
+      for (const member of members) look(member);
+    };
+    const top = inside.get(undefined) ?? [];
+    for (const symbol of top) look(symbol);
+    const others = this.source.statements.flatMap((node): Array<[number, number]> =>
+      ts.isImportDeclaration(node) || ts.isExpressionStatement(node) ? [[node.getStart(this.source), node.end]] : [],
+    );
+    return {
+      shape: cut(0, this.text.length, this.hidden),
+      visible,
+      handsOut: cut(0, this.text.length, [...top.map(spanOf), ...others].sort((a, b) => a[0] - b[0])),
+    };
   }
 
   // Places
