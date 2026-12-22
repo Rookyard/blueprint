@@ -7,9 +7,6 @@ import { parsePlace, placeWindow, SMALLEST, type WindowPlace } from './window-pl
 export const TITLE_BAR_HEIGHT = 40;
 const INK = { background: '#0E1628', symbols: '#C9D5EC' };
 
-/** The page may use the clipboard when the person copies or pastes. Nothing else is ever granted. */
-const GRANTED = new Set(['clipboard-read', 'clipboard-sanitized-write']);
-
 export function createWindow(): BrowserWindow {
   const place = readPlace();
   const screens = [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea);
@@ -39,6 +36,7 @@ export function createWindow(): BrowserWindow {
   window.removeMenu();
   rememberPlace(window, place);
   surviveTrouble(window);
+  if (!app.isPackaged) allowInspecting(window);
 
   // The window only ever shows Blueprint. Links go to the person's own browser.
   window.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -46,25 +44,21 @@ export function createWindow(): BrowserWindow {
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });
-  const { session } = window.webContents;
-  session.setPermissionRequestHandler((contents, permission, decide) =>
-    decide(contents === window.webContents && GRANTED.has(permission)),
-  );
-  session.setPermissionCheckHandler(
-    (contents, permission) => contents === window.webContents && GRANTED.has(permission),
-  );
-  if (!app.isPackaged) {
-    window.webContents.on('before-input-event', (_event, input) => {
-      if (input.type === 'keyDown' && input.control && input.shift && input.key === 'I') {
-        window.webContents.toggleDevTools();
-      }
-    });
-  }
+  window.webContents.session.setPermissionRequestHandler((_contents, _permission, decide) => decide(false));
 
   const page = process.env.ELECTRON_RENDERER_URL;
   if (page) void window.loadURL(page);
   else void window.loadFile(path.join(import.meta.dirname, '../renderer/index.html'));
   return window;
+}
+
+/** Ctrl+Shift+I, only while developing. */
+function allowInspecting(window: BrowserWindow) {
+  window.webContents.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' && input.control && input.shift && input.key === 'I') {
+      window.webContents.toggleDevTools();
+    }
+  });
 }
 
 /** Our own title bar, with the system's own buttons on it. */

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from '../state/settings';
+import { withoutDoubles } from './commands';
 import { keysOf, normalKeys, pressedKeys, startKeys, writesText } from './keys';
-import { registerCommands } from './registry';
+import { type Command, registerCommands } from './registry';
 
 const press = (key: string, code: string, held = '') => ({
   key,
@@ -151,11 +152,20 @@ describe('running commands', () => {
     expect(ran).toHaveBeenLastCalledWith('letter');
     expect(keysOf(command('letter', 'X'), { letter: null })).toBeNull();
   });
-  it('prefers the command of an area over the stand-in for it, but keeps its reach', () => {
-    registerCommands(
+  it('makes one command per thing, and lends an area the reach it forgot', () => {
+    const theirs = command('terminal.toggle', 'Ctrl+`') as Command;
+    const bare = { ...command('notes.open', ''), keys: undefined } as Command;
+    registerCommands(theirs, bare, command('editor.goToLine', 'Ctrl+G'));
+    const kept = withoutDoubles([
       command('frame.terminal', 'Ctrl+`', { anywhere: true }),
-      command('terminal.toggle', 'Ctrl+`'),
-    );
+      command('frame.notes', 'Alt+3'),
+      command('frame.line', 'Ctrl+G'),
+      command('frame.chat', 'Ctrl+Shift+J'),
+      command('tab.next', 'Ctrl+PageDown'),
+    ]);
+    expect(kept.map((c) => c.id)).toEqual(['frame.chat', 'tab.next']);
+    expect(theirs.anywhere).toBe(true);
+    expect(bare.keys).toBe('Alt+3');
     const code = at('code');
     code.addEventListener('keydown', (e) => e.stopPropagation());
     type(code, '`', 'Backquote');

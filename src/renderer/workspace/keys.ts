@@ -119,7 +119,6 @@ export function keysOf(command: Command, own = settingsNow().keys): string | nul
  * think of one. An area's own command for the same thing goes first.
  */
 export const STAND_IN = 'frame.';
-const isStandIn = (command: Command) => command.id.startsWith(STAND_IN);
 /** The area's own command that opens a view or panel: `blueprint.show`, `terminal.toggle`. */
 export const ownCommandFor = (name: string): Command | undefined =>
   ['show', 'open', 'toggle'].map((verb) => commandById(`${name}.${verb}`)).find((c) => c !== undefined);
@@ -151,22 +150,20 @@ const canRun = (command: Command) => {
   }
 };
 export const availableCommands = () => allCommands().filter(canRun);
-/** The command for these keys, and whether they work even in the editor and the terminal. */
-export function commandFor(pressed: string[]): { command: Command; anywhere: boolean } | undefined {
+export function commandFor(pressed: string[]): Command | undefined {
   if (pressed.length === 0) return undefined;
   const own = settingsNow().keys;
   const commands = allCommands();
-  // Someone's own choice beats a shortcut a command came with, and an area's command beats ours.
-  const rank = (c: Command) => (own[c.id] !== undefined ? 0 : isStandIn(c) ? 2 : 1);
+  // Someone's own choice beats a shortcut another command came with.
+  const rank = (c: Command) => (own[c.id] !== undefined ? 0 : 1);
   for (const keys of pressed) {
-    const matches = commands
+    const [command] = commands
       .filter((c) => {
         const wanted = keysOf(c, own);
         return wanted !== null && normalKeys(wanted) === keys && canRun(c);
       })
       .sort((a, b) => rank(a) - rank(b));
-    const [command] = matches;
-    if (command) return { command, anywhere: matches.some((c) => c.anywhere) };
+    if (command) return command;
   }
   return undefined;
 }
@@ -205,14 +202,13 @@ export function startKeys(allowed: (command: Command) => boolean = () => true): 
   const handle = (event: KeyboardEvent, early: boolean) => {
     if (event.defaultPrevented || event.isComposing) return;
     const pressed = pressedKeys(event);
-    const found = commandFor(pressed);
-    if (!found || found.anywhere !== early || !allowed(found.command)) return;
-    const { command, anywhere } = found;
+    const command = commandFor(pressed);
+    if (!command || Boolean(command.anywhere) !== early || !allowed(command)) return;
     const { target } = event;
     // A dialog or menu has the floor until it's closed. The command box makes way for itself.
     const open =
       target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
-    if (open && !(anywhere && open.matches('[data-command-box]'))) return;
+    if (open && !(command.anywhere && open.matches('[data-command-box]'))) return;
     if (!early && on(target, TYPING) && pressed.some(writesText)) return;
     event.preventDefault();
     event.stopPropagation();

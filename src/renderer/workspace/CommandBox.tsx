@@ -25,15 +25,7 @@ import { useCommandBox } from './box-state';
 import css from './CommandBox.module.css';
 import { useFileList } from './file-list';
 import { focusFront } from './focus';
-import {
-  availableCommands,
-  keysOf,
-  normalKeys,
-  ownCommandFor,
-  runCommand,
-  STAND_IN,
-  worksAtHome,
-} from './keys';
+import { availableCommands, keysOf, runCommand, worksAtHome } from './keys';
 import type { Command } from './registry';
 import {
   type Found,
@@ -451,21 +443,10 @@ const ORDER = [
 ];
 const rank = (group: string) =>
   ORDER.includes(group) ? ORDER.indexOf(group) : ORDER.indexOf('Project') - 0.5;
-/** What can run now. Stand-ins stay out when an area has its own command for the same thing. */
-export function listedCommands(): Command[] {
+function listedCommands(): Command[] {
   const inProject = usePhase.getState().phase === 'workspace';
-  const all = availableCommands().filter((c) => c.id !== 'go.command' && (inProject || worksAtHome(c)));
-  const own = settingsNow().keys;
-  const keysFor = (c: Command) => normalKeys(keysOf(c, own) ?? '');
-  const theirs = all.filter((c) => !c.id.startsWith(STAND_IN));
-  const titles = new Set(theirs.map((c) => c.title.toLowerCase()));
-  const taken = new Set(theirs.map(keysFor).filter(Boolean));
-  const covered = (c: Command) =>
-    titles.has(c.title.toLowerCase()) ||
-    taken.has(keysFor(c)) ||
-    theirs.includes(ownCommandFor(c.id.slice(STAND_IN.length)) as Command);
-  return all
-    .filter((c) => !c.id.startsWith(STAND_IN) || !covered(c))
+  return availableCommands()
+    .filter((c) => c.id !== 'go.command' && (inProject || worksAtHome(c)))
     .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
 }
 function commandRows(text: string): Answer {
