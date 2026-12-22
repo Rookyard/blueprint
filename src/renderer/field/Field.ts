@@ -811,7 +811,11 @@ export class Field {
     const last = poles.at(-1);
     if (!first || !last) return;
     // The wire comes in from the next town and goes on to the one after.
-    const line = [{ x: first.x - 60, y: first.y }, ...poles, { x: last.x + 60, y: last.y }];
+    const line = [
+      { x: Math.min(-10, first.x - 60), y: first.y },
+      ...poles,
+      { x: Math.max(dots.width + 10, last.x + 60), y: last.y },
+    ];
     for (const [i, a] of line.entries()) {
       const b = line[i + 1];
       if (!b) break;
