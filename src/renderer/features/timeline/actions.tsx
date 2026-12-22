@@ -7,6 +7,7 @@ import { goTo, openView } from '../../workspace/store';
 import css from './Plan.module.css';
 import { sayClock, sayDay } from './rows';
 import { pick } from './store';
+import { saveFirst, unsavedIn } from './unsaved';
 
 export type Side = 'before' | 'after';
 export interface GoBackInput {
@@ -30,21 +31,27 @@ export async function goBackTo(input: GoBackInput): Promise<Moment | null> {
         api.history.planGoBack(input),
       ]);
       if (!moment) return null;
-      if (plan.files.length === 0) {
+      const unsaved = unsavedIn(input.scope);
+      if (plan.files.length === 0 && unsaved.length === 0) {
         if (plan.skipped.length > 0) explainSkipped(plan);
         else toast(nothingToDo(input.scope));
         return null;
       }
       const answer = await askPerson({
         title: question(moment, input),
-        text: <PlanText plan={plan} moment={moment} changedMeanwhile={changedMeanwhile} />,
+        text: <PlanText {...{ plan, moment, unsaved, changedMeanwhile }} />,
         yes: input.scope.kind === 'project' ? 'Go back to here' : 'Bring it back',
         no: 'Stay here',
       });
       if (answer !== 'yes') return null;
-      const went = await busy(plan.files.length, () =>
-        carryOut((options) => api.history.goBack(plan.id, options)),
-      );
+      const agreed = unsaved.length > 0 ? await withUnsaved(input, plan, unsaved) : plan;
+      if (!agreed) return null;
+      const went =
+        agreed === 'outdated'
+          ? agreed
+          : await busy(agreed.files.length, () =>
+              carryOut((options) => api.history.goBack(agreed.id, options)),
+            );
       if (went === 'outdated') {
         changedMeanwhile = true;
         continue;
@@ -56,6 +63,21 @@ export async function goBackTo(input: GoBackInput): Promise<Moment | null> {
     toastError(error);
     return null;
   }
+}
+
+/**
+ * Saves what was only typed, so it's on the timeline too, and plans again with it. The person has
+ * read that this happens. If anything else is different by then, they're asked again.
+ */
+async function withUnsaved(
+  input: GoBackInput,
+  plan: GoBackPlan,
+  unsaved: ProjectPath[],
+): Promise<GoBackPlan | 'outdated' | null> {
+  if (!(await saveFirst(unsaved))) return null;
+  const next = await api.history.planGoBack(input);
+  const say = ({ files }: GoBackPlan) => JSON.stringify(files.filter((f) => !unsaved.includes(f.path)));
+  return next.files.length > 0 && say(next) === say(plan) ? next : 'outdated';
 }
 
 /** Runs it, and asks once more when an agent is in the middle of something. */
@@ -107,9 +129,12 @@ export async function undoGoingBack(went: Moment): Promise<void> {
   const input: GoBackInput = { momentId: went.id, side: 'before', scope: { kind: 'project' } };
   try {
     const plan = await api.history.planGoBack(input);
-    if (plan.files.length === 0) return toast('Nothing to undo. The project is already as it was.');
+    const isUnsaved = unsavedIn(input.scope).length > 0;
+    if (plan.files.length === 0 && !isUnsaved)
+      return toast('Nothing to undo. The project is already as it was.');
     // Somebody kept working since, so this isn't a plain undo anymore.
-    if (plan.yourLaterEdits.length > 0 || plan.skipped.length > 0) return void (await goBackTo(input));
+    if (isUnsaved || plan.yourLaterEdits.length > 0 || plan.skipped.length > 0)
+      return void (await goBackTo(input));
     const undone = await busy(plan.files.length, () =>
       carryOut((options) => api.history.goBack(plan.id, options)),
     );
@@ -225,11 +250,13 @@ const SHOWN = 7;
 export function PlanText({
   plan,
   moment,
-  changedMeanwhile,
+  unsaved = [],
+  changedMeanwhile = false,
 }: {
   plan: GoBackPlan;
   moment: Moment;
-  changedMeanwhile: boolean;
+  unsaved?: ProjectPath[];
+  changedMeanwhile?: boolean;
 }) {
   const { files, yourLaterEdits, skipped, scope } = plan;
   const words = { write: 'changes back', remove: 'goes away', create: 'comes back' } as const;
@@ -261,6 +288,13 @@ export function PlanText({
         <span className={css.careful}>
           {edits === 1 ? '1 edit you made by hand' : `${edits} edits you made by hand`} after that{' '}
           {edits === 1 ? 'is' : 'are'} put aside too.
+        </span>
+      )}
+      {unsaved.length > 0 && (
+        <span className={css.careful}>
+          What you haven't saved in{' '}
+          {unsaved.length === 1 ? baseName(unsaved[0] ?? '') : `${unsaved.length} files`} is saved on the
+          timeline first, then put aside.
         </span>
       )}
       {skipped.length > 0 && (
