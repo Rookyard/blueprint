@@ -86,16 +86,25 @@ export async function unpack(bytes: Uint8Array): Promise<Uint8Array> {
   return through(bytes.slice(1), new DecompressionStream('deflate-raw') as unknown as Transform);
 }
 
-/** Runs work on a list, a few at a time. */
+/**
+ * Runs work on a list, a few at a time. When one fails no new ones start, and it only throws once
+ * those already running have ended, so nothing is still going on behind the caller's back.
+ */
 export async function each<T>(list: readonly T[], atOnce: number, work: (item: T) => Promise<void>) {
   let next = 0;
+  let failed: { error: unknown } | null = null;
   const lane = async () => {
-    while (next < list.length) {
+    while (next < list.length && !failed) {
       const item = list[next++] as T;
-      await work(item);
+      try {
+        await work(item);
+      } catch (error) {
+        failed ??= { error };
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(atOnce, list.length) }, lane));
+  if (failed) throw (failed as { error: unknown }).error;
 }
 
 /** One at a time, in order. A failure doesn't hold up what comes after it. */

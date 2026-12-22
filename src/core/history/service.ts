@@ -831,11 +831,11 @@ export class HistoryService implements HistoryApi, ChangeLog {
   ): Promise<{ moment: Moment; changes: FileChange[] }> {
     const goals = new Map<string, Uint8Array>();
     try {
-      for (const op of ops) {
+      await each(ops, 8, async (op) => {
         const disk = await this.readExactly(op);
         if ((disk ? await sha256(disk) : null) !== op.now) throw outdated();
         if (disk && op.now) await this.contents.secure(op.now, disk);
-        if (op.goal === null) continue;
+        if (op.goal === null) return;
         const bytes = await this.contents.read(op.goal);
         if (!bytes) {
           throw new AppError(
@@ -845,7 +845,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
         }
         await this.contents.secure(op.goal, bytes);
         if (ops.length <= 200) goals.set(op.goal, bytes);
-      }
+      });
       await this.contents.settle();
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
@@ -870,11 +870,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.folder.write(path, bytes);
     };
     try {
-      for (const op of inSafeOrder(ops)) {
-        const disk = await this.readExactly(op);
-        if ((disk ? await sha256(disk) : null) !== op.now) throw outdated();
-        done.push(op);
-        await write(op.path, op.goal);
+      for (const group of inSafeOrder(ops)) {
+        await each(group, 8, async (op) => {
+          const disk = await this.readExactly(op);
+          if ((disk ? await sha256(disk) : null) !== op.now) throw outdated();
+          done.push(op);
+          await write(op.path, op.goal);
+        });
       }
     } catch (error) {
       console.warn('[timeline] going back stopped, putting everything back', error);
@@ -1087,7 +1089,7 @@ const allowed = (path: ProjectPath) => path !== '' && !path.toLowerCase().split(
  * folder that takes its name. Then everything that's written, and the other removals last, so there's
  * never less on disk than there has to be.
  */
-function inSafeOrder(ops: Op[]): Op[] {
+function inSafeOrder(ops: Op[]): Op[][] {
   const written = ops.filter((op) => op.goal !== null);
   const names = new Set<string>();
   for (const { path } of written) {
@@ -1102,7 +1104,7 @@ function inSafeOrder(ops: Op[]): Op[] {
     return parts.some((_, i) => i > 0 && files.has(parts.slice(0, i).join('/')));
   };
   const removed = ops.filter((op) => op.goal === null);
-  return [...removed.filter(inTheWay), ...written, ...removed.filter((op) => !inTheWay(op))];
+  return [removed.filter(inTheWay), written, removed.filter((op) => !inTheWay(op))];
 }
 
 /** A file that left and one that arrived with the same contents are one move, in either order. */
