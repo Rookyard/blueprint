@@ -29,21 +29,22 @@ import { useProject } from '../../state/project';
 import { dragged, layoutFor, rememberMoved } from './arrangements';
 import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
+import { Frames } from './Frames';
 import type { Live } from './live';
 import { frameOf, type Layout, type Point, wirePath } from './model/layout';
 import { pinIn, pinOut } from './model/measure';
 import type { Scene, SceneBox, SceneWire } from './model/scene';
 import { direction, doorway, type Scope } from './model/scope';
 import { sayWire } from './model/words';
-import { kindColor, useHot, useSheet } from './sheet';
+import { kindColor, pickAnother, useHot, useSheet } from './sheet';
 import { cameraInto, fitCamera, reveal, scaleCamera, ZOOM_MAX, ZOOM_MIN } from './view';
 import { type DrawnWire, Wires } from './Wires';
 
 export interface CanvasHandle {
   fit: (all?: boolean) => void;
   zoom: (factor: number) => void;
-  /** Picks a box and brings it into sight. The keyboard goes there too, when it's what's being used. */
-  focus: (id: string) => void;
+  /** Picks a box and brings it into sight. `quietly` leaves the keyboard on the drawing itself. */
+  focus: (id: string, quietly?: boolean) => void;
   /** Puts the keyboard on the drawing, so the arrow keys and Escape work there. */
   wake: () => void;
 }
@@ -58,9 +59,10 @@ interface CanvasProps {
   onOut: () => void;
   onFocusOn: (id: string) => void;
   onPeek: (id: string) => void;
+  /** Puts a frame around what's picked. */
+  onFrame: () => void;
   /** Small buttons under the picked box. */
   tools: (box: SceneBox) => ReactNode;
-  children?: ReactNode;
   ref?: Ref<CanvasHandle>;
 }
 type BoxNode = Node<BoxProps & Record<string, unknown> & { tools: ReactNode }, 'box'>;
@@ -89,7 +91,7 @@ const ARRIVE = 300;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Canvas(props: CanvasProps) {
-  const { scope, scene, shape, live, visible, onWire, onOut, onFocusOn, onPeek, tools, children } = props;
+  const { scope, scene, shape, live, visible, onWire, onOut, onFocusOn, onPeek, onFrame, tools } = props;
   const { hot, actions, atlas } = useSheet();
   const project = useProject((s) => s.current?.id ?? '');
   const { calm } = useMotion();
@@ -212,12 +214,13 @@ export function Canvas(props: CanvasProps) {
     [flow, smooth],
   );
   const focusBox = useCallback(
-    (id: string) => {
-      hot.setState({ selected: id });
+    (id: string, quietly = false) => {
+      hot.setState({ selected: id, others: new Set() });
       bring(id);
-      frame.current
-        ?.querySelector<HTMLElement>(`[data-box="${CSS.escape(id)}"]`)
-        ?.focus({ preventScroll: true });
+      const target = quietly
+        ? frame.current
+        : frame.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(id)}"]`);
+      target?.focus({ preventScroll: true });
     },
     [hot, bring],
   );
@@ -244,7 +247,10 @@ export function Canvas(props: CanvasProps) {
       ? selected
       : (shown.scene.center ?? firstBox(shown.scene, shown.layout));
   const onKeyDown = (e: KeyboardEvent) => {
-    const boxId = (e.target as HTMLElement).closest<HTMLElement>('[data-box]')?.dataset.box;
+    const onPaper = e.target === frame.current;
+    const boxId = onPaper
+      ? selected
+      : (e.target as HTMLElement).closest<HTMLElement>('[data-box]')?.dataset.box;
     const box = shown.scene.boxes.find((b) => b.id === boxId);
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const handled = () => {
@@ -270,8 +276,8 @@ export function Canvas(props: CanvasProps) {
       return;
     }
     if (!box) {
-      // Nothing has the keyboard yet: start at the box that's picked, or the first one.
-      if (e.target === frame.current && tabStop && (e.key.startsWith('Arrow') || e.key === 'Enter')) {
+      // Nothing is picked yet: start at the first box.
+      if (onPaper && tabStop && (e.key.startsWith('Arrow') || e.key === 'Enter')) {
         handled();
         focusBox(tabStop);
       }
@@ -288,6 +294,9 @@ export function Canvas(props: CanvasProps) {
     } else if (e.key === ' ' && !isDoor(box)) {
       handled();
       onPeek(box.id);
+    } else if (e.key.toLowerCase() === 'c') {
+      handled();
+      onFrame();
     } else if (e.key.toLowerCase() === 'f' && !isDoor(box)) {
       handled();
       onFocusOn(box.id);
@@ -331,6 +340,15 @@ export function Canvas(props: CanvasProps) {
   const wires = useMemo(() => drawWires(shown.scene, shown.layout, shown.arrived), [shown]);
   const counted = !shown.scene.boxes.some((b) => b.look === 'full');
 
+  const onMoveFrame = (to: Array<[string, Point]>, done: boolean) => {
+    for (const [id, at] of to) {
+      const layout = dragged(project, shownNow.current.scene, id, at);
+      if (layout) shownNow.current = { ...shownNow.current, layout, arrived: new Set() };
+      if (done) rememberMoved(project, shownNow.current.scene, id);
+    }
+    show(shownNow.current);
+  };
+
   const [hover, setHover] = useState<{ wire: SceneWire; x: number; y: number } | null>(null);
   const onHover = useCallback((wire: SceneWire | null, at?: Point) => {
     const box = frame.current?.getBoundingClientRect();
@@ -345,12 +363,10 @@ export function Canvas(props: CanvasProps) {
         nodes={nodes}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
-        onNodeClick={(_, node) => (isDoor(node.data.box) ? actions.enter(node.id) : actions.select(node.id))}
-        onNodeDoubleClick={(_, node) => !isDoor(node.data.box) && actions.code(node.id)}
-        onNodeDragStop={(_, node) => rememberMoved(project, shownNow.current.scene, node.id)}
-        onPaneClick={() => actions.select(null)}
-        onMoveStart={(event) => {
-          if (event) steered.current = true;
+        onNodeClick={(e, node) => {
+          if (e.shiftKey) hot.setState((h) => pickAnother(h, node.id));
+          else if (isDoor(node.data.box)) actions.enter(node.id);
+          else actions.select(node.id);
         }}
         minZoom={ZOOM_MIN}
         maxZoom={ZOOM_MAX}
@@ -386,7 +402,7 @@ export function Canvas(props: CanvasProps) {
         <ViewportPortal>
           <Wires wires={wires} counted={counted} onHover={visible ? onHover : undefined} onPick={onWire} />
         </ViewportPortal>
-        {children}
+        <Frames place={`${project} ${shown.scene.key}`} layout={shown.layout} onMove={onMoveFrame} />
       </ReactFlow>
       {hover && (
         <div

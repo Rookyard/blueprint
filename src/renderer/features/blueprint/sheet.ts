@@ -14,6 +14,8 @@ export interface LiveMark {
 }
 export interface Hot {
   selected: string | null;
+  /** More boxes picked with Shift, to put a frame around. */
+  others: ReadonlySet<string>;
   hovered: string | null;
   /** The pin under the pointer: `box pin`. */
   pin: string | null;
@@ -40,7 +42,19 @@ export function useSheet(): Sheet {
   if (!sheet) throw new Error('Boxes need a sheet around them.');
   return sheet;
 }
-export const makeHot = () => createStore<Hot>(() => ({ selected: null, hovered: null, pin: null }));
+export const makeHot = () =>
+  createStore<Hot>(() => ({ selected: null, others: nobody, hovered: null, pin: null }));
+const nobody: ReadonlySet<string> = new Set();
+/** Adds a box to the picked ones, or takes it out again. */
+export function pickAnother(hot: Hot, id: string): Partial<Hot> {
+  if (!hot.selected) return { selected: id };
+  if (hot.selected === id) return {};
+  const others = new Set(hot.others);
+  if (!others.delete(id)) others.add(id);
+  return { others };
+}
+export const allPicked = (hot: Hot): string[] =>
+  hot.selected ? [hot.selected, ...hot.others] : [...hot.others];
 export const useHot = <T>(pick: (hot: Hot) => T): T => useStore(useSheet().hot, pick);
 
 /** Colors are chosen by what a thing is, the same everywhere. */

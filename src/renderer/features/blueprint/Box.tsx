@@ -28,7 +28,7 @@ export interface BoxProps {
 
 export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop }: BoxProps) {
   const { atlas, actions, hot } = useSheet();
-  const selected = useHot((h) => h.selected === box.id);
+  const selected = useHot((h) => h.selected === box.id || h.others.has(box.id));
   const Glyph = kindIcon(box.kind);
   const symbol = !isPlace(box.kind);
   const agent = live?.[0];
