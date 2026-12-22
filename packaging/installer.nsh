@@ -8,6 +8,40 @@
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
+; The default ends a running app on the spot, and unsaved work with it. This asks the person to close it,
+; so the app can ask about their work. A program that runs can't have its file opened for writing.
+!macro customCheckAppRunning
+  StrCpy $R0 "open"
+  StrCpy $R1 0
+  ${While} $R0 == "open"
+    StrCpy $R0 "closed"
+    ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ClearErrors
+      FileOpen $R2 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" a
+      ${If} ${Errors}
+        StrCpy $R0 "open"
+      ${Else}
+        FileClose $R2
+      ${EndIf}
+      ClearErrors
+    ${EndIf}
+    ${If} $R0 == "open"
+      ${If} ${Silent}
+        ; Nobody to ask. It may be on its way out, so wait ten seconds and then leave everything as it is.
+        IntOp $R1 $R1 + 1
+        ${If} $R1 > 20
+          SetErrorLevel 2
+          Quit
+        ${EndIf}
+        Sleep 500
+      ${Else}
+        MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "${PRODUCT_NAME} is open. Close it first, so it can save your work, and then choose Retry." IDRETRY +2
+        Quit
+      ${EndIf}
+    ${EndIf}
+  ${EndWhile}
+!macroend
+
 !define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} installs just for you, so it doesn't need an administrator. Pick another folder if you'd rather keep it somewhere else."
 !define MUI_FINISHPAGE_TITLE "${PRODUCT_NAME} is ready"
 !define MUI_FINISHPAGE_TEXT "You'll find it on your desktop and in the Start menu."
