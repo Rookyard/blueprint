@@ -367,7 +367,7 @@ function ModelPicker({
 }
 
 /** A second sign-in of the same program, for keeping work and personal apart. */
-function OtherAccount({ info, onClose }: { info: AgentKindInfo; onClose: () => void }) {
+export function OtherAccount({ info, onClose }: { info: AgentKindInfo; onClose: () => void }) {
   const form = useFirstField();
   const [name, setName] = useState(() => freeName(`${info.name}, work`));
   const [busy, setBusy] = useState(false);
