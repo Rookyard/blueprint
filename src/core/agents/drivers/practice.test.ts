@@ -288,7 +288,7 @@ describe('what it understands', () => {
   it('takes its own suggestions and words that point to one', () => {
     for (const script of scripts) expect(pickScript(script.suggestion)).toBe(script);
     expect(pickScript('can you add another cup please')?.id).toBe('second-cup');
-    expect(pickScript('I want a favorite')?.id).toBe('favourite');
+    expect(pickScript('I want a favorite')?.id).toBe('favorite');
     expect(pickScript('the timer rings twice')?.id).toBe('rings-twice');
     expect(pickScript('write me a poem')).toBeNull();
     expect(pickScript('')).toBeNull();

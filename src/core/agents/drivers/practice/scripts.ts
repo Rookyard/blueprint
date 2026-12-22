@@ -189,12 +189,12 @@ export function CupPicker({ cup, onNext }: Props) {
     `Done. There's a button under the dial now: it sets the timer for the next cup, ${choice === 'longer' ? '30' : '20'} seconds longer each time, and starts over with fresh leaves after three. Picking another tea goes back to the first cup.`,
 };
 
-const favourite: Script = {
-  id: 'favourite',
-  suggestion: 'Let me keep a favourite tea',
+const favorite: Script = {
+  id: 'favorite',
+  suggestion: 'Let me keep a favorite tea',
   words: /\b(favou?rites?|remember|like|likes|best|usual|always|keep)\b/gi,
   opening:
-    "Kettle forgets which tea you like. I'll see how it remembers other things, so a favourite can work the same way.",
+    "Kettle forgets which tea you like. I'll see how it remembers other things, so a favorite can work the same way.",
   reads: [
     { path: 'src/lib/store.ts', function: 'readStore' },
     { path: 'src/lib/brews.ts', function: 'loadBrews' },
@@ -202,9 +202,9 @@ const favourite: Script = {
   ],
   asksBlueprint: { path: 'src/lib/store.ts', function: 'readStore' },
   found:
-    'Your brews already go through `readStore` and `writeStore`, which also cope with a browser that keeps nothing. A favourite can use those two as they are.',
+    'Your brews already go through `readStore` and `writeStore`, which also cope with a browser that keeps nothing. A favorite can use those two as they are.',
   question: {
-    title: 'Should Kettle open with your favourite already chosen?',
+    title: 'Should Kettle open with your favorite already chosen?',
     detail: 'Otherwise it opens with the first tea on the shelf, like now.',
     choices: [
       { id: 'start', label: 'Yes, start with it' },
@@ -214,57 +214,57 @@ const favourite: Script = {
   },
   files: (choice) => [
     {
-      path: 'src/lib/favourite.ts',
-      step: 'Remember a favourite',
+      path: 'src/lib/favorite.ts',
+      step: 'Remember a favorite',
       whole: {
-        name: 'favouriteTea',
+        name: 'favoriteTea',
         text: `import { teas, type Tea } from '../data/teas';
 import { readStore, writeStore } from './store';
 
-const KEY = 'kettle.favourite';
+const KEY = 'kettle.favorite';
 
 /** The tea you like best, once you've picked one. */
-export function favouriteTea(): Tea | undefined {
+export function favoriteTea(): Tea | undefined {
   const id = readStore<string | null>(KEY, null);
   return teas.find((tea) => tea.id === id);
 }
 
-export function saveFavourite(tea: Tea): void {
+export function saveFavorite(tea: Tea): void {
   writeStore(KEY, tea.id);
 }
 `,
       },
       notes: [
         {
-          function: 'favouriteTea',
+          function: 'favoriteTea',
           kind: 'why',
           title: 'Keeps the id, not the whole tea',
-          body: 'When someone changes a steep time in `teas.ts`, your favourite gets the new time too. A tea that was taken off the shelf simply stops being the favourite.',
+          body: 'When someone changes a steep time in `teas.ts`, your favorite gets the new time too. A tea that was taken off the shelf simply stops being the favorite.',
         },
       ],
     },
     {
-      path: 'src/components/FavouriteButton.tsx',
+      path: 'src/components/FavoriteButton.tsx',
       step: 'Make a button to pick it',
       whole: {
-        name: 'FavouriteButton',
+        name: 'FavoriteButton',
         text: `import { useState } from 'react';
 import type { Tea } from '../data/teas';
-import { favouriteTea, saveFavourite } from '../lib/favourite';
+import { favoriteTea, saveFavorite } from '../lib/favorite';
 
-/** Makes the chosen tea the favourite, or says that it already is. */
-export function FavouriteButton({ tea }: { tea: Tea }) {
-  const [favourite, setFavourite] = useState(favouriteTea);
+/** Makes the chosen tea the favorite, or says that it already is. */
+export function FavoriteButton({ tea }: { tea: Tea }) {
+  const [favorite, setFavorite] = useState(favoriteTea);
 
   function keep() {
-    saveFavourite(tea);
-    setFavourite(tea);
+    saveFavorite(tea);
+    setFavorite(tea);
   }
 
-  if (favourite?.id === tea.id) return <p>{tea.name} is your favourite.</p>;
+  if (favorite?.id === tea.id) return <p>{tea.name} is your favorite.</p>;
   return (
     <button type="button" onClick={keep}>
-      Make {tea.name} my favourite
+      Make {tea.name} my favorite
     </button>
   );
 }
@@ -272,10 +272,10 @@ export function FavouriteButton({ tea }: { tea: Tea }) {
       },
       notes: [
         {
-          function: 'FavouriteButton.keep',
+          function: 'FavoriteButton.keep',
           kind: 'how',
           title: 'Saves it, then shows it',
-          body: "The browser's storage can't tell React that it changed, so the button keeps its own copy of the favourite next to the saved one.",
+          body: "The browser's storage can't tell React that it changed, so the button keeps its own copy of the favorite next to the saved one.",
         },
       ],
     },
@@ -283,14 +283,14 @@ export function FavouriteButton({ tea }: { tea: Tea }) {
       path: APP,
       step: choice === 'start' ? 'Show it, and open with it' : 'Show it under the shelf',
       edits: [
-        importLine('FavouriteButton', './components/FavouriteButton'),
+        importLine('FavoriteButton', './components/FavoriteButton'),
         ...(choice === 'start'
           ? [
-              importLine('favouriteTea', './lib/favourite'),
-              replace('useState<Tea>(teas[0])', 'useState<Tea>(() => favouriteTea() ?? teas[0])', 'App'),
+              importLine('favoriteTea', './lib/favorite'),
+              replace('useState<Tea>(teas[0])', 'useState<Tea>(() => favoriteTea() ?? teas[0])', 'App'),
             ]
           : []),
-        after(/^ *<TeaShelf [^>]*\/>$/m, '\n      <FavouriteButton tea={tea} />', '<FavouriteButton ', 'App'),
+        after(/^ *<TeaShelf [^>]*\/>$/m, '\n      <FavoriteButton tea={tea} />', '<FavoriteButton ', 'App'),
       ],
       notes:
         choice === 'start'
@@ -298,14 +298,14 @@ export function FavouriteButton({ tea }: { tea: Tea }) {
               {
                 function: 'App',
                 kind: 'careful',
-                title: 'Looks up the favourite once, when it opens',
+                title: 'Looks up the favorite once, when it opens',
                 body: 'The arrow function inside `useState` only runs the first time. Without it, Kettle would read storage on every tick of the timer.',
               },
             ]
           : [],
     },
   ],
-  proof: { path: 'src/lib/favourite.ts', function: 'saveFavourite', usedBy: 'keep' },
+  proof: { path: 'src/lib/favorite.ts', function: 'saveFavorite', usedBy: 'keep' },
   closing: (choice) =>
     choice === 'start'
       ? "Done. Pick a tea, press the button under the shelf, and Kettle opens with that one from now on. It's saved in the browser, like your brews."
@@ -432,4 +432,4 @@ const ringsTwice: Script = {
       : 'Fixed. Once the tea is done, Start rests until you press Reset. No more ringing twice, and no made-up cups in your log.',
 };
 
-export const scripts: Script[] = [secondCup, favourite, ringsTwice];
+export const scripts: Script[] = [secondCup, favorite, ringsTwice];
