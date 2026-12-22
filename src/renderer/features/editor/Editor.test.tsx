@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { defaultSettings, type SymbolNode } from '../../../shared';
@@ -321,4 +321,24 @@ it('stays quiet while someone writes a comment', async () => {
   );
   await act(() => settle(150));
   expect(document.querySelector('.cm-tooltip-autocomplete')).toBeNull();
+});
+
+it('leaves the place where a thing is made out of its uses', async () => {
+  const user = userEvent.setup();
+  const range = (line: number, column: number) => ({
+    start: { line, column },
+    end: { line, column: column + 4 },
+  });
+  fake.help.references = [
+    { path, range: range(4, 16) },
+    { path, range: range(9, 9) },
+    { path: 'src/other.ts', range: range(2, 0) },
+  ];
+  const { view } = await openTab();
+  put(view, 'pour(cups');
+  await act(() => showUsesAt(view) as Promise<void>);
+  const list = await screen.findByRole('listbox', { name: 'Uses of pour' });
+  expect(within(list).getAllByRole('option')).toHaveLength(2);
+  expect(list.textContent).toContain('pour(3);');
+  await user.keyboard('{Escape}');
 });

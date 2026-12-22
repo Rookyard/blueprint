@@ -9,7 +9,7 @@ import { toast } from '../../../ui';
 import { goTo } from '../../../workspace/store';
 import { positionOf, spanOf } from './position';
 import { sessionOf } from './session';
-import { namedAt, wiredAt } from './symbols';
+import { namedAt, symbolsIn, wiredAt } from './symbols';
 
 const same = (a: Location, b: Location) =>
   a.path === b.path &&
@@ -19,6 +19,18 @@ const unique = (list: Location[]) => list.filter((l, i) => list.findIndex((o) =>
 const placeOf = (id: SymbolId): Location | null => {
   const symbol = useGraph.getState().graph.symbols[id];
   return symbol ? { path: symbol.path, range: symbol.nameRange } : null;
+};
+
+/** The same, moved along with unsaved text when it's in this file. */
+const placeNow = (view: EditorView, id: SymbolId): Location | null => {
+  const here = symbolsIn(view.state).find((p) => p.node.id === id);
+  const { doc } = view.state;
+  return here
+    ? {
+        path: here.node.path,
+        range: { start: positionOf(doc, here.nameFrom), end: positionOf(doc, here.nameTo) },
+      }
+    : placeOf(id);
 };
 
 /** Where the thing at a position is made. Falls back to the project's wires when the helpers don't know. */
@@ -65,7 +77,10 @@ export async function showUsesAt(view: EditorView, offset = view.state.selection
   const known = namedAt(view.state, offset)?.node.id ?? wiredAt(view.state, offset);
   await session.buffer.tellHelpers();
   const found = await api.graph.references(session.path, line, column).catch(() => []);
-  if (found.length > 0) open(view, name, unique(found), word.from);
+  // The helpers count the place where a thing is made as a use. The person is asking about the others.
+  const made = known ? placeNow(view, known) : null;
+  const uses = unique(found).filter((place) => !made || !same(place, made));
+  if (found.length > 0) open(view, name, uses, word.from);
   else open(view, name, known ? usesOf(known) : [], word.from, true);
 }
 /** The same for a function the app knows, from its wires. */

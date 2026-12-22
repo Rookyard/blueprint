@@ -340,6 +340,7 @@
   max-width: min(520px, 80vw);
   max-height: min(520px, 62vh);
   overflow: auto;
+  border-radius: var(--radius-m);
   font-size: var(--text-m);
   line-height: 1.45;
   white-space: normal;
