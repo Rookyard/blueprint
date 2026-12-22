@@ -1,0 +1,36 @@
+.branch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 130px;
+  height: 28px;
+  padding: 0 7px 0 5px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--frame-ink-2);
+  font-size: var(--text-s);
+  transition: background var(--fast);
+}
+.branch:hover {
+  background: var(--frame-hover);
+  color: var(--frame-ink);
+}
+.branch > svg {
+  flex: none;
+}
+.branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* There's something to send or to get. */
+.apart {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-text);
+}

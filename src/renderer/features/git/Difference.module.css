@@ -1,0 +1,273 @@
+.difference {
+  container: difference / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--view-bar);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.name svg {
+  flex: none;
+}
+.name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name small {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.counts {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-right: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.counts ins {
+  color: var(--added);
+  text-decoration: none;
+}
+.counts del {
+  color: var(--removed);
+  text-decoration: none;
+}
+.bar > button {
+  flex: none;
+  height: 28px;
+}
+.dots {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink-2);
+}
+.dots:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.note {
+  max-width: 60ch;
+  padding: var(--space-4);
+  color: var(--ink-2);
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--space-5);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.piece {
+  width: max-content;
+  min-width: 100%;
+}
+.scroller[data-wrap='true'] .piece {
+  width: auto;
+}
+.piece + .piece {
+  border-top: 1px solid var(--line);
+}
+.pieceHead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 100cqw;
+  height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  background: var(--panel);
+  font-size: var(--text-s);
+}
+.tile {
+  flex: none;
+  width: 7px;
+  height: 12px;
+  border-radius: 1.5px;
+}
+.inside {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.where {
+  flex: 1;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.tool {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+}
+.tool[data-main='true'] {
+  color: var(--accent-text);
+  font-weight: 560;
+}
+.tool:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.piece pre {
+  margin: 0;
+  padding-bottom: 6px;
+  font-size: 12px;
+  line-height: var(--code-line, 1.6);
+  tab-size: var(--code-tab, 2);
+}
+.piece code {
+  display: block;
+}
+.row {
+  display: flex;
+  min-height: calc(1em * var(--code-line, 1.6));
+  padding-right: 16px;
+}
+.row[data-kind='added'] {
+  background: var(--added-soft);
+  --code-comment: var(--ink-2);
+}
+.row[data-kind='removed'] {
+  background: var(--removed-soft);
+  --code-comment: var(--ink-2);
+}
+.edge {
+  position: relative;
+  display: flex;
+  flex: none;
+  padding-left: 18px;
+  user-select: none;
+}
+.row[data-line] .edge {
+  cursor: pointer;
+}
+/* A line that can be picked says so when someone is near, and stays marked once it is. */
+.pick {
+  position: absolute;
+  top: calc(0.5em * var(--code-line, 1.6) - 6px);
+  left: 5px;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 3px;
+  background: var(--panel);
+  opacity: 0;
+}
+.row:hover .pick,
+.pick:focus-visible,
+.piece:has([data-picked]) .pick {
+  opacity: 1;
+}
+.row[data-line] .edge:hover .pick {
+  border-color: var(--ink-2);
+}
+.pick[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  opacity: 1;
+}
+.row[data-picked] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.number {
+  width: calc(var(--digits, 3) * 1ch + 10px);
+  padding-right: 8px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.number::before {
+  content: attr(data-n);
+}
+.row:not([data-kind='same']) .number {
+  color: var(--ink-2);
+}
+.sign {
+  flex: none;
+  width: 2ch;
+  user-select: none;
+}
+.sign::before {
+  content: attr(data-sign);
+}
+.row[data-kind='added'] .sign {
+  color: var(--added);
+}
+.row[data-kind='removed'] .sign {
+  color: var(--removed);
+}
+.text {
+  flex: 1;
+  white-space: pre;
+}
+.scroller[data-wrap='true'] .text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bare {
+  --mono: 0;
+  margin-left: 2ch;
+  color: var(--ink-3);
+  user-select: none;
+}
+/* The words that changed inside a changed line. */
+.changed {
+  border-radius: 2px;
+  color: var(--ink);
+}
+.row[data-kind='added'] .changed {
+  background: color-mix(in srgb, var(--added) 19%, var(--added-soft));
+}
+.row[data-kind='removed'] .changed {
+  background: color-mix(in srgb, var(--removed) 19%, var(--removed-soft));
+}
+.more {
+  margin: var(--space-3) var(--space-4);
+}
