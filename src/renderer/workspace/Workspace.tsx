@@ -1,6 +1,7 @@
 /** The IDE around the work: the window's frame, the sidebar on it, and cards for everything else. */
 import { motion, type Variants } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useMotion } from '../app/motion';
 import { Splitter } from '../ui';
 import { Panels } from './Panels';
 import { useRoom } from './room';
@@ -13,22 +14,34 @@ import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
 
-const OUT = [0.2, 0.8, 0.2, 1] as const;
-const IN = [0.5, 0, 0.9, 0.4] as const;
-/** The frame closes over the sky, then the cards come up from the ground. Under half a second. */
-const frame: Variants = {
-  away: { opacity: 0 },
-  here: { opacity: 1, transition: { duration: 0.14, ease: 'linear' } },
-  gone: { opacity: 0, transition: { duration: 0.14, delay: 0.09, ease: 'linear' } },
+const OUT = [0.22, 0.9, 0.24, 1] as const;
+const BOTH = [0.5, 0, 0.2, 1] as const;
+/**
+ * The workspace is a sheet of paper pulled up over the view from the window, and going home lets it
+ * slide down again. The sky and the town stay where they are the whole time.
+ */
+const sheet: Variants = {
+  // As `transform`, so the browser moves it by itself and a busy moment can't make it stutter.
+  away: { transform: 'translateY(100%)' },
+  here: {
+    transform: 'translateY(0%)',
+    transition: { duration: 0.36, ease: OUT },
+    transitionEnd: { transform: 'none' },
+  },
+  gone: { transform: 'translateY(101%)', transition: { duration: 0.3, ease: BOTH } },
 };
 const card: Variants = {
-  away: { opacity: 0, y: 26 },
+  away: { y: 56 },
   here: (order: number) => ({
-    opacity: 1,
     y: 0,
-    transition: { duration: 0.26, delay: 0.06 + order * 0.035, ease: OUT },
+    transition: { duration: 0.32, delay: 0.03 + order * 0.03, ease: OUT },
   }),
-  gone: { opacity: 0, y: 18, transition: { duration: 0.15, ease: IN } },
+  gone: {},
+};
+const calmSheet: Variants = {
+  away: { opacity: 0 },
+  here: { opacity: 1, transition: { duration: 0.12 } },
+  gone: { opacity: 0, transition: { duration: 0.1 } },
 };
 
 export function Workspace({ onArrived }: { onArrived?: () => void }) {
@@ -36,6 +49,8 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const right = useWorkspace((s) => s.right);
   const bottom = useWorkspace((s) => s.bottom);
   const focusMode = useWorkspace((s) => s.focusMode);
+  const { calm } = useMotion();
+  const drawn = useDrawn();
   const body = useRef<HTMLDivElement>(null);
   const { sidebarFloats, rightFloats } = useRoom(body);
   const sidebarOpen = sidebar.open && !focusMode;
@@ -45,9 +60,9 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   return (
     <motion.div
       className={css.window}
-      variants={frame}
+      variants={calm ? calmSheet : sheet}
       initial="away"
-      animate="here"
+      animate={drawn ? 'here' : 'away'}
       exit="gone"
       onAnimationComplete={(name) => name === 'here' && onArrived?.()}
     >
@@ -56,7 +71,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
         <motion.aside
           className={`${css.sidebar} on-frame`}
           style={{ width: sidebar.width }}
-          variants={card}
+          variants={calm ? undefined : card}
           custom={0}
           hidden={!sidebarOpen}
           data-floats={sidebarFloats}
@@ -75,7 +90,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
             onResize={(width) => useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, width } }))}
           />
         )}
-        <motion.main className={css.middle} variants={card} custom={1}>
+        <motion.main className={css.middle} variants={calm ? undefined : card} custom={1}>
           <Safe name="This part">
             <Stage />
           </Safe>
@@ -113,7 +128,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
         <motion.div
           className={css.right}
           style={{ width: right.width }}
-          variants={card}
+          variants={calm ? undefined : card}
           custom={2}
           hidden={!rightOpen}
           data-floats={rightFloats}
@@ -130,6 +145,18 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
       <Switcher />
     </motion.div>
   );
+}
+
+/** Everything is on the page and painted once. Moving before that would skip the start. */
+function useDrawn(): boolean {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setDrawn(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return drawn;
 }
 
 /** A floating panel goes away on Escape or when the person goes back to the work beside it. */
