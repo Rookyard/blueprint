@@ -118,7 +118,7 @@ function Lines({ path, text, range, marks = [], follow, fit }: CodeBoxProps & { 
       ref={scroller}
       className={cx(css.scroll, 'selectable')}
       style={{ '--digits': Math.max(2, digits) } as CSSProperties}
-      tabIndex={fit ? undefined : 0}
+      {...(!fit && { tabIndex: 0, role: 'group', 'aria-label': `Lines of ${baseName(path)}` })}
     >
       <code>
         {lines.map((line, index) => {

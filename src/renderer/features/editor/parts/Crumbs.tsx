@@ -52,7 +52,7 @@ export const Crumbs = memo(function Crumbs({ session, inside }: { session: Sessi
   );
 });
 const Slash = ({ part }: { part: string }) => (
-  <span className={css.slash} data-part={part} aria-hidden="true">
+  <span className={css.slash} data-crumb={part} aria-hidden="true">
     /
   </span>
 );
@@ -69,7 +69,7 @@ function Crumb({
 }) {
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className={css.crumb} data-part={part}>
+      <DropdownMenu.Trigger className={css.crumb} data-crumb={part}>
         {icon}
         <span>{label}</span>
       </DropdownMenu.Trigger>

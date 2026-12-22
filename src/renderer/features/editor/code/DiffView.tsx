@@ -64,6 +64,8 @@ export function DiffView({ path, before, after, layout = 'inline', fold = true, 
     '--code-tab': settings.tabSize,
   } as CSSProperties;
 
+  // What scrolls by itself needs a way in for the keyboard.
+  const reachable = fit ? {} : { tabIndex: 0, role: 'group', 'aria-label': 'Changed lines' };
   const name = `Changes in ${baseName(path)}: ${plan.plus} added, ${plan.minus} removed`;
 
   if (plan.plus + plan.minus === 0) {
@@ -88,7 +90,7 @@ export function DiffView({ path, before, after, layout = 'inline', fold = true, 
         style={style}
         aria-label={`${name}. Before on the left, after on the right`}
       >
-        <div className={css.scroll}>
+        <div className={css.scroll} {...reachable}>
           <SideBySide rows={rows} line={line} onOpen={open} />
           {more}
         </div>
@@ -97,7 +99,7 @@ export function DiffView({ path, before, after, layout = 'inline', fold = true, 
   }
   return (
     <figure className={css.box} data-fit={fit ?? false} style={style} aria-label={name}>
-      <pre className={cx(css.scroll, settings.wrap && css.wrap, 'selectable')} tabIndex={fit ? undefined : 0}>
+      <pre className={cx(css.scroll, settings.wrap && css.wrap, 'selectable')} {...reachable}>
         <code>
           {rows.map((row) =>
             row.kind === 'fold' ? (

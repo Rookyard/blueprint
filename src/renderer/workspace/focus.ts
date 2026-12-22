@@ -47,10 +47,10 @@ export function focusSide(index: number) {
   showPane(pane.id);
   focusFront();
 }
-/** F6, like in other Windows apps: the views, tabs, files, work and panels, and around again. */
+/** F6, like in other Windows apps: views, tabs, files, work, panels and messages, and around again. */
 export function focusNextPart(by: 1 | -1) {
   const parts = [...document.querySelectorAll<HTMLElement>('[data-part]')].filter(
-    (p) => p.offsetParent !== null,
+    (p) => p.getClientRects().length > 0 && (p.dataset.part !== 'messages' || p.childElementCount > 0),
   );
   const now = parts.findIndex((part) => part.contains(document.activeElement));
   const start = now === -1 && by === -1 ? 0 : now;

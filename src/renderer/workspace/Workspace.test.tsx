@@ -8,6 +8,7 @@ import { usePhase } from '../app/phase';
 import { useAgents } from '../state/agents';
 import { useGraph } from '../state/graph';
 import { useProject } from '../state/project';
+import { Toasts, toast } from '../ui/Toasts';
 import { UiProvider } from '../ui/UiProvider';
 import { useCommandBox } from './box-state';
 import { CommandBox } from './CommandBox';
@@ -98,6 +99,7 @@ beforeEach(() => {
     <UiProvider>
       <Workspace />
       <CommandBox />
+      <Toasts />
     </UiProvider>,
   );
 });
@@ -179,6 +181,19 @@ describe('views', () => {
     act(() => void open('b.ts'));
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(document.activeElement).toBe(message);
+  });
+  it('come up in turn with F6, and so does a message that has just come', async () => {
+    act(() => void open('a.ts'));
+    const code = screen.getByRole('textbox', { name: 'text of a.ts' });
+    code.focus();
+    const press = () => fireEvent.keyDown(document.activeElement as Element, { key: 'F6', code: 'F6' });
+    press();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
+    act(() => toast('Gone', { action: { label: 'Put it back', run: () => {} } }));
+    press();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Put it back' }));
+    press();
+    expect(document.activeElement?.closest('header')).toBeTruthy();
   });
   it('are built only once someone looks at them', () => {
     act(() => {

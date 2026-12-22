@@ -58,7 +58,8 @@ export function About() {
       />
       <Dialog open={text !== null} onClose={() => setText(null)} title="Licenses" className={css.licenses}>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long text needs the keyboard to scroll */}
-        <pre className="selectable" tabIndex={0}>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
+        <pre className="selectable" tabIndex={0} role="group" aria-label="The licenses">
           {text}
         </pre>
       </Dialog>
