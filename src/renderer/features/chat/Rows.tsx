@@ -24,7 +24,7 @@ import { beforeAnswering } from './asking';
 import { AgentText, CodeBlock, CopyButton } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './row-list';
-import { sameRow } from './row-list';
+import { isLong, sameRow } from './row-list';
 import {
   agentName,
   appName,
@@ -153,13 +153,24 @@ const CopyWords = ({ text }: { text: string }) => (
 
 function FromYou({ item }: { item: You }) {
   const me = useSettings((s) => s.name);
+  const [all, setAll] = useState(false);
+  const long = isLong(item.input.text);
   return (
     <article className={cx(css.you, css.copies)}>
       <p className={css.who}>
         <strong>{me || 'You'}</strong>
         <When at={item.at} className={css.when} />
       </p>
-      {item.input.text && <p className={`${css.youText} voice selectable`}>{item.input.text}</p>}
+      {item.input.text && (
+        <p className={`${css.youText} voice selectable`} data-cut={(long && !all) || undefined}>
+          {item.input.text}
+        </p>
+      )}
+      {long && (
+        <Button look="quiet" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show less' : 'Show all of it'}
+        </Button>
+      )}
       {item.input.text && <CopyWords text={item.input.text} />}
       <Pictures list={item.input.pictures ?? []} />
       <Attachments list={item.input.attach ?? []} />

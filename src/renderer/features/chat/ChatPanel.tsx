@@ -239,7 +239,11 @@ function SessionList({ current, finding }: { current: string; finding: boolean }
           aria-label="Find something you talked about"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && words) list.current?.querySelector<HTMLElement>('li button')?.click();
+            if (e.key === 'Enter') {
+              // The writing box takes the keyboard next, and this Enter isn't meant for it.
+              e.preventDefault();
+              if (words) list.current?.querySelector<HTMLElement>('li button')?.click();
+            }
             if (e.key !== 'Escape') return;
             e.preventDefault();
             if (query) setQuery('');
