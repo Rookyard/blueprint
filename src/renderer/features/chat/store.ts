@@ -13,6 +13,8 @@ export const NEW = 'new';
 const blank: Draft = { text: '', attach: [], pictures: [] };
 
 interface ChatState {
+  /** Whose conversations these are. Null until a project's chat was open. */
+  projectId: string | null;
   /** The conversation on screen, or `NEW`. */
   open: string;
   /** The list of conversations is showing instead. */
@@ -28,6 +30,7 @@ interface ChatState {
   focus: number;
 }
 export const useChat = create<ChatState>(() => ({
+  projectId: null,
   open: NEW,
   listing: false,
   agentId: null,
@@ -36,6 +39,15 @@ export const useChat = create<ChatState>(() => ({
   jump: null,
   focus: 0,
 }));
+
+/** Half-written messages point at one project's files, so they don't follow into the next. */
+export function enterProject(projectId: string) {
+  useChat.setState((s) => {
+    if (s.projectId === projectId) return s;
+    if (s.projectId === null) return { projectId };
+    return { projectId, open: NEW, listing: false, drafts: {}, jump: null };
+  });
+}
 
 export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;
 export const setDraft = (key: string, patch: Partial<Draft>) =>

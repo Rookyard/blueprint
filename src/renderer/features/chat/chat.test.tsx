@@ -18,7 +18,7 @@ import { ChatPanel } from './ChatPanel';
 import { draftMessage, showSession } from './public';
 import { RowView } from './Rows';
 import { toRows } from './rows';
-import { NEW, useChat } from './store';
+import { enterProject, NEW, useChat } from './store';
 import { clearPlan } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';
 
@@ -51,7 +51,15 @@ const writingBox = () => screen.getByRole('textbox', { name: /^Message to/ }) as
 beforeEach(() => {
   localStorage.clear();
   useAgents.setState({ connected: [], sessions: {}, items: {}, focus: {}, swarms: {} });
-  useChat.setState({ open: NEW, listing: false, agentId: null, drafts: {}, choices: {}, focus: 0 });
+  useChat.setState({
+    projectId: null,
+    open: NEW,
+    listing: false,
+    agentId: null,
+    drafts: {},
+    choices: {},
+    focus: 0,
+  });
   clearPlan();
 });
 afterEach(() => {
@@ -151,6 +159,14 @@ describe('the panel', () => {
     expect(screen.getByText('steepSeconds')).toBeTruthy();
     expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
     expect(Object.keys(useAgents.getState().sessions)).toEqual([]);
+  });
+
+  it('keeps a draft within its project', () => {
+    draftMessage({ text: 'Before any project' });
+    enterProject('one');
+    expect(useChat.getState().drafts[NEW]?.text).toBe('Before any project');
+    enterProject('two');
+    expect(useChat.getState().drafts).toEqual({});
   });
 
   it('lists conversations and opens one', async () => {

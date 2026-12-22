@@ -32,7 +32,7 @@ export class SubFolder implements Folder {
   private in = (path: string) => joinPath(this.at, joinPath(path));
   stat = (path: string) => this.parent.stat(this.in(path));
   list = (path: string) => this.parent.list(this.in(path));
-  read = (path: string) => this.parent.read(this.in(path));
+  read = (...[path, ...more]: Parameters<Folder['read']>) => this.parent.read(this.in(path), ...more);
   write = (path: string, bytes: Uint8Array) => this.parent.write(this.in(path), bytes);
   append = (path: string, bytes: Uint8Array) => this.parent.append(this.in(path), bytes);
   makeFolder = (path: string) => this.parent.makeFolder(this.in(path));
