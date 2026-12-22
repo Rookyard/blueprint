@@ -64,7 +64,7 @@ beforeEach(() => {
   localStorage.clear();
   resetWorkspace();
   connectApi({ graph: { parseText: async () => [] } } as unknown as Parameters<typeof connectApi>[0]);
-  for (const type of ['editor', 'blueprint']) {
+  for (const type of ['editor', 'blueprint', 'parts']) {
     registerView({
       type,
       icon: () => null,
@@ -91,6 +91,11 @@ const show = (focus: string | null = null) => {
   const result = render(view(focus));
   return { ...result, goTo: (next: string | null) => result.rerender(view(next)) };
 };
+/** As the workspace shows it: with the params of its own tab. */
+function InTab() {
+  const tab = useWorkspace((w) => Object.values(w.tabs).find((t) => t.type === 'blueprint'));
+  return tab && <Blueprint params={tab.params as { focus: string | null }} tabId={tab.id} visible />;
+}
 const boxes = () => screen.queryAllByRole('group').map((b) => b.getAttribute('data-box'));
 const box = (id: string) => {
   const found = document.querySelector<HTMLElement>(`[data-box="${id}"]`);
@@ -120,10 +125,6 @@ describe('walking through the blueprint', () => {
     await waitFor(() => expect(boxes()).toContain('area:src/lib'));
   });
   it("goes back and forward with the app's own arrows, through boxes and code", async () => {
-    function InTab() {
-      const tab = useWorkspace((w) => Object.values(w.tabs).find((t) => t.type === 'blueprint'));
-      return tab && <Blueprint params={tab.params as { focus: string | null }} tabId={tab.id} visible />;
-    }
     openView('blueprint', { focus: null });
     render(
       <UiProvider>
@@ -190,17 +191,23 @@ describe('with the mouse', () => {
     show('src/lib/brews.ts#addBrew');
     fireEvent.contextMenu(box('src/lib/store.ts#writeStore'));
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent);
-    for (const label of [
-      'Go to the code',
-      'Focus on this',
-      'Take it apart',
-      'Write a note',
-      'Ask an agent about this',
-    ]) {
+    for (const label of ['Go to the code', 'Focus on this', 'Write a note', 'Ask an agent about this']) {
       expect(items.some((i) => i?.startsWith(label))).toBe(true);
     }
+    expect(items).not.toContain('Take it apart');
     fireEvent.click(screen.getByRole('menuitem', { name: /Focus on this/ }));
     await waitFor(() => expect(boxes()).not.toContain('src/app/App.ts#App.finish'));
+  });
+  it('offers to take a box apart when there is something to take apart', async () => {
+    const next = graph();
+    const long = next.symbols['src/lib/store.ts#writeStore'];
+    if (long) long.lines = 60;
+    put(next);
+    show('src/lib/brews.ts#addBrew');
+    fireEvent.contextMenu(box('src/lib/store.ts#writeStore'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Take it apart' }));
+    expect(activeTab()).toMatchObject({ type: 'parts', params: { symbolId: 'src/lib/store.ts#writeStore' } });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
   it('puts a named frame around picked boxes and remembers it', async () => {
     const view = show('src/lib/brews.ts');
