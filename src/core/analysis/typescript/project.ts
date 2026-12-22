@@ -77,7 +77,7 @@ export class ScriptProject {
     };
   }
 
-  useLibraries(libraries: Map<string, string>) {
+  setLibraries(libraries: Map<string, string>) {
     this.libraries = libraries;
     this.stale = true;
   }

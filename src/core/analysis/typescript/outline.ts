@@ -148,7 +148,8 @@ class Reader {
 
   private box(input: NewBox): SymbolNode {
     const { whole, name, kind, parent, fn } = input;
-    const own = input.inner ? `${input.inner}` : name;
+    // `#` parts the file from the name in an id, so a private member leaves its own out.
+    const own = (input.inner ?? name).replaceAll('#', '');
     const parentName = parent ? parent.id.slice(parent.id.indexOf('#') + 1) : '';
     const id = symbolId(this.path, this.names.take(parentName ? `${parentName}.${own}` : own));
     const first = input.before?.[0];

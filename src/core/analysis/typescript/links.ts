@@ -72,7 +72,7 @@ class Linker {
 
   // Walking
 
-  private walk(node: ts.Node, owner: SymbolId): void {
+  private walk(node: ts.Node, owner: SymbolId): unknown {
     const box = this.outline.boxes.get(node);
     const from = box ? box.id : owner;
     switch (node.kind) {
@@ -92,7 +92,7 @@ class Linker {
     }
     if (ts.isTypeNode(node)) return;
     if (ts.isClassLike(node)) this.implemented(node);
-    if (ts.isExportAssignment(node) && ts.isIdentifier(bare(node.expression))) return;
+    if (ts.isExportAssignment(node) && !box) return this.handedOut(node.expression, from);
 
     if (ts.isCallExpression(node)) return this.call(node, from);
     if (ts.isNewExpression(node)) {
@@ -139,10 +139,22 @@ class Linker {
       (box || this.outline.boxes.has(node.parent) || this.isExportTarget(node.left))
     ) {
       // `Tea.prototype.pour = function () {}` makes something, it doesn't use it.
-      this.walk(node.right, from);
+      if (box || this.outline.boxes.has(node.parent)) this.walk(node.right, from);
+      else this.handedOut(node.right, from);
       return;
     }
     ts.forEachChild(node, (child) => this.walk(child, from));
+  }
+  /** `export default { a, b }` and `module.exports = a`: handing something out isn't using it. */
+  private handedOut(expression: ts.Expression, from: SymbolId): unknown {
+    const node = bare(expression);
+    if (ts.isIdentifier(node)) return;
+    if (!ts.isObjectLiteralExpression(node)) return this.walk(node, from);
+    for (const property of node.properties) {
+      if (ts.isShorthandPropertyAssignment(property)) continue;
+      if (ts.isPropertyAssignment(property)) this.handedOut(property.initializer, from);
+      else if (!ts.isSpreadAssignment(property)) this.walk(property, from);
+    }
   }
   private isExportTarget(node: ts.Expression): boolean {
     return isModuleExports(node) || (ts.isPropertyAccessExpression(node) && isModuleExports(node.expression));
@@ -350,7 +362,7 @@ class Linker {
   }
 
   /** `import('./Page')`: the thing it's for is the default export, or all there is. */
-  private wholeModule(spec: ts.Expression, from: SymbolId) {
+  private wholeModule(spec: ts.Expression, from: SymbolId): unknown {
     if (!ts.isStringLiteralLike(spec)) return this.walk(spec, from);
     const resolved = this.project.resolver.resolve(this.path, spec.text);
     if (resolved.kind !== 'project') return;
