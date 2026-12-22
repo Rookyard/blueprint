@@ -62,7 +62,7 @@ export class Follower<T> {
       return;
     }
     if (!arrived) return;
-    if (this.next) {
+    if (this.next && spot.sessionId === this.shown.sessionId) {
       this.passing++;
       this.options.onPassing?.(this.passing);
     }

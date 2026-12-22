@@ -83,14 +83,21 @@ export function locate({ path, before, after, beforeBoxes, afterBoxes, symbolId 
   const hand = cutShort ? lines.length : (region?.to ?? 1);
 
   const said = symbolId?.includes('#') ? symbolId : null;
-  // "cupT" isn't a function yet: wait until the name is finished.
+  // "cupT" isn't a function yet: wait until the hand is past the name.
   const named = afterBoxes.filter((b) => {
     const { line, column } = b.nameRange.end;
-    return b.name !== '' && (line < lines.length || column < (lines[line - 1]?.length ?? 0));
+    return b.name !== '' && (line !== hand || column < (lines[line - 1]?.length ?? 0));
+  });
+  // "export function" right above another function reads as if that one began here. It didn't change.
+  const touched = named.filter((b) => {
+    const was = beforeBoxes.find((o) => o.id === b.id);
+    if (!was || !region) return true;
+    const below = region.tail > oldLines - was.range.start.line;
+    return !below && was.range.end.line >= region.from;
   });
   const box =
     named.find((b) => b.id === said) ??
-    (region ? (boxAround(named, hand) ?? boxAround(named, region.from)) : null);
+    (region ? (boxAround(touched, hand) ?? boxAround(touched, region.from)) : null);
   const changed = region ? lineRange(region.from, region.to) : null;
 
   if (!box) {

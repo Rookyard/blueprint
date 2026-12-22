@@ -1,13 +1,13 @@
 /** How each kind of part looks and what it's called. */
 import {
   Anchor,
-  AppWindow,
   ArrowElbowDownRight,
   ArrowLineDown,
   ArrowLineUp,
   ArrowsSplit,
+  BracketsCurly,
+  Browser,
   CircleHalf,
-  Code,
   Cube,
   CursorClick,
   Diamond,
@@ -16,7 +16,6 @@ import {
   type Icon,
   Pulse,
   Repeat,
-  Shapes,
   Warning,
 } from '@phosphor-icons/react';
 import type { PartKind, SymbolKind } from '../../../shared';
@@ -37,7 +36,7 @@ export const looks: Record<PartKind, Look> = {
   choice: { icon: ArrowsSplit, word: 'One way or the other', color: 'var(--box-class)' },
   loop: { icon: Repeat, word: 'Repeats', color: 'var(--box-class)' },
   step: { icon: ArrowElbowDownRight, word: 'Step', color: 'var(--box-function)' },
-  markup: { icon: Code, word: 'Shows', color: 'var(--box-component)' },
+  markup: { icon: Browser, word: 'Shows', color: 'var(--box-component)' },
   error: { icon: Warning, word: 'Goes wrong', color: 'var(--removed)' },
   member: { icon: Cube, word: 'Part', color: 'var(--box-file)' },
 };
@@ -63,10 +62,10 @@ export const kindWord: Record<SymbolKind, string> = {
 const kindIcons: Record<SymbolKind, Icon> = {
   function: FunctionIcon,
   method: FunctionIcon,
-  component: AppWindow,
+  component: Browser,
   hook: Anchor,
   class: Cube,
-  type: Shapes,
+  type: BracketsCurly,
   value: Equals,
   file: Cube,
 };

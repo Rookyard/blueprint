@@ -3,9 +3,9 @@ import {
   ArrowRight,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  BracketsCurly,
   CaretRight,
   ChatCircle,
+  Code,
   Copy,
   DotsThree,
   FileCode,
@@ -253,7 +253,7 @@ function Piece({
                   aria-pressed={codeOpen}
                   onClick={toggleCode}
                 >
-                  <BracketsCurly size={14} aria-hidden="true" />
+                  <Code size={14} aria-hidden="true" />
                 </button>
               </Tooltip>
               <Menu items={items} align="end">
@@ -320,7 +320,7 @@ function Piece({
 
 function pieceMenu(part: Part, subject: Subject, codeOpen: boolean, toggleCode: () => void): MenuItem[] {
   return [
-    { label: codeOpen ? 'Hide the code' : 'Show the code', icon: BracketsCurly, run: toggleCode },
+    { label: codeOpen ? 'Hide the code' : 'Show the code', icon: Code, run: toggleCode },
     {
       label: 'Go to this in the editor',
       icon: FileCode,

@@ -39,10 +39,12 @@ test('finds a new function while it is being typed in the middle of a file', () 
   const added =
     '/** Times for each cup. */\nexport function cupTimes(cups = 3) {\n  return [1, 2].map(steepSeconds);\n}\n\n';
   const [top = '', rest = ''] = file.split('function extra');
-  for (let i = 45; i < added.length - 3; i++) {
+  for (let i = 30; i < added.length - 3; i++) {
     const draft = `${top}${added.slice(0, i)}\nfunction extra${rest}`;
     const place = find(file, draft);
-    if (i > 50) expect(place.name, `after ${i} letters`).toBe('cupTimes');
+    if (i > 51) expect(place.name, `after ${i} letters`).toBe('cupTimes');
+    // Half a name is never shown as a function.
+    expect(['cupTimes', 'steep.ts']).toContain(place.name);
     if (place.name !== 'cupTimes') continue;
     expect(place.isNew).toBe(true);
     const shown = lines(draft, place.range);
