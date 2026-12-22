@@ -34,6 +34,7 @@ import {
   sayMoment,
   totals,
 } from './rows';
+import { StillOpen } from './StillOpen';
 import { compareWith, loadMore, lookAt, pick } from './store';
 
 type StopRow = Extract<Row, { type: 'stop' }>;
@@ -354,14 +355,6 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
   );
 }
 
-/** Whoever makes this change isn't done: still at it, or waiting for a yes. */
-function StillOpen({ moment, color }: { moment: Moment; color: string }) {
-  const sessionId = moment.actor.kind === 'agent' ? moment.actor.sessionId : '';
-  const asking = useAgents((s) => s.sessions[sessionId]?.status === 'asking');
-  if (asking) return <span>Waiting for your answer</span>;
-  return <Working kind="write" label="Working" color={color} quiet />;
-}
-
 function Stop({
   row,
   isLast,
@@ -416,7 +409,7 @@ function Stop({
           <p className={css.meta}>
             {kind !== 'start' && <Who actor={moment.actor} />}
             {moment.open ? (
-              <StillOpen moment={moment} color={color} />
+              <StillOpen moment={moment} label="Working" color={color} />
             ) : (
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}
