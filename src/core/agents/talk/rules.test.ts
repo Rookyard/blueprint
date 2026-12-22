@@ -48,6 +48,9 @@ describe('leaving the project', () => {
     ['git log --pretty=format:%h%n%s', false],
     ['npm run test:unit', false],
     ['git show main:src/a.ts', false],
+    ['cd /c/Users/sam/Kettle && npm test > /dev/null 2>&1', false],
+    ['cat /c/Users/sam/.ssh/id_rsa', true],
+    ['cat /dev/sda', true],
     ['node -e "a ? b : c"', false],
   ])('%s', (command, out) => expect(commandLeaves(command, root)).toBe(out));
 });
@@ -102,6 +105,13 @@ describe('what needs a yes', () => {
       expect(mustAsk(about({ kind: 'edit', paths: [path] }), 'risky', false)).toBe(false);
     }
     expect(mustAsk(about({ kind: 'read', paths: ['.git/config'] }), 'risky', false)).toBe(false);
+  });
+  it('always asks before what looks like a key is read and sent to a provider', () => {
+    const env = about({ kind: 'read', paths: ['web/.env'] });
+    expect([mustAsk(env, 'nothing', false), mustAsk(env, 'risky', true)]).toEqual([true, false]);
+    expect(env.covers).toBe('Read web/.env');
+    expect(env.key).not.toBe(about({ kind: 'read', paths: ['a.ts'] }).key);
+    expect(mustAsk(about({ kind: 'read', paths: ['.env.example'] }), 'nothing', false)).toBe(false);
   });
   it('keeps a yes to the same command, in the same folder', () => {
     const key = (paths?: string[]) => about({ kind: 'run', command: 'npm test', paths }).key;
