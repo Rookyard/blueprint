@@ -415,7 +415,7 @@ class KeySession implements DriverSession {
       failed,
     });
     const tool = this.tools.find((t) => t.spec.name === call.name);
-    const step = tool?.kind === 'think' ? SILENT : turn.stepFor(call, tool);
+    const step = tool?.kind === 'think' ? SILENT : withoutKeysIn(turn.stepFor(call, tool), key);
     const fail = (text: string) => {
       step.update({ status: 'failed', output: withoutKeys(text, key) });
       return answer(text, true);
@@ -574,6 +574,12 @@ class Turn {
   }
 }
 
+/** What a command prints can hold the key too, for example when it lists the computer's settings. */
+const withoutKeysIn = (step: Step, key: string | null): Step => ({
+  id: step.id,
+  update: (patch) =>
+    step.update(patch.output === undefined ? patch : { ...patch, output: withoutKeys(patch.output, key) }),
+});
 const SILENT: Step = { id: 'silent', update: () => {} };
 const now = () => new Date().toISOString();
 

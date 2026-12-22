@@ -1,4 +1,4 @@
-import type { ProjectPath } from '../../shared';
+import { baseName, type ProjectPath } from '../../shared';
 import { PRODUCT } from '../../shared/product';
 
 /** Folders whose files make git, editors or agents run something, or decide what an agent may do. */
@@ -42,4 +42,17 @@ export const isShortName = (name: string): boolean => /^[^.~]{1,6}~\d+(\.[^.]{0,
 export function isGuarded(path: ProjectPath): boolean {
   const parts = path.split(/[\\/]/).map(plain);
   return parts.some((part) => FOLDERS.has(part) || isShortName(part)) || FILES.has(parts.at(-1) ?? '');
+}
+
+/** Files whose contents are somebody's keys. They're never read without asking. */
+export function looksPrivate(path: ProjectPath): boolean {
+  const name = baseName(path).toLowerCase();
+  if (/\.(example|sample|template|dist)$/.test(name)) return false;
+  return (
+    /^\.env(\..+)?$/.test(name) ||
+    /\.(pem|key|pfx|p12|keystore|jks|kdbx)$/.test(name) ||
+    /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name) ||
+    /^(\.npmrc|\.netrc|_netrc|\.pypirc|\.htpasswd|credentials|credentials\.json)$/.test(name) ||
+    /^(secrets?|service[-_]?account.*)\.(json|ya?ml|toml|env)$/.test(name)
+  );
 }
