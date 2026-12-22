@@ -275,10 +275,10 @@ export class Resolver {
       if (found) return { kind: 'project', path: found };
     }
     // `@/lib/cart` in a project whose bundler knows the alias but no tsconfig says so.
-    const alias = /^[@~]\/(.+)$/.exec(spec)?.[1];
+    const alias = /^(?:[@~]|@@|~~)\/(.+)$/.exec(spec)?.[1];
     if (alias) {
       const at = home?.folder ?? '';
-      for (const base of [join(at, 'src'), at, 'src', '']) {
+      for (const base of [join(at, 'src'), join(at, 'app'), at, 'src', '']) {
         const found = project(join(base ?? '', alias));
         if (found) return found;
       }

@@ -18,7 +18,9 @@ import {
   isExported,
   isInlineFunction,
   isModuleExports,
+  isRequire,
   namesIn,
+  requiredFile,
   staticName,
   syntaxProblems,
   wrapsComponent,
@@ -633,6 +635,7 @@ class Reader {
   }
 
   private variable(node: ts.VariableDeclaration, whole: ts.Node, place: Place, exported: boolean) {
+    if (isRequire(node.initializer)) return;
     const init = node.initializer ? bare(node.initializer) : undefined;
     if (!ts.isIdentifier(node.name)) {
       const elements = place.top && place.owner?.kind !== 'function' ? namesIn(node.name) : [];
@@ -887,6 +890,8 @@ class Reader {
       this.handedOut.add(init.text);
       return;
     }
+    // Only passes on what another file made.
+    if (requiredFile(init)) return;
     const named = { whole, declaration: whole, inner: 'default', nameRange, exported: true };
     if (ts.isClassExpression(init)) {
       return this.classLike(init, place, { ...named, name: init.name?.text ?? this.fileName() });
@@ -916,7 +921,8 @@ class Reader {
         (p) =>
           ts.isShorthandPropertyAssignment(p) ||
           ts.isSpreadAssignment(p) ||
-          (ts.isPropertyAssignment(p) && ts.isIdentifier(bare(p.initializer))),
+          (ts.isPropertyAssignment(p) &&
+            (ts.isIdentifier(bare(p.initializer)) || requiredFile(p.initializer) !== undefined)),
       );
       for (const p of init.properties) {
         if (ts.isShorthandPropertyAssignment(p)) this.handedOut.add(p.name.text);
@@ -973,7 +979,7 @@ class Reader {
         this.handedOut.add(right.text);
         return true;
       }
-      if (ts.isVoidExpression(right)) return true;
+      if (ts.isVoidExpression(right) || requiredFile(right)) return true;
       const box = this.box({
         ...named,
         kind: fn ? this.kindOf(name, fn) : this.valueKind(name, right),
