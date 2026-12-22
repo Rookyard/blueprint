@@ -85,3 +85,24 @@ export function openAsk(items: ChatItem[]): Extract<ChatItem, { type: 'ask' }> |
   }
   return null;
 }
+
+/** Three or more looks in a row become one line, so reading around doesn't bury the edits. */
+export function rowsOf(steps: Step[], keep: string | null): Array<Step | Step[]> {
+  const rows: Array<Step | Step[]> = [];
+  let run: Step[] = [];
+  const looks = (s: Step) => (s.doing === 'read' || s.doing === 'search') && s.status === 'done';
+  const flush = () => {
+    if (run.length > 2 && !run.some((s) => s.id === keep)) rows.push(run);
+    else rows.push(...run);
+    run = [];
+  };
+  for (const step of steps) {
+    if (looks(step)) run.push(step);
+    else {
+      flush();
+      rows.push(step);
+    }
+  }
+  flush();
+  return rows;
+}

@@ -83,16 +83,29 @@ export function locate({ path, before, after, beforeBoxes, afterBoxes, symbolId 
   const hand = cutShort ? lines.length : (region?.to ?? 1);
 
   const said = symbolId?.includes('#') ? symbolId : null;
+  // "cupT" isn't a function yet: wait until the name is finished.
+  const named = afterBoxes.filter((b) => {
+    const { line, column } = b.nameRange.end;
+    return b.name !== '' && (line < lines.length || column < (lines[line - 1]?.length ?? 0));
+  });
   const box =
-    afterBoxes.find((b) => b.id === said) ??
-    (region ? (boxAround(afterBoxes, hand) ?? boxAround(afterBoxes, region.from)) : null);
+    named.find((b) => b.id === said) ??
+    (region ? (boxAround(named, hand) ?? boxAround(named, region.from)) : null);
   const changed = region ? lineRange(region.from, region.to) : null;
 
   if (!box) {
     const name = said ? (nameOfSymbol(said).split('.').pop() ?? said) : baseName(path);
     const isNew = said ? !beforeBoxes.some((b) => b.id === said) : before === null;
     if (said && region && isNew) {
-      return { path, symbolId: said, name, kind: null, range: lineRange(region.from, region.to), changed, isNew };
+      return {
+        path,
+        symbolId: said,
+        name,
+        kind: null,
+        range: lineRange(region.from, region.to),
+        changed,
+        isNew,
+      };
     }
     return { path, symbolId: said, name, kind: null, range: around(lines, region), changed, isNew };
   }
@@ -132,34 +145,79 @@ export interface TouchedBox {
   box: SymbolNode;
   change: 'added' | 'changed' | 'removed';
 }
-/** Boxes that differ between two versions of a file. Only the innermost of nested ones. */
-export function touchedBoxes(beforeBoxes: SymbolNode[], afterBoxes: SymbolNode[]): TouchedBox[] {
-  const old = new Map(beforeBoxes.map((b) => [b.id, b]));
-  const now = new Set(afterBoxes.map((b) => b.id));
+export interface Version {
+  text: string | null;
+  boxes: SymbolNode[];
+}
+/** The code of a box without the boxes inside it. */
+function ownCode({ text, boxes }: Version, box: SymbolNode): string {
+  const lines = (text ?? '').split('\n');
+  const inside = boxes.filter((b) => b.parentId === box.id);
+  const own: string[] = [];
+  for (let line = box.range.start.line; line <= box.range.end.line; line++) {
+    const within = inside.some((b) => b.range.start.line <= line && line <= b.range.end.line);
+    if (!within) own.push(lines[line - 1]?.trim() ?? '');
+  }
+  return own.filter(Boolean).join('\n');
+}
+/**
+ * Boxes that differ between two versions of a file. A change inside a nested function is that
+ * function's change, not its parent's, and a new component brings its own functions along.
+ */
+export function touchedBoxes(before: Version, after: Version): TouchedBox[] {
+  const old = new Map(before.boxes.map((b) => [b.id, b]));
+  const now = new Set(after.boxes.map((b) => b.id));
   const touched: TouchedBox[] = [];
-  for (const box of afterBoxes) {
+  for (const box of after.boxes) {
     if (box.kind === 'file') continue;
     const was = old.get(box.id);
     if (!was) touched.push({ box, change: 'added' });
-    else if (was.bodyHash !== box.bodyHash) touched.push({ box, change: 'changed' });
+    else if (was.bodyHash !== box.bodyHash && ownCode(before, was) !== ownCode(after, box)) {
+      touched.push({ box, change: 'changed' });
+    }
   }
-  for (const box of beforeBoxes) {
+  for (const box of before.boxes) {
     if (box.kind !== 'file' && !now.has(box.id)) touched.push({ box, change: 'removed' });
   }
-  // A changed function inside a component changes the component's text too. Name the function.
-  // A new component brings its own functions along. Name the component.
   const byId = new Map(touched.map((t) => [t.box.id, t]));
   return touched.filter((t) => {
     const parent = t.box.parentId ? byId.get(t.box.parentId) : undefined;
-    if (parent && parent.change === t.change && t.change !== 'changed') return false;
-    if (t.change !== 'changed') return true;
-    return !touched.some((o) => o.box.parentId === t.box.id && o.change === 'changed');
+    return !parent || t.change === 'changed' || parent.change !== t.change;
   });
+}
+
+/**
+ * Text that's typed in the middle of a file sticks to the line below it until its own line ends.
+ * This puts the line below back on its own line, so nothing else seems to change.
+ */
+export function apart(before: string | null, draft: string): string {
+  if (!before) return draft;
+  const most = Math.min(before.length, draft.length);
+  let head = 0;
+  while (head < most && before[head] === draft[head]) head++;
+  let tail = 0;
+  while (tail < most - head && before[before.length - 1 - tail] === draft[draft.length - 1 - tail]) tail++;
+  // Only for something put in between, with nothing taken out.
+  if (head + tail < before.length || draft.length === before.length) return draft;
+  const lineStart = before.lastIndexOf('\n', head - 1) + 1;
+  const shared = head - lineStart;
+  const end = draft.length - tail;
+  if (shared > 0 && draft.slice(end - shared, end) !== before.slice(lineStart, head)) return draft;
+  const from = lineStart;
+  const to = end - shared;
+  const typed = draft.slice(from, to);
+  if (!typed.trim() || typed.endsWith('\n') || !before.slice(lineStart).trim()) return draft;
+  // A word added inside a line belongs there. Whole new lines don't.
+  if (shared === 0 && head > 0 && before[head - 1] !== '\n') return draft;
+  return `${draft.slice(0, to)}\n${draft.slice(to)}`;
 }
 
 /** The place to show for an edit that's finished: the new box, or the one that changed most. */
 export function locateFinished(input: LocateInput): Place {
-  const touched = touchedBoxes(input.beforeBoxes, input.afterBoxes).filter((t) => t.change !== 'removed');
+  const touched = touchedBoxes(
+    { text: input.before, boxes: input.beforeBoxes },
+    { text: input.after, boxes: input.afterBoxes },
+  ).filter((t) => t.change !== 'removed');
   const size = (t: TouchedBox) => t.box.lines + (t.change === 'added' ? 1000 : 0);
   const main =
     touched.find((t) => t.box.id === input.symbolId) ??

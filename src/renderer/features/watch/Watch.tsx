@@ -1,0 +1,400 @@
+/** "Watch your agent build": the exact thing an agent is on, not the whole project. */
+import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
+import { useCallback, useState } from 'react';
+import type { AgentSession, ToolKind } from '../../../shared';
+import { api } from '../../api';
+import { useAgents } from '../../state/agents';
+import { changeSettings, useSettings } from '../../state/settings';
+import { Button, cx, IconButton, Menu, type MenuItem, toastError, When, Working } from '../../ui';
+import { openView } from '../../workspace/store';
+import { showSession } from '../chat/public';
+import { followAgain, followWho, lookBack, type Scene, useWatch } from './engine';
+import { Idle } from './Idle';
+import type { Place } from './locate';
+import { ReplayView } from './ReplayView';
+import { changedMarks } from './replay';
+import { Around, Code, Headline, Output, Slide, Travelled } from './Stage';
+import { Summary } from './Summary';
+import {
+  direction,
+  isBusy,
+  useAgent,
+  useDoing,
+  useItems,
+  useShownSession,
+  useStepPlace,
+  useStepPlaces,
+  useTurn,
+  WAITING,
+} from './scenes';
+import { openAsk, type Step } from './steps';
+import { sayStep, Trail } from './Trail';
+import css from './Watch.module.css';
+import { type Saying, sayDone, sayNow, sentence } from './words';
+
+const mark = (doing: ToolKind): 'write' | 'read' | 'run' | 'think' => {
+  if (doing === 'edit' || doing === 'note' || doing === 'move' || doing === 'delete') return 'write';
+  if (doing === 'read' || doing === 'search' || doing === 'fetch') return 'read';
+  return doing === 'run' ? 'run' : 'think';
+};
+
+export function Watch({ visible, big = false }: { visible: boolean; big?: boolean }) {
+  const session = useShownSession();
+  const turn = useTurn(session?.id ?? null);
+  return (
+    <div className={cx(css.watch, big && css.big)} data-watch>
+      <Agents shown={session?.id ?? null} />
+      {session && turn && (turn.steps.length > 0 || isBusy(session)) ? (
+        <Following key={session.id} session={session} visible={visible} big={big} />
+      ) : (
+        <Idle visible={visible} />
+      )}
+    </div>
+  );
+}
+
+function Following({ session, visible, big }: { session: AgentSession; visible: boolean; big: boolean }) {
+  const agent = useAgent(session.agentId);
+  const turn = useTurn(session.id);
+  const { scene, from, moves, passing, held, back, replaying } = useWatch();
+  const focus = useAgents((s) => s.focus[session.id]);
+  const [playingStep, setPlayingStep] = useState<string | null>(null);
+  const live = scene?.sessionId === session.id ? scene : null;
+  const steps = turn?.steps ?? [];
+  const places = useStepPlaces(steps);
+  const looking = steps.find((s) => s.id === back?.id) ?? null;
+  const onStep = useCallback((id: string) => setPlayingStep(id), []);
+  const nowLine = useDoing(session);
+  if (!turn) return null;
+
+  const ended = Boolean(turn.end) && !isBusy(session);
+  const isReplaying = replaying === turn.id && ended;
+  let body = null;
+  if (isReplaying) {
+    body = <ReplayView turn={turn} color={agent.color} visible={visible} onStep={onStep} />;
+  } else if (looking) {
+    body = <LookBack step={looking} color={agent.color} tools={<Tools big={big} />} />;
+  } else if (ended) {
+    body = <Summary session={session} turn={turn} />;
+  } else {
+    body = (
+      <Live
+        scene={live}
+        from={from}
+        moves={moves}
+        doing={focus?.doing ?? null}
+        asking={session.status === 'asking'}
+        passing={passing}
+        color={agent.color}
+        steps={steps}
+        big={big}
+      />
+    );
+  }
+
+  const pickStep = (step: Step) => lookBack(step);
+  return (
+    <>
+      {held && !ended && <Held name={agent.name} now={nowLine} />}
+      {looking && !isReplaying && (
+        <div className={css.bar}>
+          <span>
+            Looking back
+            {!ended && (
+              <small>
+                {agent.name}: {nowLine}
+              </small>
+            )}
+          </span>
+          <Button look="quiet" onClick={() => lookBack(null)}>
+            {ended ? 'Back to the summary' : 'Back to now'}
+          </Button>
+        </div>
+      )}
+      <Ask session={session} name={agent.name} color={agent.color} />
+      <div className={css.body}>{body}</div>
+      <Trail
+        steps={ended ? steps : steps.filter((s) => s.status === 'done' || s.status === 'failed')}
+        places={places}
+        current={isReplaying ? playingStep : (looking?.id ?? null)}
+        live={ended ? undefined : nowLine}
+        color={agent.color}
+        onPick={pickStep}
+        onLive={() => (held ? followAgain() : lookBack(null))}
+      />
+    </>
+  );
+}
+
+function Live({
+  scene,
+  from,
+  moves,
+  doing,
+  asking,
+  passing,
+  color,
+  steps,
+  big,
+}: {
+  scene: Scene | null;
+  from: Scene | null;
+  moves: number;
+  doing: ToolKind | null;
+  asking: boolean;
+  passing: number;
+  color: string;
+  steps: Step[];
+  big: boolean;
+}) {
+  const liveTyping = useSettings((s) => s.watch.liveTyping);
+  const place = scene?.place ?? null;
+  // The agent went on while the view held still.
+  const away = useWatch((s) => {
+    const at = scene && s.at[scene.sessionId]?.place;
+    return s.held && Boolean(at) && at?.symbolId !== place?.symbolId;
+  });
+  const about = scene && { ...scene, path: place?.path, name: place?.name, isNew: place?.isNew };
+  const say = (): Saying => {
+    if (asking) return { verb: WAITING, what: '' };
+    if (!about) return { verb: 'Getting started', what: '' };
+    if (away) return sayDone(about);
+    if (doing === null) return { verb: 'Working out what’s next', what: '' };
+    if (passing > 2) return { verb: 'Looking around quickly', what: '' };
+    return sayNow({ ...about, doing });
+  };
+  const saying = say();
+  const pan = scene ? direction(from, scene) : 'none';
+  const running = steps.findLast((s) => s.doing === 'run');
+  return (
+    <div className={css.sheet}>
+      <Headline
+        saying={saying}
+        place={place}
+        busy={asking || away ? null : doing ? mark(doing) : 'think'}
+        color={color}
+      >
+        <Tools big={big} />
+      </Headline>
+      {/* Read out at a human pace: only when the place changes, not with every letter. */}
+      <p className="visually-hidden" aria-live="polite">
+        {scene ? sentence(saying) : ''}
+      </p>
+      <div className={css.stage}>
+        <Slide id={moves} pan={pan}>
+          {place && scene ? (
+            <>
+              <Travelled from={from?.place ?? null} to={place} color={color} />
+              <Writing place={place} scene={scene} liveTyping={liveTyping} />
+            </>
+          ) : scene?.command ? (
+            <Output
+              title={sayNow({ doing: 'run', title: scene.command }).what}
+              text={running?.output}
+              running={running ? running.status === 'running' : true}
+            />
+          ) : (
+            <div className={css.waiting}>
+              <Working kind="think" />
+            </div>
+          )}
+        </Slide>
+      </div>
+      <Around place={place} from={from?.place} text={liveTyping ? scene?.text : undefined} color={color} />
+    </div>
+  );
+}
+
+function Writing({ place, scene, liveTyping }: { place: Place; scene: Scene; liveTyping: boolean }) {
+  const { text, before, finished } = scene;
+  if (text === undefined) return <Code place={place} />;
+  if (!liveTyping && !finished) {
+    return place.isNew || before == null ? (
+      <div className={css.waiting}>
+        <Working kind="write" label="The code shows here when it’s finished" />
+      </div>
+    ) : (
+      <Code place={place} text={before} />
+    );
+  }
+  // While letters are still coming, the caret shows the place. Marks come when the edit is in.
+  return (
+    <Code
+      place={place}
+      text={text}
+      marks={finished ? changedMarks(before ?? null, text) : undefined}
+      follow
+    />
+  );
+}
+
+function LookBack({ step, color, tools }: { step: Step; color: string; tools: React.ReactNode }) {
+  const found = useStepPlace(step);
+  const place = found?.place ?? null;
+  const saying = sayStep(step, place);
+  return (
+    <div className={css.sheet}>
+      <Headline saying={saying} place={place} color={color}>
+        <When at={step.at} className={css.quietInline} />
+        {tools}
+      </Headline>
+      <div className={css.stage}>
+        <div className={css.slide}>
+          {place && found ? (
+            <Code
+              place={place}
+              text={found.text}
+              marks={step.edit ? changedMarks(step.edit.before, step.edit.after) : undefined}
+            />
+          ) : found ? (
+            <Output
+              title={saying.what || step.title}
+              text={step.output}
+              running={step.status === 'running'}
+            />
+          ) : null}
+        </div>
+      </div>
+      <Around place={place} text={found?.text} color={color} />
+    </div>
+  );
+}
+
+function Held({ name, now }: { name: string; now: string }) {
+  return (
+    <div className={css.bar} data-tone="held" role="status">
+      <HandPalm size={15} aria-hidden="true" />
+      <span>
+        Holding still while you work
+        <small>
+          {name}: {now}
+        </small>
+      </span>
+      <Button onClick={followAgain}>Follow again</Button>
+    </div>
+  );
+}
+
+/** Questions belong where the person is looking, so they never have to hunt for the chat. */
+function Ask({ session, name, color }: { session: AgentSession; name: string; color: string }) {
+  const items = useItems(session.id);
+  const ask = session.status === 'asking' ? openAsk(items) : null;
+  const [sent, setSent] = useState<string | null>(null);
+  if (!ask) return null;
+  const answer = (optionId: string) => {
+    setSent(ask.id);
+    api.agents.answer(session.id, ask.id, optionId).catch((error) => {
+      setSent(null);
+      toastError(error);
+    });
+  };
+  const first = ask.options.find((o) => o.meaning === 'allow') ?? ask.options[0];
+  return (
+    <section className={css.ask} aria-label={`${name} is asking`} style={{ borderColor: color }}>
+      <p className="voice">{ask.title}</p>
+      {ask.detail && <pre className="selectable">{ask.detail}</pre>}
+      <div className={css.actions}>
+        {ask.options.map((o) => (
+          <Button
+            key={o.id}
+            look={o === first && ask.risk === 'low' ? 'primary' : 'plain'}
+            disabled={sent === ask.id}
+            onClick={() => answer(o.id)}
+          >
+            {o.label}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Tools({ big }: { big: boolean }) {
+  const watch = useSettings((s) => s.watch);
+  const session = useShownSession();
+  const set = (patch: Partial<typeof watch>) => void changeSettings({ watch: patch }).catch(toastError);
+  const items = (): MenuItem[] => [
+    { label: 'Open this by itself', checked: watch.follow, run: () => set({ follow: !watch.follow }) },
+    {
+      label: 'Hold still while I work',
+      checked: watch.pauseWhenIAct,
+      run: () => set({ pauseWhenIAct: !watch.pauseWhenIAct }),
+    },
+    {
+      label: 'Show letters as they’re typed',
+      checked: watch.liveTyping,
+      run: () => set({ liveTyping: !watch.liveTyping }),
+    },
+    'divider',
+    { heading: 'Blueprint around it' },
+    ...(['None', '1 step', '2 steps', '3 steps'] as const).map((label, reach) => ({
+      label,
+      checked: watch.reach === reach,
+      run: () => set({ reach }),
+    })),
+    ...(session
+      ? (['divider', { label: 'Open the conversation', run: () => showSession(session.id) }] as MenuItem[])
+      : []),
+  ];
+  return (
+    <>
+      {!big && (
+        <IconButton icon={ArrowsOut} label="Watch on the big stage" onClick={() => openView('watch', {})} />
+      )}
+      <Menu items={items} align="end">
+        <button type="button" className={css.more} aria-label="How watching works">
+          <DotsThree size={16} weight="bold" aria-hidden="true" />
+        </button>
+      </Menu>
+    </>
+  );
+}
+
+/** One tile per agent at work, when there's more than one. */
+function Agents({ shown }: { shown: string | null }) {
+  const sessions = useAgents((s) => s.sessions);
+  const follow = useWatch((s) => s.follow);
+  const busy = Object.values(sessions).filter(isBusy);
+  const list = Object.values(sessions)
+    .filter(
+      (s) => isBusy(s) || s.id === shown || (busy.length > 0 && s.swarmId && s.swarmId === busy[0]?.swarmId),
+    )
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  if (list.length < 2) return null;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a scrolling strip
+    <div className={css.agents} role="group" aria-label="Which agent to follow">
+      <button
+        type="button"
+        className={css.latest}
+        aria-pressed={follow === 'latest'}
+        onClick={() => followWho('latest')}
+      >
+        Whoever moved last
+      </button>
+      {list.map((s) => (
+        <AgentTile key={s.id} session={s} shown={s.id === shown} chosen={follow === s.id} />
+      ))}
+    </div>
+  );
+}
+function AgentTile({ session, shown, chosen }: { session: AgentSession; shown: boolean; chosen: boolean }) {
+  const agent = useAgent(session.agentId);
+  const doing = useDoing(session);
+  return (
+    <button
+      type="button"
+      className={css.agent}
+      aria-pressed={chosen}
+      data-shown={shown}
+      style={{ '--agent': agent.color } as React.CSSProperties}
+      onClick={() => followWho(session.id)}
+    >
+      <span className={css.agentName}>
+        <span className={css.dot} style={{ background: agent.color }} />
+        {agent.name}
+      </span>
+      <span className={css.agentDoing}>{doing}</span>
+    </button>
+  );
+}

@@ -50,13 +50,15 @@ test('typing in the new place does not start the wait again', () => {
 });
 
 test('going back to where it was cancels the move', () => {
-  const { moves, see } = make();
+  const { moves, passing, see } = make();
   see('one');
   see('two');
   vi.advanceTimersByTime(200);
+  see('three');
   see('one');
   vi.advanceTimersByTime(2000);
   expect(moves).toEqual(['one']);
+  expect(passing.at(-1)).toBe(0);
 });
 
 test('two agents typing at once do not pull the view back and forth', () => {
