@@ -4,7 +4,7 @@ import { useViewport, ViewportPortal } from '@xyflow/react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { newId } from '../../../shared';
-import { cx } from '../../ui';
+import { cx, toast } from '../../ui';
 import css from './Frames.module.css';
 import type { Layout, Point } from './model/layout';
 
@@ -161,7 +161,12 @@ function FrameView({ frame, place, layout, onMove }: Props & { frame: Frame }) {
           type="button"
           className={css.remove}
           aria-label="Remove this frame"
-          onClick={() => change(place, (all) => all.filter((f) => f.id !== frame.id))}
+          onClick={() => {
+            change(place, (all) => all.filter((f) => f.id !== frame.id));
+            toast('Frame removed.', {
+              action: { label: 'Undo', run: () => change(place, (all) => [...all, frame]) },
+            });
+          }}
         >
           <X size={13} aria-hidden="true" />
         </button>

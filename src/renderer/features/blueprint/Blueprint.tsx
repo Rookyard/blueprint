@@ -6,7 +6,7 @@ import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
-import { Button, Empty, RightClickMenu, Working } from '../../ui';
+import { Button, Empty, RightClickMenu, toast, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { goTo } from '../../workspace/store';
 import { isUntidy, tidy } from './arrangements';
@@ -51,6 +51,8 @@ export interface OpenBlueprint {
 export const openBlueprint: { current: OpenBlueprint | null } = { current: null };
 
 const nobody: ReadonlySet<string> = new Set();
+/** A wire that waits for its second box. */
+const ART = ['┌──────┐        ┌ ─ ─ ─ ┐', '│      ├───── ─ ─       ', '└──────┘        └ ─ ─ ─ ┘'].join('\n');
 
 export function Blueprint({ params, visible }: ViewProps<BlueprintParams>) {
   const project = useProject((s) => s.current);
@@ -273,9 +275,19 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
         out: outOf(scope, atlas) ? goOut : undefined,
         list: () => setAsList(true),
         tidy: () => {
-          tidy(project?.id ?? '', scene);
-          setExtra((all) => new Set(all));
+          const undo = tidy(project?.id ?? '', scene);
           setRound((r) => r + 1);
+          if (undo) {
+            toast('The boxes are back in order.', {
+              action: {
+                label: 'Undo',
+                run: () => {
+                  undo();
+                  setRound((r) => r + 1);
+                },
+              },
+            });
+          }
         },
         moved: isUntidy(project?.id ?? '', scene),
         scene,
@@ -295,6 +307,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   if (Object.keys(graph.files).length === 0) {
     return (
       <Empty
+        art={ART}
         title="Nothing to draw yet"
         text="This project has no TypeScript, JavaScript or Python files. As soon as there's a function, it shows up here."
       />
@@ -313,6 +326,10 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
           }}
           onKeyDownCapture={(e) => {
             byHand.current = false;
+            if (e.altKey && e.key === 'ArrowLeft' && trail.length > 0) {
+              e.preventDefault();
+              goBack();
+            }
             if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
               // The code beside the picture has its own search.
               if ((e.target as HTMLElement).closest('aside')) return;
@@ -426,6 +443,7 @@ function NothingHere({ scope, onProject }: { scope: Scope; onProject: () => void
     const today = scope.since.kind === 'today';
     return (
       <Empty
+        art={ART}
         title={today ? 'No boxes changed today' : 'No boxes changed'}
         text="When you or an agent edits a function, it shows up here with what's connected to it."
       >
@@ -437,6 +455,7 @@ function NothingHere({ scope, onProject }: { scope: Scope; onProject: () => void
     const { path } = scope;
     return (
       <Empty
+        art={ART}
         title="No functions in this file"
         text={`${PRODUCT.name} draws functions, components, classes and values.`}
       >

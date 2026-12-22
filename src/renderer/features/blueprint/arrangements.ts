@@ -115,12 +115,18 @@ export function rememberMoved(project: string, scene: Scene, box: string) {
 }
 export const isUntidy = (project: string, scene: Scene): boolean =>
   kept.get(`${project} ${scene.key}`)?.untidy ?? false;
-/** Back to the drawing the app would make itself. */
-export function tidy(project: string, scene: Scene) {
+/** Back to the drawing the app would make itself. Gives a way to undo it when boxes were placed by hand. */
+export function tidy(project: string, scene: Scene): (() => void) | null {
   const moved = readMoved(project);
+  const mine = moved[scene.key];
   delete moved[scene.key];
   writeMoved(project, moved);
   kept.delete(`${project} ${scene.key}`);
+  if (!mine) return null;
+  return () => {
+    writeMoved(project, { ...readMoved(project), [scene.key]: mine });
+    kept.delete(`${project} ${scene.key}`);
+  };
 }
 export function forgetArrangements() {
   kept.clear();
