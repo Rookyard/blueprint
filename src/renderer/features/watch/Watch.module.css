@@ -816,10 +816,6 @@
   }
   .big .player {
     grid-column: 1 / -1;
-    padding: 12px 28px 8px;
-  }
-  .big .trail {
-    padding: 8px 20px;
   }
 }
 /* Short windows: the words and the code matter most. */
