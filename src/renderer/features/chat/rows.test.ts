@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatItem, Focus } from '../../../shared';
-import { sameRow, type Tool, toRows } from './rows';
+import { sameRow, type Tool, toRows } from './row-list';
 import { focusWords, lineCounts, readWords, stepWords } from './words';
 
 const at = '2026-12-22T10:00:00.000Z';

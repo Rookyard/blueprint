@@ -84,7 +84,12 @@ export class Crawler {
       if (!(await this.check(item, path))) {
         // It may have done its thing already, for something pressed before. From a fresh start it can't.
         const again = await this.find(path, { ...scene, back: undefined });
-        if (again && !(await this.check(again, path))) this.found(path, 'Nothing happened.');
+        if (again && !(await this.check(again, path))) {
+          this.found(path, 'Nothing happened.');
+          await this.page
+            .screenshot({ path: `test-results/nothing-${this.findings.length}.png` })
+            .catch(() => {});
+        }
       }
       // Another part of the app has a scene of its own.
       if (path.length < this.rules.deepest && (await this.room()) === room) add(path, await this.items());

@@ -6,7 +6,7 @@ import { loadTranscript, useAgents } from '../../state/agents';
 import { Button, toastError, Working } from '../../ui';
 import css from './Conversation.module.css';
 import { agentName, OnWire, RowView, whoColor } from './Rows';
-import { guessHeight, toRows } from './rows';
+import { guessHeight, toRows } from './row-list';
 import { useChat } from './store';
 import { focusWords, markFor } from './words';
 

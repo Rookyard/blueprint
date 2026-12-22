@@ -1,6 +1,6 @@
 import { cx } from '../../ui';
 import css from './Parts.module.css';
-import type { wordsFor } from './slices';
+import type { wordsFor } from './slicing';
 
 /** The words on a piece: a sentence, a name from the code, or both. */
 export function Words({ name, label, nameFirst }: ReturnType<typeof wordsFor>) {

@@ -18,7 +18,7 @@ import './index';
 import { ChatPanel } from './ChatPanel';
 import { askAgent, draftMessage, showSession } from './public';
 import { RowView } from './Rows';
-import { toRows } from './rows';
+import { toRows } from './row-list';
 import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
 import { clearPlan } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';

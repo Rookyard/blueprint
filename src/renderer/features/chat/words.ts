@@ -2,7 +2,7 @@
 import { diffLines } from 'diff';
 import type { AgentSession, ConnectedAgent, Focus, SessionStatus, ToolKind } from '../../../shared';
 import { baseName, nameOfSymbol, PRODUCT } from '../../../shared';
-import type { Tool } from './rows';
+import type { Tool } from './row-list';
 
 const doing: Record<ToolKind, string> = {
   read: 'Reading',
