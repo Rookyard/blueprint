@@ -101,6 +101,7 @@ export class GraphService implements GraphReader {
   private running: Promise<void> | null = null;
   private stopped = false;
   private lastBeat = 0;
+  private beat = BEAT;
   /** Resolves when every file has been looked at once. */
   private allRead: Promise<void>;
   private sayAllRead: () => void = () => {};
@@ -203,6 +204,8 @@ export class GraphService implements GraphReader {
     const order = new Map(paths.map((path) => [path, readingOrder(path)]));
     paths.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
     const total = paths.length;
+    // Every update costs the window more, the more there already is. Nobody needs eight a second of a huge one.
+    this.beat = Math.min(1500, Math.max(BEAT, total / 8));
     const slice = new Slice();
     let done = 0;
     this.say('reading', { done: 0, total });
@@ -214,7 +217,7 @@ export class GraphService implements GraphReader {
       this.takeBytes(path, bytes);
       this.toLink.add(path);
       done++;
-      if (performance.now() - this.lastBeat > BEAT) this.say('reading', { done: done >> 1, total });
+      if (performance.now() - this.lastBeat > this.beat) this.say('reading', { done: done >> 1, total });
       await slice.rest();
     }
     this.refreshImports();
@@ -563,9 +566,9 @@ export class GraphService implements GraphReader {
       done++;
       if (status === 'ready') {
         // The change itself goes out at once. What it did to others follows.
-        if (done === this.first || (done > this.first && performance.now() - this.lastBeat > BEAT))
+        if (done === this.first || (done > this.first && performance.now() - this.lastBeat > this.beat))
           this.say('ready');
-      } else if (performance.now() - this.lastBeat > BEAT) {
+      } else if (performance.now() - this.lastBeat > this.beat) {
         this.say('reading', { done: (total + done) >> 1, total });
       }
       await slice.rest();
