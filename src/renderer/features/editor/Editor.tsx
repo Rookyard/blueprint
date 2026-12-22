@@ -28,8 +28,10 @@ import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
 import { forgetReveal, reveal } from './view/jump';
 import { margins } from './view/margins';
+import { positionOf } from './view/position';
 import { Session } from './view/session';
 import { calmPart, fullEditor, Parts, settingsPart } from './view/setup';
+import { symbolsIn } from './view/symbols';
 
 const Page = lazy(() => import('./parts/Page'));
 
@@ -116,7 +118,14 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
     shown.current = wanted.count;
     session.set({ reading: false, comparing: false });
     // A tab that just came into view has no size until the next frame.
-    const frame = requestAnimationFrame(() => reveal(view, wanted.range, wanted.select));
+    const frame = requestAnimationFrame(() => {
+      const { doc } = view.state;
+      const now = wanted.symbolId && symbolsIn(view.state).find((p) => p.node.id === wanted.symbolId);
+      const range = now
+        ? { start: positionOf(doc, now.nameFrom), end: positionOf(doc, now.nameTo) }
+        : wanted.range;
+      reveal(view, range, wanted.select);
+    });
     return () => cancelAnimationFrame(frame);
   }, [view, visible, wanted, session]);
   useEffect(() => {
