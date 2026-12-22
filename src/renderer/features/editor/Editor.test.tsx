@@ -1,0 +1,310 @@
+// @vitest-environment happy-dom
+import { startCompletion } from '@codemirror/autocomplete';
+import type { EditorView } from '@codemirror/view';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { defaultSettings, type SymbolNode } from '../../../shared';
+import { useGraph } from '../../state/graph';
+import { useNotes } from '../../state/notes';
+import { useSettings } from '../../state/settings';
+import { UiProvider } from '../../ui/UiProvider';
+import { openView, resetWorkspace, useWorkspace } from '../../workspace/store';
+import './index';
+import { unsavedWork } from './buffers';
+import { drafts, MemoryDrafts } from './buffers/drafts';
+import { Editor } from './Editor';
+import { agent, fakeApi, settle } from './testing/fake-api';
+import { activeSession } from './view/commands';
+import { showUsesAt } from './view/jump';
+
+const path = 'src/tea.ts';
+const text = `const base = 5;
+
+/** Adds water. */
+export function pour(cups: number) {
+  return base * cups;
+}
+
+export function brew() {
+  return pour(2);
+}
+`;
+const symbol = (name: string, line: number, last: number): SymbolNode => ({
+  id: `${path}#${name}`,
+  name,
+  kind: 'function',
+  path,
+  range: { start: { line, column: 0 }, end: { line: last, column: 1 } },
+  nameRange: { start: { line, column: 16 }, end: { line, column: 16 + name.length } },
+  params: [],
+  signature: `${name}()`,
+  exported: true,
+  async: false,
+  lines: last - line + 1,
+  bodyHash: name,
+});
+let fake: ReturnType<typeof fakeApi>;
+
+function fillGraph() {
+  const pour = symbol('pour', 4, 6);
+  const brew = symbol('brew', 8, 10);
+  const wire = {
+    id: 'w',
+    from: brew.id,
+    to: pour.id,
+    kind: 'calls' as const,
+    sites: [{ start: { line: 9, column: 9 }, end: { line: 9, column: 16 } }],
+    certainty: 'sure' as const,
+  };
+  useGraph.setState({
+    graph: {
+      version: 1,
+      status: 'ready',
+      files: {
+        [path]: {
+          path,
+          language: 'typescript',
+          lines: 11,
+          symbols: [pour.id, brew.id],
+          imports: [],
+          packages: [],
+        },
+      },
+      symbols: { [pour.id]: pour, [brew.id]: brew },
+      wires: { w: wire },
+      areas: [],
+    },
+    out: new Map([[brew.id, [wire]]]),
+    into: new Map([[pour.id, [wire]]]),
+  });
+  fake.help.symbols = [pour, brew];
+}
+async function openTab(options: { preview?: boolean } = {}) {
+  let id = '';
+  act(() => {
+    id = openView('editor', { path }, options) ?? '';
+  });
+  render(
+    <UiProvider>
+      <Editor params={{ path }} tabId={id} visible />
+    </UiProvider>,
+  );
+  await waitFor(() => expect(activeSession()?.view).toBeTruthy());
+  const view = activeSession()?.view as EditorView;
+  await act(() => settle(10));
+  return { id, view };
+}
+const put = (view: EditorView, word: string, offset = 1) =>
+  act(() => view.dispatch({ selection: { anchor: view.state.doc.toString().lastIndexOf(word) + offset } }));
+const tab = (id: string) => useWorkspace.getState().tabs[id];
+
+beforeEach(() => {
+  drafts.store = new MemoryDrafts();
+  fake = fakeApi({ [path]: text, 'src/other.ts': 'import { pour } from "./tea";\npour(3);\n' });
+  useSettings.setState(defaultSettings(), true);
+  useNotes.setState({ notes: {} });
+  resetWorkspace();
+  fillGraph();
+});
+afterEach(async () => {
+  cleanup();
+  await settle(5);
+});
+
+it('opens a file with its path and colors', async () => {
+  const { view } = await openTab();
+  expect(view.state.doc.toString()).toBe(text);
+  expect(screen.getByRole('button', { name: 'tea.ts' })).toBeTruthy();
+  await waitFor(() => expect(view.dom.querySelector('.c-keyword')).toBeTruthy());
+});
+
+it('shows the dot, stays open after the first letter, and saves with Ctrl+S', async () => {
+  const user = userEvent.setup();
+  const { id, view } = await openTab({ preview: true });
+  expect(tab(id)?.preview).toBe(true);
+  act(() => view.dispatch({ changes: { from: 0, insert: '// hello\n' }, userEvent: 'input.type' }));
+  expect(tab(id)).toMatchObject({ dirty: true, preview: false });
+  expect(unsavedWork.unsaved()).toEqual([{ id: path, name: 'tea.ts', where: 'src', tabs: [id] }]);
+  view.focus();
+  await user.keyboard('{Control>}s{/Control}');
+  await waitFor(() => expect(tab(id)?.dirty).toBe(false));
+  expect(fake.disk.get(path)).toBe(`// hello\n${text}`);
+});
+
+it('saves by itself when the person wants that', async () => {
+  useSettings.setState((s) => ({ editor: { ...s.editor, autosave: true } }));
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: 'x' }, userEvent: 'input.type' }));
+  await waitFor(() => expect(fake.disk.get(path)).toBe(`x${text}`), { timeout: 3000 });
+});
+
+it('marks what an agent changed and leaves the keyboard alone', async () => {
+  const { view } = await openTab();
+  view.focus();
+  const focused = document.activeElement;
+  await act(async () => {
+    fake.write(path, text.replace('base * cups', 'base * cups * 2'));
+    await settle(10);
+  });
+  const marked = [...view.dom.querySelectorAll('.cm-theirs')].map((e) => e.textContent);
+  expect(marked).toEqual(['  return base * cups * 2;']);
+  expect(document.activeElement).toBe(focused);
+});
+
+it('lets the person choose when both changed one line, and saves the choice', async () => {
+  const user = userEvent.setup();
+  const { view } = await openTab();
+  const from = text.indexOf('cups;');
+  act(() => view.dispatch({ changes: { from, to: from + 4, insert: 'mine' }, userEvent: 'input.type' }));
+  await act(async () => {
+    fake.write(path, text.replace('base * cups;', 'base * theirs;'));
+    await settle(10);
+  });
+  await user.click(screen.getByRole('button', { name: 'Compare and choose' }));
+  expect((screen.getByRole('button', { name: 'Keep these and save' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  await user.click(screen.getAllByRole('radio')[1] as HTMLElement);
+  await user.click(screen.getByRole('button', { name: 'Keep these and save' }));
+  await waitFor(() => expect(fake.disk.get(path)).toBe(text.replace('base * cups;', 'base * theirs;')));
+  expect(screen.queryByRole('button', { name: 'Compare and choose' })).toBeNull();
+});
+
+it('finds, counts and replaces', async () => {
+  const user = userEvent.setup();
+  const { view } = await openTab();
+  view.focus();
+  await user.keyboard('{Control>}h{/Control}');
+  await user.type(await screen.findByRole('textbox', { name: 'Find in this file' }), 'pour');
+  await waitFor(() => expect(screen.getByText('1 of 2')).toBeTruthy());
+  await user.type(screen.getByRole('textbox', { name: 'Replace with' }), 'fill');
+  await user.click(screen.getByRole('button', { name: 'Replace all' }));
+  expect(view.state.doc.toString()).toBe(text.replaceAll('pour', 'fill'));
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('button', { name: 'tea.ts' })).toBeTruthy();
+});
+
+it('says what a function connects to, and lists its uses', async () => {
+  const user = userEvent.setup();
+  const { view } = await openTab();
+  await waitFor(() => expect(activeSession()?.ui.getState().inside).toEqual([]));
+  put(view, 'base * cups');
+  expect(view.dom.querySelector('.cm-lens')?.textContent).toBe('used by 1');
+  put(view, 'pour(2)');
+  await act(() => showUsesAt(view) as Promise<void>);
+  const list = await screen.findByRole('listbox', { name: 'Uses of pour' });
+  expect(list.textContent).toContain('return pour(2);');
+  await user.keyboard('{Enter}');
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+it('goes to a definition in another file with F12', async () => {
+  const user = userEvent.setup();
+  fake.help.definition = [
+    { path: 'src/other.ts', range: { start: { line: 1, column: 9 }, end: { line: 1, column: 13 } } },
+  ];
+  const { view } = await openTab();
+  put(view, 'pour(2)');
+  view.focus();
+  await user.keyboard('{F12}');
+  await waitFor(() =>
+    expect(Object.values(useWorkspace.getState().tabs).map((t) => t.key)).toContain('editor:src/other.ts'),
+  );
+});
+
+it('shows notes beside the function they are about', async () => {
+  const { view } = await openTab();
+  const at = new Date().toISOString();
+  act(() =>
+    useNotes.setState({
+      notes: {
+        n1: {
+          id: 'n1',
+          path,
+          symbolId: `${path}#pour`,
+          symbolName: 'pour',
+          kind: 'why',
+          title: 'Why five',
+          body: '',
+          author: agent,
+          createdAt: at,
+          updatedAt: at,
+          state: 'fresh',
+          done: false,
+        },
+      },
+    }),
+  );
+  await waitFor(() =>
+    expect(view.dom.querySelector('.cm-aboutMark')?.getAttribute('aria-label')).toBe('1 note about pour'),
+  );
+  act(() => useSettings.setState((s) => ({ editor: { ...s.editor, margins: false } })));
+  expect(view.dom.querySelector('.cm-aboutMark')).toBeNull();
+});
+
+it('underlines problems and lists them', async () => {
+  const user = userEvent.setup();
+  fake.help.diagnostics = [
+    {
+      path,
+      range: { start: { line: 5, column: 9 }, end: { line: 5, column: 13 } },
+      severity: 'error',
+      message: 'base is a word.',
+      source: 'test',
+    },
+  ];
+  const { view } = await openTab();
+  await waitFor(() => expect(view.dom.querySelector('.cm-problem-error')?.textContent).toBe('base'), {
+    timeout: 2000,
+  });
+  await user.click(screen.getByRole('button', { name: '1 problem in this file' }));
+  expect((await screen.findByRole('menuitem')).textContent).toContain('base is a word.');
+});
+
+it('offers what the project knows, with unsaved text already told', async () => {
+  fake.help.complete = [{ label: 'pourSlowly', kind: 'function', detail: '() => void' }];
+  const { view } = await openTab();
+  act(() => {
+    view.dispatch({ changes: { from: 0, insert: 'po' }, selection: { anchor: 2 }, userEvent: 'input.type' });
+    startCompletion(view);
+  });
+  await waitFor(() =>
+    expect(document.querySelector('.cm-tooltip-autocomplete')?.textContent).toContain('pourSlowly'),
+  );
+  expect(fake.help.drafts.at(-1)).toEqual([path, `po${text}`]);
+});
+
+it('gives a clear page for a file that is not text, and one that is gone', async () => {
+  fake.disk.set(path, 'a\0b');
+  act(() => void openView('editor', { path }));
+  render(
+    <UiProvider>
+      <Editor params={{ path }} tabId="t" visible />
+    </UiProvider>,
+  );
+  expect(await screen.findByRole('heading', { name: "tea.ts isn't text" })).toBeTruthy();
+  cleanup();
+  await settle(5);
+  fake.disk.delete(path);
+  render(
+    <UiProvider>
+      <Editor params={{ path }} tabId="t" visible />
+    </UiProvider>,
+  );
+  expect(await screen.findByRole('heading', { name: "tea.ts isn't in the project anymore" })).toBeTruthy();
+});
+
+it('keeps text when a tab closes without saving, and offers it back', async () => {
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: 'kept ' }, userEvent: 'input.type' }));
+  cleanup();
+  await settle(20);
+  expect(fake.disk.get(path)).toBe(text);
+  const again = await openTab();
+  expect(again.view.state.doc.toString()).toBe(`kept ${text}`);
+  expect(screen.getByText('Your text from last time is back.')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Use the file as it is' }));
+  expect(again.view.state.doc.toString()).toBe(text);
+  vi.restoreAllMocks();
+});

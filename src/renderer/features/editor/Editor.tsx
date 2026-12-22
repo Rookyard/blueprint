@@ -5,10 +5,11 @@ import { EditorView, keymap } from '@codemirror/view';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { baseName, extensionOf, type ProjectPath } from '../../../shared';
 import { useMotion } from '../../app/motion';
 import { useSettings } from '../../state/settings';
-import { RightClickMenu, toastError, Working } from '../../ui';
+import { type MenuItem, RightClickMenu, toastError, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { patchTab, useWorkspace } from '../../workspace/store';
 import { acquire, type Buffer, release, useBufferInfo } from './buffers';
@@ -94,9 +95,15 @@ const PLACES = 200;
 function TextEditor({ session, visible }: { session: Session; visible: boolean }) {
   const { path, tabId } = session;
   const info = useBufferInfo(path);
-  const { bar, comparing, reading, peek, mounted } = useStore(session.ui);
+  // Not the cursor: it moves with every key, and only the header's small number follows it.
+  const { bar, comparing, reading, peek, mounted } = useStore(
+    session.ui,
+    useShallow(({ bar, comparing, reading, peek, mounted }) => ({ bar, comparing, reading, peek, mounted })),
+  );
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const view = useCodeView(session, host, info.readonly);
+  // Made at the moment of the click, for the place that was clicked.
+  const [menu, setMenu] = useState<MenuItem[]>([]);
   const extension = extensionOf(path);
 
   // Somewhere else in the app asked for a place in this file.
@@ -125,12 +132,17 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
       )}
       {!(comparing && info.clash) && <Notices session={session} info={info} />}
       <div className={css.body}>
-        <RightClickMenu items={() => menuFor(session)}>
+        <RightClickMenu items={menu}>
           <div
             ref={setHost}
             className={css.host}
             hidden={reading}
-            onContextMenuCapture={(e) => view && placeCursorForMenu(view, e)}
+            onContextMenuCapture={(e) => {
+              if (!view) return;
+              // The menu key has no place of its own: the cursor stays where it is.
+              if (e.button === 2) placeCursorForMenu(view, e);
+              setMenu(menuFor(session));
+            }}
           />
         </RightClickMenu>
         {reading &&
@@ -151,6 +163,17 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
       {mounted.map(({ id, dom, node }) => createPortal(node, dom, String(id)))}
     </div>
   );
+}
+
+function cursorOf(state: EditorState) {
+  const { main, ranges } = state.selection;
+  const line = state.doc.lineAt(main.head);
+  return {
+    line: line.number,
+    column: main.head - line.from,
+    selected: ranges.reduce((sum, r) => sum + r.to - r.from, 0),
+    carets: ranges.length,
+  };
 }
 
 /** Makes the editor once and changes its parts when settings change. */
@@ -178,18 +201,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
         extensions: [
           fullEditor(session, own, { settings, calm, readonly, label: `Editing ${baseName(path)}` }),
           EditorView.updateListener.of((update) => {
-            if (!update.selectionSet && !update.docChanged) return;
-            const { state } = update;
-            const { main, ranges } = state.selection;
-            const line = state.doc.lineAt(main.head);
-            session.set({
-              cursor: {
-                line: line.number,
-                column: main.head - line.from,
-                selected: ranges.reduce((sum, r) => sum + r.to - r.from, 0),
-                carets: ranges.length,
-              },
-            });
+            if (update.selectionSet || update.docChanged) session.set({ cursor: cursorOf(update.state) });
           }),
         ],
       }),
@@ -198,6 +210,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     });
     const detach = buffer.attach(made);
     session.view = made;
+    session.set({ cursor: cursorOf(made.state) });
     setView(made);
     void loadLanguage(path).then((support) => {
       if (support && session.view === made) made.dispatch({ effects: own.language.reconfigure(support) });

@@ -24,9 +24,14 @@ function listen() {
       if (change.kind === 'file') void open.get(change.path)?.buffer.refresh(change.actor).catch(toastError);
     }
   });
-  api.on('projects:closed', () => {
+  // Another project is another set of files, even when they have the same names.
+  const letGo = () => {
     for (const { buffer } of open.values()) void buffer.close();
     open.clear();
+  };
+  api.on('projects:closed', letGo);
+  api.on('projects:opened', (project) => {
+    if ([...open.values()].some(({ buffer }) => buffer.projectId !== project.id)) letGo();
   });
   if (typeof window === 'undefined') return;
   const keepAll = () => {

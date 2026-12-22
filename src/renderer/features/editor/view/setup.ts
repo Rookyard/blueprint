@@ -36,10 +36,13 @@ import { finding } from './find';
 import { hoverCards } from './hover';
 import { indentGuides } from './indent';
 import { ctrlClick, revealField } from './jump';
+import { joinedSymbols } from './ligatures';
 import { look } from './look';
 import { functionFacts, margins } from './margins';
 import { problems } from './problems';
+import { ruler } from './ruler';
 import { type Session, sessionFacet } from './session';
+import { stickyFunctions } from './sticky';
 import { symbolReader, symbolsField } from './symbols';
 
 /** Parts that can be swapped while the editor is open. */
@@ -85,13 +88,11 @@ export const folding: Extension = [
 export function settingsPart(settings: Settings['editor']): Extension {
   return [
     settings.wrap ? EditorView.lineWrapping : [],
+    // Inside everything else, so a joined symbol takes the color of what it's in.
+    settings.ligatures ? Prec.lowest(joinedSymbols) : [],
     settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
     EditorView.editorAttributes.of({
-      style: [
-        `--code-size: ${settings.fontSize}px`,
-        `--code-line: ${settings.lineHeight}`,
-        `--code-features: 'dlig' ${settings.ligatures ? 1 : 0}`,
-      ].join('; '),
+      style: [`--code-size: ${settings.fontSize}px`, `--code-line: ${settings.lineHeight}`].join('; '),
     }),
   ];
 }
@@ -162,6 +163,8 @@ export function fullEditor(
     ctrlClick,
     problems,
     symbolReader,
+    stickyFunctions,
+    ruler,
     scrollPastEnd(),
     EditorView.contentAttributes.of({
       'aria-label': label,
