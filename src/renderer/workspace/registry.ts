@@ -72,7 +72,14 @@ export const registerView = <P>(view: ViewType<P>) => void views.set(view.type, 
 export const registerPanel = (panel: PanelType) => void panels.set(panel.id, panel);
 export const registerCommands = (...list: Command[]) => {
   for (const command of list) commands.set(command.id, command);
+  for (const listener of listeners) listener();
 };
+const listeners = new Set<() => void>();
+/** Some features bring their commands a little later. */
+export function onNewCommands(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
 export const registerSettings = (section: SettingsSection) => void sections.set(section.id, section);
 
 export const viewType = (type: string) => views.get(type);

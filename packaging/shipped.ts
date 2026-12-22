@@ -12,6 +12,9 @@ export interface ShippedPackage {
   unpack?: boolean;
 }
 
+/** electron-builder makes one system's packages at a time, and says which one it was started for. */
+export const forMac = process.argv.includes('--mac');
+
 export const shippedPackages: ShippedPackage[] = [
   {
     name: 'node-pty',
@@ -21,9 +24,8 @@ export const shippedPackages: ShippedPackage[] = [
       'LICENSE',
       'lib/**/*.js',
       '!lib/**/*.test.js',
-      // The Windows terminal parts for the computer this build is for. No debug symbols.
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder fills this in
-      'prebuilds/win32-${arch}/**',
+      // The terminal parts for the computer this build is for. No debug symbols.
+      `prebuilds/${forMac ? 'darwin' : 'win32'}-\${arch}/**`,
       '!**/*.pdb',
     ],
   },

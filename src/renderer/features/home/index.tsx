@@ -22,6 +22,7 @@ import { Button, cx, IconButton, Menu, Tooltip } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
 import { connectAgent } from '../agents/public';
 import { openSettings } from '../settings/public';
+import { UpdateMark } from '../updates/public';
 import css from './Home.module.css';
 import './host';
 import { chatWithAgents, lastProject, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
@@ -224,6 +225,7 @@ function Corner() {
   return (
     <header className={cx(css.bar, 'on-frame')}>
       <div ref={words} className={css.corner}>
+        <UpdateMark />
         <Tooltip text={agents.length > 0 ? names : 'Agents you connect work in your projects'}>
           <button type="button" className={css.agents} onClick={connectAgent}>
             {agents.length > 0 ? (

@@ -5,8 +5,9 @@ What Blueprint protects, what it can't, and how to tell us about a problem.
 ## The short version
 
 Your code, notes and timeline stay on your computer. The only thing that leaves is what an agent you
-connected sends to its own provider. There are no statistics, no updates in the background and no
-account with us.
+connected sends to its own provider, and what you push to your Git server. There are no statistics and no
+account with us. A little after the start and then every few hours, Blueprint asks GitHub which version is the
+newest. Nothing about you or your project goes along, and Settings, About switches it off.
 
 An agent is a program that can change files and run commands as you. Blueprint asks before the risky
 parts, shows exactly what will run, and keeps every version so you can go back. It isn't a cage. If you
@@ -60,7 +61,9 @@ desktop side for a fixed list of things and nothing else. "Locks" in
   then others on that network could read along. A key is never sent that way.
 
 The installer isn't signed yet, so Windows can't tell you who made it. Get it only from the project's own
-page. On company computers that allow only known programs, note that `Blueprint.exe` can also run scripts.
+page. New versions come from there too, over an encrypted connection, and are thrown away when they aren't exactly
+what the release says. Until they're signed, that protects against a broken download, not against someone who
+can publish on that page. On company computers that allow only known programs, note that `Blueprint.exe` can also run scripts.
 ARCHITECTURE.md says why.
 
 ## Tell us about a problem

@@ -60,6 +60,13 @@ export function You() {
         <CommandButton id="setup.again" label="Go through it again" />
       </Row>
       <Row
+        label="Show me around"
+        help="The two minutes from the first project, with the code that's open now."
+        keywords="walkthrough tour tutorial help learn how it works first"
+      >
+        <CommandButton id="walkthrough.start" label="Show me around" />
+      </Row>
+      <Row
         label="The opening"
         help={`How ${PRODUCT.name} starts. Appearance says how often it plays.`}
         keywords="intro animation film replay"

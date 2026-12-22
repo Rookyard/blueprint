@@ -146,7 +146,7 @@ const follow = (_event: MouseEvent, address: string) => {
   api.app.openExternal(address).catch(toastError);
 };
 
-function SmallTerminal({ id, label }: { id: string; label: string }) {
+export function SmallTerminal({ id, label }: { id: string; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const place = box.current;

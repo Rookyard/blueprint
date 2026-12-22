@@ -3,6 +3,8 @@ import { usePhase } from '../../app/phase';
 import { openView } from '../../workspace/store';
 import { useSettingsDialog } from './store';
 
+/** For the sections other features add, and for something to set in one that's already there. */
+export { ChoiceRow, Row, SwitchRow, save } from './Row';
 export { SettingsDialog } from './SettingsDialog';
 /** For zoom commands: changes the "Size of everything" setting by one step. */
 export { zoomInterface } from './scale';
