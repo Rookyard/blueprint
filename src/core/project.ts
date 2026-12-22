@@ -1,7 +1,7 @@
 /** One open project: its folder and the services that look after it. */
 
 import { type FileChange, isInside, PRODUCT, type Settings } from '../shared';
-import { type GraphReader, GraphService } from './analysis/service';
+import type { GraphReader } from './analysis/service';
 import { ChangeAttribution } from './attribution';
 import type { Emitter } from './emitter';
 import { FilesService } from './files/service';
@@ -21,11 +21,16 @@ export interface OpenProjectOptions {
   history?: () => Settings['history'];
   /** Moves to the Recycle Bin on the desktop. */
   trash: (paths: string[]) => Promise<void>;
-  /** Reads the code somewhere else than in this thread. The desktop uses a process of its own. */
-  readGraph?: (listFiles: () => Promise<string[]>, emitter: Emitter) => GraphReader;
+  /**
+   * Reads the code. The desktop does it in a process of its own and must never load the compiler
+   * itself, so nothing here imports it. Everyone else can use `readHere` from `core/analysis/service`.
+   */
+  readGraph: (listFiles: () => Promise<string[]>, emitter: Emitter) => GraphReader;
   /** Where notes are kept. Later changes come through the `settings:changed` event. */
   keepNotesIn?: () => Settings['notes']['keepIn'];
 }
+/** After this long, a change goes on the timeline without the names of the functions it touched. */
+const PATIENCE = 4000;
 /** Notes kept inside the project aren't code: they stay out of the timeline and the blueprint. */
 const isOurs = (path: string) => isInside(path, PRODUCT.projectFolder);
 
@@ -58,13 +63,19 @@ export class OpenProject {
       changed: (changes) => this.changed(changes),
     });
     const list = () => this.files.all();
-    this.graph = options.readGraph?.(list, emitter) ?? new GraphService(options.folder, list, emitter);
+    this.graph = options.readGraph(list, emitter);
     const tracked = async () => (await list()).filter((path) => !isOurs(path));
     this.history = new HistoryService(options.folder, options.data, tracked, emitter, {
       attribution: this.attribution,
       settings: options.history,
       entries: (folder) => this.files.list(folder),
       symbols: (path, text) => this.graph.parseText(path, text),
+      // Saving waits for the timeline, so it can't wait forever for a reader that got stuck.
+      touched: (path, before, after) =>
+        Promise.race([
+          this.graph.touched(path, before, after),
+          new Promise<[]>((resolve) => setTimeout(resolve, PATIENCE, [])),
+        ]),
       changed: (changes) => this.changed(changes),
     });
     this.notes = new NotesService({
@@ -77,8 +88,17 @@ export class OpenProject {
   }
 
   async start() {
-    await this.history.start();
+    await (await this.begin()).caughtUp;
+  }
+  /**
+   * Resolves when the project can be shown. In a big one the timeline is still looking at every file
+   * then, until `caughtUp`. Saving and agents' turns wait for that, so nothing changes unseen.
+   */
+  async begin(): Promise<{ caughtUp: Promise<void> }> {
+    const { caughtUp } = await this.history.begin();
+    this.files.holdUntil(caughtUp);
     await this.notes.start();
+    return { caughtUp };
   }
   async stop() {
     for (const stopper of this.stoppers) await stopper();

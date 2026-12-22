@@ -1,7 +1,7 @@
 /** The blueprint: a drawing of what the code is made of and how it connects, that you can walk through. */
 import { ReactFlowProvider } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PRODUCT, type SymbolId } from '../../../shared';
+import { PRODUCT, type ProjectGraph, type SymbolId } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useHistory } from '../../state/history';
@@ -32,6 +32,7 @@ import {
   scopeKey,
   settle,
 } from './model/scope';
+import { type OpenBlueprint, openBlueprint } from './open';
 import { allPicked, makeHot, type Sheet, type SheetActions, SheetContext } from './sheet';
 import { TitleBlock } from './TitleBlock';
 import { Toolbar } from './Toolbar';
@@ -40,15 +41,6 @@ export interface BlueprintParams {
   /** A box, a file or an area (`area:src/lib`) to look at. Null shows the whole project. */
   focus: string | null;
 }
-
-/** What commands such as "Find a box" talk to: the blueprint that was used last. */
-export interface OpenBlueprint {
-  find: () => void;
-  out: () => void;
-  fit: () => void;
-  toggleList: () => void;
-}
-export const openBlueprint: { current: OpenBlueprint | null } = { current: null };
 
 const nobody: ReadonlySet<string> = new Set();
 /** A wire that waits for its second box. */
@@ -59,8 +51,30 @@ export function Blueprint({ params, visible }: ViewProps<BlueprintParams>) {
   return <ProjectBlueprint key={project?.id ?? 'none'} params={params} visible={visible} />;
 }
 
+/**
+ * The graph, standing still while nobody looks. Working out the picture of a big project takes a
+ * moment, and it changes many times a second while the code is being read.
+ */
+const nothingRead: ProjectGraph = {
+  version: 0,
+  status: 'empty',
+  files: {},
+  symbols: {},
+  wires: {},
+  areas: [],
+};
+function useGraphWhile(visible: boolean): ProjectGraph {
+  const held = useRef<ProjectGraph>(nothingRead);
+  held.current = useGraph((s) => {
+    if (!visible) return held.current;
+    // The first drawing waits until everything was read once.
+    return held.current === nothingRead && s.graph.status !== 'ready' ? nothingRead : s.graph;
+  });
+  return held.current;
+}
+
 function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 'params' | 'visible'>) {
-  const graph = useGraph((s) => s.graph);
+  const graph = useGraphWhile(visible);
   const project = useProject((s) => s.current);
   const moments = useHistory((s) => s.moments);
   const atlas = useMemo(() => atlasOf(graph), [graph]);

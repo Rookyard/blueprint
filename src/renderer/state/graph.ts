@@ -47,17 +47,29 @@ export function applyDelta(graph: ProjectGraph, delta: GraphDelta): ProjectGraph
 export const useSymbol = (id: SymbolId | null | undefined): SymbolNode | undefined =>
   useGraph((s) => (id ? s.graph.symbols[id] : undefined));
 
+/** Every update since the project was opened has arrived here, from the first one on. */
+let isWhole = false;
 async function reload() {
+  // Asking for the version starts the reading, and its updates bring the graph piece by piece. All of
+  // a big project at once would hold the window up, so that's only for a window that came later.
+  const version = await api.graph.version();
+  if (isWhole && useGraph.getState().graph.version >= version) return;
   useGraph.setState(indexed(await api.graph.get()));
 }
 export function startGraph(): void {
   api.on('graph:changed', (delta) => {
     const { graph } = useGraph.getState();
+    if (graph.version === 0) isWhole = delta.version === 1;
     // A gap means an update was missed, so read the whole thing again.
-    if (graph.version !== 0 && delta.version > graph.version + 1) void reload();
-    else useGraph.setState(indexed(applyDelta(graph, delta)));
+    if (graph.version !== 0 && delta.version > graph.version + 1) {
+      isWhole = false;
+      void reload();
+    } else useGraph.setState(indexed(applyDelta(graph, delta)));
   });
   api.on('projects:opened', () => void reload());
-  api.on('projects:closed', () => useGraph.setState(indexed(empty)));
+  api.on('projects:closed', () => {
+    isWhole = false;
+    useGraph.setState(indexed(empty));
+  });
   void api.projects.current().then((project) => (project ? reload() : undefined));
 }

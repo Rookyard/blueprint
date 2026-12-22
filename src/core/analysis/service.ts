@@ -15,6 +15,7 @@ import type {
   ProjectPath,
   SymbolId,
   SymbolNode,
+  TouchedSymbol,
 } from '../../shared';
 import { baseName, folderOf, joinPath, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
@@ -35,6 +36,7 @@ import { scriptParts } from './parts';
 import { Slice } from './slices';
 import { GraphStore } from './store';
 import { contains, sameRange } from './text';
+import { touchedSymbols } from './touched';
 import { loadTree, type ReadTree, type TreeLanguage } from './tree';
 import { type TreeFiles, treeLanguages } from './trees';
 import { ScriptHelpers } from './typescript/helpers';
@@ -52,6 +54,8 @@ export { emptyGraph } from './store';
 export interface GraphReader extends GraphApi {
   /** Call with the paths that changed on disk. */
   filesChanged(paths: ProjectPath[]): Promise<void>;
+  /** Which functions differ between two versions of a file, for the timeline. */
+  touched(path: ProjectPath, before: string | null, after: string | null): Promise<TouchedSymbol[]>;
   stop(): Promise<void>;
 }
 export interface GraphOptions {
@@ -63,6 +67,12 @@ export interface GraphOptions {
   /** How much text to read with types before files are only listed. */
   mostText?: number;
 }
+
+/** Reads a folder's code in this same thread, for tests and the browser preview. */
+export const readHere =
+  (folder: Folder) =>
+  (listFiles: () => Promise<string[]>, emitter: Emitter): GraphReader =>
+    new GraphService(folder, listFiles, emitter);
 
 /**
  * Reading with types takes about a hundred times the size of the text in memory. Past this many
@@ -123,6 +133,10 @@ export class GraphService implements GraphReader {
   async get() {
     await this.settle();
     return this.store.snapshot();
+  }
+  async version() {
+    await this.settle();
+    return this.store.version;
   }
   async rebuild() {
     this.fromStart = true;
@@ -639,6 +653,10 @@ export class GraphService implements GraphReader {
       return this.trees[language].read(path, parse(text)).module.symbols;
     }
     return [];
+  }
+
+  async touched(path: ProjectPath, before: string | null, after: string | null) {
+    return touchedSymbols(path, before, after);
   }
 
   async setDraft(path: ProjectPath, text: string | null) {

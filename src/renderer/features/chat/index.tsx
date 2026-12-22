@@ -4,13 +4,12 @@ import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
 import { askPerson, toast, toastError } from '../../ui';
+import { later } from '../../workspace/later';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
 import { openView, togglePanel, useWorkspace } from '../../workspace/store';
-import { ChatPanel } from './ChatPanel';
 import { agentName } from './Rows';
 import { newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
-import { SwarmView } from './swarm/SwarmView';
 import { count, isBusy } from './words';
 
 registerPanel({
@@ -19,7 +18,7 @@ registerPanel({
   title: 'Chat with your agents',
   icon: ChatCircle,
   order: 1,
-  component: ChatPanel,
+  component: later(() => import('./ChatPanel').then((m) => m.ChatPanel)),
   useBadge: () => useAgents((s) => Object.values(s.sessions).filter((x) => x.status === 'asking').length),
 });
 
@@ -28,7 +27,7 @@ registerView<unknown>({
   icon: UsersThree,
   title: () => 'Agents',
   key: () => 'swarm',
-  component: SwarmView,
+  component: later(() => import('./swarm/SwarmView').then((m) => m.SwarmView)),
   tile: { order: 5, params: {}, label: 'Agents' },
 });
 

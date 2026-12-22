@@ -1,6 +1,6 @@
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PRODUCT } from '../../shared';
+import { AppError, PRODUCT } from '../../shared';
 import { api } from '../api';
 import { Home } from '../features/home';
 import { Opening, shouldPlayOpening } from '../features/opening';
@@ -9,12 +9,13 @@ import { Setup } from '../features/setup';
 import { useProject } from '../state/project';
 import { settingsNow, useSettings } from '../state/settings';
 import { useTheme } from '../styles/ThemeProvider';
-import { Toasts } from '../ui/Toasts';
+import { Toasts, toastError } from '../ui/Toasts';
 import { UiProvider } from '../ui/UiProvider';
 import { CommandBox } from '../workspace/CommandBox';
 import { registerFrameCommands } from '../workspace/commands';
 import { startFileList } from '../workspace/file-list';
 import { startKeys, worksAtHome } from '../workspace/keys';
+import { fetchTheRest } from '../workspace/later';
 import { startRemembering } from '../workspace/remember';
 import { Safe } from '../workspace/Safe';
 import { Workspace } from '../workspace/Workspace';
@@ -36,8 +37,10 @@ function useStartup() {
     const stops = [
       startRemembering(),
       startFileList(),
+      fetchTheRest(),
       startKeys((command) => usePhase.getState().phase === 'workspace' || worksAtHome(command)),
       api.on('app:before-close', () => void closeSafely()),
+      api.on('projects:trouble', (e) => toastError(new AppError(e.code, e.message, e.hint))),
     ];
     return () => {
       for (const stop of stops) stop();

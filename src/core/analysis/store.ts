@@ -33,7 +33,7 @@ export const emptyGraph = (): ProjectGraph => ({
 });
 
 export class GraphStore {
-  private version = 0;
+  version = 0;
   private status: ProjectGraph['status'] = 'empty';
   private progress: ProjectGraph['progress'];
   readonly files = new Map<ProjectPath, GraphFile>();

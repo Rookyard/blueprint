@@ -28,7 +28,7 @@ import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
 import { Queue } from './codec';
 import { Contents } from './contents';
-import { compare, describeFiles, titleFor } from './describe';
+import { compare, describeFiles, type Touched, titleFor } from './describe';
 import { matches } from './filter';
 import { type ReadSymbols, replaceFunction } from './function';
 import {
@@ -55,6 +55,8 @@ export interface HistoryOptions {
   entries?: (folder: ProjectPath) => Promise<FileEntry[]>;
   /** Functions in a piece of code, for going back with one function only. */
   symbols?: ReadSymbols;
+  /** Which functions a change touched. Without it, this thread reads the code itself. */
+  touched?: Touched;
   /** Tells the rest of the app that going back changed files, without waiting for the watcher. */
   changed?: (changes: FileChange[]) => Promise<void>;
   now?: () => number;
@@ -98,6 +100,10 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private now: () => number;
   private read = (key: string) => this.contents.read(key);
   private cleanings = 0;
+  /** The project is being closed, so nobody waits for a long look at the disk anymore. */
+  private leaving = false;
+  /** Without knowing how the project was, nothing can be put on the timeline. */
+  private isCaughtUp = false;
 
   constructor(
     private folder: Folder,
@@ -115,16 +121,36 @@ export class HistoryService implements HistoryApi, ChangeLog {
       biggest: () => this.rules.maxFileMb * 1024 * 1024,
     });
   }
+  /** One thing at a time, and only on a timeline that knows the project. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    return this.queue.run(() => {
+      if (!this.isCaughtUp) throw new AppError('no-timeline', "The timeline of this project isn't open.");
+      return work();
+    });
+  }
   private get rules(): Settings['history'] {
     return this.options.settings?.() ?? { keepDays: 90, maxSizeMb: 1000, maxFileMb: 5 };
   }
 
   // Opening and closing
 
-  start(): Promise<void> {
-    return this.queue.run(async () => {
+  /** Resolves when the timeline knows the project as it is right now. */
+  async start(): Promise<void> {
+    await (await this.begin()).caughtUp;
+  }
+  /**
+   * Resolves as soon as what's saved has been read. Looking at every file of a big project takes
+   * longer, and goes on until `caughtUp`. Everything that adds to the timeline waits for that by
+   * itself. Whoever changes files has to wait too, or there'd be no version to go back to.
+   */
+  async begin(): Promise<{ caughtUp: Promise<void> }> {
+    let known = () => {};
+    const read = new Promise<void>((resolve) => {
+      known = resolve;
+    });
+    const caughtUp = this.queue.run(async () => {
       try {
-        await this.open();
+        await this.open(known);
       } catch (error) {
         await this.log.close().catch(() => {});
         if (error instanceof AppError) throw error;
@@ -136,10 +162,12 @@ export class HistoryService implements HistoryApi, ChangeLog {
           'Check that the disk works and has room, then open the project again.',
         );
       }
-      void this.queue.run(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
+      void this.inTurn(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     });
+    await Promise.race([read, caughtUp]);
+    return { caughtUp };
   }
-  private async open() {
+  private async open(known: () => void) {
     const events = await this.log.open();
     await Promise.all([this.contents.open(), this.looker.load()]);
     this.journal = Journal.from(events);
@@ -147,12 +175,16 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (this.log.damaged > 0) {
       console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
     }
-    const found = await this.looker.scan();
+    known();
+    const found = await this.looker.scan(() => this.leaving);
+    // Closed before everything was looked at. Next time it starts over.
+    if (this.leaving) return;
     if (this.journal.started) {
       await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
     } else {
       await this.firstDay(found);
     }
+    this.isCaughtUp = true;
     await this.looker.save();
   }
   /** The project as it is right now becomes the bottom of the timeline. */
@@ -196,6 +228,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     );
   }
   stop(): Promise<void> {
+    this.leaving = true;
     return this.queue.run(async () => {
       for (const sessionId of [...this.turns.keys()]) await this.closeTurn(sessionId);
       await this.contents.settle().catch(() => {});
@@ -207,14 +240,14 @@ export class HistoryService implements HistoryApi, ChangeLog {
   // Adding to the timeline
 
   beginTurn(input: { sessionId: string; actor: Actor; title: string; detail?: string }): Promise<void> {
-    return this.queue.run(async () => {
+    return this.inTurn(async () => {
       await this.closeTurn(input.sessionId);
       const { actor, title, detail } = input;
       this.turns.set(input.sessionId, { actor, title: title.trim() || 'Worked on the project', detail });
     });
   }
   endTurn(sessionId: string): Promise<Moment | null> {
-    return this.queue.run(() => this.closeTurn(sessionId));
+    return this.inTurn(() => this.closeTurn(sessionId));
   }
   private async closeTurn(sessionId: string): Promise<Moment | null> {
     const turn = this.turns.get(sessionId);
@@ -227,7 +260,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   }
 
   record(paths: ProjectPath[], actor: Actor): Promise<Moment | null> {
-    return this.queue.run(async () => {
+    return this.inTurn(async () => {
       const files = await this.looker.filesAt(paths);
       const moment = await this.add(await this.looker.changesAt(files), actor);
       await this.lookAgain(files);
@@ -332,7 +365,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (open) event.open = true;
     this.journal.apply(event);
     const entry = this.journal.entry(moment.id) as Entry;
-    const { files } = await describeFiles(entry, entry.runs.keys(), this.read);
+    const { files } = await describeFiles(entry, entry.runs.keys(), this.read, this.options.touched);
     event.files = files;
     if (title === undefined) moment.title = titleFor(files);
     this.journal.setFiles(entry, files, [], moment.title);
@@ -345,7 +378,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     this.journal.apply(event);
     const entry = this.journal.entry(id) as Entry;
     const paths = changes.map(([path]) => path);
-    const { files, gone } = await describeFiles(entry, paths, this.read);
+    const { files, gone } = await describeFiles(entry, paths, this.read, this.options.touched);
     this.journal.setFiles(entry, files, gone);
     event.files = files;
     if (gone.length > 0) event.gone = gone;
@@ -360,7 +393,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const { moment } = this.need(id);
     this.emitter.emit(event, moment);
     if (event === 'history:added' && ++this.cleanings % 400 === 0) {
-      void this.queue.run(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
+      void this.inTurn(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     }
     return moment;
   }
@@ -414,7 +447,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       if (before === after) continue;
       between.runs.set(path, [{ before, after, first: from, last: to, arrived: after }]);
     }
-    const { files } = await describeFiles(between, between.runs.keys(), this.read);
+    const { files } = await describeFiles(between, between.runs.keys(), this.read, this.options.touched);
     return files.sort((x, y) => (x.path < y.path ? -1 : 1));
   }
   async storage() {
@@ -424,7 +457,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   }
 
   checkpoint(label: string): Promise<Moment> {
-    return this.queue.run(async () => {
+    return this.inTurn(async () => {
       await this.catchUp();
       const name = label.trim() || 'Saved by hand';
       const moment = await this.push('checkpoint', you, [], name, { label: name, pinned: true });
@@ -432,7 +465,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     });
   }
   pin(id: string, pinned: boolean, label?: string): Promise<Moment> {
-    return this.queue.run(async () => {
+    return this.inTurn(async () => {
       const { moment } = this.need(id);
       const name = label === undefined ? moment.label : label.trim() || undefined;
       const event: Event = { e: 'mark', at: this.now(), id, pinned, label: name };
@@ -461,7 +494,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   }
 
   planGoBack(input: { momentId: string; side: Side; scope: GoBackScope }): Promise<GoBackPlan> {
-    return this.queue.run(async () => {
+    return this.inTurn(async () => {
       const { scope } = input;
       this.need(input.momentId);
       this.targets.add(input.momentId);
@@ -629,7 +662,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   }
 
   async goBack(planId: string, options: { evenIfAgentsWork?: boolean } = {}): Promise<Moment> {
-    const { moment, changes } = await this.queue.run(async () => {
+    const { moment, changes } = await this.inTurn(async () => {
       const prepared = this.plans.get(planId);
       if (!prepared) throw outdated();
       this.refuseWhileWorking(options);
@@ -720,7 +753,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     paths?: ProjectPath[],
     options: { evenIfAgentsWork?: boolean } = {},
   ): Promise<UndoResult> {
-    const result = await this.queue.run(async () => {
+    const result = await this.inTurn(async () => {
       const entry = this.need(momentId);
       this.refuseWhileWorking(options);
       const { moment } = entry;
