@@ -15,6 +15,7 @@ import {
   type ProjectsApi,
   type RecentProject,
   type Settings,
+  system,
 } from '../../shared';
 import { GraphProcess } from '../analysis';
 import { JsonFile } from '../json-file';
@@ -515,7 +516,7 @@ export class ProjectsService implements ProjectsApi {
     throw new AppError(
       'no-sample',
       "The practice project couldn't be copied to your computer.",
-      `Check that there is room on the drive and that Windows lets ${PRODUCT.name} write in Documents.`,
+      `Check that there is room on the drive and that ${system.name} lets ${PRODUCT.name} write in Documents.`,
     );
   }
   /** Someone may well have a Kettle folder of their own. */
