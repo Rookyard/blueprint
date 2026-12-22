@@ -36,6 +36,12 @@
     opacity: 0;
   }
 }
+.beside {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+}
 .door {
   position: absolute;
   z-index: 5;

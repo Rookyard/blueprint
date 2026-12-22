@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraInto, fitCamera, reveal, scaleCamera } from './view';
+import { besideBox, cameraInto, fitCamera, reveal, scaleCamera } from './view';
 
 const pane = { width: 1000, height: 700 };
 const onScreen = (camera: { x: number; y: number; zoom: number }, x: number, y: number) => ({
@@ -42,5 +42,21 @@ describe('the camera', () => {
     const moved = reveal({ x: 1200, y: 100, width: 200, height: 100 }, camera, pane);
     expect(moved?.x).toBeLessThan(0);
     expect(cameraInto({ x: 0, y: 0, width: 200, height: 100 }, pane).zoom).toBeGreaterThan(2);
+  });
+  it('keeps every small button of a picked box in sight', () => {
+    const camera = { x: 0, y: 0, zoom: 1 };
+    const tools = { width: 200, height: 32 };
+    const box = { x: 100, y: 100, width: 180, height: 90 };
+    expect(besideBox(box, camera, pane, tools)).toEqual({ x: 100, y: 198 });
+    // A box at the right edge of a narrow pane.
+    expect(besideBox({ ...box, x: 170 }, camera, { width: 320, height: 550 }, tools).x).toBe(112);
+    // A box at the bottom gets them above it.
+    expect(besideBox({ ...box, y: 580 }, camera, pane, tools).y).toBe(540);
+    // One taller than the pane gets them on top of itself.
+    const tall = besideBox({ ...box, y: -50, height: 900 }, camera, pane, tools);
+    expect(tall.y).toBeGreaterThan(0);
+    expect(tall.y + tools.height).toBeLessThan(pane.height);
+    // They leave together with the box.
+    expect(besideBox({ ...box, x: -400 }, camera, pane, tools).x).toBe(-400);
   });
 });

@@ -5,10 +5,9 @@ import {
   type Node,
   type NodeChangeset,
   type NodeProps,
-  NodeToolbar,
-  Position,
   ReactFlow,
   useReactFlow,
+  useViewport,
   ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
@@ -37,7 +36,16 @@ import type { Scene, SceneBox, SceneWire } from './model/scene';
 import { direction, doorway, type Scope } from './model/scope';
 import { sayWire } from './model/words';
 import { kindColor, pickAnother, useHot, useSheet } from './sheet';
-import { type Camera, cameraInto, fitCamera, reveal, scaleCamera, ZOOM_MAX, ZOOM_MIN } from './view';
+import {
+  besideBox,
+  type Camera,
+  cameraInto,
+  fitCamera,
+  reveal,
+  scaleCamera,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from './view';
 import { type DrawnWire, Wires } from './Wires';
 
 export interface CanvasHandle {
@@ -67,17 +75,41 @@ interface CanvasProps {
   tools: (box: SceneBox) => ReactNode;
   ref?: Ref<CanvasHandle>;
 }
-type BoxNode = Node<BoxProps & Record<string, unknown> & { tools: ReactNode }, 'box'>;
+type BoxNode = Node<BoxProps & Record<string, unknown>, 'box'>;
 
-const nodeTypes = { box: BoxNodeView };
-function BoxNodeView({ data: { tools, ...box } }: NodeProps<BoxNode>) {
+/** Wires are drawn by `Wires`, which knows every pin. */
+const NO_HANDLES: NonNullable<BoxNode['handles']> = [];
+const nodeTypes = { box: ({ data }: NodeProps<BoxNode>) => <Box {...data} /> };
+
+/** Keeps the small buttons beside their box, and all of them in sight at the edge of a narrow pane. */
+function ToolsBeside({ box, children }: { box: Bounds; children: ReactNode }) {
+  const camera = useViewport();
+  const ref = useRef<HTMLDivElement>(null);
+  const place = useRef(() => {});
+  place.current = () => {
+    const tools = ref.current;
+    const pane = tools?.offsetParent as HTMLElement | null | undefined;
+    if (!tools || !pane) return;
+    const { x, y } = besideBox(
+      box,
+      camera,
+      { width: pane.offsetWidth, height: pane.offsetHeight },
+      { width: tools.offsetWidth, height: tools.offsetHeight },
+    );
+    tools.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  };
+  useLayoutEffect(() => place.current());
+  useEffect(() => {
+    const pane = ref.current?.offsetParent;
+    if (!pane) return;
+    const watch = new ResizeObserver(() => place.current());
+    watch.observe(pane);
+    return () => watch.disconnect();
+  }, []);
   return (
-    <>
-      <Box {...box} />
-      <NodeToolbar isVisible={Boolean(tools)} position={Position.Bottom} offset={8} align="start">
-        {tools}
-      </NodeToolbar>
-    </>
+    <div ref={ref} className={css.beside}>
+      {children}
+    </div>
   );
 }
 export const isDoor = (box: SceneBox) =>
@@ -381,6 +413,9 @@ export function Canvas(props: CanvasProps) {
           zIndex: live.boxes.has(box.id) ? 4 : 0,
           position: shown.layout.places.get(box.id) ?? { x: 0, y: 0 },
           ...size,
+          // Sizes come from the words, so nothing has to be measured: not at first, and not on every move of a drag.
+          measured: size,
+          handles: NO_HANDLES,
           data: {
             box,
             size,
@@ -388,12 +423,16 @@ export function Canvas(props: CanvasProps) {
             live: live.boxes.get(box.id),
             liveRows: box.rows.length > 0 && live.rows.size > 0 ? live.rows : undefined,
             tabStop: box.id === tabStop,
-            tools: box.id === selected && !isDoor(box) ? tools(box) : null,
           },
         };
       }),
-    [shown, live, tabStop, selected, tools, goingInto],
+    [shown, live, tabStop, goingInto],
   );
+  const picked = useMemo(
+    () => shown.scene.boxes.find((box) => box.id === selected && !isDoor(box)),
+    [shown, selected],
+  );
+  const pickedAt = rect(shown.layout, picked?.id ?? null);
   const wires = useMemo(() => drawWires(shown.scene, shown.layout, shown.arrived), [shown]);
   const counted = !shown.scene.boxes.some((b) => b.look === 'full');
 
@@ -482,6 +521,7 @@ export function Canvas(props: CanvasProps) {
           <Wires wires={wires} counted={counted} onHover={visible ? onHover : undefined} onPick={onWire} />
         </ViewportPortal>
         <Frames place={`${project} ${shown.scene.key}`} layout={shown.layout} onMove={onMoveFrame} />
+        {picked && pickedAt && <ToolsBeside box={pickedAt}>{tools(picked)}</ToolsBeside>}
       </ReactFlow>
       {door && <DoorView door={door} />}
       {hover && (
