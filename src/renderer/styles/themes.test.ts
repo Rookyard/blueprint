@@ -105,3 +105,11 @@ it('covers every variable when Windows brings its own colors', () => {
   const names = Object.keys(themeVariables(themes.day)).sort();
   expect(Object.keys(windowsContrast()).sort()).toEqual(names);
 });
+it('keeps words, boxes and the paper apart when Windows brings its own colors', () => {
+  const vars = windowsContrast();
+  for (const name of ['box-function', 'box-file', 'agent-0', 'agent-7']) {
+    expect(vars[`--${name}`], name).not.toBe(vars['--panel']);
+    expect(vars[`--${name}`], name).not.toMatch(/^Button/);
+    expect(vars[name.startsWith('box') ? '--box-ink' : `--${name}-ink`], name).toBe(vars['--panel']);
+  }
+});
