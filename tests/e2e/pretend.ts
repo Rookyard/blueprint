@@ -10,7 +10,11 @@ import type { Home } from './app';
 const windows = process.platform === 'win32';
 const script = path.resolve(import.meta.dirname, '../node/agents/fake-claude.mjs');
 /** Every name the app looks for. */
-const REAL = ['claude', 'codex', 'gemini', 'copilot', 'agy', 'grok', 'opencode', 'goose'];
+const REAL = [
+  // And what an install command would start with.
+  ...['curl', 'irm', 'iex', 'npm'],
+  ...['claude', 'codex', 'gemini', 'copilot', 'agy', 'grok', 'opencode', 'goose'],
+];
 
 export interface Pretend {
   env: NodeJS.ProcessEnv;
@@ -34,6 +38,9 @@ export async function pretendComputer(home: Home): Promise<Pretend> {
     return { env: { ...process.env, ...extra, PATH: `${bin};${process.env.PATH}` }, opened };
   }
   await program('claude', PROGRAM);
+  // "Install it here" runs the maker's own command, and no test should get anything from the internet.
+  for (const name of ['curl', 'irm', 'npm']) await program(name, '#!/bin/sh\n');
+  await program('iex', '#!/bin/sh\ncat > /dev/null\necho "Nothing to install"\n');
   await program('xdg-open', `#!/bin/sh\necho "$1" >> "${opened}"\n`);
   await writeFile(opened, '');
   const PATH = `${bin}:/usr/bin:/bin`;
