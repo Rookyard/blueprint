@@ -155,8 +155,9 @@
 .pathLink {
   display: block;
   max-width: 100%;
-  margin-top: 1px;
-  padding: 0;
+  /* Taller to press than it looks. */
+  margin: -2px 0 -3px;
+  padding: 3px 0;
   overflow: hidden;
   border: 0;
   border-radius: 2px;
