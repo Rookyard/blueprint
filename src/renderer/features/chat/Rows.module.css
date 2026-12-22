@@ -303,6 +303,10 @@ li[data-status='doing'] .box {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.askWords {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .askNote {
   color: var(--ink-2);
   font-size: var(--text-s);

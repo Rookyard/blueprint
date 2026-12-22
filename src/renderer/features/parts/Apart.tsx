@@ -100,12 +100,14 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
             <span className={css.titleKind} style={{ background: boxColor(subject.kind) }} />
             <span className="code">{subject.name}</span>
           </h2>
-          <p>
-            <span>{kindWord[subject.kind]}</span>
-            <button type="button" className={css.link} onClick={() => goTo({ symbolId: subject.id })}>
-              {subject.path}, {linesOf(subject.range)}
-            </button>
-          </p>
+          <button
+            type="button"
+            className={css.link}
+            title={`${kindWord[subject.kind]} in ${subject.path}`}
+            onClick={() => goTo({ symbolId: subject.id })}
+          >
+            {subject.path}, {linesOf(subject.range)}
+          </button>
         </div>
         <div className={css.tools}>
           {parts.length > 0 && apart && (

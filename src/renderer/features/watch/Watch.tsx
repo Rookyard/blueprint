@@ -125,7 +125,7 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
           </Button>
         </div>
       )}
-      <Ask session={session} name={agent.name} color={agent.color} />
+      <Ask session={session} name={agent.name} />
       <div className={css.body}>{body}</div>
       <Trail
         steps={ended ? steps : past}
@@ -163,6 +163,7 @@ function Live({
   big: boolean;
 }) {
   const liveTyping = useSettings((s) => s.watch.liveTyping);
+  const reach = useSettings((s) => s.watch.reach);
   const place = scene?.place ?? null;
   // The agent went on while the view held still.
   const away = useWatch((s) => {
@@ -201,7 +202,8 @@ function Live({
         <Slide id={moves} pan={pan}>
           {place && scene ? (
             <>
-              <Travelled from={from?.place ?? null} to={place} color={color} />
+              {/* The small blueprint below draws the same wire, so it's only here without one. */}
+              {reach === 0 && <Travelled from={from?.place ?? null} to={place} color={color} />}
               <Writing place={place} scene={scene} liveTyping={liveTyping} />
             </>
           ) : scene?.command ? (
@@ -333,7 +335,7 @@ function Held({ name, now }: { name: string; now: string }) {
 }
 
 /** Questions belong where the person is looking, so they never have to hunt for the chat. */
-function Ask({ session, name, color }: { session: AgentSession; name: string; color: string }) {
+function Ask({ session, name }: { session: AgentSession; name: string }) {
   const items = useItems(session.id);
   const ask = session.status === 'asking' ? openAsk(items) : null;
   const [sent, setSent] = useState<string | null>(null);
@@ -347,14 +349,19 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
   };
   const first = ask.options.find((o) => o.meaning === 'allow') ?? ask.options[0];
   return (
-    <section className={css.ask} aria-label={`${name} is asking`} style={{ borderColor: color }}>
-      <p className="voice">{ask.title}</p>
-      {ask.detail && <pre className="selectable">{ask.detail}</pre>}
+    <section className={css.ask} aria-label={`${name} is asking`}>
+      <p>{ask.title}</p>
+      {ask.detail &&
+        (ask.always !== undefined ? (
+          <pre className="selectable">{ask.detail}</pre>
+        ) : (
+          <p className="selectable">{ask.detail}</p>
+        ))}
       <div className={css.actions}>
         {ask.options.map((o) => (
           <Button
             key={o.id}
-            look={o === first && ask.risk === 'low' ? 'primary' : 'plain'}
+            look={o === first && ask.risk === 'low' ? 'primary' : o.meaning === 'deny' ? 'quiet' : 'plain'}
             disabled={sent === ask.id}
             onClick={() => answer(o.id)}
           >

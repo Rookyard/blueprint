@@ -66,7 +66,7 @@ export function Toolbar(props: Props) {
           <span className={css.awayText}>
             {away.name} is in {away.what}
           </span>
-          <Working kind="write" />
+          <Working kind="write" color={away.color} />
         </button>
       )}
       <div className={css.tools}>

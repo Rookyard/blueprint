@@ -347,7 +347,12 @@ function AskRow({
     <OnWire mark="busy" tail={tail}>
       <section className={css.ask} data-risk={item.risk} aria-label={`${name} asks`}>
         <p className={css.askTitle}>{item.title}</p>
-        {item.detail && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
+        {item.detail &&
+          (isPermission ? (
+            <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>
+          ) : (
+            <p className={`${css.askWords} selectable`}>{item.detail}</p>
+          ))}
         {item.outside && <p className={css.askNote}>This reaches outside the project's folder.</p>}
         <div className={css.askButtons}>
           {options.map((option, index) => (
