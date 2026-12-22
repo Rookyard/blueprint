@@ -4,6 +4,7 @@ import type { ProjectPath, Range, SymbolId, SymbolNode, WireKind } from '../../.
 import type { FileLinks } from '../links';
 import type { Outline } from './outline';
 import type { ScriptProject } from './project';
+import { realPlace, SHOWS, type SingleFile, singleOf } from './single';
 import { bare, isModuleExports, staticName } from './syntax';
 
 interface Found {
@@ -23,6 +24,7 @@ export function readLinks(project: ScriptProject, path: ProjectPath): FileLinks 
 
 class Linker {
   private links: FileLinks = { wires: [], through: [], gives: [] };
+  private single: SingleFile | undefined;
 
   constructor(
     private project: ScriptProject,
@@ -30,10 +32,13 @@ class Linker {
     private path: ProjectPath,
     private source: ts.SourceFile,
     private outline: Outline,
-  ) {}
+  ) {
+    this.single = singleOf(source);
+  }
 
   read(): FileLinks {
-    ts.forEachChild(this.source, (node) => this.walk(node, this.path));
+    const start = this.outline.boxes.get(this.source)?.id ?? this.path;
+    ts.forEachChild(this.source, (node) => this.walk(node, start));
     const { twins } = this.outline;
     if (twins.size > 0) {
       for (const wire of [...this.links.wires]) {
@@ -47,7 +52,9 @@ class Linker {
 
   private range(node: ts.Node, end: ts.Node = node): Range {
     const at = (offset: number) => {
-      const p = this.source.getLineAndCharacterOfPosition(offset);
+      const p = this.source.getLineAndCharacterOfPosition(
+        this.single ? realPlace(this.single, offset) : offset,
+      );
       return { line: p.line + 1, column: p.character };
     };
     return { start: at(node.getStart(this.source)), end: at(end.end) };
@@ -169,6 +176,10 @@ class Linker {
     }
     if (ts.isIdentifier(callee) && callee.text === 'require' && first && ts.isStringLiteralLike(first))
       return;
+    if (this.single && first && ts.isIdentifier(callee) && callee.text === SHOWS) {
+      this.add(from, this.follow(first), 'renders', this.range(first));
+      return;
+    }
     const site = this.range(node.expression);
     if (callee.kind === ts.SyntaxKind.SuperKeyword) {
       const { extended, base } = this.superOf(callee);
@@ -229,14 +240,29 @@ class Linker {
   }
 
   private follow(node: ts.Expression | ts.JsxTagNameExpression, depth = 0): Found {
-    if (ts.isIdentifier(node)) return this.fromSymbol(this.checker.getSymbolAtLocation(node), depth);
+    if (ts.isIdentifier(node)) {
+      const symbol = this.checker.getSymbolAtLocation(node);
+      return symbol ? this.fromSymbol(symbol, depth) : this.inComponent(node.text);
+    }
     if (ts.isPropertyAccessExpression(node)) {
-      return this.fromSymbol(this.checker.getSymbolAtLocation(node.name), depth);
+      const symbol = this.checker.getSymbolAtLocation(node.name);
+      const isOwn = node.expression.kind === ts.SyntaxKind.ThisKeyword;
+      return !symbol && isOwn ? this.inComponent(node.name.text) : this.fromSymbol(symbol, depth);
     }
     if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
       return this.fromSymbol(this.checker.getSymbolAtLocation(node.argumentExpression), depth);
     }
     return nothing();
+  }
+
+  /** In a Vue file, `choose` in the markup and `this.choose` mean the component's own method. */
+  private inComponent(name: string): Found {
+    if (!this.single) return nothing();
+    // Not `watch`, whose functions are called after the value they look at.
+    const boxes = this.outline.symbols.filter((s) =>
+      [`${s.parentId}.methods.${name}`, `${s.parentId}.computed.${name}`].includes(s.id),
+    );
+    return boxes.length === 1 ? { boxes, members: [], inProject: true } : nothing();
   }
 
   private fromSymbol(input: ts.Symbol | undefined, depth = 0): Found {

@@ -104,7 +104,8 @@ export class Compact {
       }
       this.map[at] = length;
       const char = text.charCodeAt(at);
-      const isWordy = (char >= 97 && char <= 122) || (char >= 65 && char <= 90) || (char >= 48 && char <= 57) || char > 127;
+      const isWordy =
+        (char >= 97 && char <= 122) || (char >= 65 && char <= 90) || (char >= 48 && char <= 57) || char > 127;
       if (isWordy && !(char > 127 && SPACE.test(text[at]!))) {
         if (run === -1) run = at;
         length++;

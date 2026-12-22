@@ -3,10 +3,11 @@ import ts from 'typescript-api';
 import type { Part, PartKind, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
 import { field, type PyNode, type PyTree } from '../python/tree';
 import { contains, isBefore, shorten } from '../text';
-import type { BoxSyntax, Outline } from '../typescript/outline';
+import { type BoxSyntax, type Outline, vueOptions } from '../typescript/outline';
+import { type SingleFile, singleOf } from '../typescript/single';
 import { bare, functionIn, isInlineFunction, staticName } from '../typescript/syntax';
 import { buildParts } from './build';
-import type { Step } from './model';
+import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
 import { capital, listed, question, verbPhrase, words } from './words';
@@ -90,6 +91,9 @@ export function scriptParts(id: SymbolId, source: ts.SourceFile, outline: Outlin
   const box = around.symbols.find((s) => s.id === id);
   const syntax = outline.syntax.get(id);
   if (!box || !syntax) return [];
+  const single = singleOf(source);
+  if (single && ts.isSourceFile(syntax.whole))
+    return singleParts(id, box, steps, source, single, own, usesIn);
   if (syntax.fn) {
     const first = syntax.fn.parameters[0];
     const last = syntax.fn.parameters[syntax.fn.parameters.length - 1];
@@ -109,6 +113,102 @@ export function scriptParts(id: SymbolId, source: ts.SourceFile, outline: Outlin
     );
   }
   return members(id, own, insides(steps, syntax, own), usesIn);
+}
+
+/** A Vue or Svelte component: what its script does, then what its markup shows. */
+function singleParts(
+  id: SymbolId,
+  box: SymbolNode,
+  steps: ScriptSteps,
+  source: ts.SourceFile,
+  single: SingleFile,
+  own: SymbolNode[],
+  usesIn: (range: Range) => SymbolId[],
+): Part[] {
+  const isTaken = (node: ts.Node) =>
+    /^(const \w+ = )?(defineProps|withDefaults|defineEmits|defineExpose|defineOptions)\b|^export let\b|\$props\(\)/.test(
+      node.getText(source),
+    );
+  const statements = source.statements.filter(
+    (node) =>
+      node.getStart(source) < single.length && !ts.isImportDeclaration(node) && !ts.isExportAssignment(node),
+  );
+  const options = vueOptions(source);
+  const spot =
+    statements.find(isTaken) ?? options?.properties.find((p) => p.name && staticName(p.name) === 'props');
+  const names = box.params.map((p) => p.name);
+  const params =
+    spot && names.length > 0 ? { names, range: steps.between(spot.getStart(source), spot.end) } : null;
+
+  const shown: Step[] = [];
+  const [open, close] = single.markup ?? [0, 0];
+  if (close > open) {
+    const root: Tag = { name: '', isOwn: false, range: steps.between(open, close), children: [] };
+    for (const { tag, at } of single.tags) {
+      const written = /^[\w.-]+/.exec(single.text.slice(at))?.[0].length ?? tag.length;
+      root.children.push({ name: tag, isOwn: true, range: steps.between(at, at + written), children: [] });
+    }
+    shown.push({ s: 'return', what: { t: 'markup', root }, range: root.range, gap: true });
+  }
+  const does = steps.steps(statements.filter((node) => !isTaken(node)));
+  const build = (body: Step[], taken: typeof params) =>
+    buildParts(id, { kind: 'component', name: box.name, params: taken, body }, usesIn);
+  if (!options) return build([...does, ...shown], params);
+
+  // Without `setup`, its data and its methods are the parts.
+  const data = options.properties.find((p) => p.name && staticName(p.name) === 'data');
+  const kept = data && fieldsMadeBy(data);
+  const held = kept?.length
+    ? [
+        {
+          kind: 'state' as const,
+          label: `Remember ${listed(kept.map(words))}`,
+          range: steps.between(data?.getStart(source) ?? 0, data?.end ?? 0),
+        },
+      ]
+    : [];
+  const others = [...drafted(does), ...held];
+  const methods = members(
+    id,
+    own.filter((s) => s.name !== 'data'),
+    others,
+    usesIn,
+  ).map((part) => {
+    const when = momentOf(own.find((s) => s.id === part.uses[0]));
+    return when ? { ...part, kind: 'effect' as const, label: when } : part;
+  });
+  const all = [...build([], params), ...methods, ...build(shown, null)];
+  return all.map((part, index) => ({ ...part, id: `${id}/part${index + 1}` }));
+}
+
+const MOMENTS: Record<string, string> = {
+  created: 'When it is made',
+  mounted: 'When it appears',
+  updated: 'When it has changed',
+  unmounted: 'When it goes away',
+  destroyed: 'When it goes away',
+};
+/** When Vue runs this by itself: `mounted()`, or something under `watch`. */
+function momentOf(box: SymbolNode | undefined): string | undefined {
+  if (!box) return undefined;
+  if (box.id === `${box.parentId}.watch.${box.name}`) return `When ${words(box.name)} changes`;
+  const hook = box.name.replace(/^before([A-Z])/, (_, letter: string) => letter.toLowerCase());
+  return box.id === `${box.parentId}.${box.name}` && Object.hasOwn(MOMENTS, hook) ? MOMENTS[hook] : undefined;
+}
+
+/** The names `data() { return { a, b } }` starts with. */
+function fieldsMadeBy(data: ts.ObjectLiteralElementLike): string[] {
+  const fn = ts.isMethodDeclaration(data)
+    ? data
+    : ts.isPropertyAssignment(data)
+      ? functionIn(data.initializer)
+      : undefined;
+  let made: ts.Expression | undefined;
+  if (fn?.body && ts.isBlock(fn.body)) made = fn.body.statements.find(ts.isReturnStatement)?.expression;
+  else if (fn?.body && ts.isExpression(fn.body)) made = fn.body;
+  made = made && bare(made);
+  if (!made || !ts.isObjectLiteralExpression(made)) return [];
+  return made.properties.map((p) => staticName(p.name)).filter((name) => name !== undefined);
 }
 
 /** What `const [left, setLeft] = useState()` in the functions around this one says. */

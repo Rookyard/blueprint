@@ -2,7 +2,8 @@
 import type { LanguageId } from '../../shared';
 import { baseName, extensionOf } from '../../shared';
 
-const TS = new Set(['ts', 'tsx', 'mts', 'cts']);
+/** Vue and Svelte files hold a script, which is what is read of them. */
+const TS = new Set(['ts', 'tsx', 'mts', 'cts', 'vue', 'svelte']);
 const JS = new Set(['js', 'jsx', 'mjs', 'cjs']);
 
 export function languageOf(path: string): LanguageId {
