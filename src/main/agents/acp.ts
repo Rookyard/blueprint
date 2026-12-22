@@ -1,0 +1,713 @@
+/**
+ * Talks to any program that speaks the Agent Client Protocol (version 1, JSON lines over stdio).
+ * The program does the work; this translates. Files it writes through us count as that agent's in
+ * the timeline, everything it asks goes to the person, and nothing outside the project is reachable
+ * through us.
+ */
+import {
+  type AnyMessage,
+  type ClientConnection,
+  type ContentBlock,
+  client,
+  type McpServer,
+  methods,
+  type NewSessionResponse,
+  PROTOCOL_VERSION,
+  RequestError,
+  type RequestPermissionRequest,
+  type RequestPermissionResponse,
+  type SessionConfigOption,
+  type SessionUpdate,
+  type StopReason,
+  type ToolCallContent,
+  type ToolCallUpdate,
+} from '@agentclientprotocol/sdk';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../core/ports';
+import { AppError, type ConnectedAgent, PRODUCT, type PromptInput, type ToolKind } from '../../shared';
+import {
+  applyReplacement,
+  Conversation,
+  type Extras,
+  openBridge,
+  promptText,
+  type ToolItem,
+  type ToolsBridge,
+  toolVerb,
+  within,
+} from './conversation';
+import { sayHello } from './hello';
+import { hideSecrets, launch, type Running } from './launch';
+import { fromProgram, isLimit, stoppedByItself, tooSlow } from './problems';
+import type { Ready } from './programs';
+import { Commands } from './terminals';
+
+export interface AcpParts {
+  handles(agent: ConnectedAgent): boolean;
+  prepare(agent: ConnectedAgent, key: string | null): Promise<Ready>;
+  extras: Extras;
+  /** Seconds. Tests use short ones. */
+  patience?: { start?: number; session?: number; stop?: number };
+}
+
+export function acpDriver(parts: AcpParts): AgentDriver {
+  const start = async (context: DriverContext): Promise<DriverSession> => {
+    const session = new AcpSession(context, parts);
+    try {
+      await session.open();
+      return session;
+    } catch (error) {
+      await session.close();
+      throw error;
+    }
+  };
+  return { handles: parts.handles, start, check: (agent, key) => sayHello(start, agent, key) };
+}
+
+const KINDS: Record<string, ToolKind> = {
+  read: 'read',
+  edit: 'edit',
+  delete: 'delete',
+  move: 'move',
+  search: 'search',
+  execute: 'run',
+  think: 'think',
+  fetch: 'fetch',
+};
+const REASONS: Record<StopReason, TurnResult['reason']> = {
+  end_turn: 'done',
+  max_tokens: 'limit',
+  max_turn_requests: 'limit',
+  refusal: 'refused',
+  cancelled: 'stopped',
+};
+const OUR_TOOLS = /(?:^|[^a-z])(leave_note|whats_connected|read_notes)$/i;
+
+/** Programs from before models became a session option. */
+interface OldModels {
+  models?: {
+    currentModelId?: string;
+    availableModels?: Array<{ modelId?: string; name?: string }>;
+  } | null;
+}
+type Choices = NonNullable<DriverSession['modes']>;
+
+class AcpSession implements DriverSession {
+  models?: DriverSession['models'];
+  modes?: DriverSession['modes'];
+
+  private talk: Conversation;
+  private commands = new Commands();
+  private program: Running | null = null;
+  private connection: ClientConnection | null = null;
+  private bridge: ToolsBridge | null = null;
+  private id = '';
+  private ready: Ready | null = null;
+  private can: { resume: boolean; load: boolean; embed: boolean } = { resume: false, load: false, embed: false };
+  /** Names of the options that hold the model and the mode, when the program has them as options. */
+  private modelOption?: string;
+  private modeOption?: string;
+  private wanted: { model?: string; mode?: string } = {};
+  private queue: Promise<void> = Promise.resolve();
+  private stopped = new AbortController();
+  private turn: Promise<unknown> | null = null;
+  private replaying = false;
+  private startedOver = false;
+  private told = false;
+  private closed = false;
+  /** Commands the person already said yes to, so running them through us doesn't ask twice. */
+  private allowedRuns = 0;
+  private alwaysRuns = false;
+  private watched = new Map<string, () => void>();
+
+  constructor(
+    private context: DriverContext,
+    private parts: AcpParts,
+  ) {
+    this.talk = new Conversation(context);
+    this.wanted.model = context.agent.model;
+  }
+
+  private get name() {
+    return this.context.agent.name;
+  }
+  private get withKey() {
+    return this.context.agent.auth === 'api-key';
+  }
+  private explain(error: unknown): AppError {
+    if (error instanceof AppError) return error;
+    if (this.program && !this.program.running) return stoppedByItself(this.name, this.program, this.withKey);
+    return fromProgram(this.name, error, this.withKey, this.ready?.secrets ?? []);
+  }
+  private async ask<T>(work: Promise<T>, seconds?: number): Promise<T> {
+    try {
+      if (!seconds) return await work;
+      return await within(work, seconds * 1000, () => {
+        throw tooSlow(this.name, seconds, this.program);
+      });
+    } catch (error) {
+      // The answer "it's gone" arrives a moment before the program is known to have ended.
+      if (!(error instanceof AppError) && this.program) await within(this.program.ended, 400, () => null);
+      throw this.explain(error);
+    }
+  }
+
+  async open(): Promise<void> {
+    const { context, talk } = this;
+    const before = this.id;
+    this.ready = await this.parts.prepare(context.agent, await context.key());
+    const { file, args, env, secrets, program: about } = this.ready;
+    this.bridge ??= await openBridge(this.parts.extras, context);
+
+    let feed: ReadableStreamDefaultController<AnyMessage> | null = null;
+    const readable = new ReadableStream<AnyMessage>({
+      start: (controller) => {
+        feed = controller;
+      },
+    });
+    const program = await launch({
+      file,
+      args,
+      env,
+      secrets,
+      cwd: talk.root,
+      onLine: (line) => {
+        // Greetings, warnings and other chatter end up between the messages of real programs.
+        if (!line.trimStart().startsWith('{')) return;
+        try {
+          const message = JSON.parse(line) as AnyMessage;
+          if ('method' in message || 'id' in message) feed?.enqueue(message);
+        } catch {
+          // Half a message helps nobody.
+        }
+      },
+    });
+    this.program = program;
+    void program.ended.then(() => {
+      try {
+        feed?.close();
+      } catch {
+        // Closed from the other side already.
+      }
+      feed = null;
+      void this.commands.killAll();
+    });
+    const writable = new WritableStream<AnyMessage>({
+      write: async (message) => {
+        if (!(await program.write(`${JSON.stringify(message)}\n`))) throw new Error('The program is gone.');
+      },
+    });
+    this.connection = this.listen().connect({ readable, writable });
+    const { agent } = this.connection;
+
+    const hello = await this.ask(
+      agent.request(methods.agent.initialize, {
+        protocolVersion: PROTOCOL_VERSION,
+        clientInfo: { name: PRODUCT.slug, title: PRODUCT.name, version: this.parts.extras.version ?? '0' },
+        clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true },
+      }),
+      this.parts.patience?.start ?? 45,
+    );
+    if (hello.protocolVersion !== PROTOCOL_VERSION) {
+      throw new AppError(
+        'other-version',
+        `This version of ${this.name} speaks another version of the protocol.`,
+        `Update ${this.name}, and ${PRODUCT.name} too.`,
+      );
+    }
+    const abilities = hello.agentCapabilities;
+    this.can = {
+      resume: Boolean(abilities?.sessionCapabilities?.resume),
+      load: Boolean(abilities?.loadSession),
+      embed: Boolean(abilities?.promptCapabilities?.embeddedContext),
+    };
+    // Only ways in that open no window and ask for nothing: our key, or the sign-in it already has.
+    const method = this.withKey ? about.methods?.key : about.methods?.own;
+    if (method && hello.authMethods?.some((m) => m.id === method)) {
+      const wait = this.parts.patience?.start ?? 45;
+      await this.ask(agent.request(methods.agent.authenticate, { methodId: method, _meta: { headless: true } }), wait);
+    }
+
+    const where: { cwd: string; mcpServers: McpServer[] } = {
+      cwd: talk.root,
+      mcpServers: this.bridge
+        ? [
+            {
+              name: this.bridge.name,
+              command: this.bridge.command,
+              args: this.bridge.args,
+              env: Object.entries(this.bridge.env).map(([name, value]) => ({ name, value })),
+            },
+          ]
+        : [],
+    };
+    const wait = this.parts.patience?.session ?? 60;
+    let answer: Partial<NewSessionResponse> & OldModels;
+    if (before && (this.can.resume || this.can.load)) {
+      // Loading plays the whole conversation back, and it's on the screen already.
+      this.replaying = true;
+      const how = this.can.resume ? methods.agent.session.resume : methods.agent.session.load;
+      try {
+        answer = (await this.ask(agent.request<Partial<NewSessionResponse>>(how, { sessionId: before, ...where }), wait)) ?? {};
+        await this.queue;
+      } finally {
+        this.replaying = false;
+      }
+    } else {
+      const fresh = await this.ask(
+        agent.request<NewSessionResponse, typeof where>(methods.agent.session.new, where),
+        wait,
+      );
+      this.id = fresh.sessionId;
+      this.told = false;
+      if (before) this.startedOver = true;
+      answer = fresh;
+    }
+    this.readChoices(answer);
+    await this.applyWanted();
+  }
+
+  private readChoices(answer: Partial<NewSessionResponse> & OldModels) {
+    this.readOptions(answer.configOptions ?? []);
+    if (!this.modeOption && answer.modes) {
+      this.modes = answer.modes.availableModes.map(({ id, name, description }) => ({
+        id,
+        name,
+        ...(description ? { description } : {}),
+      }));
+    }
+    const old = answer.models?.availableModels;
+    if (!this.modelOption && old) {
+      this.models = old.flatMap(({ modelId, name }) => (modelId ? [{ id: modelId, name: name ?? modelId }] : []));
+    }
+  }
+  private readOptions(options: SessionConfigOption[]) {
+    for (const option of options) {
+      if (option.type !== 'select') continue;
+      const choices: Choices = option.options
+        .flatMap((o) => ('group' in o ? o.options : [o]))
+        .map((o) => ({ id: o.value, name: o.name, ...(o.description ? { description: o.description } : {}) }));
+      if (option.category === 'model') {
+        this.modelOption = option.id;
+        this.models = choices;
+      } else if (option.category === 'mode') {
+        this.modeOption = option.id;
+        this.modes = choices;
+      }
+    }
+  }
+  private async applyWanted() {
+    const { model, mode } = this.wanted;
+    // A model that went away since shouldn't keep the conversation from starting.
+    if (model && this.models?.some((m) => m.id === model)) await this.setModel(model).catch(() => {});
+    if (mode && this.modes?.some((m) => m.id === mode)) await this.setMode(mode).catch(() => {});
+  }
+  private async setOption(configId: string, value: string) {
+    const agent = this.need();
+    const result = await this.ask(
+      agent.request(methods.agent.session.setConfigOption, { sessionId: this.id, configId, value }),
+      30,
+    );
+    this.readOptions(result?.configOptions ?? []);
+  }
+  async setModel(id: string) {
+    this.wanted.model = id;
+    if (!this.program?.running) return;
+    if (this.modelOption) return this.setOption(this.modelOption, id);
+    await this.ask(this.need().request('session/set_model', { sessionId: this.id, modelId: id }), 30);
+  }
+  async setMode(id: string) {
+    this.wanted.mode = id;
+    if (!this.program?.running) return;
+    if (this.modeOption) return this.setOption(this.modeOption, id);
+    await this.ask(
+      this.need().request(methods.agent.session.setMode, { sessionId: this.id, modeId: id }),
+      30,
+    );
+  }
+  private need() {
+    if (!this.connection) throw stoppedByItself(this.name, this.program, this.withKey);
+    return this.connection.agent;
+  }
+
+  async send(input: PromptInput): Promise<TurnResult> {
+    if (this.closed) throw new AppError('ended', 'This conversation has ended.');
+    this.stopped = new AbortController();
+    this.allowedRuns = 0;
+    const turn = this.run(input);
+    this.turn = turn.catch(() => {});
+    try {
+      const result = await turn;
+      this.talk.finish('done');
+      return result;
+    } catch (error) {
+      this.talk.finish('failed');
+      if (this.stopped.signal.aborted) return { reason: 'stopped' };
+      const problem = this.explain(error);
+      if (problem.code === 'limit') return { reason: 'limit', message: problem.message };
+      throw problem;
+    } finally {
+      this.turn = null;
+      for (const unwatch of this.watched.values()) unwatch();
+      this.watched.clear();
+    }
+  }
+  private async run(input: PromptInput): Promise<TurnResult> {
+    if (!this.program?.running) await this.open();
+    if (this.stopped.signal.aborted) return { reason: 'stopped' };
+    const prompt = await this.prompt(input);
+    const answer = await this.ask(
+      this.need().request(methods.agent.session.prompt, { sessionId: this.id, prompt }),
+    );
+    await this.queue;
+    const reason = this.stopped.signal.aborted ? 'stopped' : (REASONS[answer.stopReason] ?? 'done');
+    const over = this.startedOver;
+    this.startedOver = false;
+    if (reason === 'limit') return { reason, message: `${this.name} reached its limit for one answer.` };
+    if (reason === 'refused') return { reason, message: `${this.name} declined to do this.` };
+    return over
+      ? { reason, message: `${this.name} had to be started again, so it didn't know what was said before.` }
+      : { reason };
+  }
+  private async prompt(input: PromptInput): Promise<ContentBlock[]> {
+    const blocks: ContentBlock[] = [];
+    if (this.bridge && !this.told && this.parts.extras.guide) {
+      const guide = this.parts.extras.guide({ notes: this.context.wantsNotes() });
+      if (guide) blocks.push({ type: 'text', text: `${guide}\n\nWhat the person asks comes next.` });
+      this.told = true;
+    }
+    for (const item of input.attach ?? []) {
+      if (item.kind !== 'file') continue;
+      const uri = pathToFileURL(path.join(this.talk.root, item.path)).href;
+      const text = this.can.embed ? await this.talk.read(item.path) : null;
+      if (text !== null && text.length < 200_000 && !text.includes('\0')) {
+        blocks.push({ type: 'resource', resource: { uri, text } });
+      } else blocks.push({ type: 'resource_link', uri, name: item.path });
+    }
+    const rest = { ...input, attach: input.attach?.filter((a) => a.kind !== 'file') };
+    blocks.push({ type: 'text', text: await promptText(this.context, rest) });
+    return blocks;
+  }
+
+  async stop(): Promise<void> {
+    const { turn } = this;
+    if (!turn) return;
+    this.stopped.abort();
+    await this.commands.killAll();
+    if (this.connection && this.id) {
+      await this.connection.agent
+        .notify(methods.agent.session.cancel, { sessionId: this.id })
+        .catch(() => {});
+    }
+    // A program that doesn't listen is ended. The next message starts it again.
+    const settled = await within(turn.then(() => true), (this.parts.patience?.stop ?? 5) * 1000, () => false);
+    if (!settled) await this.program?.end(0);
+    await turn;
+  }
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.stopped.abort();
+    await this.commands.killAll();
+    await this.program?.end();
+    this.connection?.close();
+    await this.bridge?.close().catch(() => {});
+  }
+
+  /** Everything the program may ask us or tell us. */
+  private listen() {
+    const { talk, context } = this;
+    const project = (given: string): string => {
+      const relative = talk.path(given);
+      if (!relative) throw RequestError.invalidParams(undefined, `${given} is outside the project`);
+      return relative;
+    };
+    const command = <T>(work: () => T): T => {
+      try {
+        return work();
+      } catch (error) {
+        throw RequestError.invalidParams(undefined, error instanceof Error ? error.message : undefined);
+      }
+    };
+    const { client: calls } = methods;
+    return client({ name: PRODUCT.slug })
+      .onNotification(calls.session.update, ({ params }) => {
+        if (params.sessionId !== this.id && this.id) return;
+        // In order, one after the other: some of them read a file first.
+        this.queue = this.queue
+          .then(() => (this.replaying ? undefined : this.update(params.update)))
+          .catch((error) => console.error('[agents] an update was skipped', error));
+        return this.queue;
+      })
+      .onRequest(calls.session.requestPermission, async ({ params, signal }) => {
+        await this.queue;
+        return this.permission(params, signal);
+      })
+      .onRequest(calls.fs.readTextFile, async ({ params }) => {
+        const relative = project(params.path);
+        const text = await talk.read(relative);
+        if (text === null) throw RequestError.resourceNotFound(params.path);
+        if (!params.line && params.limit == null) return { content: text };
+        const lines = text.split('\n');
+        const from = Math.max(0, (params.line ?? 1) - 1);
+        return { content: lines.slice(from, params.limit == null ? undefined : from + params.limit).join('\n') };
+      })
+      .onRequest(calls.fs.writeTextFile, async ({ params }) => {
+        if (this.stopped.signal.aborted) throw RequestError.requestCancelled();
+        await context.writeFile(project(params.path), params.content);
+        return {};
+      })
+      .onRequest(calls.terminal.create, async ({ params }) => {
+        if (this.stopped.signal.aborted) throw RequestError.requestCancelled();
+        const args = params.args ?? [];
+        const line = [params.command, ...args].join(' ');
+        const inside = params.cwd ? talk.path(params.cwd) : '';
+        if (inside === null) throw RequestError.invalidParams(undefined, `${params.cwd} is outside the project`);
+        if (!(await this.mayRun(line))) throw RequestError.requestCancelled();
+        try {
+          const terminalId = await this.commands.start({
+            command: params.command,
+            args,
+            cwd: path.join(talk.root, inside),
+            env: Object.fromEntries((params.env ?? []).map((e) => [e.name, e.value])),
+            limit: params.outputByteLimit ?? undefined,
+          });
+          return { terminalId };
+        } catch (error) {
+          throw RequestError.internalError(undefined, error instanceof Error ? error.message : undefined);
+        }
+      })
+      .onRequest(calls.terminal.output, ({ params }) => {
+        const { output, truncated, ended } = command(() => this.commands.look(params.terminalId));
+        return {
+          output,
+          truncated,
+          ...(ended ? { exitStatus: { exitCode: ended.code, signal: ended.signal } } : {}),
+        };
+      })
+      .onRequest(calls.terminal.waitForExit, async ({ params }) => {
+        const ended = await command(() => this.commands.wait(params.terminalId));
+        return { exitCode: ended.code, signal: ended.signal };
+      })
+      .onRequest(calls.terminal.kill, async ({ params }) => {
+        await command(() => this.commands.kill(params.terminalId));
+        return {};
+      })
+      .onRequest(calls.terminal.release, async ({ params }) => {
+        await this.commands.release(params.terminalId);
+        return {};
+      });
+  }
+
+  /** Commands run by us are asked about once: by the program, or else here. */
+  private async mayRun(line: string): Promise<boolean> {
+    if (this.alwaysRuns) return true;
+    if (this.allowedRuns > 0) {
+      this.allowedRuns--;
+      return true;
+    }
+    const choice = await this.talk.ask(
+      {
+        title: `Run ${short(line)}`,
+        detail: line,
+        risk: 'high',
+        options: [
+          { id: 'allow', label: 'Run it', meaning: 'allow' },
+          { id: 'always', label: 'Always allow this', meaning: 'always' },
+          { id: 'deny', label: "Don't run it", meaning: 'deny' },
+        ],
+      },
+      this.stopped.signal,
+    );
+    return choice === 'allow' || choice === 'always';
+  }
+
+  private async permission(
+    { toolCall, options }: RequestPermissionRequest,
+    signal: AbortSignal,
+  ): Promise<RequestPermissionResponse> {
+    const { talk } = this;
+    const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
+    if (this.stopped.signal.aborted) return cancelled;
+    const step = await this.tool({ ...toolCall, status: 'pending' }, true);
+    const outside = (toolCall.locations ?? []).some((l) => talk.path(l.path) === null);
+    const ours = step.kind === 'note';
+    const calm = ours || (['read', 'search', 'edit', 'think'].includes(step.kind) && !outside);
+    const input = toolCall.rawInput as { command?: unknown } | undefined;
+    const choice = await talk.ask(
+      {
+        title: step.title,
+        detail: typeof input?.command === 'string' ? input.command : outside ? 'This is outside the project.' : undefined,
+        toolId: step.id,
+        risk: calm ? 'low' : 'high',
+        options: options.map((o) => ({
+          id: o.optionId,
+          label: o.name,
+          meaning: o.kind === 'allow_once' ? 'allow' : o.kind === 'allow_always' ? 'always' : 'deny',
+        })),
+      },
+      AbortSignal.any([this.stopped.signal, signal]),
+    );
+    const picked = options.find((o) => o.optionId === choice);
+    if (choice === null || !picked) {
+      talk.step(toolCall.toolCallId, { status: 'failed' });
+      return cancelled;
+    }
+    if (picked.kind.startsWith('allow')) {
+      if (step.kind === 'run') {
+        this.allowedRuns++;
+        if (picked.kind === 'allow_always') this.alwaysRuns = true;
+      }
+      this.announce(talk.step(toolCall.toolCallId, { status: 'running' }));
+    } else talk.step(toolCall.toolCallId, { status: 'failed' });
+    return { outcome: { outcome: 'selected', optionId: picked.optionId } };
+  }
+
+  /** The program writes these itself, so say whose change it is before it shows up on disk. */
+  private announce(step: ToolItem) {
+    if (!['edit', 'delete', 'move'].includes(step.kind)) return;
+    const paths = new Set([...step.places, ...step.edits].map((p) => p.path));
+    for (const file of paths) this.context.willChange(file);
+  }
+
+  private async update(update: SessionUpdate): Promise<void> {
+    const { talk } = this;
+    switch (update.sessionUpdate) {
+      case 'agent_message_chunk':
+      case 'agent_thought_chunk':
+        if (update.content.type === 'text') {
+          const clean = hideSecrets(update.content.text, this.ready?.secrets);
+          talk.write(update.sessionUpdate === 'agent_message_chunk' ? 'agent' : 'thought', clean);
+        }
+        return;
+      case 'tool_call':
+      case 'tool_call_update':
+        await this.tool(update);
+        return;
+      case 'plan':
+        talk.setPlan(
+          update.entries.map((entry) => ({
+            text: entry.content,
+            status: entry.status === 'completed' ? 'done' : entry.status === 'in_progress' ? 'doing' : 'todo',
+          })),
+        );
+        return;
+      case 'config_option_update':
+        this.readOptions(update.configOptions);
+        return;
+    }
+  }
+
+  private async tool(update: ToolCallUpdate, waiting = false): Promise<ToolItem> {
+    const { talk } = this;
+    const old = talk.tool(update.toolCallId);
+    const patch: Partial<Omit<ToolItem, 'id' | 'at' | 'type'>> = {};
+    const called = `${update.name ?? ''} ${update.title ?? ''}`.trim();
+    const ours = Boolean(this.bridge && OUR_TOOLS.test((update.name ?? update.title ?? '').trim()));
+    if (ours) patch.kind = 'note';
+    else if (update.kind) patch.kind = KINDS[update.kind] ?? 'other';
+    const kind = patch.kind ?? old?.kind ?? 'other';
+    if (update.locations) {
+      patch.places = update.locations.flatMap(({ path: file, line }) => {
+        const relative = talk.path(file);
+        return relative ? [{ path: relative, ...(line ? { line } : {}) }] : [];
+      });
+    }
+    if (update.content) Object.assign(patch, await this.content(update.toolCallId, update.content, old));
+    if (patch.output === undefined && update.rawOutput !== undefined && !old?.output) {
+      const text = plainOutput(update.rawOutput);
+      if (text) patch.output = text;
+    }
+    if (patch.output) patch.output = hideSecrets(patch.output, this.ready?.secrets);
+    if (called && !(ours && old)) patch.title = title(kind, update, talk);
+    if (update.status || !old) {
+      patch.status =
+        update.status === 'completed'
+          ? 'done'
+          : update.status === 'failed'
+            ? 'failed'
+            : waiting
+              ? 'waiting'
+              : 'running';
+    }
+    const step = talk.step(update.toolCallId, patch);
+    if (!waiting) this.announce(step);
+    return step;
+  }
+
+  private async content(id: string, content: ToolCallContent[], old?: ToolItem) {
+    const edits: ToolItem['edits'] = [];
+    const texts: string[] = [];
+    for (const part of content) {
+      if (part.type === 'content' && part.content.type === 'text') texts.push(part.content.text);
+      else if (part.type === 'terminal') {
+        const { terminalId } = part;
+        texts.push(this.commands.output(terminalId) ?? '');
+        if (!this.watched.has(terminalId)) this.follow(id, terminalId);
+      } else if (part.type === 'diff') {
+        const relative = this.talk.path(part.path);
+        if (relative) edits.push(await this.wholeEdit(relative, part.oldText ?? null, part.newText, old));
+      }
+    }
+    const text = texts.join('\n').replace(/^```[\w-]*\n([\s\S]*?)\n?```\s*$/, '$1');
+    return { ...(edits.length > 0 ? { edits } : {}), ...(text ? { output: text } : {}) };
+  }
+  /** Some programs send whole files, others only the lines around a change. Screens want whole files. */
+  private async wholeEdit(file: string, oldText: string | null, newText: string, old?: ToolItem) {
+    const known = old?.edits.find((e) => e.path === file);
+    const before = known ? known.before : await this.talk.read(file);
+    if (before === null || oldText === null) return { path: file, before, after: newText };
+    if (before === oldText) return { path: file, before, after: newText };
+    const after = applyReplacement(before, oldText, newText);
+    if (after !== null) return { path: file, before, after };
+    // Already written by the time it told us.
+    const earlier = applyReplacement(before, newText, oldText);
+    if (earlier !== null) return { path: file, before: earlier, after: before };
+    return { path: file, before: oldText, after: newText };
+  }
+  /** Shows a command's output while it runs, a few times a second at most. */
+  private follow(id: string, terminalId: string) {
+    let timer: NodeJS.Timeout | null = null;
+    const show = () => {
+      timer = null;
+      const output = this.commands.output(terminalId);
+      const step = this.talk.tool(id);
+      if (output && step && step.status !== 'done' && step.status !== 'failed') {
+        this.talk.step(id, { output: hideSecrets(output, this.ready?.secrets) });
+      }
+    };
+    const unwatch = this.commands.watch(terminalId, () => {
+      timer ??= setTimeout(show, 150);
+    });
+    this.watched.set(terminalId, () => {
+      if (timer) clearTimeout(timer);
+      unwatch();
+    });
+  }
+}
+
+const short = (line: string) => {
+  const first = line.split('\n')[0] ?? '';
+  return first.length > 60 ? `${first.slice(0, 57)}...` : first;
+};
+/** What the program calls the step, without absolute paths and code marks. */
+function title(kind: ToolKind, update: ToolCallUpdate, talk: Conversation): string {
+  if (kind === 'note') return toolVerb.note;
+  const said = (update.title ?? update.name ?? '').replace(/`/g, '').trim();
+  const clean = talk.shortPaths(
+    said,
+    (update.locations ?? []).map((l) => l.path),
+  );
+  if (kind === 'run' && !/^run/i.test(clean)) return `Run ${short(clean)}`;
+  return short(clean) || toolVerb[kind];
+}
+function plainOutput(raw: unknown): string | undefined {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  for (const key of ['output', 'stdout', 'content', 'text', 'error', 'message']) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === 'string' && value) return value;
+  }
+  return undefined;
+}

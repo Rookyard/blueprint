@@ -41,6 +41,8 @@ export interface Detected {
   program?: string;
   version?: string;
   signedIn: 'yes' | 'no' | 'unknown';
+  /** What the program itself says it's signed in with, when it says so. */
+  signedInWith?: 'plan' | 'api-key';
   problem?: string;
 }
 
@@ -203,7 +205,13 @@ export interface AgentsApi {
   connected(): Promise<ConnectedAgent[]>;
   connect(input: ConnectInput): Promise<ConnectedAgent>;
   /** Starts it, says hello and stops. Tells the person whether it will work. */
-  check(agentId: string): Promise<{ ok: boolean; message: string; hint?: string }>;
+  check(agentId: string): Promise<{
+    ok: boolean;
+    message: string;
+    hint?: string;
+    /** What would put it right, so the screen can offer it. */
+    fix?: 'sign-in' | 'install' | 'key';
+  }>;
   update(
     agentId: string,
     patch: Partial<Pick<ConnectedAgent, 'name' | 'color' | 'model' | 'address'>> & { key?: string },
