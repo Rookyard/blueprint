@@ -59,37 +59,45 @@ export interface Wanted {
   /** Where the work is. */
   home: Box;
 }
+/** What's wrong with a place: roughly the pixels it covers, and how far the eye has to go. */
+export function costOf(at: Point, wanted: Wanted, enough = Number.POSITIVE_INFINITY): number {
+  const { target, size, room, busy, home } = wanted;
+  const here: Box = { left: at.x, top: at.y, ...size };
+  let cost = 0;
+  if (target) {
+    // Covering the thing itself is the one real mistake. In a tiny window it covers the least of it.
+    cost += overlap(here, target) * 4 + overlap(here, grown(target, LEAST_AWAY)) * 0.6;
+    const away = apart(here, target);
+    cost += Math.abs(away - AWAY) * (away > AWAY ? 34 : 60);
+    // Wires go sideways here, as in the blueprint.
+    if (at.x < right(target) && right(here) > target.left) cost += 2400;
+  } else {
+    // Low in the middle of the work.
+    const rest = { x: home.left + (home.width - size.width) / 2, y: bottom(home) - size.height - 72 };
+    cost += Math.hypot(at.x - rest.x, at.y - rest.y) * 34;
+  }
+  for (const box of busy) {
+    if (cost >= enough) break;
+    if (overlap(box, room) > 0) cost += overlap(here, box);
+  }
+  return cost;
+}
 /**
  * Tries every place on a coarse grid and takes the best: never on the target, as little as possible on
  * anything else, and near enough that the eye finds the way.
  */
-export function placeNote({ target, size, room, busy, home }: Wanted): Point {
+export function placeNote(wanted: Wanted): Point {
+  const { size, room } = wanted;
+  const near = { ...wanted, busy: wanted.busy.filter((b) => overlap(b, room) > 0) };
   const last = {
     x: Math.max(room.left, right(room) - size.width),
     y: Math.max(room.top, bottom(room) - size.height),
   };
-  const near = busy.filter((b) => overlap(b, room) > 0);
-  const rest = { x: home.left + (home.width - size.width) / 2, y: bottom(home) - size.height - 72 };
   let best: Point = { x: room.left, y: room.top };
   let least = Number.POSITIVE_INFINITY;
-  const around = target && grown(target, LEAST_AWAY);
   for (let y = room.top; ; y = Math.min(y + STEP, last.y)) {
     for (let x = room.left; ; x = Math.min(x + STEP, last.x)) {
-      const here: Box = { left: x, top: y, ...size };
-      let cost = 0;
-      if (target && around) {
-        // Covering the thing itself is the one real mistake. In a tiny window it covers the least of it.
-        cost += overlap(here, target) * 4 + overlap(here, around) * 0.6;
-        const away = apart(here, target);
-        cost += Math.abs(away - AWAY) * (away > AWAY ? 34 : 60);
-        // Wires go sideways here, as in the blueprint.
-        const sideways = x >= right(target) || right(here) <= target.left;
-        if (!sideways) cost += 2400;
-      } else cost += Math.hypot(x - rest.x, y - rest.y) * 34;
-      for (const box of near) {
-        if (cost >= least) break;
-        cost += overlap(here, box);
-      }
+      const cost = costOf({ x, y }, near, least);
       if (cost < least) {
         least = cost;
         best = { x, y };

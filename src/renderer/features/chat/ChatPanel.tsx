@@ -423,14 +423,14 @@ function NobodyYet({ project }: { project: Project | null }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div className={css.nobody} data-tour="nobody">
+    <div className={css.nobody}>
       <pre aria-hidden="true">{art}</pre>
       <h2>Nobody to talk to yet</h2>
       <p>
         Connect an agent you already use, or bring an API key. It works in this project, and you see every
         step.
       </p>
-      <Button look="primary" onClick={connectAgent}>
+      <Button look="primary" onClick={connectAgent} data-tour="nobody">
         Connect an agent
       </Button>
       {project?.isSample && (

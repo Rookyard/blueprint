@@ -151,13 +151,18 @@
 }
 .foot {
   display: flex;
-  flex-wrap: wrap;
+  /* The buttons go above the row of stops when they don't fit beside it. */
+  flex-wrap: wrap-reverse;
   align-items: center;
   gap: 6px;
   padding: 8px 10px 10px 6px;
 }
-.fill {
+.ways {
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 .does {
   overflow: hidden;

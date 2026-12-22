@@ -8,17 +8,20 @@ import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { settingsNow } from '../../state/settings';
 import { Button, Keys, Tooltip } from '../../ui';
+import { keysAloud } from '../../ui/key-names';
 import { focusFront } from '../../workspace/focus';
 import { useKeysOf } from '../../workspace/keys';
 import {
   type Box,
   bottom,
+  costOf,
   grown,
   overlap,
   type Point,
   placeNote,
   right,
   roomIn,
+  type Wanted,
   wireOn,
   wireTo,
 } from './place';
@@ -29,6 +32,7 @@ import {
   begin,
   finish,
   jump,
+  keyboard,
   leave,
   look,
   next,
@@ -73,6 +77,8 @@ function useStart() {
       if (here < STANDS || useGraph.getState().graph.status !== 'ready') return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       over();
+      // Whoever hasn't touched anything yet has the keyboard nowhere in particular.
+      keyboard.onNote = touched === 0;
       begin(step);
       if (here > LATE && touched > 3) useTour.setState({ folded: 'busy' });
     }, 200);
@@ -112,6 +118,9 @@ const STILL = 130;
 /** Something that never stops moving gets its note anyway. */
 const PATIENCE = 1200;
 const ROOM_AROUND = 5;
+/** What's around it may still be arriving when the note is placed, so it looks once more. */
+const SETTLES = 900;
+const WORTH_MOVING = 2600;
 
 function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
   const story = useTour((s) => s.story);
@@ -121,11 +130,12 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
   const note = useRef<HTMLElement>(null);
   const wires = useRef<SVGSVGElement>(null);
   const { calm } = useMotion();
+  const isPlaced = place !== null;
   const latest = useRef({ words, place, story });
   latest.current = { words, place, story };
   /** What was on the screen when the note was last placed. */
   const placedFor = useRef<Box | null>(null);
-  const keyboard = useKeyboard(note, at);
+  const onKeyDown = useKeyboard(note, at, isPlaced);
 
   useEffect(() => {
     let frame = 0;
@@ -134,13 +144,15 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
     let last: Box | null = null;
     let stillSince = performance.now();
     let size = '';
+    let settled = false;
+    let placedAt = 0;
     const started = performance.now();
-    const put = (zoom: number) => {
+    const put = (zoom: number, again = false) => {
       const element = note.current;
       if (!element) return;
       const stage = document.querySelector('[data-part="stage"]');
       const bar = document.querySelector('[data-part="title"]');
-      const shown = placeNote({
+      const wanted: Wanted = {
         target: target && scaled(target, zoom),
         size: { width: element.offsetWidth, height: element.offsetHeight },
         room: roomIn(innerWidth / zoom, innerHeight / zoom, bar ? boxOf(bar).height / zoom : 40),
@@ -149,7 +161,12 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
           stage ? boxOf(stage) : { left: 0, top: 0, width: innerWidth, height: innerHeight },
           zoom,
         ),
-      });
+      };
+      const shown = placeNote(wanted);
+      const { place: old } = latest.current;
+      // The screen filled up around it. It only moves again when that uncovers a lot.
+      if (again && old && costOf(old, wanted) - costOf(shown, wanted) < WORTH_MOVING) return;
+      placedAt = performance.now();
       placedFor.current = target;
       latest.current.place = shown;
       setPlace(shown);
@@ -186,7 +203,11 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
         const appeared = target !== null && placedFor.current === null;
         if (!here || lies || far || appeared || dimensions !== size) {
           size = dimensions;
+          settled = false;
           put(zoom);
+        } else if (!settled && now - placedAt > SETTLES) {
+          settled = true;
+          if (!element.matches(':hover')) put(zoom, true);
         }
       }
       const placed = latest.current.place;
@@ -227,15 +248,15 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
         ref={note}
         className={css.note}
         style={{ transform: place ? `translate(${place.x}px, ${place.y}px)` : undefined } as CSSProperties}
-        data-placed={place !== null}
+        data-placed={isPlaced}
         data-part="walkthrough"
         aria-label={`Show me around, ${number} of ${stops.length}`}
         aria-describedby="walkthrough-text"
         tabIndex={-1}
-        onKeyDown={keyboard}
+        onKeyDown={onKeyDown}
       >
         <header className={css.head}>
-          <h2 className="voice">
+          <h2 id="walkthrough-title" className="voice">
             <Said text={words.title} />
           </h2>
           <Tooltip text="Stop here. You can come back to it." keys="Escape">
@@ -259,17 +280,23 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
         </p>
         <footer className={css.foot}>
           <Stops at={at} stops={stops} />
-          <span className={css.fill} />
-          {words.pass && (
-            <Button look="quiet" onClick={() => next()}>
-              {words.pass}
-            </Button>
-          )}
-          {words.act && (
-            <Button look="primary" data-first-focus onClick={() => act()}>
-              <span className={css.does}>{words.act.label}</span>
-            </Button>
-          )}
+          <span className={css.ways}>
+            {words.pass && (
+              <Button look="quiet" onClick={() => next()}>
+                {words.pass}
+              </Button>
+            )}
+            {words.act && (
+              <Button
+                look="primary"
+                data-first-focus
+                aria-describedby="walkthrough-title walkthrough-text"
+                onClick={() => act()}
+              >
+                <span className={css.does}>{words.act.label}</span>
+              </Button>
+            )}
+          </span>
         </footer>
       </section>
       <Aloud words={words} note={note} />
@@ -359,7 +386,9 @@ function Stops({ at, stops }: { at: StopId; stops: StopId[] }) {
 /** Tells a screen reader about a new note, unless the keyboard is on it, which reads it anyway. */
 function Aloud({ words, note }: { words: Words; note: React.RefObject<HTMLElement | null> }) {
   const [says, setSays] = useState('');
-  const text = `${words.title}. ${words.text}`.replaceAll('`', '');
+  const keys = useKeysOf('side.next');
+  const way = keys ? ` ${keysAloud(keys)} goes to it.` : '';
+  const text = `${words.title}. ${words.text}${way}`.replaceAll('`', '');
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!note.current?.contains(document.activeElement)) setSays(text);
@@ -380,6 +409,11 @@ function Tag({ at }: { at: StopId }) {
   const waits = STOPS[at].waits?.(story);
   const [place, setPlace] = useState<Box | null>(null);
   const tag = useRef<HTMLDivElement>(null);
+  // The note that had the keyboard is gone, so it goes on with the work.
+  useEffect(() => {
+    if (keyboard.onNote && document.activeElement === document.body) focusFront();
+    keyboard.onNote = false;
+  }, []);
   useEffect(() => {
     const check = () => {
       const stage = document.querySelector('[data-part="stage"]');
@@ -427,32 +461,31 @@ function leaveNote(from: Element | null, run: () => void) {
   if (had) focusFront();
 }
 
-/** Set while the person walks through with the keyboard on the note. */
-let onNote = false;
-function useKeyboard(note: React.RefObject<HTMLElement | null>, at: StopId) {
+function useKeyboard(note: React.RefObject<HTMLElement | null>, at: StopId, isPlaced: boolean) {
   useLayoutEffect(() => {
+    // Until it has its place it's hidden, and what's hidden can't have the keyboard.
+    if (!isPlaced) return;
     const element = note.current;
     const now = document.activeElement;
     const nowhere = !now || now === document.body;
-    // Someone who is writing keeps the keyboard, whatever they pressed before.
-    const writing = isTyping(now) && !now?.closest('.cm-editor') && at !== 'timeline';
-    if (nowhere || (onNote && !writing)) {
+    // Typing anywhere else has already taken it off the note.
+    if (nowhere || keyboard.onNote) {
       const wanted = element?.querySelector<HTMLElement>('[data-first-focus]') ?? element;
       // Drawn where it belongs first, or the page would scroll.
       wanted?.focus({ preventScroll: true });
     }
-  }, [note, at]);
+  }, [note, at, isPlaced]);
   useEffect(() => {
     const moved = (e: FocusEvent) => {
-      if (note.current?.contains(e.target as Node)) onNote = true;
+      if (note.current?.contains(e.target as Node)) keyboard.onNote = true;
     };
     const pressed = (e: PointerEvent) => {
-      if (!note.current?.contains(e.target as Node)) onNote = false;
+      if (!note.current?.contains(e.target as Node)) keyboard.onNote = false;
     };
     const typed = (e: globalThis.KeyboardEvent) => {
       if (note.current?.contains(e.target as Node)) return;
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && isTyping(e.target)) {
-        onNote = false;
+        keyboard.onNote = false;
         noteTyping();
       }
       // The drawing keeps Escape for itself, also where there's nothing further out.
@@ -490,7 +523,7 @@ function useKeyboard(note: React.RefObject<HTMLElement | null>, at: StopId) {
     if (!run) return;
     e.preventDefault();
     e.stopPropagation();
-    onNote = true;
+    keyboard.onNote = true;
     run();
   };
 }
