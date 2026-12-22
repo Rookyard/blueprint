@@ -4,6 +4,7 @@ import type { AgentSession } from '../../../shared';
 import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useAgents } from '../../state/agents';
+import { settingsNow } from '../../state/settings';
 import { askPerson, toast, toastError } from '../../ui';
 import { later } from '../../workspace/later';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
@@ -11,7 +12,7 @@ import { openView, togglePanel, useWorkspace } from '../../workspace/store';
 import { askAgent } from './public';
 import { agentName } from './Rows';
 import { isInFront, newConversation, openSession, useChat } from './store';
-import { startPlanning } from './swarm/plan';
+import { startPlanning, whoJoins } from './swarm/plan';
 import { count, isBusy } from './words';
 
 registerPanel({
@@ -70,7 +71,7 @@ registerCommands(
     icon: UsersThree,
     when: () => useAgents.getState().connected.length > 0,
     run: () => {
-      startPlanning(useAgents.getState().connected.map((a) => a.id));
+      startPlanning(whoJoins(useAgents.getState().connected, settingsNow().agents.defaultAgentId));
       openView('swarm', {});
     },
   },

@@ -20,7 +20,7 @@ import { askAgent, draftMessage, showSession } from './public';
 import { RowView } from './Rows';
 import { toRows } from './row-list';
 import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
-import { clearPlan } from './swarm/plan';
+import { clearPlan, whoJoins } from './swarm/plan';
 import { SwarmView } from './swarm/SwarmView';
 
 const agent = (id: string, name: string, color: number): ConnectedAgent => ({
@@ -470,6 +470,16 @@ describe('the agents view', () => {
     const bo = within(screen.getByRole('article', { name: 'Bo' }));
     await userEvent.click(bo.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledWith('sb');
+  });
+
+  it('starts with one account of each program, and leaves the other to be picked', () => {
+    const [mine, work] = [agent('a', 'Codex', 0), { ...agent('b', 'Codex, work', 1), profileFolder: '/b' }];
+    const other = { ...agent('c', 'Goose', 2), kind: 'goose' };
+    expect(whoJoins([mine, work, other], null)).toEqual(['a', 'c']);
+    // At work, someone has the other one set to be used first.
+    expect(whoJoins([mine, work, other], 'b')).toEqual(['b', 'c']);
+    // Two of one kind without a sign-in of their own, such as two API keys, are two agents.
+    expect(whoJoins([mine, agent('b', 'Bo', 1)], null)).toEqual(['a', 'b']);
   });
 
   it('offers the parts a practice agent knows', async () => {
