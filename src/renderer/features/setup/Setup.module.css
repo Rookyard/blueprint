@@ -1,0 +1,224 @@
+/*
+ * Everything is set on the picture itself. Sizes come from the window (container units), not the
+ * screen, so the interface scale and a small window both work.
+ */
+.setup {
+  --side: max(24px, 8cqw);
+  --ground: max(64px, 14%);
+  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 54px);
+  --write: clamp(44px, min(6.6cqw, 13cqh), 96px);
+
+  position: fixed;
+  inset: 0;
+  color: var(--frame-ink);
+  container: setup / size;
+}
+.drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--title-bar);
+  -webkit-app-region: drag;
+}
+/* Ends at the horizon: what doesn't fit scrolls down behind the ground. */
+.sky {
+  position: absolute;
+  inset: var(--title-bar) 0 max(64px, 14%);
+  overflow: hidden auto;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 4cqh 8cqw 16px;
+  padding-inline: max(24px, 8cqw);
+}
+.setup[data-place='name'] .page,
+.setup[data-place='done'] .page {
+  padding-top: 18cqh;
+}
+.question {
+  --casl: 1;
+  font-size: clamp(30px, min(3.7cqw, 7.4cqh), 54px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  transition: color 500ms;
+}
+.question:focus-visible {
+  outline: none;
+}
+.question[data-long='true'] {
+  font-size: clamp(26px, min(2.9cqw, 6cqh), 42px);
+}
+.setup[data-place='done'] .question {
+  max-width: 14ch;
+  font-size: var(--text-hero);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+/* What's under the question arrives just behind it, from top to bottom. */
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.body[hidden] {
+  display: none;
+}
+.body > * {
+  animation: arrive 300ms var(--ease-out) backwards;
+  animation-delay: 140ms;
+  transition: opacity 120ms;
+}
+.body > :nth-child(2) {
+  animation-delay: 190ms;
+}
+.body > :nth-child(3) {
+  animation-delay: 240ms;
+}
+.body > :nth-child(n + 4) {
+  animation-delay: 290ms;
+}
+.setup[data-away='true'] .body > * {
+  opacity: 0;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+:global([data-motion='calm']) .body > * {
+  animation: appear 240ms backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The line to write on. */
+.line {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 1080px;
+  height: calc(var(--big) * 1.42);
+  margin-top: 1.5cqh;
+  font-size: calc(var(--big) * var(--fit));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  --big: clamp(44px, min(6.6cqw, 13cqh), 96px);
+  --casl: 1;
+}
+.hi {
+  flex: none;
+  padding-bottom: 9px;
+  margin-right: 0.26em;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 1.2em;
+  padding: 0;
+  margin-bottom: 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  caret-color: var(--accent);
+  letter-spacing: inherit;
+  user-select: text;
+}
+.input:focus-visible {
+  outline: none;
+}
+.input::selection {
+  background: var(--frame-ink);
+  color: var(--frame);
+}
+.copy {
+  position: absolute;
+  visibility: hidden;
+  font-size: var(--big);
+  white-space: pre;
+  pointer-events: none;
+}
+.wire {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 9px;
+  fill: var(--frame-ink);
+  shape-rendering: crispEdges;
+}
+.written {
+  width: var(--written);
+  transition: width 160ms var(--ease-out);
+}
+/* Continuing draws the rest of the line. */
+.setup[data-away='true'] .written {
+  width: 100%;
+}
+
+/* Small words get a flat strip behind them, like captions in a printed comic. */
+.caption {
+  margin-top: var(--space-3);
+  font-size: var(--text-m);
+  line-height: 1.75;
+}
+.caption:empty {
+  display: none;
+}
+.caption > span {
+  padding: 3px 8px;
+  background: var(--frame);
+  color: var(--frame-ink);
+  box-decoration-break: clone;
+}
+.actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.quiet {
+  background: var(--frame);
+  color: var(--frame-ink);
+}
+.quiet:hover:not(:disabled) {
+  background: var(--frame-hover);
+}
+.setup .actions :focus-visible,
+.setup .calm :focus-visible {
+  outline-color: var(--frame-ink);
+}
+.picker,
+.agents {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+.agents {
+  max-width: 720px;
+}
+.picker:empty,
+.agents:empty {
+  display: none;
+}
+.calm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--space-4);
+  padding: 5px 10px 5px 6px;
+  background: var(--frame);
+  color: var(--frame-ink);
+}

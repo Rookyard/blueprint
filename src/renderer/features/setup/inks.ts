@@ -1,0 +1,26 @@
+/** Picks an ink from the theme that can be seen on another one. The boxes stand on eight kinds of ground. */
+import type { Theme } from '../../styles/themes';
+
+const channel = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+function light(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => channel(v / 255));
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+export function contrast(a: string, b: string): number {
+  const [low = 0, high = 0] = [light(a), light(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+/** The first ink that reaches `least` on the background, or else the one that comes closest. */
+export function inkOn(background: string, inks: string[], least: number): string {
+  const clear = inks.find((ink) => contrast(ink, background) >= least);
+  return clear ?? inks.toSorted((a, b) => contrast(b, background) - contrast(a, background))[0] ?? background;
+}
+
+/** The inks for things that stand in the picture, as CSS variables. */
+export function pictureInks({ sky, colors }: Theme): Record<string, string> {
+  return {
+    '--wire': inkOn(sky.ground, [sky.window, colors.frameInk, sky.town, colors.frame, colors.panel], 3),
+    '--post': inkOn(sky.ground, [sky.town, colors.frameInk, colors.panel], 1.25),
+  };
+}

@@ -21,6 +21,8 @@ export const settingsSchema = z.object({
   /** What greetings call the person. */
   name: z.string().trim().max(40).default(''),
   setupDone: z.boolean().default(false),
+  /** Where the first run was when the window closed, so it goes on from there. */
+  setupStep: z.enum(['name', 'look', 'agent']).default('name'),
 
   appearance: z
     .object({
