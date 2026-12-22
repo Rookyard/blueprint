@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient, GraphFile, Project, SymbolNode } from '../../shared';
+import type { ApiClient, GraphFile, Project, SymbolId, SymbolNode } from '../../shared';
 import { connectApi } from '../api';
 import { usePhase } from '../app/phase';
 import { useAgents } from '../state/agents';
@@ -277,6 +277,21 @@ describe('the command box', () => {
     }
     await waitFor(() => expect(names()).toEqual(['steep.ts', 'App.tsx']));
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+  it('finds a function that turns up while someone is already looking for it', async () => {
+    act(() => useCommandBox.getState().show(''));
+    await userEvent.type(box(), 'pourOver');
+    await waitFor(() => expect(screen.getByText(/Nothing here is called/)).toBeTruthy());
+    act(() =>
+      useGraph.setState(({ graph }) => {
+        const like = graph.symbols['src/steep.ts#steepSeconds'] as SymbolNode;
+        const id = 'src/steep.ts#pourOver' as SymbolId;
+        return {
+          graph: { ...graph, symbols: { ...graph.symbols, [id]: { ...like, id, name: 'pourOver' } } },
+        };
+      }),
+    );
+    await waitFor(() => expect(rows()[0]).toContain('pourOver'));
   });
   it('says so when nothing matches, and Escape closes it', async () => {
     act(() => useCommandBox.getState().show(''));
