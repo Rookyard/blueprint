@@ -1,5 +1,12 @@
 /** Decides whether something an agent wants to do needs a yes from the person first. */
-import { baseName, type ChatItem, type Settings, type ToolKind, toProjectPath } from '../../../shared';
+import {
+  baseName,
+  type ChatItem,
+  type Settings,
+  showUnseen,
+  type ToolKind,
+  toProjectPath,
+} from '../../../shared';
 import { isGuarded, looksPrivate } from '../../files/guarded';
 import type { AskInput } from '../../ports';
 
@@ -186,17 +193,13 @@ export function titleFrom(text: string, files: string[] = []): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).trimEnd()}…`;
 }
 
-/** Characters that can't be seen, or that turn the letters after them around. */
-const UNSEEN = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0]/gu;
 const SHOWN = 40_000;
 /**
  * What someone says yes to has to be what they see. Characters that hide something show up as their
  * number, and a text too long to read says so at the top.
  */
 export function plainToSee(text: string): string {
-  const seen = text
-    .replace(/\r\n/g, '\n')
-    .replace(UNSEEN, (c) => `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}]`);
+  const seen = showUnseen(text.replace(/\r\n/g, '\n'));
   if (seen.length <= SHOWN) return seen;
   const half = SHOWN / 2;
   return `[${(seen.length - SHOWN).toLocaleString('en')} characters from the middle aren't shown]\n${seen.slice(0, half)}\n[...]\n${seen.slice(-half)}`;

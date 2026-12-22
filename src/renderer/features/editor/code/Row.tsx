@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { showTricky } from '../../../../shared';
 import { cx } from '../../../ui';
 import css from './Code.module.css';
 import type { TokenLine } from './tokens';
@@ -11,10 +12,10 @@ export const Pieces = memo(function Pieces({ line }: { line: TokenLine }) {
     token.look ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of a line have no other name
       <span key={index} className={token.look}>
-        {token.text}
+        {showTricky(token.text)}
       </span>
     ) : (
-      token.text
+      showTricky(token.text)
     ),
   );
 });
