@@ -96,7 +96,8 @@ async function busy<T>(files: number, work: () => Promise<T>): Promise<T> {
   }
 }
 function offerUndo(went: Moment) {
-  pick(went.id);
+  // The newest stop is where the project stands now.
+  pick(null);
   toast(went.undid ? 'Taken out. Everything after it is still there.' : 'Done. What you had is saved.', {
     action: { label: 'Undo', run: () => void undoGoingBack(went) },
   });
@@ -114,7 +115,7 @@ export async function undoGoingBack(went: Moment): Promise<void> {
     );
     if (undone === 'outdated') return void (await goBackTo(input));
     if (undone) {
-      pick(undone.id);
+      pick(null);
       toast('Undone. The project is as it was before.');
     }
   } catch (error) {

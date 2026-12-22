@@ -133,7 +133,12 @@ test('moves with the keyboard, and compares two points with Shift', async () => 
   expect(picked()[0]?.getAttribute('aria-label')).toMatch(/^Here/);
   await userEvent.keyboard('{End}');
   expect(picked()[0]?.getAttribute('aria-label')).toMatch(/^Opened/);
-  await userEvent.keyboard('{Shift>}{Home}{/Shift}');
+  // Enter goes into the change, Escape comes back.
+  await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+  await waitFor(() => expect(document.activeElement?.closest('article')).toBeTruthy());
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(list));
+  await userEvent.keyboard('{End}{Shift>}{Home}{/Shift}');
   expect(picked()).toHaveLength(2);
   expect(await screen.findByText('What changed in between')).toBeTruthy();
   expect((await screen.findByRole('navigation', { name: 'Files that changed' })).textContent).toMatch(

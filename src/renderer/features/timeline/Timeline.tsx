@@ -8,7 +8,7 @@ import {
   PencilSimple,
   Scissors,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, HistoryFilter, Moment } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useHistory } from '../../state/history';
@@ -86,7 +86,21 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
     return Object.values(sessions).filter((s) => busy.includes(s.status) && s.workspace === 'shared');
   }, [sessions, filter]);
   const rows = useMemo(() => toRows(moments, more, live), [moments, more, live]);
-  const open = useCallback(() => setOpened(true), []);
+  const open = useCallback((withKeyboard: boolean) => {
+    setOpened(true);
+    if (!withKeyboard) return;
+    requestAnimationFrame(() => {
+      const first = root.current?.querySelector<HTMLElement>('article nav button, article header button');
+      first?.focus();
+    });
+  }, []);
+  /** Escape goes back to the line, from wherever the keyboard is in the change. */
+  const leave = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !(e.target as HTMLElement).closest('article')) return;
+    e.preventDefault();
+    setOpened(false);
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[role=listbox]')?.focus());
+  };
 
   const other = state.against ? moments.find((m) => m.id === state.against) : undefined;
   const narrow = room < NARROW;
@@ -94,7 +108,8 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const showDetail = !narrow || (opened && picked !== null);
   const back = narrow ? () => setOpened(false) : undefined;
   return (
-    <div ref={root} className={css.timeline} data-narrow={narrow}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: only listens for Escape from what's inside
+    <div ref={root} className={css.timeline} data-narrow={narrow} onKeyDown={leave}>
       <div
         className={css.side}
         style={{ width: narrow ? '100%' : Math.min(width, room - 380) }}

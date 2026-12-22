@@ -360,7 +360,8 @@ describe('going back', () => {
     const safety = (await all(t.history)).find((m) => m.kind === 'safety') as Moment;
     expect((await t.history.fileAt(safety.id, 'a.txt', 'after')).text).toBe('two\n');
     // And back again.
-    await goBack(t.history, went.id, 'before');
+    const undone = await goBack(t.history, went.id, 'before');
+    expect(undone.moment.title).toBe('Undid going back');
     expect(await t.read('a.txt')).toBe('two\n');
     expect(await t.read('b.txt')).toBe('new\n');
     expect(added.files).toHaveLength(1);
