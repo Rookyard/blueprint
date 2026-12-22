@@ -346,6 +346,22 @@ give them one.
 | ------------------------ | ------- | ---- |
 | Take this function apart | `Alt+A` | `⌥A` |
 
+### Debug
+
+|                                                | Windows         | Mac    |
+| ---------------------------------------------- | --------------- | ------ |
+| Go on until the next breakpoint                | `F5`            | `F5`   |
+| Run it again from the start                    | `Ctrl+Shift+F5` | `⇧⌘F5` |
+| Run it and stop at breakpoints                 | `F5`            | `F5`   |
+| Run to the line you are on                     | `Ctrl+F10`      | `⌘F10` |
+| Show or hide the debugger                      | `Ctrl+Shift+D`  | `⇧⌘D`  |
+| Show or hide what the program says             | `Ctrl+Shift+Y`  | `⇧⌘Y`  |
+| Step into the call                             | `F11`           | `F11`  |
+| Step out of this function                      | `Shift+F11`     | `⇧F11` |
+| Step over                                      | `F10`           | `F10`  |
+| Stop on this line, or not anymore (breakpoint) | `F9`            | `F9`   |
+| Stop the program                               | `Shift+F5`      | `⇧F5`  |
+
 ### Edit
 
 |                                   | Windows          | Mac   |

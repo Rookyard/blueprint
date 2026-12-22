@@ -79,9 +79,12 @@ class Trouble extends WidgetType {
   override eq(other: Trouble) {
     return other.text === this.text;
   }
-  override toDOM() {
+  override toDOM(view: EditorView) {
     const box = document.createElement('div');
     box.className = 'cm-trouble';
+    // Long lines make the text wider than the window. This stays where it can be read.
+    const room = view.scrollDOM.clientWidth - view.contentDOM.offsetLeft - 60;
+    if (room > 0) box.style.maxWidth = `${Math.max(220, Math.min(760, room))}px`;
     const plain = plainly(this.text);
     const words = document.createElement('div');
     const first = document.createElement('p');

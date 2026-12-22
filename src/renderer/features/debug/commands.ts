@@ -37,7 +37,7 @@ import {
   useDebugUi,
 } from './actions';
 import { askAboutStop } from './ask';
-import { canStopIn } from './editor';
+import { canStart, canStopIn } from './editor';
 import { StepInto, StepOut, StepOver } from './icons';
 
 const inProject = () => useProject.getState().current !== null;
@@ -91,7 +91,7 @@ registerCommands(
   command({
     id: 'debug.file',
     title: 'Debug this file',
-    when: atLine,
+    when: () => canStart(place()?.path ?? ''),
     run: async () => {
       const at = place();
       if (at) await debugFile(at.path);
