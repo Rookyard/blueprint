@@ -27,8 +27,7 @@ What an agent writes under your name counts as yours.
 
 Tell us, whether it happened to you or you saw it. Write to:
 
-> **To fill in by the owner:** an address that at least two people read.
+> **To fill in by the owner:** an email address.
 
-We read every message, talk to the people involved, and don't pass on your name without asking you. Depending
-on what happened, we ask someone to stop, take down what they wrote, or keep them out for a while or for good.
-If it's about someone who looks after Blueprint, someone else handles it.
+We read what you send, talk to the people involved, and don't pass on your name without asking you. Depending on
+what happened, we ask someone to stop, take down what they wrote, or keep them out for a while or for good.
