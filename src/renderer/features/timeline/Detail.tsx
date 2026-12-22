@@ -100,7 +100,7 @@ export function Detail({
             </Tooltip>
             {moment.files.length > 0 && kind !== 'start' && (
               <Tooltip text="Remove this change and keep everything after it">
-                <Button icon={Scissors} onClick={() => void takeOut(moment)}>
+                <Button className={css.takeOut} icon={Scissors} onClick={() => void takeOut(moment)}>
                   Take out
                 </Button>
               </Tooltip>

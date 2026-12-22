@@ -84,8 +84,10 @@ export function Filters({ onSave }: { onSave: () => void }) {
         />
         <span className={css.space} />
         <Tooltip text="Come back to how things are now, whenever you like" keys="Ctrl+Alt+S">
-          <Button icon={FloppyDisk} onClick={onSave}>
-            Save this point
+          <Button icon={FloppyDisk} onClick={onSave} aria-label="Save this point">
+            <span>
+              Save<span className={css.wide}> this point</span>
+            </span>
           </Button>
         </Tooltip>
       </div>
