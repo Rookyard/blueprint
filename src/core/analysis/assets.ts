@@ -1,7 +1,7 @@
 import type { TreeLanguage } from './tree';
 
 /**
- * The big files the readers need: type libraries for TypeScript, and grammars for Python and Go. They're
+ * The big files the readers need: type libraries for TypeScript, and grammars for Python, Go and Java. They're
  * built into their own chunks, so the packaged app, the browser preview and the tests all find
  * them the same way and nothing extra has to be shipped. Whoever needs other files swaps `assets`.
  */
@@ -28,7 +28,12 @@ export const builtInAssets: AnalysisAssets = {
     return fromDataUrl((await import('./data/engine')).engine);
   },
   async grammar(language) {
-    const { grammar } = await (language === 'go' ? import('./data/go') : import('./data/python'));
-    return fromDataUrl(grammar);
+    // Each in a chunk of its own, so only the ones a project needs are loaded.
+    const load = {
+      python: () => import('./data/python'),
+      go: () => import('./data/go'),
+      java: () => import('./data/java'),
+    }[language];
+    return fromDataUrl((await load()).grammar);
   },
 };

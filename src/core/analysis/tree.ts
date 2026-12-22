@@ -1,4 +1,4 @@
-/** Python and Go source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
+/** Python, Go and Java source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
 import type { Language, Parser, TreeCursor } from 'web-tree-sitter';
 import type { AnalysisAssets } from './assets';
 import { Lines } from './text';
@@ -28,8 +28,8 @@ export interface CodeTree {
 
 export type ReadTree = (text: string) => CodeTree;
 
-export type TreeLanguage = 'python' | 'go';
-const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go' };
+export type TreeLanguage = 'python' | 'go' | 'java';
+const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go', java: 'Java' };
 
 const loading = new Map<TreeLanguage, Promise<ReadTree>>();
 let starting: Promise<void> | undefined;
@@ -79,7 +79,8 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
   const enter = (parent: CodeNode) => {
     if (!cursor.gotoFirstChild()) return;
     do {
-      const { nodeType: type, startIndex: start, endIndex: end } = cursor;
+      const { nodeType, startIndex: start, endIndex: end } = cursor;
+      const type = /^(line|block)_comment$/.test(nodeType) ? 'comment' : nodeType;
       if (cursor.nodeIsMissing || type === 'ERROR') {
         problem ??= `Line ${lines.at(start).line}: this doesn't read as ${TITLE[language]}.`;
       }
@@ -111,7 +112,7 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
         }
         continue;
       }
-      if (/^(interpreted_string|raw_string|rune)_literal$/.test(type)) {
+      if (/^((interpreted_|raw_)?string|rune|character)_literal$/.test(type)) {
         tokens.push({ start, text: text.slice(start, end) });
         continue;
       }

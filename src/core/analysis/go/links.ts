@@ -43,6 +43,8 @@ interface Described {
 }
 
 const DEEPEST = 14;
+/** Calls behind each other: `builder.A().B().C()` can go on for long. */
+const LONGEST_CHAIN = 400;
 const isTest = (path: ProjectPath) => path.endsWith('_test.go');
 const shapeOf = (fn: { takes: Ty[]; gives: Ty[] }) => `${fn.takes.length}:${fn.gives.length}`;
 
@@ -53,6 +55,8 @@ export class GoProject {
   private roots: Array<{ name: string; folder: string }> = [];
   private folders = new Map<string, Package | undefined>();
   private described: Map<string, Described[]> | undefined;
+  /** What was worked out already, for the file being looked at. */
+  private said = new Map<Ex, Value | undefined>();
 
   set(module: GoModule) {
     this.remove(module.path);
@@ -229,7 +233,7 @@ export class GoProject {
   // Values
 
   /** Something at the top of a package. */
-  private declared(home: Package, name: string, from: ProjectPath, depth: number): Value | undefined {
+  private declared(home: Package, name: string, from: ProjectPath, chain: number): Value | undefined {
     const index = this.indexOf(home);
     const funcs = index.funcs.get(name);
     if (funcs) return { k: 'function', found: this.closest(funcs, from) };
@@ -241,50 +245,58 @@ export class GoProject {
     const of = value.type
       ? { type: value.type, file }
       : value.value
-        ? this.typeOf(this.evaluate(value.value, file, depth + 1), depth + 1)
+        ? this.typeOf(this.evaluate(value.value, file, chain + 1))
         : undefined;
     if (value.id) return { k: 'box', id: value.id, of };
     return of ? { k: 'value', of } : { k: 'elsewhere' };
   }
-  private name(name: string, file: ProjectPath, depth: number): Value | undefined {
+  private name(name: string, file: ProjectPath, chain: number): Value | undefined {
     const home = this.homeOf(file);
-    const own = home && this.declared(home, name, file, depth);
+    const own = home && this.declared(home, name, file, chain);
     if (own) return own;
     const taken = this.imported(file, name);
     if (taken) return taken;
     for (const item of this.modules.get(file)?.imports ?? []) {
       if (item.name !== '.') continue;
       const open = this.packageAt(item.path);
-      const found = open && this.declared(open, name, file, depth);
+      const found = open && this.declared(open, name, file, chain);
       if (found) return found;
     }
     return { k: 'elsewhere' };
   }
 
-  private evaluate(ex: Ex, file: ProjectPath, depth = 0): Value | undefined {
-    if (depth > DEEPEST) return undefined;
+  private evaluate(ex: Ex, file: ProjectPath, chain = 0): Value | undefined {
+    if (this.said.has(ex)) return this.said.get(ex);
+    if (chain > LONGEST_CHAIN) return undefined;
+    // Until it's known, nothing: a value can't be explained by itself.
+    this.said.set(ex, undefined);
+    const value = this.work(ex, file, chain);
+    this.said.set(ex, value);
+    return value;
+  }
+  private work(ex: Ex, file: ProjectPath, chain: number): Value | undefined {
     switch (ex.k) {
       case 'name':
-        return this.name(ex.name, file, depth);
+        return this.name(ex.name, file, chain);
       case 'typed':
         return { k: 'value', of: { type: ex.type, file } };
       case 'select':
-        return this.member(this.evaluate(ex.of, file, depth + 1), ex.name, file, depth + 1);
+        return this.member(this.evaluate(ex.of, file, chain + 1), ex.name, file, chain + 1);
       case 'call': {
         if (ex.of.k === 'name' && ex.of.name === 'append' && ex.args[0]) {
-          const own = this.evaluate(ex.of, file, depth + 1);
-          if (own?.k === 'elsewhere') return this.evaluate(ex.args[0], file, depth + 1);
+          const own = this.evaluate(ex.of, file, chain + 1);
+          if (own?.k === 'elsewhere') return this.evaluate(ex.args[0], file, chain + 1);
         }
-        const called = this.evaluate(ex.of, file, depth + 1);
+        const called = this.evaluate(ex.of, file, chain + 1);
         if (called?.k === 'type') return { k: 'value', of: { type: asNamed(called), file: called.file } };
         if (called?.k === 'elsewhere') return called;
-        const results = this.results(called, ex.args, file, depth + 1);
+        const results = this.results(called, ex.args, file, chain + 1);
         if (!results) return undefined;
         const [only] = results;
         return results.length === 1 && only ? { k: 'value', of: only } : { k: 'several', of: results };
       }
       case 'part': {
-        const of = this.evaluate(ex.of, file, depth + 1);
+        const of = this.evaluate(ex.of, file, chain + 1);
         if (of?.k === 'several') {
           const one = of.of[ex.at];
           return one && { k: 'value', of: one };
@@ -293,14 +305,14 @@ export class GoProject {
         return ex.at === 0 ? of : undefined;
       }
       case 'index': {
-        const of = this.evaluate(ex.of, file, depth + 1);
+        const of = this.evaluate(ex.of, file, chain + 1);
         if (of?.k === 'function' || of?.k === 'type' || of?.k === 'elsewhere') return of;
-        const inside = this.under(this.typeOf(of, depth), depth + 1);
+        const inside = this.under(this.typeOf(of), 0);
         if (inside?.type.k !== 'list' && inside?.type.k !== 'map') return undefined;
         return { k: 'value', of: { type: inside.type.of, file: inside.file } };
       }
       case 'each': {
-        const inside = this.under(this.typeOf(this.evaluate(ex.of, file, depth + 1), depth), depth + 1);
+        const inside = this.under(this.typeOf(this.evaluate(ex.of, file, chain + 1)), 0);
         if (!inside) return undefined;
         const { type } = inside;
         if (type.k === 'map') {
@@ -317,20 +329,19 @@ export class GoProject {
         return undefined;
     }
   }
-  private typeOf(value: Value | undefined, depth: number): Typed | undefined {
+  private typeOf(value: Value | undefined): Typed | undefined {
     if (value?.k === 'value' || value?.k === 'box') return value.of;
     if (value?.k === 'function') {
       const [one] = value.found;
       return one && { type: { k: 'func', takes: one.fn.takes, gives: one.fn.gives }, file: one.file };
     }
-    void depth;
     return undefined;
   }
   private results(
     called: Value | undefined,
     args: Ex[],
     file: ProjectPath,
-    depth: number,
+    chain: number,
   ): Typed[] | undefined {
     if (called?.k === 'function') {
       const [one] = called.found;
@@ -341,8 +352,8 @@ export class GoProject {
       const known = new Map<string, Typed>();
       for (const [index, takes] of fn.takes.entries()) {
         const arg = args[index];
-        const given = arg && this.typeOf(this.evaluate(arg, file, depth + 1), depth);
-        if (given) this.match(takes, given, known, depth + 1);
+        const given = arg && this.typeOf(this.evaluate(arg, file, chain + 1));
+        if (given) this.match(takes, given, known, 0);
       }
       return fn.gives.map((type) => {
         if (type.k === 'param') return known.get(type.name) ?? { type, file: one.file };
@@ -354,7 +365,7 @@ export class GoProject {
       });
     }
     if (called?.k === 'described') return called.gives;
-    const type = this.under(this.typeOf(called, depth), depth + 1);
+    const type = this.under(this.typeOf(called), 0);
     return type?.type.k === 'func'
       ? type.type.gives.map((give) => ({ type: give, file: type.file }))
       : undefined;
@@ -447,15 +458,15 @@ export class GoProject {
     return fill(type);
   }
 
-  private member(of: Value | undefined, name: string, from: ProjectPath, depth: number): Value | undefined {
-    if (!of || depth > DEEPEST) return undefined;
+  private member(of: Value | undefined, name: string, from: ProjectPath, chain: number): Value | undefined {
+    if (!of) return undefined;
     if (of.k === 'elsewhere') return of;
     if (of.k === 'package') {
       const home = this.packages.get(of.key);
-      return home && this.declared(home, name, from, depth);
+      return home && this.declared(home, name, from, chain);
     }
-    const type = of.k === 'type' ? { type: asNamed(of), file: of.file } : this.typeOf(of, depth);
-    return type && this.inType(type, name, depth);
+    const type = of.k === 'type' ? { type: asNamed(of), file: of.file } : this.typeOf(of);
+    return type && this.inType(type, name, 0);
   }
   /** A field or a method, the closest one first, as Go does it. */
   private inType(type: Typed, name: string, depth: number): Value | undefined {
@@ -564,6 +575,7 @@ export class GoProject {
   }
 
   links(path: ProjectPath): FileLinks {
+    this.said.clear();
     const module = this.modules.get(path);
     const links: FileLinks = { wires: [], through: [], gives: [] };
     let linked = false;

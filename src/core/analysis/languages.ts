@@ -6,17 +6,18 @@ import { baseName, extensionOf } from '../../shared';
 const TS = new Set(['ts', 'tsx', 'mts', 'cts', 'vue', 'svelte']);
 const JS = new Set(['js', 'jsx', 'mjs', 'cjs']);
 
-/** What can be read. In the graph, Go files still say `other`, because the contract has no word for them. */
-export type Readable = LanguageId | 'go';
+/** What can be read. In the graph, Go and Java files say `other`, because the contract has no word for them. */
+export type Readable = LanguageId | 'go' | 'java';
 
 export function languageOf(path: string): Readable {
   const ext = extensionOf(path);
   if (TS.has(ext)) return 'typescript';
   if (JS.has(ext)) return 'javascript';
   if (ext === 'py' || ext === 'pyi' || ext === 'pyw') return 'python';
-  return ext === 'go' ? 'go' : 'other';
+  return ext === 'go' || ext === 'java' ? ext : 'other';
 }
-export const listedAs = (language: Readable): LanguageId => (language === 'go' ? 'other' : language);
+export const listedAs = (language: Readable): LanguageId =>
+  language === 'go' || language === 'java' ? 'other' : language;
 /** The files whose settings say how others are read, besides what TypeScript has. */
 export const isGoSettings = (path: string) => baseName(path) === 'go.mod';
 export const isScript = (path: string) => {

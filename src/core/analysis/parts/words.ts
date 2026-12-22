@@ -125,7 +125,7 @@ export function thing(say: Say | undefined): string {
         if (say.at.value === '0') return `the first of ${of}`;
         if (say.at.value === '-1') return `the last of ${of}`;
       }
-      return isPlural(of.split(' ').pop() ?? '') ? `one of ${of}` : of;
+      return !of || isPlural(of.split(' ').pop() ?? '') ? `one of ${of || 'them'}` : `part of ${of}`;
     }
     case 'call': {
       const { fn, args } = say;
@@ -291,6 +291,8 @@ export function condition(say: Say, isNot = false): string {
       const name = thing(say) || of || 'it';
       return isNot ? `${name} is missing` : `${name} is there`;
     }
+    case 'phrase':
+      return isNot ? `it isn't so that ${say.words}` : say.words;
     case 'other':
       return say.code.length <= 40
         ? `${isNot ? 'not ' : ''}${say.code}`

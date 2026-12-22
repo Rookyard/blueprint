@@ -8,6 +8,7 @@ import { type SingleFile, singleOf } from '../typescript/single';
 import { bare, functionIn, isInlineFunction, staticName } from '../typescript/syntax';
 import { buildParts } from './build';
 import { GoSteps } from './go';
+import { JavaSteps } from './java';
 import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
@@ -392,13 +393,8 @@ export function goParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
   const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
   const box = around.symbols.find((s) => s.id === id);
   if (!id.includes('#')) return members(id, own, [], usesIn);
-  const at = box && tree.lines.offset(box.nameRange.start);
-  if (!box || at === undefined) return [];
-  let node: CodeNode | undefined = tree.root;
-  while (node && field(node, 'name')?.start !== at) {
-    node = node.children.find((child) => child.start <= at && at < child.end);
-  }
-  if (!node) return [];
+  const node = box && nodeNamedAt(tree, tree.lines.offset(box.nameRange.start));
+  if (!box || !node) return [];
   const list = field(node, 'parameters');
   if (list) {
     const receiver = field(node, 'receiver')?.children.find((child) => field(child, 'name'));
@@ -427,4 +423,57 @@ export function goParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
     ];
   });
   return members(id, own, held, usesIn);
+}
+
+export function javaParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
+  const steps = new JavaSteps(tree);
+  const usesIn = connections(around, id);
+  const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
+  if (!id.includes('#')) return members(id, own, [], usesIn);
+  const box = around.symbols.find((s) => s.id === id);
+  const node = box && nodeNamedAt(tree, tree.lines.offset(box.nameRange.start));
+  if (!box || !node) return [];
+  const body = field(node, 'body');
+  if (box.kind === 'method') {
+    const list = field(node, 'parameters');
+    const names = list ? steps.params(node) : [];
+    const params = names.length > 0 && list ? { names, range: steps.range(list) } : null;
+    return buildParts(id, { kind: 'function', name: box.name, params, body: steps.body(body) }, usesIn);
+  }
+  const inside = (body?.children ?? []).flatMap((child) =>
+    child.type === 'enum_body_declarations' ? child.children : [child],
+  );
+  const said = (at: CodeNode | undefined) => (at ? tree.text.slice(at.start, at.end) : '');
+  const constants = inside.filter((child) => child.type === 'enum_constant');
+  const [first, last] = [constants[0], constants[constants.length - 1]];
+  const others = inside.flatMap((child): Array<{ kind: PartKind; label: string; range: Range }> => {
+    const range = steps.range(child);
+    if (child.type === 'field_declaration' || child.type === 'constant_declaration') {
+      const names = child.children.filter((c) => c.field === 'declarator').map((c) => said(field(c, 'name')));
+      return [{ kind: 'state', label: `Remember ${listed(names.map(words))}`, range }];
+    }
+    // What an interface describes has no box of its own.
+    const isDescribed = child.type === 'method_declaration' && !field(child, 'body') && box.kind === 'type';
+    const name = said(field(child, 'name'));
+    if (isDescribed) {
+      const label = question(name) || verbPhrase(name) || capital(words(name));
+      return [{ kind: 'member', label, range }];
+    }
+    return child.type === 'static_initializer' || child.type === 'block'
+      ? [{ kind: 'step', label: 'Set it up', range }]
+      : [];
+  });
+  if (first && last) {
+    const label = `Choose from ${listed(constants.map((one) => words(said(field(one, 'name')).toLowerCase())))}`;
+    const range = { start: steps.range(first).start, end: steps.range(last).end };
+    others.push({ kind: 'state', label, range });
+  }
+  return members(id, own, others, usesIn);
+}
+function nodeNamedAt(tree: CodeTree, at: number): CodeNode | undefined {
+  let node: CodeNode | undefined = tree.root;
+  while (node && field(node, 'name')?.start !== at) {
+    node = node.children.find((child) => child.start <= at && at < child.end);
+  }
+  return node;
 }
