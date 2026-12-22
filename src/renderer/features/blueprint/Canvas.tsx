@@ -67,6 +67,8 @@ export interface CanvasHandle {
   /** Puts the keyboard on the drawing, so the arrow keys and Escape work there. */
   wake: () => void;
 }
+/** The credit is on the title block already. */
+const PRO = { hideAttribution: true };
 interface CanvasProps {
   scope: Scope;
   scene: Scene;
@@ -90,7 +92,6 @@ type BoxNode = Node<BoxProps & Record<string, unknown>, 'box'>;
 
 /** Wires are drawn by `Wires`, which knows every pin. */
 const NO_HANDLES: NonNullable<BoxNode['handles']> = [];
-const HERE_ALREADY = { hideAttribution: true };
 const nodeTypes = { box: ({ data }: NodeProps<BoxNode>) => <Box {...data} /> };
 
 /** Keeps the small buttons beside their box, and all of them in sight at the edge of a narrow pane. */
@@ -518,7 +519,7 @@ export function Canvas(props: CanvasProps) {
         panActivationKeyCode={null}
         zoomActivationKeyCode={null}
         // Its credit is on the title block, with the rest of what a drawing says about itself.
-        proOptions={HERE_ALREADY}
+        proOptions={PRO}
       >
         <Background
           id="dots"
