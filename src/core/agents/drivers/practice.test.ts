@@ -2,7 +2,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript-api';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { Swarm } from '../../../shared';
 import type { AskInput } from '../../ports';
+import { memberBrief, overlapMessage, ownPart } from '../swarm/brief';
 import { createPracticeDriver, pickScript, suggestions } from './practice';
 import { scripts } from './practice/scripts';
 import { type Bench, bench } from './testing';
@@ -292,6 +294,31 @@ describe('what it understands', () => {
     expect(pickScript('the timer rings twice')?.id).toBe('rings-twice');
     expect(pickScript('write me a poem')).toBeNull();
     expect(pickScript('')).toBeNull();
+  });
+  it('does its own part of a swarm, not the part of somebody else', async () => {
+    const [cup, favorite, twice] = suggestions().map((brief) => ({ agentId: 'a', brief, area: ['src'] }));
+    if (!cup || !favorite || !twice) throw new Error('no parts');
+    const swarm = { goal: 'A second cup', workspace: 'shared', members: [cup, favorite, twice] } as Swarm;
+    for (const member of swarm.members) {
+      const told = memberBrief(swarm, member, () => 'Practice agent');
+      expect(ownPart(told)).toBe(member.brief);
+      const t = await setUp({ answer: choose(0) });
+      await t.session.send({ text: told });
+      const { opening } = pickScript(member.brief) ?? { opening: 'nothing' };
+      expect(t.words()).toContain(opening);
+    }
+  });
+  it('looks whether its part is still there when somebody changed the same function', async () => {
+    const t = await setUp();
+    await t.session.send({ text: suggestions()[0] ?? '' });
+    const news = overlapMessage([{ path: 'src/App.tsx', name: 'App', who: ['Codex'] }]);
+    const before = await everything(t);
+    expect(await t.session.send({ text: news })).toEqual({ reason: 'done' });
+    expect(t.words()).toContain('Everything I added is still there');
+    expect(await everything(t)).toEqual(before);
+    await t.folder.write('src/App.tsx', new TextEncoder().encode(kettle['src/App.tsx'] ?? ''));
+    await t.session.send({ text: news });
+    expect(t.words()).toContain('not everything I added is there anymore');
   });
   it('says plainly what it is, and that it only knows the practice project', async () => {
     const t = await setUp();
