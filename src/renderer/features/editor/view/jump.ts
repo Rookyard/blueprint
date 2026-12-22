@@ -1,6 +1,6 @@
 /** Going places: to where a thing is made, to where it's used, to a line. */
 import { StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
+import { closeHoverTooltips, Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import type { Location, Range, SymbolId } from '../../../../shared';
 import { nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
@@ -65,7 +65,8 @@ export async function showUsesAt(view: EditorView, offset = view.state.selection
   const known = namedAt(view.state, offset)?.node.id ?? wiredAt(view.state, offset);
   await session.buffer.tellHelpers();
   const found = await api.graph.references(session.path, line, column).catch(() => []);
-  open(view, name, found.length > 0 ? unique(found) : known ? usesOf(known) : [], word.from);
+  if (found.length > 0) open(view, name, unique(found), word.from);
+  else open(view, name, known ? usesOf(known) : [], word.from, true);
 }
 /** The same for a function the app knows, from its wires. */
 export function showUses(view: EditorView, id: SymbolId) {
@@ -73,7 +74,7 @@ export function showUses(view: EditorView, id: SymbolId) {
   const place = placeOf(id);
   const here =
     sessionOf(view.state)?.path === place?.path && place ? spanOf(view.state.doc, place.range).from : at;
-  open(view, nameOfSymbol(id), usesOf(id), here);
+  open(view, nameOfSymbol(id), usesOf(id), here, true);
 }
 const usesOf = (id: SymbolId): Location[] => {
   const { into, graph } = useGraph.getState();
@@ -84,12 +85,13 @@ const usesOf = (id: SymbolId): Location[] => {
     }),
   );
 };
-function open(view: EditorView, name: string, places: Location[], at: number) {
+function open(view: EditorView, name: string, places: Location[], at: number, saved = false) {
+  view.dispatch({ effects: closeHoverTooltips });
   if (places.length === 0) {
     toast(`Nothing uses ${name} yet.`);
     return;
   }
-  sessionOf(view.state)?.set({ peek: { title: `Uses of ${name}`, places, at } });
+  sessionOf(view.state)?.set({ peek: { title: `Uses of ${name}`, places, at, saved } });
 }
 
 // Holding Ctrl over a word that leads somewhere

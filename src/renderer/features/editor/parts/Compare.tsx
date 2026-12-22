@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { baseName } from '../../../../shared';
 import { Button, useActor, When, Who } from '../../../ui';
 import { type BufferInfo, saveFile } from '../buffers';
@@ -22,6 +22,8 @@ export function Compare({ session, clash }: { session: Session; clash: NonNullab
   const mine = useTokens(path, buffer.text);
   const theirs = useTokens(path, clash.theirs);
   const places = useMemo(() => merge?.pieces.filter((p): p is Place => p.kind === 'place') ?? [], [merge]);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => box.current?.querySelector<HTMLElement>('input')?.focus(), []);
   if (!merge) return null;
 
   const chosen = places.filter((_, i) => choices[i]).length;
@@ -37,7 +39,14 @@ export function Compare({ session, clash }: { session: Session; clash: NonNullab
   };
   const many = places.length > 1;
   return (
-    <section className={css.compare} aria-label={`Two versions of ${baseName(path)}`}>
+    <section
+      ref={box}
+      className={css.compare}
+      aria-label={`Two versions of ${baseName(path)}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') close();
+      }}
+    >
       <header className={css.compareHead}>
         <div>
           <h2>

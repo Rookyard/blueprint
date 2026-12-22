@@ -7,7 +7,9 @@ import {
   type CompletionSource,
   completeAnyWord,
 } from '@codemirror/autocomplete';
+import { syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
 import type { Completion as Suggestion } from '../../../../shared';
 import { api } from '../../../api';
 import { positionOf } from './position';
@@ -40,6 +42,19 @@ export function toCompletion(item: Suggestion): Completion {
   };
 }
 
+/** Nobody wants suggestions in the middle of a sentence. Ctrl+Space still brings them. */
+function inWords(context: CompletionContext, kinds: RegExp): boolean {
+  if (context.explicit) return false;
+  for (
+    let node: SyntaxNode | null = syntaxTree(context.state).resolveInner(context.pos, -1);
+    node;
+    node = node.parent
+  ) {
+    if (kinds.test(node.name)) return true;
+  }
+  return false;
+}
+
 const fromProject: CompletionSource = async (context) => {
   const session = sessionOf(context.state);
   const word = context.matchBefore(/[\w$]*$/);
@@ -57,6 +72,7 @@ const fromProject: CompletionSource = async (context) => {
 };
 
 const source: CompletionSource = async (context) => {
+  if (inWords(context, /Comment/)) return null;
   const found = await fromProject(context);
   if (found || context.aborted) return found;
   for (const own of context.state.languageDataAt<CompletionSource | Completion[]>(
@@ -67,7 +83,7 @@ const source: CompletionSource = async (context) => {
     const result = await own(context);
     if (result && result.options.length > 0) return result;
   }
-  return words(context);
+  return inWords(context, /String/) ? null : words(context);
 };
 /** Longer words that are already in the file, once two letters are there. */
 function words(context: CompletionContext): CompletionResult | null | Promise<CompletionResult | null> {

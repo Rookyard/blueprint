@@ -306,3 +306,19 @@ it('keeps text when a tab closes without saving, and offers it back', async () =
   await userEvent.click(screen.getByRole('button', { name: 'Use the file as it is' }));
   expect(again.view.state.doc.toString()).toBe(text);
 });
+
+it('stays quiet while someone writes a comment', async () => {
+  fake.help.complete = [{ label: 'pourSlowly', kind: 'function' }];
+  const { view } = await openTab();
+  await waitFor(() => expect(view.dom.querySelector('.c-comment')).toBeTruthy());
+  const at = text.indexOf('water') + 5;
+  act(() =>
+    view.dispatch({
+      changes: { from: at, insert: ' po' },
+      selection: { anchor: at + 3 },
+      userEvent: 'input.type',
+    }),
+  );
+  await act(() => settle(150));
+  expect(document.querySelector('.cm-tooltip-autocomplete')).toBeNull();
+});

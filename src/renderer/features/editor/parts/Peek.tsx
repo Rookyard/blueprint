@@ -5,6 +5,7 @@ import { baseName, folderOf, type Location, type ProjectPath } from '../../../..
 import { api } from '../../../api';
 import { IconButton } from '../../../ui';
 import { goTo } from '../../../workspace/store';
+import { bufferAt } from '../buffers';
 import { loadLanguage } from '../code/languages';
 import { Pieces } from '../code/Row';
 import { markInside, parse, type TokenLine, toLines } from '../code/tokens';
@@ -12,24 +13,31 @@ import type { Session, SessionUi } from '../view/session';
 import css from './Editor.module.css';
 
 /** Reads the lines once per file. A hundred files is more than anyone goes through by hand. */
-async function linesOf(places: Location[]): Promise<Map<Location, TokenLine>> {
+async function linesOf(places: Location[], saved: boolean): Promise<Map<Location, TokenLine>> {
   const found = new Map<Location, TokenLine>();
   const paths = [...new Set(places.map((p) => p.path))].slice(0, 100);
   await Promise.all(
     paths.map(async (path) => {
-      const [file, support] = await Promise.all([api.files.read(path).catch(() => null), loadLanguage(path)]);
-      if (!file?.text) return;
-      const tree = support ? parse(file.text, support).tree : null;
-      const all = toLines(file.text, tree);
+      const buffer = saved ? undefined : bufferAt(path);
+      const [text, support] = await Promise.all([
+        buffer?.text ??
+          api.files.read(path).then(
+            (file) => file.text,
+            () => null,
+          ),
+        loadLanguage(path),
+      ]);
+      if (!text) return;
+      const all = toLines(text, support ? parse(text, support).tree : null);
       for (const place of places) {
         if (place.path !== path) continue;
         const { start, end } = place.range;
         const line = all[start.line - 1] ?? [];
-        const text = line.map((t) => t.text).join('');
-        const indent = text.length - text.trimStart().length;
+        const words = line.map((t) => t.text).join('');
+        const indent = words.length - words.trimStart().length;
         // A use can span a whole call. The name at its start is the part to look at.
-        const named = /^<?[\w$.]+/.exec(text.slice(start.column))?.[0].length ?? 1;
-        const stop = Math.min(end.line === start.line ? end.column : text.length, start.column + named);
+        const named = /^<?[\w$.]+/.exec(words.slice(start.column))?.[0].length ?? 1;
+        const stop = Math.min(end.line === start.line ? end.column : words.length, start.column + named);
         const marked = markInside(line, stop > start.column ? [[start.column, stop]] : [], css.found ?? '');
         let left = indent;
         found.set(
@@ -66,11 +74,11 @@ export function Peek({ session, peek }: { session: Session; peek: NonNullable<Se
   const id = useId();
   useEffect(() => {
     let current = true;
-    void linesOf(places).then((found) => current && setLines(found));
+    void linesOf(places, peek.saved ?? false).then((found) => current && setLines(found));
     return () => {
       current = false;
     };
-  }, [places]);
+  }, [places, peek.saved]);
   useEffect(() => {
     list.current?.querySelector(`[id="${id}-${at}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [at, id]);
