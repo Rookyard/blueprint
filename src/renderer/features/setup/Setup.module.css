@@ -206,7 +206,7 @@
 .caption > span {
   display: inline-block;
   paint-order: stroke fill;
-  -webkit-text-stroke: 6px var(--print-high);
+  -webkit-text-stroke: 5px var(--print-high);
   stroke-linejoin: round;
 }
 .setup[data-place='name'] .caption > span {
@@ -262,6 +262,14 @@
 }
 .agents {
   max-width: 720px;
+}
+/* On a big screen the cards keep up with the words above them. */
+@container setup (width > 2100px) and (height > 1200px) {
+  .picker,
+  .agents,
+  .calm {
+    zoom: 1.25;
+  }
 }
 .picker:empty,
 .agents:empty {

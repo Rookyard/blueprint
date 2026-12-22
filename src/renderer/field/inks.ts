@@ -17,6 +17,13 @@ export function inkOn(background: string, inks: string[], least: number): string
   return clear ?? inks.toSorted((a, b) => contrast(b, background) - contrast(a, background))[0] ?? background;
 }
 
+/** Halfway between two inks. Where one is printed over the other in dots, this is what the eye sees. */
+function between(a: string, b: string): string {
+  const [x, y] = [a, b].map((hex) => Number.parseInt(hex.slice(1), 16)) as [number, number];
+  const half = (shift: number) => (((x >> shift) & 255) + ((y >> shift) & 255) + 1) >> 1;
+  return `#${((half(16) << 16) | (half(8) << 8) | half(0)).toString(16).padStart(6, '0')}`;
+}
+
 /** The inks for things that stand in the picture, as CSS variables. */
 export function pictureInks({ sky, colors }: Theme): Record<string, string> {
   const [top = colors.frame, second = top, middle = second] = sky.bands;
@@ -25,7 +32,7 @@ export function pictureInks({ sky, colors }: Theme): Record<string, string> {
     '--post': inkOn(sky.ground, [sky.town, colors.line2, colors.frameInk], 1.25),
     // The sky's own ink where small words stand, at the top and in the middle. It's cut around them,
     // so that loose dots stay out of the letters.
-    '--print-high': inkOn(colors.frameInk, [top, second, colors.frame], 4.5),
-    '--print-middle': inkOn(colors.frameInk, [middle, second, colors.frame], 4.5),
+    '--print-high': inkOn(colors.frameInk, [between(top, second), top, second, colors.frame], 4.5),
+    '--print-middle': inkOn(colors.frameInk, [between(second, middle), second, colors.frame], 4.5),
   };
 }

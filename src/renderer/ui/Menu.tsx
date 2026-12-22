@@ -1,6 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 import { ContextMenu, DropdownMenu } from 'radix-ui';
-import type { ReactElement } from 'react';
+import type { ReactElement, RefObject } from 'react';
 import { cx } from './cx';
 import { Keys } from './Keys';
 import css from './Surface.module.css';
@@ -65,11 +65,14 @@ export function Menu({
   children,
   align = 'start',
   side,
+  under,
 }: {
   items: MenuItem[] | (() => MenuItem[]);
   children: ReactElement;
   align?: 'start' | 'center' | 'end';
   side?: 'top' | 'bottom' | 'left' | 'right';
+  /** The menu is at least as wide as this. For a small button at the end of a bigger one. */
+  under?: RefObject<HTMLElement | null>;
 }) {
   return (
     <DropdownMenu.Root>
@@ -81,6 +84,7 @@ export function Menu({
           side={side}
           sideOffset={5}
           collisionPadding={8}
+          style={under?.current ? { minWidth: under.current.offsetWidth } : undefined}
         >
           <Items kit={DropdownMenu} items={typeof items === 'function' ? items() : items} />
         </DropdownMenu.Content>
