@@ -366,12 +366,12 @@ function Beginning({ agent, project }: { agent?: ConnectedAgent; project: Projec
             : 'Type @ to point at a file or a function. Everything it changes lands on the timeline, so you can always go back.'}
       </p>
       {outside && (
-        <Button look="primary" onClick={connectAgent}>
+        <Button look="primary" onClick={connectAgent} data-tour="elsewhere">
           Connect an agent
         </Button>
       )}
       {ideas.length > 0 && empty && (
-        <ul>
+        <ul data-tour={agent.kind === PRACTICE ? 'ideas' : undefined}>
           {ideas.map((idea) => (
             <li key={idea}>
               <button type="button" className="voice" onClick={() => addToDraft(NEW, { text: idea })}>
@@ -430,7 +430,7 @@ function NobodyYet({ project }: { project: Project | null }) {
         Connect an agent you already use, or bring an API key. It works in this project, and you see every
         step.
       </p>
-      <Button look="primary" onClick={connectAgent}>
+      <Button look="primary" onClick={connectAgent} data-tour="nobody">
         Connect an agent
       </Button>
       {project?.isSample && (

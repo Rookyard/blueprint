@@ -41,11 +41,19 @@ export interface Home {
   data: string;
   documents: string;
 }
-/** Settings, projects and documents for one story. Nothing of the person's own is touched. */
-export async function makeHome(): Promise<Home> {
+export const settingsFile = (home: Home) => path.join(home.data, 'data/settings.json');
+/**
+ * Settings, projects and documents for one story. Nothing of the person's own is touched. The
+ * walkthrough counts as seen, unless the story is about it.
+ */
+export async function makeHome({ walkthrough = false } = {}): Promise<Home> {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'blueprint-e2e-'));
   const home = { folder, data: path.join(folder, 'data'), documents: path.join(folder, 'documents') };
   await mkdir(home.documents, { recursive: true });
+  if (!walkthrough) {
+    await mkdir(path.dirname(settingsFile(home)), { recursive: true });
+    await writeFile(settingsFile(home), '{"walkthrough":{"state":"done"}}');
+  }
   if (!windows) {
     // Stories type `node` into the terminal, and its usual folder may be left out below.
     await mkdir(path.join(folder, 'bin'));

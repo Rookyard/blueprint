@@ -27,6 +27,9 @@ const root = path.resolve(import.meta.dirname, '..');
 const onMac = process.platform === 'darwin';
 const chips = ['arm64', 'x64'].filter((chip) => values[chip] || values.arm64 === values.x64);
 
+// Nothing is sent from here, so electron-builder never sees a key that could.
+delete process.env.GH_TOKEN;
+delete process.env.GITHUB_TOKEN;
 // First, because the app shows these in its settings.
 run('scripts/notices.mjs');
 run('node_modules/electron-vite/bin/electron-vite.js', 'build');

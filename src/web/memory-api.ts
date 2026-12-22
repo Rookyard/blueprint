@@ -197,7 +197,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         const fresh = defaultSettings();
         settings = section
           ? { ...settings, [section]: fresh[section] }
-          : { ...fresh, setupDone: true, name: settings.name };
+          : { ...fresh, setupDone: true, name: settings.name, walkthrough: settings.walkthrough };
         emitter.emit('settings:changed', settings);
         return settings;
       },

@@ -7,6 +7,7 @@
  *   &programs=some                           as if a few agent programs were installed
  *   &git=clash                               git in another state: see `GitStory` in pretend-git.ts
  *   &update=ready                            a new version: found, by-hand, getting, ready, newest or news
+ *   &tour=on                                 being shown around, as when a first project opens
  */
 import './storage';
 import { mount } from '../renderer/app/mount';
@@ -28,6 +29,8 @@ const api = createMemoryApi({
   settings: {
     name: query.get('name') ?? (settled ? 'Sam' : ''),
     setupDone: settled,
+    // Pictures of other things shouldn't have it in them.
+    walkthrough: { state: settled && query.get('tour') !== 'on' ? 'done' : 'waiting' },
     appearance: {
       theme: (query.get('theme') as ThemeId | null) ?? 'auto',
       motion: query.get('motion') === 'calm' ? 'calm' : 'system',
