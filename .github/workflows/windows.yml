@@ -55,12 +55,14 @@ jobs:
             shots/e2e
             playwright-report
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
+      # 100 MB each, and the free storage is 500 MB, so only builds meant for people are kept.
       - name: The installer
+        if: startsWith(github.ref_name, 'windows/release')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
           path: release/*-Setup-*.exe
           # It's squeezed already.
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
