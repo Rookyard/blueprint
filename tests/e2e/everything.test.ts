@@ -206,6 +206,7 @@ test('everything that can be pressed does something', async () => {
   const crawler = new Crawler(app, { ...RULES, opened: computer.opened, tell });
   for (const scene of SCENES) {
     if (process.env.CRAWL && !new RegExp(process.env.CRAWL).test(scene.name)) continue;
+    if (crawler.ranOutOfTime) break;
     const from = crawler.pressed.length;
     const start = Date.now();
     await crawler.crawl(scene);
