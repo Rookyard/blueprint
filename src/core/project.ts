@@ -81,8 +81,17 @@ export class OpenProject {
   }
 
   async start() {
-    await this.history.start();
+    await (await this.begin()).caughtUp;
+  }
+  /**
+   * Resolves when the project can be shown. In a big one the timeline is still looking at every file
+   * then, until `caughtUp`. Saving and agents' turns wait for that, so nothing changes unseen.
+   */
+  async begin(): Promise<{ caughtUp: Promise<void> }> {
+    const { caughtUp } = await this.history.begin();
+    this.files.holdUntil(caughtUp);
     await this.notes.start();
+    return { caughtUp };
   }
   async stop() {
     for (const stopper of this.stoppers) await stopper();
