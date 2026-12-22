@@ -276,7 +276,7 @@ describe('back and forward', () => {
     walkTo(activeTab()?.id ?? '', { focus: 'a#two' });
     walkTo(activeTab()?.id ?? '', { focus: 'a#two' });
     goTo({ path: 'a' });
-    const focus = () => (activeTab()?.params as { focus?: string | null }).focus;
+    const focus = () => (activeTab()?.params as { focus?: string | null } | undefined)?.focus;
     retrace(-1);
     expect(focus()).toBe('a#two');
     retrace(-1);

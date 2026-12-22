@@ -16,6 +16,7 @@ import { useHistory } from '../../../state/history';
 import { useNotes } from '../../../state/notes';
 import { sayWhen } from '../../../ui';
 import { goTo } from '../../../workspace/store';
+import { takeApart, worthTakingApart } from '../../parts/public';
 import { changesField, colorOf } from './changes';
 import { showUses } from './jump';
 import { sessionOf } from './session';
@@ -180,6 +181,7 @@ class Lens extends WidgetType {
     readonly facts: Facts,
     readonly beside: boolean,
     readonly indent: string,
+    readonly long: boolean,
   ) {
     super();
   }
@@ -188,6 +190,7 @@ class Lens extends WidgetType {
       other.id === this.id &&
       other.beside === this.beside &&
       other.indent === this.indent &&
+      other.long === this.long &&
       other.facts.usedBy === this.facts.usedBy &&
       other.facts.uses === this.facts.uses &&
       other.facts.notes.length === this.facts.notes.length
@@ -215,6 +218,7 @@ class Lens extends WidgetType {
     }
     const [note] = notes;
     if (note) add(plural(notes.length, 'note'), `Read about ${this.name}`, () => goTo({ noteId: note.id }));
+    if (this.long) add('take apart', `See ${this.name} in named pieces`, () => takeApart(this.id));
     return row;
   }
   override ignoreEvent() {
@@ -239,13 +243,14 @@ const lens = EditorView.decorations.compute(
   (state) => {
     const session = sessionOf(state);
     if (!session) return Decoration.none;
-    const wanted = new Map<SymbolId, { placed: Placed; facts: Facts }>();
+    const wanted = new Map<SymbolId, { placed: Placed; facts: Facts; long: boolean }>();
     /** The innermost function that has something to say. */
     const add = (list: Placed[]) => {
       for (const placed of list.filter(isShown).reverse()) {
         const facts = factsAbout(placed.node.id, session.path);
-        if (facts.usedBy + facts.uses + facts.notes.length === 0) continue;
-        wanted.set(placed.node.id, { placed, facts });
+        const long = worthTakingApart(placed.node);
+        if (facts.usedBy + facts.uses + facts.notes.length === 0 && !long) continue;
+        wanted.set(placed.node.id, { placed, facts, long });
         return;
       }
     };
@@ -254,14 +259,14 @@ const lens = EditorView.decorations.compute(
     const over = hovered && symbolsIn(state).find((p) => p.node.id === hovered);
     if (over) add(around(state, over.nameFrom));
     const list = [];
-    for (const { placed, facts } of wanted.values()) {
+    for (const { placed, facts, long } of wanted.values()) {
       const { at, beside } = lensSpot(state, placed);
       const blank = state.doc.lineAt(at);
       const wide = state.doc.lineAt(placed.from).text;
       const indent = beside ? '' : wide.slice(0, wide.length - wide.trimStart().length).slice(blank.length);
       list.push(
         Decoration.widget({
-          widget: new Lens(placed.node.id, placed.node.name, facts, beside, indent),
+          widget: new Lens(placed.node.id, placed.node.name, facts, beside, indent, long),
           side: 2,
         }).range(at),
       );

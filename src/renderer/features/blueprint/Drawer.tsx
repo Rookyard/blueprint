@@ -4,7 +4,7 @@ import { type CSSProperties, useState } from 'react';
 import { Button, cx, IconButton, Splitter } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { CodeBox } from '../editor/public';
-import { takeApart } from '../parts/public';
+import { takeApart, worthTakingApart } from '../parts/public';
 import css from './Drawer.module.css';
 import { kindIcon } from './kindIcon';
 import type { Atlas, Link } from './model/atlas';
@@ -70,6 +70,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
   const users = atlas.usersOf(id);
   const uses = atlas.usedIn(id);
   const symbol = id.includes('#');
+  const known = atlas.graph.symbols[id];
   return (
     <>
       <header className={css.head} style={{ '--kind': kindColor(box.kind) } as CSSProperties}>
@@ -85,7 +86,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
       </div>
       <div className={css.actions}>
         <Button onClick={() => goTo(symbol ? { symbolId: id } : { path: id })}>Go to the code</Button>
-        {symbol && (
+        {known && worthTakingApart(known) && (
           <Button look="quiet" onClick={() => takeApart(id)}>
             Take it apart
           </Button>

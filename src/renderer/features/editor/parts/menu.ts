@@ -3,11 +3,11 @@
 import type { EditorView } from '@codemirror/view';
 import {
   ArrowSquareOut,
+  ArrowsOutLineVertical,
   ChatText,
   ClipboardText,
   Copy,
   Graph,
-  ListBullets,
   ListMagnifyingGlass,
   NotePencil,
   Scissors,
@@ -16,7 +16,7 @@ import { type MenuItem, toast } from '../../../ui';
 import { goTo } from '../../../workspace/store';
 import { draftMessage } from '../../chat/public';
 import { writeNote } from '../../notes/public';
-import { takeApart } from '../../parts/public';
+import { takeApart, worthTakingApart } from '../../parts/public';
 import { functionAt } from '../view/commands';
 import { goToDefinition, showUsesAt } from '../view/jump';
 import { positionOf } from '../view/position';
@@ -84,7 +84,9 @@ export function menuFor(session: Session): MenuItem[] {
       keys: 'Alt+B',
       run: () => goTo({ blueprint: here?.node.id ?? path }),
     },
-    ...(here ? [{ label: `Take ${name} apart`, icon: ListBullets, run: () => takeApart(here.node.id) }] : []),
+    ...(here && worthTakingApart(here.node)
+      ? [{ label: `Take ${name} apart`, icon: ArrowsOutLineVertical, run: () => takeApart(here.node.id) }]
+      : []),
     {
       label: name ? `Write a note about ${name}` : 'Write a note about this file',
       icon: NotePencil,

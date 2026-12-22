@@ -1,6 +1,7 @@
 /** The menu under the right mouse button. */
 import {
   ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   ChatCircle,
   ClipboardText,
   ClockCounterClockwise,
@@ -16,7 +17,6 @@ import {
   NotePencil,
   PencilSimpleLine,
   Scissors,
-  StackSimple,
   Trash,
   TreeStructure,
 } from '@phosphor-icons/react';
@@ -142,7 +142,7 @@ export function menuFor(
   const inBlueprint: MenuItem[] = useGraph.getState().graph.files[path]
     ? [
         { label: 'Show in the blueprint', icon: GitFork, run: () => goTo({ blueprint: path }) },
-        { label: 'Take it apart', icon: StackSimple, run: () => takeApart(path) },
+        { label: 'Take it apart', icon: ArrowsOutLineVertical, run: () => takeApart(path) },
       ]
     : [];
   return [
