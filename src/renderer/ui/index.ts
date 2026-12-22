@@ -10,5 +10,5 @@ export { Splitter } from './Splitter';
 export { takeToastAway, toast, toastError } from './Toasts';
 export { Tooltip } from './Tooltip';
 export { sayWhen, When } from './When';
-export { useActor, Who } from './Who';
+export { useActor, useDuring, Who } from './Who';
 export { Working } from './Working';

@@ -26,7 +26,14 @@ import {
   type ToolCallUpdate,
 } from '@agentclientprotocol/sdk';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../core/ports';
-import { AppError, type ConnectedAgent, PRODUCT, type PromptInput, type ToolKind } from '../../shared';
+import {
+  AppError,
+  type ConnectedAgent,
+  type Note,
+  PRODUCT,
+  type PromptInput,
+  type ToolKind,
+} from '../../shared';
 import {
   applyReplacement,
   Conversation,
@@ -116,6 +123,8 @@ class AcpSession implements DriverSession {
   private program: Running | null = null;
   private connection: ClientConnection | null = null;
   private bridge: ToolsBridge | null = null;
+  /** Notes that came in through the bridge, until the step that left them is over. */
+  private left: Note[] = [];
   private id = '';
   private ready: Ready | null = null;
   private can: { resume: boolean; load: boolean; embed: boolean } = {
@@ -193,7 +202,14 @@ class AcpSession implements DriverSession {
     const before = this.id;
     this.ready = await this.parts.prepare(context.agent, await context.key());
     const { file, args, env, secrets, program: about } = this.ready;
-    this.bridge ??= await openBridge(this.parts.extras, context);
+    this.bridge ??= await openBridge(this.parts.extras, {
+      ...context,
+      addNote: async (draft) => {
+        const note = await context.addNote(draft);
+        this.left.push(note);
+        return note;
+      },
+    });
 
     let feed: ReadableStreamDefaultController<AnyMessage> | null = null;
     const readable = new ReadableStream<AnyMessage>({
@@ -421,7 +437,16 @@ class AcpSession implements DriverSession {
       this.touched.clear();
       this.said.clear();
       this.ours.clear();
+      this.left = [];
     }
+  }
+  /** Most programs only say that they used the tool, not for what. The note itself knows. */
+  private async placeOfNote(): Promise<Pick<ToolItem, 'places'> | null> {
+    const note = this.left.shift();
+    if (!note) return null;
+    const symbol = note.symbolId ? (await this.context.graph()).symbols[note.symbolId] : undefined;
+    const line = symbol ? { line: symbol.nameRange.start.line } : {};
+    return { places: [{ path: note.path, ...line }] };
   }
   private async run(input: PromptInput): Promise<TurnResult> {
     if (!this.program?.running) await this.open();
@@ -790,6 +815,7 @@ class AcpSession implements DriverSession {
               ? 'waiting'
               : 'running';
     }
+    if (our === 'leave_note' && patch.status === 'done') Object.assign(patch, await this.placeOfNote());
     const step = talk.step(update.toolCallId, patch);
     if (!waiting) this.announce(step);
     return step;

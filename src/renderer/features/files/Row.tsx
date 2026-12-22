@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Actor, FileEdit, Focus, IsoTime } from '../../../shared';
 import { baseName, folderOf } from '../../../shared';
 import { useAgents } from '../../state/agents';
-import { cx, dateFormat, sayWhen, Tooltip, useActor, Working } from '../../ui';
+import { cx, dateFormat, sayWhen, Tooltip, useActor, useDuring, Working } from '../../ui';
 import { About } from '../notes/public';
 import css from './Files.module.css';
 import { fileKind, iconForKind } from './icons';
@@ -198,7 +198,8 @@ const markColor = (actor: Actor, color: string) =>
 
 function ChangeMark({ last, now, inside }: { last: LastChange; now: number; inside: boolean }) {
   const { name, color } = useActor(last.actor);
-  const when = sayWhen(last.at, new Date(Math.max(now, Date.parse(last.at))));
+  const during = useDuring(last.actor);
+  const when = `${during ? `${during}, ` : ''}${sayWhen(last.at, new Date(Math.max(now, Date.parse(last.at))))}`;
   const words = inside ? `Changed inside by ${name}, ${when}` : `${VERB[last.change]} by ${name}, ${when}`;
   return (
     <Tooltip text={words} side="right">

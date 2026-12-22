@@ -1,4 +1,5 @@
 import type { Actor, ProjectPath } from '../shared';
+import { sameActor } from './history/journal';
 import type { Attribution } from './ports';
 
 /** How long an announced change may take to show up on disk. */
@@ -19,6 +20,7 @@ export class ChangeAttribution implements Attribution {
   private agents = new Map<ProjectPath, Map<string, number>>();
   private working = new Map<string, Actor>();
   private running = new Map<string, { actor: Actor; until: number }>();
+  private writing = new Map<string, { actor: Actor; paths: Set<ProjectPath> }>();
 
   expect(path: ProjectPath, actor: Actor) {
     const until = Date.now() + PATIENCE;
@@ -29,14 +31,16 @@ export class ChangeAttribution implements Attribution {
   }
   /** Two agents said they'd change this just now, so only they can tell whose change it is. */
   isContested(path: ProjectPath): boolean {
-    const agents = this.agents.get(path);
-    if (!agents) return false;
+    const agents = this.agents.get(path) ?? new Map<string, number>();
     for (const [sessionId, until] of agents) if (until < Date.now()) agents.delete(sessionId);
     if (agents.size === 0) this.agents.delete(path);
-    return agents.size > 1;
+    const all = new Set(agents.keys());
+    for (const [sessionId, { paths }] of this.writing) if (paths.has(path)) all.add(sessionId);
+    return all.size > 1;
   }
-  forget(path: ProjectPath) {
-    this.expected.delete(path);
+  forget(path: ProjectPath, actor?: Actor) {
+    const entry = this.expected.get(path);
+    if (entry && (!actor || sameActor(entry.actor, actor))) this.expected.delete(path);
   }
   /** What the person did here is done in one go, so the announcement is used up. */
   happened(path: ProjectPath) {
@@ -50,21 +54,35 @@ export class ChangeAttribution implements Attribution {
   }
   setWorking(sessionId: string, actor: Actor | null) {
     if (actor) this.working.set(sessionId, actor);
-    else this.working.delete(sessionId);
+    else {
+      this.working.delete(sessionId);
+      this.writing.delete(sessionId);
+    }
+  }
+  setWriting(sessionId: string, actor: Actor, paths: Iterable<ProjectPath>) {
+    const all = new Set(paths);
+    if (all.size > 0) this.writing.set(sessionId, { actor, paths: all });
+    else this.writing.delete(sessionId);
   }
   setRunning(sessionId: string, actor: Actor | null) {
     const entry = this.running.get(sessionId);
     if (actor) this.running.set(sessionId, { actor, until: Number.POSITIVE_INFINITY });
     else if (entry) entry.until = Math.min(entry.until, Date.now() + AFTERMATH);
   }
-  actorFor(path: ProjectPath, certain = false): Actor {
+  actorFor(path: ProjectPath): Actor {
     const entry = this.entry(path);
     if (entry && !entry.happened) return entry.actor;
+    // Between "I'll change this" and the change, a person may think about it, or a hook may run.
+    const writers = [...this.writing.values()].filter(({ paths }) => paths.has(path));
+    if (writers.length === 1) return writers[0]?.actor as Actor;
     // An agent's shell command can change files it never announced.
     for (const [id, { until }] of this.running) if (until < Date.now()) this.running.delete(id);
     if (this.running.size === 1) return [...this.running.values()][0]?.actor as Actor;
-    if (this.working.size === 1 && !certain) return [...this.working.values()][0] as Actor;
-    return { kind: 'outside' };
+    const names = new Map<string, string>();
+    for (const actor of this.working.values())
+      if (actor.kind === 'agent') names.set(actor.agentId, actor.name);
+    if (names.size === 0) return { kind: 'outside' };
+    return { kind: 'outside', while: [...names].map(([agentId, name]) => ({ agentId, name })) };
   }
   private entry(path: ProjectPath): Expected | undefined {
     const entry = this.expected.get(path);

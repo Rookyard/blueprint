@@ -20,6 +20,8 @@ export class Walker {
   readonly rules: IgnoreRules;
   /** Our own temporary files that were seen on the way. */
   readonly halfWritten = new Set<ProjectPath>();
+  /** Folders that couldn't be opened the last time, so nobody knows what's in them. */
+  readonly shut = new Set<ProjectPath>();
   constructor(
     private folder: Folder,
     hide: () => string[],
@@ -67,9 +69,11 @@ export class Walker {
     };
     const visit = async (scope: Scope): Promise<Found[]> => {
       if (scope.ignored) return [];
+      this.shut.delete(scope.folder);
       const found = await turn(() => this.look(scope)).catch((error) => {
         // One folder that Windows keeps shut is no reason to refuse the whole project.
         if (scope.folder === '') throw error;
+        this.shut.add(scope.folder);
         console.warn('[files] left out, because it cannot be opened:', scope.folder);
         return [];
       });

@@ -138,6 +138,8 @@ export interface HistoryApi {
   writeHeld(): Promise<boolean>;
   /** What's different between the project after one moment and after a later one. */
   compare?(earlier: string, later: string): Promise<FileEdit[]>;
+  /** The points after which the project was exactly as the timeline knows it now. */
+  likeNow?(): Promise<string[]>;
 }
 export interface HistoryEvents {
   /**
@@ -145,6 +147,8 @@ export interface HistoryEvents {
    * False: everything is on the disk again.
    */
   'history:held': boolean;
+  /** How far going back is, when it takes a while. Null once it's over, however it ended. */
+  'history:going': { done: number; total: number } | null;
   'history:added': Moment;
   'history:updated': Moment;
 }

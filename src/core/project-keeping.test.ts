@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type Actor, defaultSettings, type FileChange, PRODUCT } from '../shared';
 import { toBytes } from './platform';
+import { MemoryFolder } from './platform/memory';
 import { openMemoryProject } from './testing/project';
 
 const agent: Actor = { kind: 'agent', agentId: 'a', sessionId: 's', name: 'Ada' };
@@ -82,5 +83,36 @@ it('takes hidden names out of the blueprint as soon as the setting changes', asy
   settings.files.hide = [...settings.files.hide, 'made'];
   emitter.emit('settings:changed', settings);
   await vi.waitFor(async () => expect(await files()).toEqual(['src/a.ts']));
+  await project.stop();
+});
+
+it('never takes files for new ones when their folder was shut on the first day', async () => {
+  const files = { 'a.ts': 'one\n', 'locked/old.ts': 'was here\n', 'locked/deep/older.ts': 'me too\n' };
+  const folder = new MemoryFolder('test', files);
+  const data = new MemoryFolder('data');
+  const list = folder.list.bind(folder);
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+  folder.list = async (path) => {
+    if (path.startsWith('locked')) throw new Error('EPERM');
+    return list(path);
+  };
+  const first = await openMemoryProject({}, { folder, data });
+  await first.project.stop();
+  folder.list = list;
+  // The next day it opens, someone works in it, and then goes back to the start.
+  const { project } = await openMemoryProject({}, { folder, data });
+  await folder.write('locked/old.ts', toBytes('changed\n'));
+  await folder.write('b.ts', toBytes('new\n'));
+  await project.noticed([
+    { path: 'locked/old.ts', type: 'changed', kind: 'file' },
+    { path: 'b.ts', type: 'added', kind: 'file' },
+  ]);
+  const { moments } = await project.history.list({});
+  const scope = { kind: 'project' } as const;
+  const plan = await project.history.planGoBack({ momentId: moments.at(-1)?.id ?? '', side: 'after', scope });
+  expect(plan.files.map((f) => [f.path, f.action])).toEqual([['b.ts', 'remove']]);
+  expect(plan.skipped.map((s) => s.path)).toEqual(['locked/deep/older.ts', 'locked/old.ts']);
+  await project.history.goBack(plan.id);
+  expect(folder.paths()).toEqual(['a.ts', 'locked/deep/older.ts', 'locked/old.ts']);
   await project.stop();
 });

@@ -56,6 +56,8 @@ export interface HistoryOptions {
   settings?: () => Settings['history'];
   /** One folder's entries, to know which new files are ignored. Without it only `.git` is. */
   entries?: (folder: ProjectPath) => Promise<FileEntry[]>;
+  /** Folders that couldn't be opened when the files were last listed. */
+  shut?: () => ProjectPath[];
   /** Functions in a piece of code, for going back with one function only. */
   symbols?: ReadSymbols;
   /** Which functions a change touched. Without it, this thread reads the code itself. */
@@ -73,6 +75,10 @@ const LONGEST_EDIT = 5 * 60_000;
 const SAME_BURST = 5_000;
 /** Deleting or adding several files arrives as one change each. */
 const SAME_ACTION = 1_500;
+
+/** Going back that takes longer than this says how far it is, this often. */
+const SLOW = 400;
+const TELL_AGAIN = 150;
 
 /** How often to try again when the disk doesn't take the timeline. */
 const TRY_AGAIN = 15_000;
@@ -228,6 +234,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     for (const [path, , after] of found) if (after !== null) tree.set(path, after);
     // Leaving these out would make them new files later, and going back would take them away.
     for (const path of this.looker.unread) tree.set(path, UNREAD);
+    for (const folder of this.options.shut?.() ?? []) tree.set(`${folder}/`, UNREAD);
     const oldest = this.journal.entries[0]?.moment.at;
     const moment: SavedMoment = {
       ...this.blank('start', app, 'Opened the project'),
@@ -253,7 +260,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       e: 'start',
       at: 0,
       moment,
-      tree: Object.fromEntries(this.journal.base),
+      tree: this.journal.firstTree(),
     };
     const events = [start, ...this.journal.without(new Set())];
     this.journal = Journal.from(events);
@@ -331,12 +338,24 @@ export class HistoryService implements HistoryApi, ChangeLog {
     });
   }
   lookBefore(paths: ProjectPath[]): Promise<void> {
-    // The agent about to write didn't do this, or it would have gone through here as well.
-    return this.queue.run(() => this.catchUp(paths, true));
+    return this.queue.run(() => this.catchUp(paths));
   }
   /** Whether the timeline already has this file exactly as it is on disk. */
   knows(path: ProjectPath): Promise<boolean> {
     return this.queue.run(async () => (await this.looker.changesAt([path])).length === 0);
+  }
+  /** Who the timeline says changed these last, for those it has exactly as they are on disk. */
+  credited(paths: ProjectPath[]): Promise<Map<ProjectPath, Actor>> {
+    return this.queue.run(async () => {
+      const news = new Set((await this.looker.changesAt(paths)).map(([path]) => path));
+      const known = new Map<ProjectPath, Actor>();
+      for (const path of paths) {
+        const owner = news.has(path) ? null : (this.journal.lastStep(path)?.owner ?? null);
+        const actor = owner === null ? undefined : this.journal.entry(owner)?.moment.actor;
+        if (actor) known.set(path, actor);
+      }
+      return known;
+    });
   }
   /** Whether this file, as it is on disk now, can be brought back once it's gone. */
   isKept(path: ProjectPath): Promise<boolean> {
@@ -354,8 +373,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.add(await this.looker.changesAt([path]), this.actorFor(path));
     }
   }
-  private actorFor = (path: ProjectPath, certain?: boolean): Actor =>
-    this.options.attribution?.actorFor(path, certain) ?? { kind: 'outside' };
+  private actorFor = (path: ProjectPath): Actor =>
+    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
 
   /** Puts changes on the timeline: into the agent's open turn, the last edit, or a moment of their own. */
   private async add(changes: Change[], actor: Actor, title?: string): Promise<Moment | null> {
@@ -531,6 +550,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const { files } = await describeFiles(between, between.runs.keys(), this.read, this.options.touched);
     return files.sort((x, y) => (x.path < y.path ? -1 : 1));
   }
+  async likeNow(): Promise<string[]> {
+    return this.journal.likeNow();
+  }
   async storage() {
     const bytes = (await this.contents.bytes()) + this.log.bytes;
     const { entries } = this.journal;
@@ -559,13 +581,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
   // Going back
 
   /** Puts everything the timeline hasn't heard about yet on it, credited as well as we can. */
-  private async catchUp(paths?: ProjectPath[], certain = false) {
+  private async catchUp(paths?: ProjectPath[]) {
     const found = paths
       ? await this.looker.changesAt(await this.looker.filesAt(paths))
       : await this.looker.scan();
     const groups = new Map<string, { actor: Actor; changes: Change[] }>();
     for (const change of found) {
-      const actor = this.actorFor(change[0], certain);
+      const actor = this.actorFor(change[0]);
       const key = JSON.stringify(actor);
       const group = groups.get(key) ?? { actor, changes: [] };
       group.changes.push(change);
@@ -741,7 +763,10 @@ export class HistoryService implements HistoryApi, ChangeLog {
     return plan;
   }
 
-  async goBack(planId: string, options: { evenIfAgentsWork?: boolean } = {}): Promise<Moment> {
+  goBack(planId: string, options: { evenIfAgentsWork?: boolean } = {}): Promise<Moment> {
+    return this.untilOver(() => this.goBackNow(planId, options));
+  }
+  private async goBackNow(planId: string, options: { evenIfAgentsWork?: boolean }): Promise<Moment> {
     const { moment, changes } = await this.inTurn(async () => {
       const prepared = this.plans.get(planId);
       if (!prepared) throw outdated();
@@ -790,8 +815,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     more: Partial<Moment>,
   ): Promise<{ moment: Moment; changes: FileChange[] }> {
     const writer = new Writer(this.folder, this.contents, this.looker, this.options.attribution);
+    const ready = this.countDown(ops.length);
     try {
-      await writer.secure(ops);
+      await writer.secure(ops, ready);
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
       const steps = ops.map((op): Change => [op.path, op.now, op.goal]);
@@ -806,7 +832,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       );
     }
     try {
-      await writer.write(ops);
+      await writer.write(ops, ready);
     } catch (error) {
       // Whatever is on disk now goes on the timeline, so it keeps telling the truth.
       await this.catchUp(ops.map((op) => op.path)).catch(() => {});
@@ -831,11 +857,37 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private async tell(changes: FileChange[]) {
     await this.options.changed?.(changes).catch((error) => console.warn('[timeline]', error));
   }
+  /** Every file is saved first and written later. Says how far that is once it isn't over in a blink. */
+  private countDown(total: number): () => void {
+    let steps = 0;
+    let told = this.now() + SLOW;
+    return () => {
+      steps++;
+      if (this.now() < told) return;
+      told = this.now() + TELL_AGAIN;
+      this.emitter.emit('history:going', { done: Math.floor(steps / 2), total });
+    };
+  }
+  /** Whatever happens, nobody goes on saying that files are being put back. */
+  private async untilOver<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } finally {
+      this.emitter.emit('history:going', null);
+    }
+  }
 
-  async undoOnly(
+  undoOnly(
     momentId: string,
     paths?: ProjectPath[],
     options: { evenIfAgentsWork?: boolean } = {},
+  ): Promise<UndoResult> {
+    return this.untilOver(() => this.undoOnlyNow(momentId, paths, options));
+  }
+  private async undoOnlyNow(
+    momentId: string,
+    paths: ProjectPath[] | undefined,
+    options: { evenIfAgentsWork?: boolean },
   ): Promise<UndoResult> {
     const result = await this.inTurn(async () => {
       const entry = this.need(momentId);

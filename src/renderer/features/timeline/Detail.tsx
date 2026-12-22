@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileEdit, Moment, SymbolId } from '../../../shared';
-import { baseName } from '../../../shared';
+import { baseName, nameOfSymbol } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
@@ -26,6 +26,7 @@ import {
   type MenuItem,
   Tooltip,
   useActor,
+  useDuring,
   Who,
   Working,
 } from '../../ui';
@@ -40,26 +41,40 @@ import { FileList } from './FileList';
 import { sayFull, sayMoment, stopKind, totals } from './rows';
 import { setFilter, useTimeline } from './store';
 
+/**
+ * What to show of a change: this file and function, or the function by its name when its file has moved
+ * since, or else the first file.
+ */
+function find({ files }: Moment, path: string | null, wanted: SymbolId | null) {
+  const name = wanted?.includes('#') ? nameOfSymbol(wanted) : null;
+  const same = (f: FileEdit) => f.symbols.find((s) => name !== null && nameOfSymbol(s.id) === name);
+  const file = files.find((f) => f.path === path) ?? files.find(same) ?? files[0];
+  return { file, symbolId: (file && same(file)?.id) ?? wanted };
+}
+
 export function Detail({
   moment,
   isLatest,
+  isNow,
   onBack,
   menu,
 }: {
   moment: Moment;
-  /** Nothing has changed since, so there's nothing to go back to. */
   isLatest: boolean;
+  /** The project is just like it was after this, so there's nothing to go back to. */
+  isNow: boolean;
   /** Set when the line isn't next to it. */
   onBack?: () => void;
   menu: (moment: Moment) => MenuItem[];
 }) {
   const path = useTimeline((s) => s.path);
-  const symbolId = useTimeline((s) => s.symbolId);
+  const wanted = useTimeline((s) => s.symbolId);
   const [show, setShow] = useState<'changes' | 'touched'>('changes');
-  const file = moment.files.find((f) => f.path === path) ?? moment.files[0];
+  const { file, symbolId } = find(moment, path, wanted);
   const { plus, minus } = totals(moment);
   const kind = stopKind(moment);
   const { color } = useActor(moment.actor);
+  const during = useDuring(moment.actor);
   const read = useCallback<ReadSide>(
     (at, side, run) => api.history.fileAt(moment.id, at, side, run),
     [moment.id],
@@ -88,6 +103,7 @@ export function Detail({
                   <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
                 </Tooltip>
               )}
+              {during && <span>{during}</span>}
               {moment.files.length > 0 && (
                 <span>
                   {moment.files.length === 1 ? '1 file' : `${moment.files.length} files`}
@@ -118,7 +134,7 @@ export function Detail({
                 </Button>
               </Tooltip>
             )}
-            <GoBackButton moment={moment} isLatest={isLatest} />
+            <GoBackButton moment={moment} isLatest={isLatest} isNow={isNow} />
             <Menu items={() => menu(moment)} align="end">
               <button type="button" className={css.pin} aria-label="More for this point">
                 <DotsThree size={18} weight="bold" aria-hidden="true" />
@@ -145,7 +161,7 @@ export function Detail({
               <span className={css.path} title={file.path}>
                 {show === 'changes' && file.path}
               </span>
-              {show === 'changes' && <FileActions moment={moment} file={file} symbolId={symbolId} />}
+              {show === 'changes' && <FileActions {...{ moment, file, symbolId, isNow }} />}
             </div>
             <div className={css.stage}>
               {show === 'changes' ? (
@@ -163,24 +179,25 @@ export function Detail({
   );
 }
 
-/** Going back to the newest point means nothing, so there it's one step further. */
-function GoBackButton({ moment, isLatest }: { moment: Moment; isLatest: boolean }) {
-  if (isLatest && moment.files.length === 0) return null;
-  if (isLatest && moment.kind === 'went-back') {
+/** Going back to how things are already means nothing, so there it's one step further. */
+function GoBackButton({ moment, isLatest, isNow }: { moment: Moment; isLatest: boolean; isNow: boolean }) {
+  if (isNow && moment.files.length === 0)
+    return <span className={css.already}>The project is like this now</span>;
+  if (isLatest && isNow && moment.kind === 'went-back') {
     return (
       <Button look="primary" icon={ArrowUUpLeft} onClick={() => void undoGoingBack(moment)}>
         Undo this
       </Button>
     );
   }
-  const side = isLatest ? 'before' : 'after';
+  const side = isNow ? 'before' : 'after';
   return (
     <Button
       look="primary"
       icon={ArrowUUpLeft}
       onClick={() => void goBackTo({ momentId: moment.id, side, scope: { kind: 'project' } })}
     >
-      {isLatest ? 'Go back to before this' : 'Go back to here'}
+      {isNow ? 'Go back to before this' : 'Go back to here'}
     </Button>
   );
 }
@@ -205,10 +222,12 @@ function FileActions({
   moment,
   file,
   symbolId,
+  isNow,
 }: {
   moment: Moment;
   file: FileEdit;
   symbolId: string | null;
+  isNow: boolean;
 }) {
   const symbol = file.symbols.find((s) => s.id === symbolId);
   const back = (side: 'before' | 'after', id?: SymbolId) =>
@@ -266,8 +285,8 @@ function FileActions({
   ];
   return (
     <span className={css.fileActions}>
-      {symbol && symbol.change !== 'removed' && (
-        <Button look="quiet" onClick={() => back('after', symbol.id)}>
+      {symbol && symbol.change !== 'removed' && !isNow && (
+        <Button look="quiet" className={css.bringBack} onClick={() => back('after', symbol.id)}>
           Bring back {symbol.name}
         </Button>
       )}

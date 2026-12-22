@@ -25,6 +25,7 @@ import { toRows } from './rows';
 import {
   clearFilter,
   compare,
+  findLikeNow,
   isFiltered,
   lookAt,
   pickedMoment,
@@ -49,7 +50,8 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const state = useTimeline();
   const { moments, more, filter, status } = state;
   const picked = pickedMoment(state);
-  const latest = useHistory((s) => s.moments[0]?.id);
+  const everything = useHistory((s) => s.moments);
+  const latest = everything[0]?.id;
   const sessions = useAgents((s) => s.sessions);
   const [width, setWidth] = useState(372);
   const [room, setRoom] = useState(1000);
@@ -57,6 +59,8 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(startTimeline, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every change can make a point like now, or not
+  useEffect(() => void findLikeNow(), [everything, moments]);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -154,7 +158,13 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
             onBack={back}
           />
         ) : (
-          <Detail moment={picked} isLatest={picked.id === latest} onBack={back} menu={momentMenu} />
+          <Detail
+            moment={picked}
+            isLatest={picked.id === latest}
+            isNow={state.likeNow.has(picked.id)}
+            onBack={back}
+            menu={momentMenu}
+          />
         ))}
       <NamePoint />
     </div>
@@ -166,12 +176,17 @@ function momentMenu(moment: Moment): MenuItem[] {
   const { actor } = moment;
   const hasFiles = moment.files.length > 0;
   const [newest] = useHistory.getState().moments;
+  const isNow = useTimeline.getState().likeNow.has(moment.id);
   return [
-    {
-      label: 'Go back to here',
-      icon: ArrowUUpLeft,
-      run: () => void goBackTo({ momentId: moment.id, side: 'after', scope: { kind: 'project' } }),
-    },
+    ...(isNow
+      ? []
+      : [
+          {
+            label: 'Go back to here',
+            icon: ArrowUUpLeft,
+            run: () => void goBackTo({ momentId: moment.id, side: 'after', scope: { kind: 'project' } }),
+          },
+        ]),
     ...(hasFiles
       ? [
           {
@@ -182,10 +197,10 @@ function momentMenu(moment: Moment): MenuItem[] {
           { label: 'Take out just this change', icon: Scissors, run: () => void takeOut(moment) },
         ]
       : []),
-    ...(newest && newest.id !== moment.id
+    ...(newest && newest.id !== moment.id && !isNow
       ? [{ label: 'Compare with now', icon: GitDiff, run: () => compare(moment.id, newest.id) }]
       : []),
-    'divider',
+    ...(isNow && !hasFiles ? [] : ['divider' as const]),
     {
       label: moment.label ? 'Change its name' : 'Name this point',
       icon: PencilSimple,
