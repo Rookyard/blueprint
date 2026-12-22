@@ -22,6 +22,11 @@ describe('the camera', () => {
     const all = fitCamera(wide, pane, true);
     expect(onScreen(all, 6000, 0).x).toBeLessThanOrEqual(1000);
   });
+  it('shows all of a sheet that nearly fits', () => {
+    const camera = fitCamera({ x: 0, y: 0, width: 1240, height: 300 }, pane);
+    expect(camera.zoom).toBeGreaterThanOrEqual(0.7);
+    expect(onScreen(camera, 1240, 0).x).toBeLessThanOrEqual(1000);
+  });
   it('keeps the box it is about in sight', () => {
     const camera = fitCamera({ x: 0, y: 0, width: 6000, height: 6000 }, pane, false, {
       x: 3000,

@@ -11,6 +11,8 @@ export const ZOOM_MIN = 0.12;
 export const ZOOM_MAX = 2.5;
 /** Below this, words can't be read, so a sheet that doesn't fit shows its start instead of all of it. */
 const READABLE = 0.8;
+/** When it nearly fits, seeing all of it beats the last bit of size. */
+const SQUEEZED = 0.7;
 /** On a big screen a small sheet is drawn a little larger than life. */
 const ROOMY = 1.2;
 const edgeOf = (pane: Size) => (pane.width < 480 ? 20 : 44);
@@ -23,7 +25,7 @@ export function fitCamera(bounds: Bounds, pane: Size, all = false, keep?: Bounds
   const wide = Math.max(40, pane.width - edge * 2);
   const tall = Math.max(40, pane.height - edge - FOOT);
   const fits = Math.min(wide / Math.max(1, bounds.width), tall / Math.max(1, bounds.height), ROOMY);
-  const zoom = Math.max(all ? ZOOM_MIN : READABLE, fits);
+  const zoom = all || fits >= SQUEEZED ? Math.max(ZOOM_MIN, fits) : READABLE;
   const axis = (start: number, length: number, room: number, focus?: { start: number; length: number }) => {
     const slack = room - length * zoom;
     if (slack >= -1) return edge + slack / 2 - start * zoom;
