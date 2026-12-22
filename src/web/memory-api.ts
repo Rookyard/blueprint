@@ -5,6 +5,7 @@
 
 import { practiceDriver } from '../core/agents/drivers/practice';
 import { AgentsService } from '../core/agents/service';
+import { readHere } from '../core/analysis/service';
 import { Emitter } from '../core/emitter';
 import { MemoryFolder } from '../core/platform/memory';
 import { OpenProject } from '../core/project';
@@ -97,6 +98,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         isSample: true,
         folder: disk,
         data: sampleData,
+        readGraph: readHere(disk),
         hide: () => settings.files.hide,
         history: () => settings.history,
         trash: async (paths) => {
