@@ -164,7 +164,31 @@ describe('the first run', () => {
   });
 });
 
+describe('with full motion', () => {
+  it('lands on the last question asked for, however fast the keys come', async () => {
+    await start({ settings: { appearance: { motion: 'full' }, setupStep: 'agent' } });
+    await question(/Who's building/);
+    await userEvent.keyboard('{Escape}{Escape}');
+    expect(await field()).toBe(document.activeElement);
+    expect(screen.queryByRole('heading', { name: /Pick your sky/ })).toBeNull();
+  });
+  it('goes home sooner when a key is pressed at the end', async () => {
+    await start({ settings: { appearance: { motion: 'full' }, setupStep: 'agent' } });
+    await press("I'll do this later");
+    await question(/You're all set/);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce(), { timeout: 600 });
+  });
+});
+
 describe('going through it again', () => {
+  it('skips the name without forgetting the one there is', async () => {
+    await start({ settings: { ...calm, name: 'Sam', setupDone: true } });
+    await userEvent.type(await field(), 'antha');
+    await press('Skip');
+    await question(/Pick your sky, Sam$/);
+    expect(settingsNow().name).toBe('Sam');
+  });
   it('is a command, and Escape leaves without changing anything', async () => {
     await start({ settings: { ...calm, name: 'Sam', setupDone: true } });
     await commandById('setup.again')?.run();
