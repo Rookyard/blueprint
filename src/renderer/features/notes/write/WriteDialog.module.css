@@ -1,0 +1,89 @@
+.dialog {
+  width: min(520px, calc(100vw - 48px));
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.about {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 100%;
+  margin-top: -6px;
+}
+.about > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.pin {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+}
+.paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+.paper:focus-within {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.tape {
+  position: absolute;
+  top: -5px;
+  left: 14px;
+  width: 30px;
+  height: 9px;
+  rotate: -2deg;
+}
+.title,
+.text {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  user-select: text;
+}
+.title::placeholder,
+.text::placeholder {
+  color: var(--ink-3);
+}
+.title {
+  padding: 13px 14px 4px;
+  font-size: var(--text-l);
+  font-weight: 640;
+}
+.text {
+  min-height: 90px;
+  max-height: 44vh;
+  padding: 4px 14px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.actions small {
+  flex: 1;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}

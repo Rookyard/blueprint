@@ -223,6 +223,20 @@ test('removing can be undone, and stays done after a restart', async () => {
   expect(await (await reopen(bench)).notes.list()).toEqual([]);
 });
 
+test('replies are kept under their note and leave the rest alone', async () => {
+  const bench = await NotesBench.open({ 'cart.ts': total });
+  const note = await bench.notes.add(about('total'), claude);
+  await bench.notes.reply(note.id, ' Why not in the shop? ');
+  await bench.notes.reply(note.id, 'It has no prices.', claude);
+  await expect(bench.notes.reply(note.id, ' ')).rejects.toMatchObject({ code: 'note-empty' });
+  const { replies, ...rest } = await only(await reopen(bench));
+  expect(replies?.map((r) => [r.body, r.author.kind])).toEqual([
+    ['Why not in the shop?', 'you'],
+    ['It has no prices.', 'agent'],
+  ]);
+  expect(rest).toEqual(note);
+});
+
 test('two writers never lose a note, whoever writes last', async () => {
   const folder = new MemoryFolder('project', { 'cart.ts': total });
   const data = new MemoryFolder('data');

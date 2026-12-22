@@ -14,9 +14,10 @@
   rotate: -2deg;
 }
 .head {
+  position: relative;
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: 10px;
 }
 .head h4 {
   flex: 1;
@@ -24,6 +25,7 @@
   margin: 0;
   font-size: var(--text-m);
   font-weight: 660;
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .head h4 button {
@@ -50,6 +52,55 @@
 .sheet[data-done='true'] .kind {
   color: var(--added);
 }
+.sheet[data-done='true'] h4 {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Boxes on a drawing are square. */
+.tick {
+  flex: none;
+  align-self: flex-start;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 3px;
+  appearance: none;
+  background: var(--panel);
+}
+.tick:hover {
+  border-color: var(--ink);
+}
+.tick:checked {
+  border-color: var(--added);
+  background: var(--added);
+}
+.tick:checked::before {
+  display: block;
+  width: 4px;
+  height: 7px;
+  margin: 1px 0 0 4px;
+  border: solid var(--panel);
+  border-width: 0 2px 2px 0;
+  rotate: 42deg;
+  content: '';
+}
+
+/* Over the kind, which steps aside: nothing moves when they appear. */
+.actions {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  display: flex;
+  background: var(--panel-2);
+  opacity: 0;
+}
+.sheet:hover > .head .actions,
+.sheet:focus-within > .head .actions {
+  opacity: 1;
+}
 .text {
   margin-top: 3px;
 }
@@ -63,7 +114,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 7px;
+  gap: 0 8px;
   margin-top: 7px;
   color: var(--ink-2);
   font-size: var(--text-s);
@@ -75,29 +126,74 @@
 .foot time {
   font-variant-numeric: tabular-nums;
 }
-.on {
+.quiet {
   min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.older {
-  color: var(--changed);
-}
-.older::before {
-  margin-right: 5px;
-  color: var(--ink-3);
-  content: '·';
-}
-.more {
-  margin-left: auto;
+.foot button,
+.older button {
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent-text);
 }
-.more:hover {
+.foot button:hover,
+.older button:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.foot .end {
+  margin-left: auto;
+}
+.older {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 2px;
+  color: var(--changed);
+  font-size: var(--text-s);
+}
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--line-2);
+}
+.replies .text {
+  margin-top: 0;
+}
+.replies .foot {
+  align-items: center;
+  margin-top: 3px;
+}
+.dab {
+  width: 8px;
+  height: 8px;
+  margin-right: -2px;
+  border-radius: 2px;
+}
+.reply {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.reply textarea {
+  flex: 1 0 100%;
+  min-height: 52px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  user-select: text;
+  resize: vertical;
+}
+.reply textarea:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
 }

@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import type { ProjectPath, SymbolId } from '../../../../shared';
+import { startLayer } from '../layer-start';
 import { type Box, onTheWay, type Point, type Side } from './place';
 
 export type AboutTarget = { symbolId: SymbolId } | { path: ProjectPath };
@@ -50,10 +51,6 @@ let cardBox: () => Box | null = () => null;
 export function connectHost(host: { box: () => Box | null }) {
   cardBox = host.box;
 }
-let startHost: () => void = () => {};
-export const onFirstOpen = (start: () => void) => {
-  startHost = start;
-};
 
 function later(ms: number, run: () => void) {
   clearTimeout(timer);
@@ -62,7 +59,7 @@ function later(ms: number, run: () => void) {
 function show(anchor: Anchor, by: OpenCard['by'], swift: boolean) {
   if (!anchor.element.isConnected) return;
   clearTimeout(timer);
-  startHost();
+  startLayer();
   exit = null;
   if (!now()) listen(true);
   if (by === 'keyboard') returnTo = document.activeElement as HTMLElement | null;
@@ -142,6 +139,7 @@ export function noteFocus(anchor: Anchor, event: Event): void {
   focusEvent = event;
   focused = anchor;
 }
+export const canOpenByKeyboard = (): boolean => Boolean(focused?.element.isConnected);
 export function openByKeyboard(anchor: Anchor | null = focused): boolean {
   if (!anchor?.element.isConnected) return false;
   if (now()?.by === 'keyboard' && now()?.anchor.element === anchor.element) return true;

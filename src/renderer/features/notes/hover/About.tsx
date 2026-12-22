@@ -1,7 +1,7 @@
 import { Slot } from 'radix-ui';
 import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { settingsNow } from '../../../state/settings';
-import './AboutLayer';
+import '../layer';
 import {
   type AboutTarget,
   forget,
