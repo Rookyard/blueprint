@@ -144,7 +144,7 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
             const noteCount = noted.get(box.id);
             const says = link
               ? `${side === 'in' ? 'Used by' : `${verb(link.kind)}`} ${box.name}, ${kindWord(box.kind)}`
-              : `${box.name}, ${kindWord(box.kind)}, ${sayConnections(box.id, atlas)}${noteCount ? `, ${count(noteCount, 'note')}` : ''}`;
+              : `${box.name}, ${kindWord(box.kind)}, ${sayConnections(box.id, atlas)}${noteCount ? `, ${count(noteCount, 'note')}` : ''}, in ${shortPath(box.path)}`;
             return (
               <div
                 key={line.key}
@@ -165,7 +165,6 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
                   if (!link) toggle(box.id);
                 }}
                 onDoubleClick={() => goTo({ symbolId: box.id })}
-                onKeyDown={undefined}
               >
                 <span className={css.what}>
                   {link ? (

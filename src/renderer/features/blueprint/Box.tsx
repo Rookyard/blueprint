@@ -294,15 +294,22 @@ const DOING: Partial<Record<LiveMark['doing'], 'write' | 'read' | 'run'>> = {
   run: 'run',
 };
 function AgentTag({ marks }: { marks: LiveMark[] }) {
+  // The same agent in two conversations is still one name.
+  const names = marks.filter((m, i) => marks.findIndex((o) => o.agentId === m.agentId) === i);
+  const shown = names.length > 2 ? names.slice(0, 1) : names;
   return (
     <div className={css.tags}>
-      {marks.slice(0, 3).map((m) => (
+      {shown.map((m) => (
         <span key={m.sessionId} className={css.tag} style={{ background: m.color }}>
           {m.name}
           <Working kind={DOING[m.doing] ?? 'think'} />
         </span>
       ))}
-      {marks.length > 3 && <span className={css.tag}>{marks.length - 3} more</span>}
+      {names.length > shown.length && (
+        <span className={css.tag} title={names.map((m) => m.name).join(', ')}>
+          {names.length - shown.length} more
+        </span>
+      )}
     </div>
   );
 }
