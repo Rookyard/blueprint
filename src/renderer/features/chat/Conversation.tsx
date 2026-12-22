@@ -5,6 +5,7 @@ import type { AgentSession, ChatItem } from '../../../shared';
 import { loadTranscript, useAgents } from '../../state/agents';
 import { Button, toastError } from '../../ui';
 import css from './Conversation.module.css';
+import { useNewest } from './newest';
 import { agentName, Elapsed, OnWire, RowView, whoColor } from './Rows';
 import { guessHeight, saysItself, toRows } from './row-list';
 import { useChat } from './store';
@@ -41,10 +42,10 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     getItemKey: (index) => rows[index]?.key ?? index,
     overscan: 8,
     paddingStart: 4,
-    // Stays at the newest entry while the person is there, and stays put when they scrolled up.
+    // Stays put when the person scrolled up. Staying at the newest entry is `useNewest`'s work.
     anchorTo: reading > 0 ? 'start' : 'end',
     followOnAppend: true,
-    scrollEndThreshold: 48,
+    scrollEndThreshold: 1,
     initialOffset: Number.MAX_SAFE_INTEGER,
     onChange: (self) => {
       const next = !self.isAtEnd(120);
@@ -58,13 +59,14 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     list.scrollToEnd();
   }, [rows.length, list]);
 
+  const newest = useNewest(scroller);
   const sent = useChat((s) => s.sent);
   const sentBefore = useRef(sent);
   useEffect(() => {
     if (sentBefore.current === sent) return;
     sentBefore.current = sent;
-    list.scrollToEnd();
-  }, [sent, list]);
+    newest.stay();
+  }, [sent, newest]);
 
   // A search result: go to it, and mark it for a moment.
   const jump = useChat((s) => (s.jump?.sessionId === session.id ? s.jump : null));
@@ -75,6 +77,7 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
   useEffect(() => {
     if (!jump || target === -1) return;
     first.current = false;
+    newest.leave();
     list.scrollToIndex(target, { align: 'center' });
     setMarked(jump.itemId);
     useChat.setState({ jump: null });
@@ -91,8 +94,11 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
       <div
         ref={scroller}
         onClickCapture={(e) => {
-          if ((e.target as Element).closest('[aria-expanded]')) setReading((n) => n + 1);
+          if (!(e.target as Element).closest('[aria-expanded]')) return;
+          setReading((n) => n + 1);
+          newest.leave();
         }}
+        onScroll={newest.onScroll}
         className={css.scroller}
         role="log"
         aria-label={session.title}
