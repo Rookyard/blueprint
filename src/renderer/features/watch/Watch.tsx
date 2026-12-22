@@ -566,12 +566,17 @@ function Tools({ big }: { big: boolean }) {
 function Agents({ shown }: { shown: string | null }) {
   const sessions = useAgents((s) => s.sessions);
   const follow = useWatch((s) => s.follow);
+  const swarms = useAgents((s) => s.swarms);
   const busy = Object.values(sessions).filter(isBusy);
+  // A swarm keeps the order it has in the Agents view, whoever got going first.
+  const since = (s: AgentSession) => swarms[s.swarmId ?? '']?.startedAt ?? s.startedAt;
+  const place = (s: AgentSession) =>
+    swarms[s.swarmId ?? '']?.members.findIndex((m) => m.sessionId === s.id) ?? 0;
   const list = Object.values(sessions)
     .filter(
       (s) => isBusy(s) || s.id === shown || (busy.length > 0 && s.swarmId && s.swarmId === busy[0]?.swarmId),
     )
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    .sort((a, b) => since(a).localeCompare(since(b)) || place(a) - place(b));
   if (list.length < 2) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset can't be a scrolling strip

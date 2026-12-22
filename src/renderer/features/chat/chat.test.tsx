@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient, ChatItem, ConnectedAgent } from '../../../shared';
+import type { ApiClient, ChatItem, ConnectedAgent, Swarm } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
 import { settleEverything } from '../../app/closing';
@@ -423,6 +423,66 @@ describe('the agents view', () => {
     const parts = screen.getAllByLabelText("Ada's part") as HTMLTextAreaElement[];
     expect(parts.map((p) => p.value)).toEqual(['First', 'Second', 'Third']);
     expect(useAgents.getState().swarms).toEqual({});
+  });
+
+  it('counts everyone, shows what they ask, and lets one that failed try again', async () => {
+    await begin([agent('a', 'Ada', 0), agent('b', 'Bo', 1)]);
+    const session = (id: string, status: 'asking' | 'failed') => ({
+      id: `s${id}`,
+      agentId: id,
+      title: id,
+      status,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'own-copy' as const,
+      swarmId: 's',
+    });
+    const member = (id: string, state: string, more = {}) =>
+      ({ agentId: id, brief: `Part ${id}`, area: [], sessionId: `s${id}`, state, ...more }) as never;
+    const swarm = (id: string, more = {}): Swarm => ({
+      id,
+      goal: `Goal ${id}`,
+      workspace: 'own-copy',
+      startedAt: at,
+      status: 'working',
+      overlaps: [],
+      members: [member('a', 'working'), member('b', 'failed', { problem: 'The line went dead.' })],
+      ...more,
+    });
+    const ask = { id: 'q', at, type: 'ask', title: 'Install a package?', risk: 'low', options: [] } as never;
+    act(() =>
+      useAgents.setState({
+        sessions: { sa: session('a', 'asking'), sb: session('b', 'failed') },
+        items: { sa: [ask] },
+        swarms: {
+          s: swarm('s', { startedAt: '2030-01-01T00:00:00.000Z' }),
+          // From before the app was closed. Its work would be easy to forget in a list of old ones.
+          old: swarm('old', { status: 'stopped', members: [member('c', 'done', { changed: ['x.ts'] })] }),
+        },
+      }),
+    );
+    view();
+    expect(screen.getByText('1 needs an answer, 1 ran into a problem')).toBeTruthy();
+    expect(screen.getByText('Install a package?')).toBeTruthy();
+    expect(screen.getByText('Stopped. Bring in what you want to keep.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bring in 1 file' })).toBeTruthy();
+    const retry = vi.spyOn(api.agents, 'retry').mockResolvedValue();
+    const bo = within(screen.getByRole('article', { name: 'Bo' }));
+    await userEvent.click(bo.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledWith('sb');
+  });
+
+  it('offers the parts a practice agent knows', async () => {
+    await begin([agent('practice', 'Pim', 0)]);
+    view();
+    await userEvent.click(screen.getByRole('button', { name: 'Start a swarm' }));
+    const [first] = screen.getAllByRole('button', { name: 'Let me keep a favorite tea' });
+    await userEvent.click(first!);
+    expect((screen.getAllByLabelText("Pim's part")[0] as HTMLTextAreaElement).value).toBe(
+      'Let me keep a favorite tea',
+    );
+    // Taken, so it isn't offered to the other one.
+    expect(screen.queryByRole('button', { name: 'Let me keep a favorite tea' })).toBeNull();
   });
 
   it('says once that an agent needs an answer', async () => {
