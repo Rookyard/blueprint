@@ -20,6 +20,8 @@ export type MenuItem =
 
 type Kit = typeof DropdownMenu | typeof ContextMenu;
 function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
+  // One item with an icon moves its words to the right, so the others keep the same room free.
+  const icons = items.some((item) => item !== 'divider' && 'icon' in item && item.icon);
   return items.map((item, index) => {
     // biome-ignore lint/suspicious/noArrayIndexKey: menus don't reorder while open
     if (item === 'divider') return <kit.Separator key={index} className={css.divider} />;
@@ -33,7 +35,7 @@ function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
     const Glyph = item.icon;
     const inside = (
       <>
-        {Glyph && <Glyph size={15} aria-hidden="true" />}
+        {Glyph ? <Glyph size={15} aria-hidden="true" /> : icons && <i className={css.noIcon} />}
         <span>{item.label}</span>
         {item.keys && <Keys keys={item.keys} />}
         {item.checked && <span aria-hidden="true">✓</span>}

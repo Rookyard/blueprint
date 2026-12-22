@@ -45,6 +45,10 @@
   flex: none;
   color: var(--ink-3);
 }
+.noIcon {
+  flex: none;
+  width: 15px;
+}
 .danger {
   color: var(--removed);
 }
@@ -133,8 +137,10 @@
   color: var(--ink-2);
   font-size: var(--text-s);
 }
-.toast[data-tone='problem'] {
-  border-left: 4px solid var(--removed);
+.toast > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--removed);
 }
 @keyframes arrive {
   from {
