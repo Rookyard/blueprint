@@ -1,0 +1,116 @@
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 940px;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+.strip {
+  max-width: 940px;
+  padding-left: 12px;
+}
+.strip > * {
+  border-bottom: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+}
+.head h2 {
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.head > span {
+  flex: 1;
+}
+.none {
+  padding: 8px 0;
+  color: var(--ink-3);
+}
+.row {
+  display: grid;
+  grid-template-columns: 18px minmax(120px, 1.1fr) minmax(0, 1.6fr) minmax(90px, auto) 118px;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 38px;
+  margin: 0 -8px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--radius-m);
+}
+.row:hover {
+  background: var(--panel-2);
+}
+.row > svg {
+  color: var(--ink-3);
+}
+.row[data-current='true'] > svg {
+  color: var(--accent-text);
+}
+.name {
+  overflow: hidden;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about,
+.when {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.when {
+  text-align: right;
+}
+.address {
+  font-size: 11.5px;
+}
+.acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.acts > button:first-child:not(:last-child) {
+  height: 26px;
+  padding: 0 9px;
+}
+.here {
+  flex: 1;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-align: center;
+}
+.dots {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink-2);
+}
+.dots:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+@media (width < 1000px) {
+  .row {
+    grid-template-columns: 18px minmax(0, 1fr) auto 118px;
+  }
+  .about {
+    display: none;
+  }
+}

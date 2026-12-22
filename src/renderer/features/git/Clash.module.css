@@ -1,0 +1,172 @@
+.clash {
+  container: clash / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--view-bar);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.bar h2 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bar h2 svg {
+  flex: none;
+}
+.bar small {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.bar > button {
+  flex: none;
+  height: 28px;
+}
+.says {
+  flex: none;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.scroller {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--space-5);
+  overflow: auto;
+}
+.same {
+  margin: 0;
+  padding: 6px var(--space-4);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.fold {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-style: normal;
+}
+.piece {
+  border-block: 1px solid var(--line-2);
+}
+.piece + .piece {
+  border-top: 0;
+}
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.sideBox {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sideBox + .sideBox {
+  border-left: 1px solid var(--line-2);
+}
+.sideHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 38px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+.sideHead > span {
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sideHead b {
+  color: var(--ink);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.sideHead button {
+  height: 26px;
+  padding: 0 9px;
+}
+.code {
+  flex: 1;
+  margin: 0;
+  padding: 6px var(--space-4) 10px;
+  overflow-x: auto;
+  background: var(--panel-2);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.code i {
+  color: var(--ink-3);
+  font-style: normal;
+}
+.also {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+}
+.also button {
+  height: 26px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.result .code {
+  background: var(--added-soft);
+}
+.write {
+  display: block;
+  width: calc(100% - 2 * var(--space-4));
+  min-height: 90px;
+  margin: 0 var(--space-4) var(--space-3);
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.foot span {
+  flex: 1;
+  color: var(--ink-2);
+}
+@container clash (width < 560px) {
+  .sides {
+    grid-template-columns: 1fr;
+  }
+  .sideBox + .sideBox {
+    border-top: 1px solid var(--line-2);
+    border-left: 0;
+  }
+}

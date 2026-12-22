@@ -72,7 +72,7 @@ export function showFile(path: ProjectPath, side: Side, symbol: SymbolId | null 
   set((s) => ({ front: { path, side }, picked: new Set([keyOf(side, path)]), symbol, asked: s.asked + 1 }));
 }
 export function showCommit(id: string, path: ProjectPath | null = null): void {
-  set({ page: 'history', commit: id, commitPath: path, symbol: null, filter: {} });
+  set((s) => ({ page: 'history', commit: id, commitPath: path, symbol: null, filter: {}, asked: s.asked + 1 }));
   openView('git', {});
   void loadLog();
 }
