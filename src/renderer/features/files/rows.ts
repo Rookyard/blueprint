@@ -3,6 +3,7 @@ import fuzzysort from 'fuzzysort';
 import { problemWithName, splitName } from '../../../core/files/names';
 import type { Actor, Area, FileEdit, FileEntry, IsoTime, Moment, ProjectPath } from '../../../shared';
 import { baseName, folderOf, isInside } from '../../../shared';
+import { dateFormat } from '../../ui/dates';
 import { type FileKind, fileKind } from './icons';
 
 export type Arrange = 'folders' | 'areas' | 'recent';
@@ -209,8 +210,8 @@ export function lastChanges(moments: readonly Moment[]): Map<ProjectPath, LastCh
   return last;
 }
 const HOUR = 3_600_000;
-const dayName = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
-const dayAndMonth = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' });
+const dayName = dateFormat({ weekday: 'long' });
+const dayAndMonth = dateFormat({ month: 'long', day: 'numeric' });
 function periodOf(at: IsoTime, now: Date): string {
   const date = new Date(at);
   if (now.getTime() - date.getTime() < HOUR) return 'In the last hour';

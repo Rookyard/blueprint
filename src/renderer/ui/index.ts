@@ -1,6 +1,7 @@
 export { Button, IconButton } from './Button';
 export { cx } from './cx';
 export { askPerson, Dialog } from './Dialog';
+export { dateFormat } from './dates';
 export { Empty } from './Empty';
 export { Choice, Select, Slider, Switch, TextField } from './Fields';
 export { Keys } from './Keys';

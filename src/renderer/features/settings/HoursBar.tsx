@@ -5,12 +5,13 @@ import { useSettings } from '../../state/settings';
 import { DAY_MINUTES, partsOfDay, toClock, toDate, toMinutes } from '../../styles/clock';
 import { useSky } from '../../styles/sky-clock';
 import { themes } from '../../styles/themes';
+import { dateFormat } from '../../ui';
 import { save } from './Row';
 import css from './Settings.module.css';
 
 const STEP = 15;
 const ICONS: Record<SkyThemeId, Icon> = { sunrise: SunHorizon, day: Sun, sunset: CloudSun, night: Moon };
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = dateFormat({ hour: 'numeric', minute: '2-digit' });
 const say = (minutes: number) => clock.format(toDate(toClock(minutes)));
 const around = (minutes: number) => ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
 

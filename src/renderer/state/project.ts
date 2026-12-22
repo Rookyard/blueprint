@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { AppInfo, Project, RecentProject } from '../../shared';
 import { api } from '../api';
+import { setDateHabits } from '../ui/dates';
 
 interface ProjectState {
   current: Project | null;
@@ -19,6 +20,7 @@ export async function startProject(): Promise<void> {
     api.projects.recent(),
     api.app.info(),
   ]);
+  setDateHabits(app);
   useProject.setState({ current, recent, app });
   api.on('projects:opened', (project) => useProject.setState({ current: project }));
   api.on('projects:closed', () => useProject.setState({ current: null }));
