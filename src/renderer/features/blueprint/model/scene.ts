@@ -46,6 +46,8 @@ export interface Row {
   wiredIn?: boolean;
   wiredOut?: boolean;
   more?: number;
+  /** A method, under the class it belongs to. */
+  inner?: boolean;
 }
 export interface SceneBox {
   id: string;
@@ -132,18 +134,31 @@ export function buildScene(atlas: Atlas, scope: Scope, options: SceneOptions = {
   }
 }
 type Sheet = Omit<Scene, 'key'>;
+/** Areas that stand beside a project's own code. */
+const BESIDE = new Set(['area:tests', 'area:setup', 'area:examples', 'area:benchmarks', 'area:docs']);
 const nothing: Sheet = { boxes: [], wires: [], hidden: 0 };
 
 // The whole project
 
 function projectScene(atlas: Atlas): Sheet {
   const { areas } = atlas.graph;
-  const only = areas.length === 1 ? areas[0] : undefined;
-  if (only) return filesScene(atlas, only, only.files, only.folder);
   const filled = areas.filter((a) => a.files.length > 0);
+  // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
+  const main = filled.filter((a) => !BESIDE.has(a.id) && a.files.some((f) => atlas.inFile(f).length > 0));
+  const only = filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined;
+  if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
+    const sheet = filesScene(atlas, only, only.files, only.folder);
+    const there = new Set(sheet.boxes.map((b) => b.id));
+    const missing = filled.filter((a) => a !== only && !there.has(a.id));
+    return { ...sheet, boxes: [...sheet.boxes, ...missing.map((a) => sideArea(atlas, a))] };
+  }
   const weight = new Map(filled.map((a) => [a.id, a.files.length] as const));
   const shown = keepBest(filled, MOST_BOXES, (a) => weight.get(a.id) ?? 0);
-  const boxes = shown.map((area) => groupBox(atlas, area.id, 'area', area.name, area.folder, area.files));
+  const boxes = shown.map((area) =>
+    main.length > 0 && BESIDE.has(area.id)
+      ? sideArea(atlas, area)
+      : groupBox(atlas, area.id, 'area', area.name, area.folder, area.files),
+  );
   const known = new Set(shown.map((a) => a.id));
   const wires = new WireSet();
   for (const link of everyLink(atlas, Object.keys(atlas.graph.files))) {
@@ -152,6 +167,21 @@ function projectScene(atlas: Atlas): Sheet {
     if (from && to && from !== to && known.has(from) && known.has(to)) wires.add(from, null, to, null, link);
   }
   return finish(boxes, wires, filled.length - shown.length);
+}
+
+/** Another area, as one small box beside the files of this one. */
+function sideArea(atlas: Atlas, area: Area): SceneBox {
+  const inside = area.files.flatMap((f) => atlas.inFile(f));
+  return {
+    ...blank,
+    id: area.id,
+    look: 'short',
+    kind: 'area',
+    tint: mostly(inside, 'area'),
+    name: area.name,
+    where: count(area.files.length, 'file'),
+    outside: true,
+  };
 }
 
 function groupBox(
@@ -188,7 +218,11 @@ function groupBox(
       kind,
     ),
     name,
-    where: `${count(files.length, 'file')}, ${count(boxCount, 'box', 'boxes')}`,
+    // "0 boxes" would be wrong about files there was no room to read.
+    where:
+      boxCount === 0 && files.some((f) => atlas.graph.files[f]?.problem)
+        ? `${count(files.length, 'file')}, only listed`
+        : `${count(files.length, 'file')}, ${count(boxCount, 'box', 'boxes')}`,
     rows,
   };
 }
@@ -238,21 +272,7 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
   });
   const near = keepBest([...outside.values()], MOST_BOXES - shown.length, (o) => o.weight);
   const nearIds = new Set(near.map((o) => o.area.id));
-  for (const { area: other } of near) {
-    boxes.push({
-      ...blank,
-      id: other.id,
-      look: 'short',
-      kind: 'area',
-      tint: mostly(
-        other.files.flatMap((f) => atlas.inFile(f)),
-        'area',
-      ),
-      name: other.name,
-      where: count(other.files.length, 'file'),
-      outside: true,
-    });
-  }
+  for (const { area: other } of near) boxes.push(sideArea(atlas, other));
 
   const place = (id: SymbolId): { box: string; pin: string | null } | null => {
     const path = pathOfSymbol(id);
@@ -260,7 +280,10 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
     if (box) {
       if (box.look !== 'file') return { box: box.id, pin: null };
       const top = topOf(atlas, id);
-      const row = box.rows.find((r) => r.id === top) ?? box.rows.find((r) => r.more);
+      const row =
+        box.rows.find((r) => r.id === id) ??
+        box.rows.find((r) => r.id === top) ??
+        box.rows.find((r) => r.more);
       return { box: box.id, pin: id === path ? null : (row?.id ?? null) };
     }
     const other = atlas.areaOf(path);
@@ -312,13 +335,26 @@ function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number):
   const reach = (s: SymbolNode) => {
     const links = [...atlas.usedIn(s.id).map((l) => l.to), ...atlas.usersOf(s.id).map((l) => l.from)];
     const far = links.filter((id) => pathOfSymbol(id) !== path).length;
-    return (quiet(s) ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
+    const isPlain = quiet(s) === 1 && atlas.methodsOf(s.id).length === 0;
+    return (isPlain ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
   };
-  const best = keepBest(tops, most, reach);
-  const rows: Row[] = best.map((s) => ({ id: s.id, name: s.name, kind: s.kind }));
-  if (tops.length > best.length) {
-    rows.push({ id: `${path}…`, name: '', kind: 'file', more: tops.length - best.length });
-  }
+  // One class in a file is all the file is about, so there's room for what it can do.
+  const inside = new Map(tops.map((s) => [s.id, atlas.methodsOf(s.id)]));
+  const methods = new Set([...inside.values()].flat());
+  const best = new Set(
+    keepBest([...tops, ...methods], most, (s) => (methods.has(s) ? 500 + atlas.degree(s.id) : reach(s))),
+  );
+  const rows: Row[] = tops.flatMap((s) => {
+    if (!best.has(s)) return [];
+    const own = (inside.get(s.id) ?? []).filter((m) => best.has(m));
+    return [
+      { id: s.id, name: s.name, kind: s.kind },
+      ...own.map((m): Row => ({ id: m.id, name: m.name, kind: m.kind, inner: true })),
+    ];
+  });
+  const isDeep = rows.some((row) => row.inner);
+  const left = tops.length + (isDeep ? methods.size : 0) - rows.length;
+  if (left > 0) rows.push({ id: `${path}…`, name: '', kind: 'file', more: left });
   const file = atlas.graph.files[path];
   const at = path.lastIndexOf('/');
   const home = at === -1 ? '' : path.slice(0, at);
@@ -672,7 +708,9 @@ function setAside(boxes: SceneBox[], wires: SceneWire[]) {
   const places = !boxes.some((b) => b.look === 'full');
   const most = places ? Math.max(14, Math.round(boxes.length * 1.5)) : 64;
   if (wires.length <= most) return;
-  const byWeight = [...wires].sort((a, b) => b.links.length - a.links.length);
+  // Tests touch everything, so theirs would be the thickest wires. What they test matters more.
+  const weight = (w: SceneWire) => (BESIDE.has(w.from) ? w.links.length / 1000 : w.links.length);
+  const byWeight = [...wires].sort((a, b) => weight(b) - weight(a));
   const pairs = new Set<string>();
   const keep = new Set<SceneWire>();
   const seen = new Set<string>();

@@ -8,6 +8,7 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | -------------- | ---------------------------------------------------------------------------------------- |
 | `typescript/`  | `outline` finds boxes by syntax, `project` is the program, `links` follows calls by type |
 |                | `resolve` finds the file behind an import, `helpers` answers the editor                  |
+|                | `given` knows what Nuxt hands to every file without an import                            |
 | `python/`      | `read` finds boxes and names, `links` follows them across files, `scan` needs no parser  |
 | `go/`          | the same for Go, by the types it writes down, `systems` knows files for one computer     |
 | `java/`        | the same for Java, with overloads, inheritance and what its own lists and maps hold      |
@@ -33,6 +34,8 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 - `single.ts` reads Vue and Svelte files: one component per file, its functions inside, `renders` for the
   tags it shows. Everything but the script becomes spaces, and what the markup uses is put behind the end.
 - Half-written code keeps the last good reading and sets `problem` on the file.
+- Examples, benchmarks and tests get one area each, after the project's own code. In a project too big
+  to read whole, `readingOrder` decides what is read first.
 - After a change, `project.signatures` says whether anyone else could notice. If not, only that file
   is read again.
 - Speed: `BENCH=1 npx vitest run src/core/analysis/speed.test.ts --silent=false`

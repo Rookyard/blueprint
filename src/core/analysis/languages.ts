@@ -63,7 +63,13 @@ export function isMadeByTools(path: string): boolean {
   if (folders[0] && MADE_AT_TOP.has(folders[0])) return true;
   if (['packages', 'apps', 'libs'].includes(folders[0] ?? '') && MADE_AT_TOP.has(folders[2] ?? ''))
     return true;
-  return /\.min\.[cm]?js$|[-.]bundle\.js$|\.chunk\.js$/.test(baseName(path));
+  // Libraries that were copied into a project, and what a tool built beside its source.
+  if (/(^|\/)(third[_-]?party|3rdparty)\/|(^|\/)(static|public|assets|js|www)\/(.+\/)?vendor\//i.test(path))
+    return true;
+  if (/(^|\/)dist\//.test(path) && isScript(path)) return true;
+  return /\.min\.[cm]?js$|[-.]bundle\.js$|\.chunk\.js$|\.(umd|esm-browser|esm-bundler)(\.\w+)?\.[cm]?js$|\.global\.prod\.js$|^(jquery|bootstrap|angular|react|vue|d3|three|lodash|moment|backbone|underscore|modernizr|socket\.io)[.-]v?\d[\d.]*(\.slim)?\.js$/i.test(
+    baseName(path),
+  );
 }
 
 const MOST_BYTES = 1_000_000;

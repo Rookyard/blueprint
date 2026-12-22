@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
 import { readPython } from './python/read';
 import { scanPython } from './python/scan';
-import { readProject, wiresOf } from './testing';
+import { boxesOf, readProject, wiresOf } from './testing';
 import { loadTree } from './tree';
 
 const parse = await loadTree('python', builtInAssets);
@@ -239,5 +239,18 @@ if __name__ == '__main__':
     await p.write({ 'a.py': 'def go(:\n  go(((' });
     expect(await p.wires()).toEqual(before);
     expect((await p.service.get()).files['a.py']?.problem).toContain('Line 1');
+  });
+  it('sees one function where the types were written down several times', async () => {
+    const text = `import typing as t
+@t.overload
+def find(key: str) -> str: ...
+@t.overload
+def find(key: int) -> int: ...
+def find(key):
+    return look(key)
+def look(key): pass
+`;
+    expect(await boxesOf({ 'a.py': text })).toEqual(['function a.py#find', 'function a.py#look']);
+    expect(scanPython(text).map((b) => b.own)).toEqual(['find', 'look']);
   });
 });

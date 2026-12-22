@@ -301,4 +301,41 @@ class Shop:
       expect(Array.isArray(await service.parts(id))).toBe(true);
     }
   });
+  it('says when things happen in Vue, and in a React class', async () => {
+    const vue = `<script setup lang="ts">
+const open = ref(false);
+watchEffect(() => { save(open.value); });
+watch(open, () => { load(); });
+watch([open, name], () => { load(); });
+watch(() => props.id, () => { load(); });
+onMounted(() => { load(); });
+onUnmounted(() => { save(1); });
+watch(() => props.id, load);
+function load() {}
+function save(x) {}
+</script>`;
+    const { service } = readProject({ 'Shelf.vue': vue });
+    const effects = (await service.parts('Shelf.vue#Shelf')).flatMap((p) => [p, ...p.children]);
+    expect([...new Set(effects.filter((p) => p.kind === 'effect').map((p) => p.label))]).toEqual(
+      expect.arrayContaining([
+        'Whenever something it uses changes, save the open',
+        'When open changes, load',
+        'When open or name changes, load',
+        'When what it looks at changes, load',
+        'When it appears, load',
+        'When it goes away, save 1',
+        'When what it looks at changes, run load',
+      ]),
+    );
+    const react = `class Shelf extends Component {
+      componentDidMount() { load(); }
+      componentWillUnmount() { stop(); }
+      render() { return null; }
+    }`;
+    expect(await labels(react, 'Shelf')).toEqual([
+      'member: When it appears',
+      'member: Before it goes away',
+      'member: Render',
+    ]);
+  });
 });

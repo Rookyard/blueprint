@@ -49,10 +49,21 @@ function connections(around: Around, id: SymbolId) {
   };
 }
 
+/** What React calls by itself on a component written as a class. */
+const REACT_MOMENTS: Record<string, string | undefined> = {
+  componentWillMount: 'Before it appears',
+  componentDidMount: 'When it appears',
+  componentWillReceiveProps: 'When it gets new props',
+  componentDidUpdate: 'When it has changed',
+  componentWillUnmount: 'Before it goes away',
+  componentDidCatch: 'When something inside it fails',
+};
 const labelFor = (box: SymbolNode): string => {
   const said = box.doc && box.doc.length <= 80 ? box.doc.replace(/\.$/, '') : undefined;
   if (said) return capital(said);
   if (box.name === 'constructor' || box.name === '__init__') return 'Set it up';
+  const moment = box.kind === 'method' ? REACT_MOMENTS[box.name] : undefined;
+  if (moment) return moment;
   if (box.kind === 'component') return `Show the ${words(box.name)}`;
   if (box.kind === 'hook') return `Use ${words(box.name.replace(/^use/, ''))}`;
   if (box.kind === 'class' || box.kind === 'type' || box.kind === 'value') return capital(words(box.name));

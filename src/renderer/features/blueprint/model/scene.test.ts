@@ -88,6 +88,35 @@ describe('the whole project', () => {
     });
     expect(ids(scene)).toEqual(['src/a/x.ts', 'src/a/y.ts']);
   });
+  it('shows the files of the only folder with code in it, with tests and examples beside them', () => {
+    const graph = makeGraph(
+      { 'src/a/core.ts': 'one', 'src/a/types.ts': 'two', 'src/a/words.ts': 'say', 'tests/t.ts': 'test' },
+      ['one>two', 'one>say', ...Array.from({ length: 9 }, (_, i) => `test>say calls ${i + 2}`)],
+    );
+    graph.areas = [
+      { ...graph.areas[0], files: Object.keys(graph.files).filter((f) => f.startsWith('src')) },
+      { id: 'area:tests', name: 'Tests', folder: 'tests', files: ['tests/t.ts'] },
+      { id: 'area:examples', name: 'Examples', folder: 'examples', files: ['examples/e.ts'] },
+    ] as typeof graph.areas;
+    const scene = sceneOf(graph, { at: 'project' });
+    expect(ids(scene)).toEqual([
+      'area:examples',
+      'area:tests',
+      'src/a/core.ts',
+      'src/a/types.ts',
+      'src/a/words.ts',
+    ]);
+    expect(box(scene, 'area:tests')).toMatchObject({ look: 'short', outside: true });
+    // The same with more folders: the project's own ones are what the picture is about.
+    graph.areas.push({ id: 'area:src/b', name: 'B', folder: 'src/b', files: ['src/a/words.ts'] });
+    const both = sceneOf({ ...graph }, { at: 'project' });
+    expect(both.boxes.map((b) => [b.name, b.look])).toEqual(
+      expect.arrayContaining([
+        ['Tests', 'short'],
+        ['B', 'group'],
+      ]),
+    );
+  });
 });
 
 describe('an area', () => {
@@ -101,6 +130,38 @@ describe('an area', () => {
     expect(scene.wires.some((w) => w.toPin === 'src/lib/brews.ts#addBrew' && w.from === 'area:src/app')).toBe(
       true,
     );
+  });
+  it('says when a folder was only listed', () => {
+    const graph = makeGraph({ 'src/a/x.ts': 'one', 'src/b/y.ts': '', 'src/b/z.ts': '' });
+    const where = () => box(sceneOf({ ...graph }, { at: 'project' }), 'area:src/b').where;
+    expect(where()).toBe('2 files, 0 boxes');
+    const file = graph.files['src/b/z.ts'];
+    if (file) file.problem = 'This project is very big, so this file is only listed.';
+    expect(where()).toBe('2 files, only listed');
+  });
+  it('shows what a class can do when the file is about that class', () => {
+    const methods = ['open', 'pour', 'close'].map((m) => `Kettle.${m}:method`).join(' ');
+    const many = Array.from({ length: 12 }, (_, i) => `Shelf.put${i}:method`).join(' ');
+    const graph = makeGraph(
+      {
+        'src/a/kettle.ts': `Kettle:class ${methods}`,
+        'src/a/shelf.ts': `Shelf:class ${many}`,
+        'src/a/use.ts': 'use',
+      },
+      ['use>Kettle.pour', 'use>Shelf.put11', 'use>Shelf.put0'],
+    );
+    const scene = sceneOf(graph, { at: 'project' });
+    expect(box(scene, 'src/a/kettle.ts').rows.map((r) => [r.name, r.inner ?? false])).toEqual([
+      ['Kettle', false],
+      ['open', true],
+      ['pour', true],
+      ['close', true],
+    ]);
+    expect(scene.wires.find((w) => w.to === 'src/a/kettle.ts')?.toPin).toBe('src/a/kettle.ts#Kettle.pour');
+    // With too many, the ones others use come first, and the rest is counted.
+    const shelf = box(scene, 'src/a/shelf.ts').rows;
+    expect(shelf.map((r) => r.name)).toEqual(expect.arrayContaining(['Shelf', 'put0', 'put11']));
+    expect(shelf.at(-1)?.more).toBe(12 - (shelf.length - 2));
   });
   it('shows folders when it has too many files', () => {
     const files = Array.from({ length: 40 }, (_, i) => `src/lib/part${i % 4}/file${i}.ts`);
