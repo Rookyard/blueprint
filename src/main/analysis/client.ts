@@ -10,6 +10,7 @@ import {
   type HoverInfo,
   type Location,
   type Part,
+  PRODUCT,
   type ProjectGraph,
   type SymbolId,
   type SymbolNode,
@@ -100,7 +101,7 @@ export class GraphClient implements GraphReader {
     if (this.crashes >= MOST_CRASHES) {
       const error = new AppError(
         'reader-stopped',
-        "Blueprint can't read this project's code right now.",
+        `${PRODUCT.name} can't read this project's code right now.`,
         'Open the project again to give it another try.',
       );
       for (const call of this.waiting.values()) call.reject(error);
@@ -120,7 +121,7 @@ export class GraphClient implements GraphReader {
       return Promise.reject(
         new AppError(
           'reader-stopped',
-          "Blueprint can't read this project's code right now.",
+          `${PRODUCT.name} can't read this project's code right now.`,
           'Open the project again to give it another try.',
         ),
       );
