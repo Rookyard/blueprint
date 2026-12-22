@@ -11,6 +11,8 @@ import type { Actor, FileEdit, Moment, ProjectPath } from '../../shared';
 /** sha-256 of the contents, or `!size:time` for a file too big to keep. Null when there's no file. */
 export type Key = string | null;
 export const isBig = (key: Key): boolean => key?.startsWith('!') ?? false;
+/** It was there on the first day, but another program kept it shut. No copy, like a file too big to keep. */
+export const UNREAD = '!unread';
 export const shown = (key: Key): string | null => (key && !isBig(key) ? key : null);
 
 export type Change = [path: ProjectPath, before: Key, after: Key];

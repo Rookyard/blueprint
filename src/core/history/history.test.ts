@@ -671,6 +671,29 @@ describe('stopped in the middle of going back', () => {
   });
 });
 
+test('a file nobody could read on the first day is not taken for a new one', async () => {
+  const folder = new MemoryFolder('test', { 'a.txt': '1\n', 'shop.db': 'rows\n' });
+  const read = folder.read.bind(folder);
+  folder.read = async (path) => {
+    if (path === 'shop.db') throw new Error('EBUSY');
+    return read(path);
+  };
+  const t = await open({}, { folder });
+  folder.read = read;
+  await edit(t, 'a.txt', '2\n');
+  await edit(t, 'shop.db', 'more rows\n', { kind: 'outside' });
+  for (const history of [t.history, await t.reopen()]) {
+    const start = (await all(history)).at(-1) as Moment;
+    const { plan } = await goBack(history, start.id);
+    expect(plan.files.map((f) => f.path)).toEqual(['a.txt']);
+    expect(plan.skipped).toEqual([
+      { path: 'shop.db', reason: "It couldn't be read back then, so there's no copy of it." },
+    ]);
+    expect(await t.read('shop.db')).toBe('more rows\n');
+    await edit(t, 'a.txt', '3\n');
+  }
+});
+
 describe('after closing and opening again', () => {
   test('the order stays right when the clock was set back in between', async () => {
     const t = await open({ 'a.txt': '1\n' });

@@ -69,7 +69,7 @@ export class DiskFolder implements Folder {
     const full = this.full(relative);
     try {
       await this.mayRead(full, relative);
-      const items = await fs.readdir(full, { withFileTypes: true });
+      const items = await this.patiently(() => fs.readdir(full, { withFileTypes: true }), 3);
       return await Promise.all(
         items.map(async (item) => {
           const isLink = item.isSymbolicLink();
@@ -293,13 +293,13 @@ export class DiskFolder implements Folder {
   // Getting along with everyone else on the computer
 
   /** Windows locks a file while another program or a virus scanner reads it. That's often over soon. */
-  private async patiently<T>(work: () => Promise<T>): Promise<T> {
+  private async patiently<T>(work: () => Promise<T>, tries = 6): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await work();
       } catch (error) {
         const worthWaiting = this.windows ? isLocked(error) : codeOf(error) === 'EBUSY';
-        if (!worthWaiting || attempt >= 6) throw error;
+        if (!worthWaiting || attempt >= tries) throw error;
         await new Promise((resolve) => setTimeout(resolve, this.pause * 2 ** attempt));
       }
     }
