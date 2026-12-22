@@ -7,6 +7,7 @@ import { closeTabsSafely } from '../app/closing';
 import { showInFiles } from '../features/files/public';
 import { About } from '../features/notes/public';
 import { useAgents } from '../state/agents';
+import { useProject } from '../state/project';
 import { cx, type MenuItem, RightClickMenu, Tooltip, toast, toastError } from '../ui';
 import { moveToOtherSide } from './commands';
 import { useDrag, useTabDrag } from './drag';
@@ -213,6 +214,7 @@ function menuFor(tab: Tab, paneId: string): MenuItem[] {
   const others = pane?.tabs.filter((id) => id !== tab.id) ?? [];
   const below = pane?.tabs.slice(pane.tabs.indexOf(tab.id) + 1) ?? [];
   const path = pathOfTab(tab);
+  const inWindows = path !== null && useProject.getState().app.platform !== 'web';
   const items: Array<MenuItem | false> = [
     { label: 'Close', keys: keysNow('tab.close'), run: () => void closeTabsSafely([tab.id]) },
     others.length > 0 && { label: 'Close others', run: () => void closeTabsSafely(others) },
@@ -238,7 +240,7 @@ function menuFor(tab: Tab, paneId: string): MenuItem[] {
     },
     path !== null && 'divider',
     path !== null && { label: 'Show in the file list', run: () => showInFiles(path) },
-    path !== null && {
+    inWindows && {
       label: 'Show in Explorer',
       run: () => void api.app.revealInFolder(path).catch(toastError),
     },
