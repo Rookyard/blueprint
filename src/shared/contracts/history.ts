@@ -147,6 +147,8 @@ export interface HistoryEvents {
    * False: everything is on the disk again.
    */
   'history:held': boolean;
+  /** How far going back is, when it takes a while. Null once it's over, however it ended. */
+  'history:going': { done: number; total: number } | null;
   'history:added': Moment;
   'history:updated': Moment;
 }

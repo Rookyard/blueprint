@@ -76,6 +76,10 @@ const SAME_BURST = 5_000;
 /** Deleting or adding several files arrives as one change each. */
 const SAME_ACTION = 1_500;
 
+/** Going back that takes longer than this says how far it is, this often. */
+const SLOW = 400;
+const TELL_AGAIN = 150;
+
 /** How often to try again when the disk doesn't take the timeline. */
 const TRY_AGAIN = 15_000;
 
@@ -759,7 +763,10 @@ export class HistoryService implements HistoryApi, ChangeLog {
     return plan;
   }
 
-  async goBack(planId: string, options: { evenIfAgentsWork?: boolean } = {}): Promise<Moment> {
+  goBack(planId: string, options: { evenIfAgentsWork?: boolean } = {}): Promise<Moment> {
+    return this.untilOver(() => this.goBackNow(planId, options));
+  }
+  private async goBackNow(planId: string, options: { evenIfAgentsWork?: boolean }): Promise<Moment> {
     const { moment, changes } = await this.inTurn(async () => {
       const prepared = this.plans.get(planId);
       if (!prepared) throw outdated();
@@ -808,8 +815,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     more: Partial<Moment>,
   ): Promise<{ moment: Moment; changes: FileChange[] }> {
     const writer = new Writer(this.folder, this.contents, this.looker, this.options.attribution);
+    const ready = this.countDown(ops.length);
     try {
-      await writer.secure(ops);
+      await writer.secure(ops, ready);
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
       const steps = ops.map((op): Change => [op.path, op.now, op.goal]);
@@ -824,7 +832,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       );
     }
     try {
-      await writer.write(ops);
+      await writer.write(ops, ready);
     } catch (error) {
       // Whatever is on disk now goes on the timeline, so it keeps telling the truth.
       await this.catchUp(ops.map((op) => op.path)).catch(() => {});
@@ -849,11 +857,37 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private async tell(changes: FileChange[]) {
     await this.options.changed?.(changes).catch((error) => console.warn('[timeline]', error));
   }
+  /** Every file is saved first and written later. Says how far that is once it isn't over in a blink. */
+  private countDown(total: number): () => void {
+    let steps = 0;
+    let told = this.now() + SLOW;
+    return () => {
+      steps++;
+      if (this.now() < told) return;
+      told = this.now() + TELL_AGAIN;
+      this.emitter.emit('history:going', { done: Math.floor(steps / 2), total });
+    };
+  }
+  /** Whatever happens, nobody goes on saying that files are being put back. */
+  private async untilOver<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } finally {
+      this.emitter.emit('history:going', null);
+    }
+  }
 
-  async undoOnly(
+  undoOnly(
     momentId: string,
     paths?: ProjectPath[],
     options: { evenIfAgentsWork?: boolean } = {},
+  ): Promise<UndoResult> {
+    return this.untilOver(() => this.undoOnlyNow(momentId, paths, options));
+  }
+  private async undoOnlyNow(
+    momentId: string,
+    paths: ProjectPath[] | undefined,
+    options: { evenIfAgentsWork?: boolean },
   ): Promise<UndoResult> {
     const result = await this.inTurn(async () => {
       const entry = this.need(momentId);
