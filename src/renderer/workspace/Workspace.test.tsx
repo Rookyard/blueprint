@@ -168,6 +168,21 @@ describe('views', () => {
       'half a thought',
     );
   });
+  it('leaves the keyboard with someone who starts typing while a view is still appearing', async () => {
+    act(() => togglePanel('right', 'chat', true));
+    // One frame at a time, so the click lands right between "the view takes it" and taking it.
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => frames.push(f));
+    const next = () => act(() => frames.splice(0).forEach((f) => void f(0)));
+    act(() => void openView('blueprint', { focus: null }));
+    next();
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    next();
+    next();
+    expect(document.activeElement).toBe(message);
+    vi.mocked(window.requestAnimationFrame).mockRestore();
+  });
   it('take the keyboard along when it was in a view, and leave it in the chat', async () => {
     act(() => void open('a.ts'));
     screen.getByRole('textbox', { name: 'text of a.ts' }).focus();
