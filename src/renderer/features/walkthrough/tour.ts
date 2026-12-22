@@ -116,7 +116,7 @@ export function finish(skipped = false): void {
   save('done', '');
   if (skipped) {
     toast('You can see the rest whenever you like.', {
-      hint: 'It\'s called "Show me around": in the box at the top, and in Settings, under You.',
+      hint: 'It\'s called "Show me around": in Settings, under You, or after a > in the box at the top.',
       stays: false,
     });
   }

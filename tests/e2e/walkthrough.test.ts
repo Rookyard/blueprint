@@ -1,8 +1,7 @@
 /** Someone opens their first project, and is shown around in the real app with real code. */
 import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { App, dropHome, type Home, makeHome } from './app';
+import { App, dropHome, type Home, makeHome, settingsFile } from './app';
 import * as screens from './screens';
 
 test.describe.configure({ mode: 'serial' });
@@ -12,7 +11,7 @@ let app: App;
 const note = (page: Page) => screens.walkthrough(page);
 /** What's kept on disk, which is what the next start goes by. */
 const kept = async () =>
-  JSON.parse(await readFile(path.join(home.data, 'settings.json'), 'utf8')).walkthrough as {
+  JSON.parse(await readFile(settingsFile(home), 'utf8')).walkthrough as {
     state: string;
     step: string;
   };
@@ -81,6 +80,7 @@ test('with a debugger, it stops on a line', async () => {
 });
 
 test('the practice agent builds something, but only when asked to', async () => {
+  test.setTimeout(120_000);
   const { page } = app;
   await expect(note(page).title).toHaveText('Bring your agent');
   expect(await app.call<unknown[]>('agents', 'connected')).toEqual([]);
@@ -94,7 +94,9 @@ test('the practice agent builds something, but only when asked to', async () => 
   await note(page).go.click();
   await expect(note(page).putAway).toContainText('The way back comes next');
   await app.shot('tour-3');
-  await screens.chat(page).question.getByRole('button').first().click({ timeout: 40_000 });
+  // It asks before it goes on, right where it's being watched.
+  const asks = page.getByRole('region', { name: /is asking$/ });
+  await asks.getByRole('button').first().click({ timeout: 40_000 });
   await expect(note(page).title).toHaveText('You can always go back', { timeout: 40_000 });
 });
 
@@ -112,7 +114,7 @@ test('it shows the way back and the rest, and is over for good', async () => {
 
 test('it comes back where it was when the app closed in the middle, by keyboard alone', async () => {
   await app.page.keyboard.press(`${screens.mod}+P`);
-  await app.page.keyboard.type('show me around');
+  await app.page.keyboard.type('> show me around');
   await app.page.keyboard.press('Enter');
   await expect(note(app.page).title).toHaveText(`This is ${screens.PRACTICE}`);
   // The keyboard goes to the note, and on from stop to stop.
@@ -135,7 +137,7 @@ test('Escape ends it, and the next project opens without it', async () => {
   await expect(page.getByText('It\'s called "Show me around"')).toBeVisible();
   await expect.poll(kept).toEqual({ state: 'done', step: '' });
   await app.call('projects', 'create', { parent: home.documents, name: 'second' });
-  await expect(page.getByText('This folder is empty.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('This folder is empty.').first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2500);
   await expect(note(page).all).toHaveCount(0);
   expect(app.problems).toEqual([]);

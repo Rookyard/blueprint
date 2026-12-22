@@ -89,7 +89,8 @@ function useStart() {
     };
     return () => {
       over();
-      leave();
+      // The screen of the project before may still be fading out while the next one is being shown.
+      if (useProject.getState().current?.id !== project) leave();
     };
   }, [project]);
 }
@@ -118,7 +119,10 @@ const STILL = 130;
 /** Something that never stops moving gets its note anyway. */
 const PATIENCE = 1200;
 const ROOM_AROUND = 5;
-/** What's around it may still be arriving when the note is placed, so it looks once more. */
+/**
+ * What's around it may still be arriving when the note is placed, and an agent may ask something right
+ * where it is. So it keeps looking, and moves when that uncovers a lot.
+ */
 const SETTLES = 900;
 const WORTH_MOVING = 2600;
 
@@ -146,8 +150,9 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
     let size = '';
     let settled = false;
     let placedAt = 0;
+    let checked = 0;
     const started = performance.now();
-    const put = (zoom: number, again = false) => {
+    const put = (zoom: number, again = false, worth = 0) => {
       const element = note.current;
       if (!element) return;
       const stage = document.querySelector('[data-part="stage"]');
@@ -164,8 +169,7 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
       };
       const shown = placeNote(wanted);
       const { place: old } = latest.current;
-      // The screen filled up around it. It only moves again when that uncovers a lot.
-      if (again && old && costOf(old, wanted) - costOf(shown, wanted) < WORTH_MOVING) return;
+      if (again && old && costOf(old, wanted) - costOf(shown, wanted) < worth) return;
       placedAt = performance.now();
       placedFor.current = target;
       latest.current.place = shown;
@@ -205,9 +209,11 @@ function Note({ at, end }: { at: StopId; end: React.RefObject<Point | null> }) {
           size = dimensions;
           settled = false;
           put(zoom);
-        } else if (!settled && now - placedAt > SETTLES) {
+        } else if (now - checked > SETTLES && now - placedAt > SETTLES) {
+          checked = now;
+          // Never away from under the pointer.
+          if (!element.matches(':hover')) put(zoom, true, settled ? 3 * WORTH_MOVING : WORTH_MOVING);
           settled = true;
-          if (!element.matches(':hover')) put(zoom, true);
         }
       }
       const placed = latest.current.place;

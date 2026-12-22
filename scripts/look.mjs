@@ -88,8 +88,8 @@ async function main() {
   }
   let electron = null;
   if (values.desktop && !values.tour) {
-    await mkdir(path.join(temporary, 'data'), { recursive: true });
-    await writeFile(path.join(temporary, 'data/settings.json'), '{"walkthrough":{"state":"done"}}');
+    await mkdir(path.join(temporary, 'data/data'), { recursive: true });
+    await writeFile(path.join(temporary, 'data/data/settings.json'), '{"walkthrough":{"state":"done"}}');
   }
   try {
     electron = await _electron.launch({
