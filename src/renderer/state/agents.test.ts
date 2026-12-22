@@ -17,7 +17,9 @@ const focus = (sessionId: string, draft: string): Focus => ({
   draft,
 });
 
+let sessions: () => Promise<AgentSession[]> = async () => [];
 beforeEach(async () => {
+  sessions = async () => [];
   vi.useFakeTimers();
   connectApi({
     on: (event: string, listener: (payload: unknown) => void) => {
@@ -27,7 +29,7 @@ beforeEach(async () => {
     agents: {
       catalog: async () => [],
       connected: async () => [],
-      sessions: async () => [],
+      sessions: () => sessions(),
       swarms: async () => [],
     },
   } as unknown as ApiClient);
@@ -66,4 +68,17 @@ it('shows the first word at once, and never lets a finished turn overtake its la
   say('agents:session', { id: 's', status: 'ready' } as AgentSession);
   stop();
   expect(seen).toEqual([2]);
+});
+
+it('never lists the conversations of the project that was open before', async () => {
+  const answers: Array<(sessions: AgentSession[]) => void> = [];
+  sessions = () => new Promise((resolve) => answers.push(resolve));
+  say('projects:opened', {});
+  say('projects:closed', {});
+  say('projects:opened', {});
+  answers[1]?.([{ id: 'b' } as AgentSession]);
+  await vi.advanceTimersByTimeAsync(1);
+  answers[0]?.([{ id: 'a' } as AgentSession]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(Object.keys(useAgents.getState().sessions)).toEqual(['b']);
 });
