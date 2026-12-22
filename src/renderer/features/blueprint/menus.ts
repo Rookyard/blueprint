@@ -4,7 +4,7 @@ import {
   ArrowsOutLineVertical,
   BoundingBox,
   Broom,
-  ChatCircleDots,
+  ChatCircle,
   ClockCounterClockwise,
   Code,
   CornersOut,
@@ -102,7 +102,7 @@ export function boxMenu(
     { label: 'Write a note', icon: NotePencil, run: () => writeNote(target) },
     {
       label: 'Ask an agent about this',
-      icon: ChatCircleDots,
+      icon: ChatCircle,
       run: () =>
         draftMessage({ attach: [isFile ? { kind: 'file', path } : { kind: 'symbol', symbolId: box.id }] }),
     },

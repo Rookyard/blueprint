@@ -8,6 +8,7 @@ import {
   DELAY,
   forget,
   openByKeyboard,
+  PATIENT,
   pointerEnter,
   pointerLeave,
   pointerPress,
@@ -49,6 +50,13 @@ test('opens after a short rest and closes when the pointer leaves', () => {
   pointerLeave(one.element, at(0, 300));
   vi.advanceTimersByTime(400);
   expect(shown()).toBeNull();
+});
+test('something that already says the main points gets its card later', () => {
+  pointerEnter({ ...one, patient: true }, at(10, 10));
+  vi.advanceTimersByTime(PATIENT - 1);
+  expect(shown()).toBeNull();
+  vi.advanceTimersByTime(1);
+  expect(shown()).toBe('one');
 });
 test('passing over something does not open it', () => {
   pointerEnter(one, at());
@@ -143,6 +151,15 @@ test('opened with the keyboard, the pointer cannot take it away', () => {
   expect(openByKeyboard(one)).toBe(true);
   pointerEnter(two, at());
   vi.advanceTimersByTime(2000);
+  expect(shown()).toBe('one');
+});
+test('something that slides under a resting pointer waits until the pointer moves', () => {
+  window.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 200 }));
+  pointerEnter(one, at(200, 200));
+  vi.advanceTimersByTime(3000);
+  expect(shown()).toBeNull();
+  window.dispatchEvent(new PointerEvent('pointermove', { clientX: 203, clientY: 200 }));
+  vi.advanceTimersByTime(DELAY);
   expect(shown()).toBe('one');
 });
 test('it goes when its thing goes', () => {

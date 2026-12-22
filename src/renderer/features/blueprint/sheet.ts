@@ -10,6 +10,8 @@ export interface LiveMark {
   agentId: string;
   name: string;
   color: string;
+  /** For words on that color. */
+  ink: string;
   doing: ToolKind;
 }
 export interface Hot {

@@ -18,6 +18,20 @@
   overflow-y: auto;
   border-right: 1px solid var(--line);
 }
+/* Looks like every other search field in the app. */
+.search {
+  position: relative;
+}
+.search > svg {
+  position: absolute;
+  top: calc(50% - 7.5px);
+  left: 10px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.search input {
+  padding-left: 32px;
+}
 /* It keeps its room even with nothing to clear, and cuts the hint short. */
 .side input:placeholder-shown::-webkit-search-cancel-button {
   display: none;

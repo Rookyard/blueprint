@@ -95,9 +95,7 @@ export const Trail = memo(function Trail({
                   onClick={() => onPick(last)}
                 >
                   <span className={css.pin} />
-                  <span className={css.stopText}>
-                    Looked at <span className="code">{listNames(names, 1)}</span>
-                  </span>
+                  <span className={css.stopText}>Looked at {listNames(names, 1)}</span>
                   <span className={css.stopSide}>
                     <When at={last.at} />
                   </span>
@@ -124,7 +122,8 @@ export const Trail = memo(function Trail({
                 style={step.edit ? { background: color, borderColor: color } : undefined}
               />
               <span className={css.stopText} title={sentence(saying)}>
-                {saying.verb} <span className={cx(saying.what && 'code')}>{saying.what}</span>
+                {saying.verb}{' '}
+                <span className={cx((saying.where || !step.path) && 'code')}>{saying.what}</span>
                 {saying.where && <span className={css.quietInline}> in {saying.where}</span>}
                 {step.status === 'failed' && <span className={css.failed}> didn’t work</span>}
               </span>

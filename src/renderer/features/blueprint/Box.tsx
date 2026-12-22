@@ -2,7 +2,6 @@
 import { NotePencil } from '@phosphor-icons/react';
 import { type CSSProperties, memo } from 'react';
 import type { Moment } from '../../../shared';
-import { inkOn } from '../../state/agents';
 import { useHistory } from '../../state/history';
 import { useNotesFor } from '../../state/notes';
 import { cx, sayWhen, useActor, Working } from '../../ui';
@@ -104,11 +103,12 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
         <About
           target={box.kind === 'file' ? { path: box.node?.path ?? box.id } : { symbolId: box.id }}
           side="top"
+          patient
         >
           {root}
         </About>
       ) : symbol ? (
-        <About target={{ symbolId: box.id }} side="top">
+        <About target={{ symbolId: box.id }} side="top" patient>
           {root}
         </About>
       ) : (
@@ -232,6 +232,7 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
   );
   return (
     <li className={css.row} style={style} data-live={live ? true : undefined}>
+      <RowChange id={row.id} />
       {row.wiredIn && <span className={css.rowIn} />}
       {isPlace(box.kind) && /^(area|folder):/.test(row.id) ? (
         button
@@ -271,9 +272,29 @@ export function useLastChange(box: Pick<SceneBox, 'id' | 'node'>): Moment | unde
     s.moments.find((m) => m.kind !== 'start' && m.files.some((f) => f.symbols.some((t) => t.id === box.id))),
   );
 }
+const isNews = (moment: Moment) => Date.now() - new Date(moment.at).getTime() < DAY;
+/** Who changed this file or function lately: a bar at the edge, like beside changed lines in the editor. */
+function RowChange({ id }: { id: string }) {
+  const moment = useHistory((s) =>
+    s.moments.find(
+      (m) => m.kind !== 'start' && m.files.some((f) => f.path === id || f.symbols.some((t) => t.id === id)),
+    ),
+  );
+  return moment && isNews(moment) ? <RowChangeBar moment={moment} /> : null;
+}
+function RowChangeBar({ moment }: { moment: Moment }) {
+  const { name, color } = useActor(moment.actor);
+  return (
+    <span
+      className={css.rowChange}
+      style={{ background: color }}
+      title={`Changed by ${name}, ${sayWhen(moment.at)}`}
+    />
+  );
+}
 function LastChange({ box }: { box: SceneBox }) {
   const moment = useLastChange(box);
-  if (!moment || Date.now() - new Date(moment.at).getTime() > DAY) return null;
+  if (!moment || !isNews(moment)) return null;
   return <Changed moment={moment} />;
 }
 function Changed({ moment }: { moment: Moment }) {
@@ -308,7 +329,7 @@ function AgentTag({ marks }: { marks: LiveMark[] }) {
   return (
     <div className={css.tags}>
       {shown.map((m) => (
-        <span key={m.sessionId} className={css.tag} style={{ background: m.color, color: inkOn(m.color) }}>
+        <span key={m.sessionId} className={css.tag} style={{ background: m.color, color: m.ink }}>
           {m.name}
           <Working kind={DOING[m.doing] ?? 'think'} />
         </span>

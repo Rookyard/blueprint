@@ -8,18 +8,24 @@ const onScreen = (camera: { x: number; y: number; zoom: number }, x: number, y: 
 });
 
 describe('the camera', () => {
-  it('centers a small sheet at its real size', () => {
+  it('centers a small sheet, a little larger when there is room', () => {
     const camera = fitCamera({ x: 100, y: 50, width: 200, height: 100 }, pane);
-    expect(camera.zoom).toBe(1);
+    expect(camera.zoom).toBe(1.2);
     expect(onScreen(camera, 200, 100).x).toBeCloseTo(500);
   });
   it('never makes words too small to read, unless asked to show everything', () => {
     const wide = { x: 0, y: 0, width: 6000, height: 300 };
     const camera = fitCamera(wide, pane);
-    expect(camera.zoom).toBeGreaterThan(0.6);
+    // The small print in a box is 11px: at this size it's still 9.
+    expect(camera.zoom).toBeGreaterThanOrEqual(0.8);
     expect(onScreen(camera, 0, 0).x).toBeGreaterThanOrEqual(0);
     const all = fitCamera(wide, pane, true);
     expect(onScreen(all, 6000, 0).x).toBeLessThanOrEqual(1000);
+  });
+  it('shows all of a sheet that nearly fits', () => {
+    const camera = fitCamera({ x: 0, y: 0, width: 1240, height: 300 }, pane);
+    expect(camera.zoom).toBeGreaterThanOrEqual(0.7);
+    expect(onScreen(camera, 1240, 0).x).toBeLessThanOrEqual(1000);
   });
   it('keeps the box it is about in sight', () => {
     const camera = fitCamera({ x: 0, y: 0, width: 6000, height: 6000 }, pane, false, {

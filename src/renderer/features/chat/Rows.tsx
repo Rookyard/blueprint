@@ -1,10 +1,10 @@
 /** Everything that can stand in a conversation. */
 import {
   ArrowCounterClockwise,
-  ArrowUUpLeft,
   CaretRight,
   Check,
   ClockCounterClockwise,
+  Scissors,
 } from '@phosphor-icons/react';
 import { type CSSProperties, memo, type ReactNode, useEffect, useState } from 'react';
 import type { AgentFix, AgentSession, ConnectedAgent, Moment } from '../../../shared';
@@ -12,7 +12,7 @@ import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { useHistory } from '../../state/history';
 import { useSettings } from '../../state/settings';
-import { Button, cx, toast, toastError, When, Working } from '../../ui';
+import { Button, cx, Tooltip, toast, toastError, When, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { connectAgent, signInTo } from '../agents/public';
 import { DiffView } from '../editor/public';
@@ -328,10 +328,20 @@ function AskRow({
   const [picked, setPicked] = useState<string | null>(null);
   if (item.answer !== undefined) {
     const answer = item.options.find((o) => o.id === item.answer);
+    // A question reads as it was asked, with the answer after it. It may take two lines.
+    if (!item.dropped && item.always === undefined && answer) {
+      return (
+        <OnWire mark="step" tail={tail}>
+          <p className={css.answered}>
+            {item.title} <span>{answer.label}</span>
+          </p>
+        </OnWire>
+      );
+    }
     const words = item.dropped
       ? 'Not answered'
       : item.always === undefined
-        ? (answer?.label ?? 'Answered')
+        ? 'Answered'
         : { allow: 'You said yes', always: 'You always allow this', deny: 'You said no' }[
             answer?.meaning ?? 'deny'
           ];
@@ -544,14 +554,16 @@ function EndRow({
           <Button look="quiet" icon={ClockCounterClockwise} onClick={() => goTo({ momentId: moment.id })}>
             See it on the timeline
           </Button>
-          <Button
-            look="quiet"
-            icon={ArrowUUpLeft}
-            disabled={undone}
-            onClick={() => undoMoment(moment.id).then(setUndone).catch(toastError)}
-          >
-            {undone ? 'Undone' : 'Undo this'}
-          </Button>
+          <Tooltip text="Remove this change and keep everything after it">
+            <Button
+              look="quiet"
+              icon={Scissors}
+              disabled={undone}
+              onClick={() => undoMoment(moment.id).then(setUndone).catch(toastError)}
+            >
+              {undone ? 'Taken out' : 'Take out'}
+            </Button>
+          </Tooltip>
         </footer>
       </section>
     </OnWire>

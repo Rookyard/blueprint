@@ -38,6 +38,7 @@ export function Headline({
   children?: ReactNode;
 }) {
   const folder = place ? folderOf(place.path) : '';
+  const file = place?.path.slice(folder ? folder.length + 1 : 0);
   const words = (
     <h2 className={css.headline}>
       <span className={css.verb}>{saying.verb}</span>{' '}
@@ -53,10 +54,10 @@ export function Headline({
     <header className={css.head}>
       <div className={css.headWords}>
         {place?.symbolId ? <About target={{ symbolId: place.symbolId }}>{words}</About> : words}
-        {place && (
-          <button type="button" className={css.pathLink} onClick={() => goToPlace(place)}>
+        {place && file !== saying.what && (
+          <button type="button" className={css.pathLink} title={place.path} onClick={() => goToPlace(place)}>
             {folder && <span>{folder}/</span>}
-            {place.path.slice(folder ? folder.length + 1 : 0)}
+            {file}
           </button>
         )}
       </div>

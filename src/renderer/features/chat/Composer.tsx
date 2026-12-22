@@ -366,7 +366,7 @@ function AgentChoice({ agent, session }: { agent: ConnectedAgent; session?: Agen
     <Menu items={items} side="top">
       <button type="button" className={css.pick} aria-label={`Agent: ${agent.name}`}>
         <span className={css.mark} aria-hidden="true" />
-        {!session && <span>{agent.name}</span>}
+        <span>{agent.name}</span>
         <CaretDown size={10} aria-hidden="true" />
       </button>
     </Menu>

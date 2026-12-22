@@ -1,6 +1,7 @@
 /** The corner of the sheet, like on a paper drawing: what it shows, how much of it, and a small map. */
 import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
-import { MiniMap, useViewport } from '@xyflow/react';
+import { MiniMap, useNodes, useViewport, useViewportStore } from '@xyflow/react';
+import { useMemo } from 'react';
 import { IconButton } from '../../ui';
 import type { LinkKind } from './model/atlas';
 import { count, type Scene } from './model/scene';
@@ -18,8 +19,25 @@ interface Props {
 }
 const ORDER: LinkKind[] = ['calls', 'renders', 'creates', 'uses', 'extends', 'has'];
 
+/** Some of the sheet is out of sight at this size. Then the small map helps, and the words are in the way. */
+function useCut(): boolean {
+  const nodes = useNodes();
+  const sheet = useMemo(() => {
+    const left = Math.min(...nodes.map((n) => n.position.x));
+    const top = Math.min(...nodes.map((n) => n.position.y));
+    return {
+      width: Math.max(...nodes.map((n) => n.position.x + (n.width ?? 0))) - left,
+      height: Math.max(...nodes.map((n) => n.position.y + (n.height ?? 0))) - top,
+    };
+  }, [nodes]);
+  return useViewportStore(
+    ({ transform: [, , zoom], width, height }) => sheet.width * zoom > width || sheet.height * zoom > height,
+  );
+}
+
 export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
   const { zoom } = useViewport();
+  const cut = useCut();
   const detailed = scene.boxes.some((b) => b.look === 'full');
   const kinds = detailed ? ORDER.filter((k) => scene.wires.some((w) => w.kind === k)) : [];
   const minor = scene.wires.filter((w) => w.minor).length;
@@ -64,7 +82,7 @@ export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
           {likely && <li className={css.likely}>lighter: probably</li>}
         </ul>
       )}
-      <div className={css.block}>
+      <div className={css.block} data-cut={(cut && scene.hidden === 0) || undefined}>
         <MiniMap
           className={css.map}
           pannable

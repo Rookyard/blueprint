@@ -328,6 +328,7 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
     sessionId: session.id,
     name: agent?.name ?? 'Agent',
   };
+  const { color } = useActor(actor);
   return (
     <div className={css.stop} data-kind="live" aria-hidden="true" onClick={() => showSession(session.id)}>
       <Wire moment={null} from={0} to={row.height} />
@@ -338,12 +339,15 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
         </p>
         <p className={css.meta}>
           <Who actor={actor} />
-          <Working
-            kind={focus?.doing === 'edit' ? 'write' : 'think'}
-            label={
-              session.status === 'asking' ? 'Waiting for your answer' : (focus?.title ?? 'Getting started')
-            }
-          />
+          {session.status === 'asking' ? (
+            <span>Waiting for your answer</span>
+          ) : (
+            <Working
+              color={color}
+              kind={focus?.doing === 'edit' ? 'write' : 'think'}
+              label={focus?.title ?? 'Getting started'}
+            />
+          )}
         </p>
       </div>
     </div>
@@ -370,6 +374,7 @@ function Stop({
   const symbols = moment.files.flatMap((f) =>
     f.symbols.map(({ id, name }) => ({ name, path: f.path, symbolId: id })),
   );
+  const { color } = useActor(moment.actor);
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys
     <div
@@ -403,7 +408,7 @@ function Stop({
           <p className={css.meta}>
             {kind !== 'start' && <Who actor={moment.actor} />}
             {moment.open ? (
-              <Working kind="write" label="Working" quiet />
+              <Working kind="write" label="Working" color={color} quiet />
             ) : (
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}

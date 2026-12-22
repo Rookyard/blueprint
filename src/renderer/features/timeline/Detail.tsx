@@ -16,7 +16,19 @@ import { baseName } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
-import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, Who, Working } from '../../ui';
+import {
+  Button,
+  Choice,
+  cx,
+  Empty,
+  IconButton,
+  Menu,
+  type MenuItem,
+  Tooltip,
+  useActor,
+  Who,
+  Working,
+} from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
 import { SaidIn } from '../chat/public';
@@ -47,6 +59,7 @@ export function Detail({
   const file = moment.files.find((f) => f.path === path) ?? moment.files[0];
   const { plus, minus } = totals(moment);
   const kind = stopKind(moment);
+  const { color } = useActor(moment.actor);
   const read = useCallback<ReadSide>(
     (at, side, run) => api.history.fileAt(moment.id, at, side, run),
     [moment.id],
@@ -68,9 +81,13 @@ export function Detail({
                   <Who actor={moment.actor} />
                 </SaidIn>
               </span>
-              <Tooltip text={sayFull(moment.at)}>
-                <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
-              </Tooltip>
+              {moment.open ? (
+                <Working kind="write" label="Still working on it" color={color} quiet />
+              ) : (
+                <Tooltip text={sayFull(moment.at)}>
+                  <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
+                </Tooltip>
+              )}
               {moment.files.length > 0 && (
                 <span>
                   {moment.files.length === 1 ? '1 file' : `${moment.files.length} files`}
@@ -78,7 +95,6 @@ export function Detail({
                   {minus > 0 && <del>−{minus}</del>}
                 </span>
               )}
-              {moment.open && <Working kind="write" label="Still working on it" quiet />}
             </p>
           </div>
           <div className={css.actions}>

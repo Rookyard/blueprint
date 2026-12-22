@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, MagnifyingGlass } from '@phosphor-icons/react';
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from '../../state/settings';
 import { Button, Select, TextField } from '../../ui';
@@ -65,15 +65,18 @@ export function Settings({ request }: { request: { section?: string } }) {
     <div className={css.frame} onKeyDown={onKeyDown}>
       <div className={css.settings}>
         <div className={css.side}>
-          <TextField
-            ref={field}
-            label="Search settings"
-            quietLabel
-            type="search"
-            placeholder="Search settings"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className={css.search}>
+            <MagnifyingGlass size={15} aria-hidden="true" />
+            <TextField
+              ref={field}
+              label="Search settings"
+              quietLabel
+              type="search"
+              placeholder="Search settings"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <nav className={css.nav} aria-label="Settings">
             {sections.map(({ id, title, icon: Glyph }) => {
               const here = !searching && id === chosen?.id;

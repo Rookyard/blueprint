@@ -131,6 +131,48 @@ test('a function it uses can be taken apart in place, but never in a circle', as
   await waitFor(() => expect(screen.queryByRole('region', { name: 'save' })).toBeNull());
 });
 
+test('a file opens the only function in it, and the button opens all of them', async () => {
+  const whole = (name: string, from: number, to: number) => step(`a.ts#${name}`, name, from, to);
+  const graph = useGraph.getState().graph;
+  useGraph.setState({
+    graph: {
+      ...graph,
+      files: {
+        'a.ts': {
+          path: 'a.ts',
+          lines: 30,
+          symbols: ['a.ts#plan', 'a.ts#pour'],
+          imports: [],
+          packages: [],
+        } as never,
+      },
+      symbols: { ...graph.symbols, 'a.ts#pour': box('a.ts#pour', 12, 20) },
+    },
+  });
+  byId['a.ts'] = [whole('plan', 1, 10), whole('pour', 12, 20)];
+  render(
+    <Tooltip.Provider>
+      <Apart params={{ symbolId: 'a.ts' }} tabId="t" visible />
+    </Tooltip.Provider>,
+  );
+  expect((await screen.findByRole('treeitem', { name: /: plan/ })).getAttribute('aria-expanded')).toBe(
+    'false',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Open all parts' }));
+  await waitFor(() => expect(item(/: plan/).getAttribute('aria-expanded')).toBe('true'));
+  expect(item(/: pour/).getAttribute('aria-expanded')).toBe('true');
+  cleanup();
+  byId['a.ts'] = [whole('pour', 12, 20)];
+  render(
+    <Tooltip.Provider>
+      <Apart params={{ symbolId: 'a.ts' }} tabId="t" visible />
+    </Tooltip.Provider>,
+  );
+  expect((await screen.findByRole('treeitem', { name: /: pour/ })).getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+});
+
 test('together shows the code whole, and apart brings the pieces back', async () => {
   await show();
   const user = userEvent.setup();

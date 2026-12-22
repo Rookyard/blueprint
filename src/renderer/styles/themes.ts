@@ -672,7 +672,7 @@ export function windowsContrast(): Record<string, string> {
   const say = (color: string, names: string[]) => {
     for (const name of names) vars[`--${name}`] = color;
   };
-  say('Canvas', ['frame', 'panel']);
+  say('Canvas', ['frame', 'panel', ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `agent-${i}-ink`)]);
   say(shade(8), ['panel-2', 'code-active-line']);
   say(shade(16), ['frame-hover', 'panel-3', 'added-soft', 'changed-soft', 'removed-soft']);
   say(shade(28), ['frame-active', 'accent-soft']);
