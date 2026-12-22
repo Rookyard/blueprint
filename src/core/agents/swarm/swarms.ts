@@ -254,7 +254,11 @@ export class Swarms {
   turnBegan(sessionId: string) {
     const found = this.of(sessionId);
     if (!found || found.member.state === 'working') return;
-    const { id, status } = found.swarm;
+    const { id, status, workspace, momentId } = found.swarm;
+    // Going on after the app was closed: from here on its files are watched again.
+    if (workspace === 'shared' && momentId && !this.watches.has(id)) {
+      this.watches.set(id, this.watchFor(momentId));
+    }
     this.updateMember(id, (m) => m.sessionId === sessionId, { state: 'working', problem: undefined });
     // Also one that was stopped: going on with one agent doesn't start those who never began.
     if (status !== 'working') this.update(id, { status: 'working' });

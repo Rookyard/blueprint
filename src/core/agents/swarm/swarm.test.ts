@@ -308,13 +308,19 @@ describe('a swarm in one folder', () => {
     const again = await agentWorld({
       folder: world.folder,
       data: world.data,
-      scripts: { a: async () => {} },
+      scripts: { a: edit('late.md', () => 'late') },
     });
     const swarm = await now(again, id);
     expect(swarm.status).toBe('stopped');
     expect(swarm.members[0]).toMatchObject({
       state: 'stopped',
       problem: 'The app was closed while this was going on.',
+    });
+    // Going on with it works, and what it changes still counts as the swarm's.
+    await again.service.retry(swarm.members[0]?.sessionId ?? '');
+    expect(await over(again, id)).toMatchObject({
+      status: 'done',
+      members: [{ state: 'done', problem: undefined, changed: ['late.md'] }],
     });
   });
 });
