@@ -78,7 +78,7 @@ export function Detail({
                   {minus > 0 && <del>−{minus}</del>}
                 </span>
               )}
-              {moment.open && <Working kind="write" label="Still working on it" />}
+              {moment.open && <Working kind="write" label="Still working on it" quiet />}
             </p>
           </div>
           <div className={css.actions}>

@@ -65,15 +65,17 @@
   color: var(--ink);
 }
 /* When there's no room, folders give way first, then functions, and the file's own name last. */
-.crumb[data-part='folder'] {
+.crumb[data-crumb='folder'] {
+  /* Never down to nothing, or only the slashes are left. */
+  min-width: calc(3ch + 10px);
   flex-shrink: 2000;
 }
-.crumb[data-part='file'] {
+.crumb[data-crumb='file'] {
   flex-shrink: 1;
   color: var(--ink);
   font-weight: 560;
 }
-.crumb[data-part='function'] {
+.crumb[data-crumb='function'] {
   flex-shrink: 40;
 }
 .slash {
@@ -147,8 +149,8 @@
   }
 }
 @container editor (max-width: 560px) {
-  .crumb[data-part='folder'],
-  .slash[data-part='folder'],
+  .crumb[data-crumb='folder'],
+  .slash[data-crumb='folder'],
   .where {
     display: none;
   }
@@ -257,7 +259,7 @@
 .barField .way {
   flex: none;
   min-width: 24px;
-  height: 21px;
+  height: 24px;
   margin-right: 2px;
   padding: 0 4px;
   border: 0;

@@ -8,13 +8,14 @@ import { usePhase } from '../app/phase';
 import { useAgents } from '../state/agents';
 import { useGraph } from '../state/graph';
 import { useProject } from '../state/project';
+import { Toasts, toast } from '../ui/Toasts';
 import { UiProvider } from '../ui/UiProvider';
 import { useCommandBox } from './box-state';
 import { CommandBox } from './CommandBox';
 import { registerFrameCommands } from './commands';
 import { useFileList } from './file-list';
 import { startKeys } from './keys';
-import { registerPanel, registerView } from './registry';
+import { commandById, registerPanel, registerView } from './registry';
 import { openFiles } from './Stage';
 import { openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
 import { Workspace } from './Workspace';
@@ -98,6 +99,7 @@ beforeEach(() => {
     <UiProvider>
       <Workspace />
       <CommandBox />
+      <Toasts />
     </UiProvider>,
   );
 });
@@ -179,6 +181,43 @@ describe('views', () => {
     act(() => void open('b.ts'));
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(document.activeElement).toBe(message);
+  });
+  it('come up in turn with F6, and so does a message that has just come', async () => {
+    act(() => void open('a.ts'));
+    const code = screen.getByRole('textbox', { name: 'text of a.ts' });
+    code.focus();
+    const press = () => fireEvent.keyDown(document.activeElement as Element, { key: 'F6', code: 'F6' });
+    press();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
+    act(() => toast('Gone', { action: { label: 'Put it back', run: () => {} } }));
+    press();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Put it back' }));
+    press();
+    expect(document.activeElement?.closest('header')).toBeTruthy();
+  });
+  it('take the keyboard when a shortcut asks for them, from wherever it was', async () => {
+    act(() => void open('a.ts'));
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    // Not by its keys: the test page takes every Alt for AltGr.
+    act(() => void commandById('frame.blueprint')?.run());
+    const view = () => document.activeElement?.closest<HTMLElement>('[data-view]')?.textContent;
+    await waitFor(() => expect(view()).toBe('all boxes'));
+    act(() => togglePanel('right', 'chat', false));
+    fireEvent.keyDown(document.activeElement as Element, {
+      key: 'J',
+      code: 'KeyJ',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    await waitFor(() => expect(document.activeElement).toBe(message));
+  });
+  it('get the keyboard back from a panel that was put away', async () => {
+    act(() => void open('a.ts'));
+    screen.getByRole('textbox', { name: 'Message' }).focus();
+    act(() => togglePanel('right', 'chat', false));
+    const code = screen.getByRole('textbox', { name: 'text of a.ts' });
+    await waitFor(() => expect(code.closest('[data-view]')?.contains(document.activeElement)).toBe(true));
   });
   it('are built only once someone looks at them', () => {
     act(() => {
@@ -284,5 +323,39 @@ describe('the command box', () => {
     await waitFor(() => expect(screen.getByText(/Nothing here is called/)).toBeTruthy());
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
+describe('a panel that lies over the work, in a small window', () => {
+  const message = () => screen.queryByRole('textbox', { name: 'Message' });
+  const later = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  beforeEach(async () => {
+    cleanup();
+    Object.defineProperty(window, 'innerWidth', { value: 700, configurable: true });
+    render(
+      <UiProvider>
+        <Workspace />
+      </UiProvider>,
+    );
+    act(() => void open('a.ts'));
+    screen.getByRole('textbox', { name: 'text of a.ts' }).focus();
+    act(() => togglePanel('right', 'chat', true));
+    await later(450);
+  });
+  afterEach(() => Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true }));
+
+  it('takes the keyboard, instead of leaving it underneath', () => {
+    expect(document.activeElement).toBe(message());
+  });
+  it('makes way when the keyboard goes back to the work', () => {
+    act(() => screen.getByRole('textbox', { name: 'text of a.ts' }).focus());
+    expect(message()).toBeNull();
+  });
+  it('makes way for what a shortcut opened, and stays for what an agent opened', () => {
+    act(() => void open('b.ts'));
+    expect(message()).toBeTruthy();
+    fireEvent.keyDown(document.activeElement as Element, { key: '1', code: 'Digit1', altKey: true });
+    act(() => void open('c.ts'));
+    expect(message()).toBeNull();
   });
 });

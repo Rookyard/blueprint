@@ -130,7 +130,6 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
           </Button>
         </div>
       )}
-      <Announcer session={session} name={agentName(agent)} />
     </div>
   );
 }
@@ -158,11 +157,12 @@ const Now = memo(function Now({
       <OnWire mark="busy" tail>
         <p className={css.now}>
           {writing && !focus ? (
-            <Working kind="write" label="Answering" />
+            <Working kind="write" label="Answering" quiet />
           ) : (
             <Working
               kind={focus ? markFor(focus.doing) : 'think'}
               label={focusWords(focus, session.status)}
+              quiet
             />
           )}
         </p>
@@ -170,22 +170,3 @@ const Now = memo(function Now({
     </>
   );
 });
-
-/** Says the few things worth hearing out loud, and not every word as it streams. */
-function Announcer({ session, name }: { session: AgentSession; name: string }) {
-  const before = useRef(session.status);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    const was = before.current;
-    before.current = session.status;
-    if (was === session.status) return;
-    if (session.status === 'asking') setText(`${name} has a question.`);
-    else if (session.status === 'failed') setText(`${name} ran into a problem.`);
-    else if (session.status === 'ready' && was === 'working') setText(`${name} is done.`);
-  }, [session.status, name]);
-  return (
-    <div className="visually-hidden" aria-live="polite">
-      {text}
-    </div>
-  );
-}

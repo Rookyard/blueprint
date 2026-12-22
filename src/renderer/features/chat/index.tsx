@@ -6,9 +6,9 @@ import { useAgents } from '../../state/agents';
 import { askPerson, toast, toastError } from '../../ui';
 import { later } from '../../workspace/later';
 import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
-import { openView, togglePanel, useWorkspace } from '../../workspace/store';
+import { openView, togglePanel } from '../../workspace/store';
 import { agentName } from './Rows';
-import { newConversation, openSession, useChat } from './store';
+import { isInFront, newConversation, openSession, useChat } from './store';
 import { startPlanning } from './swarm/plan';
 import { count, isBusy } from './words';
 
@@ -97,9 +97,7 @@ useAgents.subscribe((now, before) => {
   if (now.sessions === before.sessions) return;
   for (const session of Object.values(now.sessions)) {
     if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
-    const { right } = useWorkspace.getState();
-    const { open, listing } = useChat.getState();
-    if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
+    if (isInFront(session.id)) continue;
     toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
       hint: session.title,
       until: (gone) => {
@@ -114,11 +112,20 @@ useAgents.subscribe((now, before) => {
         run: () => {
           openSession(session.id);
           togglePanel('right', 'chat', true);
+          focusQuestion(session.id);
         },
       },
     });
   }
 });
+/** The conversation takes a moment to be there, and scrolls to its end by itself. */
+function focusQuestion(sessionId: string, tries = 20) {
+  setTimeout(() => {
+    const question = document.querySelector<HTMLElement>(`[data-asks="${CSS.escape(sessionId)}"]`);
+    if (question?.getClientRects().length) question.focus({ preventScroll: true });
+    else if (tries > 0) focusQuestion(sessionId, tries - 1);
+  }, 50);
+}
 
 beforeClosing(async () => {
   const busy = working();

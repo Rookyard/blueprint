@@ -6,6 +6,7 @@ import { togglePanel } from '../../workspace/store';
 import css from './Said.module.css';
 import { addToDraft, openSession, useChat } from './store';
 
+export { AgentsAloud } from './Aloud';
 export { beforeAnswering } from './asking';
 
 /** Opens the chat with something already attached, ready for the person to type. Never sends. */

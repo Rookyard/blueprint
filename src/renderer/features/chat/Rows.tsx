@@ -25,7 +25,7 @@ import { AgentText, CodeBlock } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './rows';
 import { sameRow } from './rows';
-import { appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
+import { agentName, appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
 
 export interface RowProps {
   row: Row;
@@ -35,7 +35,7 @@ export interface RowProps {
   /** The wire ends here. */
   tail: boolean;
 }
-export const agentName = (agent?: ConnectedAgent) => agent?.name ?? 'An agent you disconnected';
+export { agentName };
 
 export const RowView = memo(
   function RowView({ row, session, agent, tail }: RowProps) {
@@ -162,7 +162,7 @@ function Fold({
 function ThoughtRow({ item, tail }: { item: Thought; tail: boolean }) {
   return (
     <OnWire tail={tail} mark={item.streaming ? 'busy' : 'step'}>
-      <Fold label={item.streaming ? <Working kind="think" label="Thinking" /> : 'Thought about it'}>
+      <Fold label={item.streaming ? <Working kind="think" label="Thinking" quiet /> : 'Thought about it'}>
         <div className={css.thought}>
           <AgentText text={item.text} live={item.streaming} />
         </div>
@@ -361,7 +361,13 @@ function AskRow({
   const { warnings, always } = beforeAnswering(item, name);
   return (
     <OnWire mark="busy" tail={tail}>
-      <section className={css.ask} data-risk={item.risk} aria-label={`${name} asks`}>
+      <section
+        className={css.ask}
+        data-risk={item.risk}
+        data-asks={session.id}
+        aria-label={`${name} asks`}
+        tabIndex={-1}
+      >
         <p className={css.askTitle}>{item.title}</p>
         {item.detail && isPermission && <pre className={`${css.askDetail} selectable`}>{item.detail}</pre>}
         {item.detail && !isPermission && (
@@ -380,8 +386,10 @@ function AskRow({
               key={option.id}
               look={index === 0 ? 'primary' : option.meaning === 'deny' ? 'quiet' : 'plain'}
               disabled={picked !== null}
-              onClick={() => {
+              onClick={(e) => {
                 setPicked(option.id);
+                // This is about to go, and the keyboard shouldn't go with it.
+                e.currentTarget.closest<HTMLElement>('[role="log"]')?.focus({ preventScroll: true });
                 api.agents.answer(session.id, item.id, option.id).catch((error) => {
                   setPicked(null);
                   toastError(error);
@@ -558,4 +566,7 @@ export function Counts({ plus, minus }: { plus: number; minus: number }) {
   );
 }
 export const whoColor = (agent?: ConnectedAgent) =>
-  ({ '--who': agent ? `var(--agent-${agent.color})` : 'var(--ink-3)' }) as CSSProperties;
+  ({
+    '--who': agent ? `var(--agent-${agent.color})` : 'var(--ink-3)',
+    '--who-ink': agent ? `var(--agent-${agent.color}-ink)` : 'var(--panel)',
+  }) as CSSProperties;

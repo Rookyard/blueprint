@@ -1,6 +1,6 @@
 /** "Watch your agent build": the exact thing an agent is on, not the whole project. */
 import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, ToolKind } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -50,7 +50,7 @@ export function Watch({ visible, big = false }: { visible: boolean; big?: boolea
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape goes back to now from anywhere inside
-    <div className={cx(css.watch, big && css.big)} data-watch onKeyDown={onKeyDown}>
+    <div className={cx(css.watch, big && css.big)} data-watch tabIndex={-1} onKeyDown={onKeyDown}>
       <Agents shown={session?.id ?? null} />
       {session && turn && (turn.steps.length > 0 || isBusy(session)) ? (
         <Following key={session.id} session={session} visible={visible} big={big} />
@@ -140,6 +140,22 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   );
 }
 
+/** The newest words, but never more than once in this many milliseconds. For reading out loud. */
+function useUnhurried(words: string, pause: number): string {
+  const [said, setSaid] = useState('');
+  const last = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    if (words === said) return;
+    const wait = Math.max(0, last.current + pause - performance.now());
+    const timer = setTimeout(() => {
+      last.current = performance.now();
+      setSaid(words);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [words, said, pause]);
+  return said;
+}
+
 function Live({
   scene,
   from,
@@ -181,6 +197,8 @@ function Live({
     return sayNow(about);
   };
   const saying = say();
+  // A question is told to the whole window already, by `AgentsAloud`.
+  const aloud = useUnhurried(scene && !asking ? sentence(saying) : '', 10_000);
   const pan = scene ? direction(from, scene) : 'none';
   const running = steps.findLast((s) => s.doing === 'run');
   return (
@@ -193,9 +211,8 @@ function Live({
       >
         <Tools big={big} />
       </Headline>
-      {/* Read out at a human pace: only when the place changes, not with every letter. */}
       <p className="visually-hidden" aria-live="polite">
-        {scene ? sentence(saying) : ''}
+        {aloud}
       </p>
       <div className={css.stage}>
         <Slide id={moves} pan={pan}>
@@ -339,8 +356,10 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
   const ask = session.status === 'asking' ? openAsk(items) : null;
   const [sent, setSent] = useState<string | null>(null);
   if (!ask) return null;
-  const answer = (optionId: string) => {
+  const answer = (optionId: string, button: HTMLElement) => {
     setSent(ask.id);
+    // This is about to go, and the keyboard shouldn't go with it.
+    button.closest<HTMLElement>('[data-watch]')?.focus({ preventScroll: true });
     api.agents.answer(session.id, ask.id, optionId).catch((error) => {
       setSent(null);
       toastError(error);
@@ -361,7 +380,7 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
             key={o.id}
             look={o === first && ask.risk === 'low' ? 'primary' : 'plain'}
             disabled={sent === ask.id}
-            onClick={() => answer(o.id)}
+            onClick={(e) => answer(o.id, e.currentTarget)}
           >
             {o.label}
           </Button>

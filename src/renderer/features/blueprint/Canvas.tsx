@@ -468,6 +468,7 @@ export function Canvas(props: CanvasProps) {
       role="application"
       aria-label="Drawing of the code. Arrow keys follow the wires, Enter opens, Escape goes out."
       tabIndex={-1}
+      data-first-focus
       onKeyDown={onKeyDown}
     >
       <ReactFlow<BoxNode>

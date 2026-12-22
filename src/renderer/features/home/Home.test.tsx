@@ -77,6 +77,17 @@ test('says welcome the first time, and reads out only the first line', async () 
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome, Sam');
 });
 
+test('reads out words someone asked for, and not the ones that come by themselves', async () => {
+  await atHome();
+  const said = () => screen.getByRole('status').textContent;
+  const another = button('Say something else');
+  another.focus();
+  fireEvent.click(another);
+  expect(said()).toBe(words());
+  fireEvent.blur(another);
+  expect(said()).toBe('');
+});
+
 test('the words change by themselves, and wait while someone reads them', async () => {
   await atHome({ settings: { home: { shuffleSeconds: 10 } } });
   vi.useFakeTimers();

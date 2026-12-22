@@ -64,6 +64,7 @@ export function Lane({
             <Working
               kind="wire"
               label={swarm?.workspace === 'own-copy' ? 'Making its own copy of the project' : 'Starting'}
+              quiet
             />
           </p>
         )}
@@ -109,7 +110,7 @@ function NowLine({ session }: { session: AgentSession }) {
   const words = focusWords(focus, session.status);
   return (
     <p className={css.now}>
-      <Working kind={focus ? markFor(focus.doing) : 'think'} label={focus?.path ? undefined : words} />
+      <Working kind={focus ? markFor(focus.doing) : 'think'} label={focus?.path ? undefined : words} quiet />
       {focus?.path && (
         <button
           type="button"

@@ -397,7 +397,7 @@
   padding: 0 6px;
   border-radius: 3px;
   background: var(--ink-3);
-  color: var(--box-ink);
+  color: var(--panel);
   font-size: 10.5px;
   font-weight: 580;
   white-space: nowrap;

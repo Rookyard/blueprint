@@ -26,6 +26,9 @@ export function agentColor(agents: ConnectedAgent[], id: string): string {
   const agent = agents.find((a) => a.id === id);
   return agent ? `var(--agent-${agent.color})` : 'var(--ink-3)';
 }
+/** The ink for words on top of that color. */
+export const inkOn = (color: string): string =>
+  /^var\(--agent-\d\)$/.test(color) ? color.replace(')', '-ink)') : 'var(--panel)';
 
 /** Steps that wait for a yes or got a no. The question says it all, and "Running" would be untrue. */
 export function heldBack(items: ChatItem[]): Set<string> {

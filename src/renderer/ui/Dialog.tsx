@@ -1,8 +1,9 @@
 import { Dialog as Base } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { create } from 'zustand';
 import { Button } from './Button';
 import { cx } from './cx';
+import { rememberFocus } from './focus-back';
 import css from './Surface.module.css';
 
 interface DialogProps {
@@ -16,12 +17,20 @@ interface DialogProps {
   className?: string;
 }
 export function Dialog({ open, onClose, title, text, children, actions, className }: DialogProps) {
+  // Read while drawing, before a field in the dialog can take the keyboard for itself.
+  const back = useRef<(() => void) | null>(null);
+  if (open) back.current ??= rememberFocus();
   return (
     <Base.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Base.Portal>
         <Base.Overlay className={css.shade} />
         <Base.Content
           className={cx(css.dialog, className)}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            back.current?.();
+            back.current = null;
+          }}
           {...(text ? {} : { 'aria-describedby': undefined })}
         >
           <Base.Title>{title}</Base.Title>

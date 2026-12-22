@@ -184,7 +184,7 @@ export function Output({
         <b>&gt; {title}</b>
         {text ? `\n${text.slice(-20_000)}` : ''}
       </pre>
-      {running && !waiting && <Working kind="run" label="Still running" />}
+      {running && !waiting && <Working kind="run" label="Still running" quiet />}
       {!running && !waiting && !text && <p className={css.quiet}>It printed nothing.</p>}
     </div>
   );

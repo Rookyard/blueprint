@@ -37,6 +37,7 @@
   color: var(--removed);
 }
 .switch {
+  position: relative;
   flex: none;
   width: 36px;
   height: 20px;
@@ -45,6 +46,12 @@
   border-radius: 10px;
   background: var(--panel-3);
   transition: background var(--fast);
+}
+/* Taller to press than it looks. */
+.switch::after {
+  position: absolute;
+  inset: -4px -1px;
+  content: '';
 }
 .switch[data-state='checked'] {
   border-color: var(--accent);
