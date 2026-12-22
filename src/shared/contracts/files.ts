@@ -21,6 +21,8 @@ export interface FileContent {
   size: number;
   eol: 'lf' | 'crlf';
   readonly: boolean;
+  /** A `data:` address, for pictures the app can show. Their text is null. */
+  picture?: string;
 }
 
 export type SaveResult =

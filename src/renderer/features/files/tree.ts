@@ -8,6 +8,7 @@ import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { type Tab, useWorkspace } from '../../workspace/store';
 import { type Arrange, isVisible, type Naming } from './rows';
+import { forgetSearch } from './searchState';
 
 interface TreeState {
   arrange: Arrange;
@@ -27,6 +28,8 @@ interface TreeState {
   naming: Naming | null;
   /** Null when not finding. */
   finding: string | null;
+  /** Where things were when finding began, to go back to. */
+  before: Pick<TreeState, 'focus' | 'selected' | 'anchor'> | null;
   exception: ProjectPath | null;
   /** Goes up to bring a row into view and mark it for a moment. */
   shown: { path: ProjectPath; count: number } | null;
@@ -48,6 +51,7 @@ const fresh = (): TreeState => ({
   held: null,
   naming: null,
   finding: null,
+  before: null,
   exception: null,
   shown: null,
   asked: 0,
@@ -211,13 +215,22 @@ export function collapseAll(groups: readonly string[]): void {
   );
 }
 export function arrangeBy(arrange: Arrange): void {
-  set({ arrange, finding: null, naming: null });
+  set({ arrange, finding: null, before: null, naming: null });
   if (arrange !== 'folders' && !get().files) void readFiles();
 }
-/** Null stops finding. The best match gets the focus as soon as it's known. */
-export function find(finding: string | null): void {
-  set((s) => ({ finding, naming: null, focus: finding === null ? s.focus : null }));
-  if (finding !== null && !get().files) void readFiles();
+/** The best match gets the focus as soon as it's known. */
+export function find(finding: string): void {
+  set((s) => ({
+    finding,
+    naming: null,
+    before: s.before ?? { focus: s.focus, selected: s.selected, anchor: s.anchor },
+    focus: null,
+  }));
+  if (!get().files) void readFiles();
+}
+/** Everything goes back to how it was before. */
+export function stopFinding(): void {
+  set((s) => ({ ...s.before, finding: null, before: null }));
 }
 
 // Selecting
@@ -253,6 +266,7 @@ export async function revealInTree(path: ProjectPath): Promise<void> {
     return {
       arrange: 'folders',
       finding: null,
+      before: null,
       naming: null,
       open: new Set([...s.open, ...above.filter((folder) => folder !== '')]),
       exception: entry?.ignored ? path : s.exception,
@@ -267,7 +281,7 @@ export async function revealInTree(path: ProjectPath): Promise<void> {
 // Naming
 
 export async function startNew(kind: 'new-file' | 'new-folder', folder: ProjectPath): Promise<void> {
-  set({ arrange: 'folders', finding: null });
+  set({ arrange: 'folders', finding: null, before: null });
   const above = folder === '' ? [''] : [...parents(folder), folder];
   await refresh(above);
   set((s) => ({
@@ -326,6 +340,7 @@ export function startTree(): () => void {
     if (id === project) return;
     project = id;
     set(fresh(), true);
+    forgetSearch();
     if (id === null) return;
     const { arrange = 'folders', open = [], closedGroups = [] } = remembered(id);
     set({ arrange, open: new Set(open), closedGroups: new Set(closedGroups) });

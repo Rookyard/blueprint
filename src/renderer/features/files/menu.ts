@@ -2,6 +2,7 @@
 import {
   ArrowsInLineVertical,
   ChatCircle,
+  ClipboardText,
   ClockCounterClockwise,
   Columns,
   Copy,
@@ -10,6 +11,7 @@ import {
   FolderOpen,
   FolderPlus,
   GitFork,
+  LinkSimple,
   MagnifyingGlass,
   NotePencil,
   PencilSimpleLine,
@@ -37,7 +39,7 @@ export function menuFor(
   const [row, ...others] = rows;
   const { held } = useTree.getState();
   const pasteInto = (folder: string): MenuItem[] =>
-    held ? [{ label: 'Paste', keys: 'Ctrl+V', run: () => void paste(folder) }] : [];
+    held ? [{ label: 'Paste', icon: ClipboardText, keys: 'Ctrl+V', run: () => void paste(folder) }] : [];
   if (!row) {
     return [
       { label: 'New file', icon: FilePlus, run: () => void startNew('new-file', '') },
@@ -108,7 +110,7 @@ export function menuFor(
           },
         ];
   const elsewhere: MenuItem[] = [
-    { label: 'Copy path', run: () => void copyPath(path, true) },
+    { label: 'Copy path', icon: LinkSimple, run: () => void copyPath(path, true) },
     ...(arrange === 'folders' && !isFinding
       ? []
       : [{ label: 'Show in folders', icon: TreeStructure, run: () => void revealInTree(path) }]),

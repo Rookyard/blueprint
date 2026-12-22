@@ -11,8 +11,9 @@ import { useProject } from '../../state/project';
 import { changeSettings, settingsNow } from '../../state/settings';
 import { toastError } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
-import { useWorkspace } from '../../workspace/store';
+import { openView, useWorkspace } from '../../workspace/store';
 import type { Arrange } from './rows';
+import { step, useSearch } from './searchState';
 import {
   arrangeBy,
   askForFocus,
@@ -38,7 +39,46 @@ const arrange = (value: Arrange) => () => {
   arrangeBy(value);
 };
 
+/** Words that are marked anywhere are probably what someone wants to look for. */
+const markedWords = (): string | undefined => {
+  const field = document.activeElement;
+  const marked =
+    field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+      ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)
+      : (getSelection()?.toString() ?? '');
+  return marked !== '' && marked.length <= 200 && !marked.includes('\n') ? marked : undefined;
+};
+
 registerCommands(
+  {
+    id: 'files.search',
+    title: 'Search in files',
+    group,
+    keys: 'Ctrl+Shift+F',
+    icon: MagnifyingGlass,
+    when: inProject,
+    run: () => {
+      const text = markedWords();
+      openView('search', text === undefined ? {} : { text });
+      useSearch.setState((s) => ({ asked: s.asked + 1 }));
+    },
+  },
+  {
+    id: 'files.next-result',
+    title: 'Next search result',
+    group,
+    keys: 'F4',
+    when: () => useSearch.getState().hits.length > 0,
+    run: () => step(1),
+  },
+  {
+    id: 'files.previous-result',
+    title: 'Previous search result',
+    group,
+    keys: 'Shift+F4',
+    when: () => useSearch.getState().hits.length > 0,
+    run: () => step(-1),
+  },
   {
     id: 'files.new-file',
     title: 'New file',

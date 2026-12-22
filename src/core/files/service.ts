@@ -12,14 +12,14 @@ import type {
   SearchHit,
   SearchQuery,
 } from '../../shared';
-import { AppError, baseName, folderOf, isInside, joinPath, toProjectPath } from '../../shared';
+import { AppError, baseName, extensionOf, folderOf, isInside, joinPath, toProjectPath } from '../../shared';
 import { type FileStat, type Folder, sha256 } from '../platform';
 import type { Attribution } from '../ports';
 import { RULES_FILE } from './ignore';
 import { copyName, problemWithName } from './names';
 import { mapSome, Pace, Queue } from './pace';
 import { finderFor, searchFiles } from './search';
-import { decode, encode, eolOf, withEndings, withPlainEndings } from './text';
+import { base64, decode, encode, eolOf, withEndings, withPlainEndings } from './text';
 import { Walker } from './walk';
 
 /** The same size the timeline keeps by default: whatever can be edited can be brought back. */
@@ -28,6 +28,17 @@ const AT_ONCE = 32;
 /** A list this old is read again before searching, in case a change went unnoticed. */
 const LIST_AGE = 10_000;
 const you: Actor = { kind: 'you' };
+/** Pictures that can be shown, with what a browser calls them. */
+const PICTURES: Record<string, string> = {
+  png: 'png',
+  jpg: 'jpeg',
+  jpeg: 'jpeg',
+  gif: 'gif',
+  webp: 'webp',
+  avif: 'avif',
+  bmp: 'bmp',
+  ico: 'x-icon',
+};
 
 export interface FilesOptions {
   hide: () => string[];
@@ -89,7 +100,11 @@ export class FilesService implements FilesApi {
     if (!bytes) throw gone(path);
     const known = { ...base, size: bytes.length, hash: await sha256(bytes) };
     const decoded = decode(bytes);
-    if (!decoded) return { ...known, text: null, reason: 'binary' };
+    if (!decoded) {
+      const type = PICTURES[extensionOf(path)];
+      const picture = type && { picture: `data:image/${type};base64,${base64(bytes)}` };
+      return { ...known, text: null, reason: 'binary', ...picture };
+    }
     return { ...known, text: withPlainEndings(decoded.raw), eol: eolOf(decoded.raw) };
   }
 
