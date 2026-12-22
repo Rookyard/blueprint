@@ -177,8 +177,9 @@
   background: var(--panel-3);
   color: var(--ink);
 }
-/* Not bolder than this: the at sign fills up and turns into a blot. */
+/* Not in the code letters and not bold: the at sign is squeezed there and turns into a blot. */
 .footer button kbd {
+  --mono: 0;
   color: var(--accent-text);
   font-size: var(--text-m);
   font-weight: 500;

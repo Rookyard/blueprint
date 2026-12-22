@@ -87,6 +87,13 @@
   border: 0;
   pointer-events: auto;
 }
+/* In a low window there is only room for it flat on the ground, under the signs. */
+@media (height < 640px) {
+  .all {
+    --legs: 0px;
+    bottom: 5px;
+  }
+}
 @keyframes arrive {
   from {
     opacity: 0;
