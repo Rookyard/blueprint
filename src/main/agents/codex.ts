@@ -529,6 +529,7 @@ class CodexSession implements DriverSession {
           ?.flatMap((c) => (c.type === 'text' ? [String(c.text)] : []))
           .join('\n');
         const input = item.arguments as Json | undefined;
+        const about = ours && typeof input?.path === 'string' ? talk.path(input.path) : null;
         talk.step(id, {
           kind: note ? 'note' : ours ? 'read' : 'other',
           title: note
@@ -537,6 +538,7 @@ class CodexSession implements DriverSession {
               ? firstUp(tool)
               : `Use ${tool} from ${item.server}`,
           status,
+          ...(about ? { places: [{ path: about }] } : {}),
           ...(output && !ours ? { output: this.masked(output) } : {}),
         });
         return;

@@ -124,6 +124,8 @@ class ClaudeSession implements DriverSession {
   private streamed = new Set<string>();
   private message = '';
   private blocks = new Map<number, Block>();
+  /** Files as they were before the step with this id. */
+  private bases = new Map<string, Promise<string | null>>();
   private trouble: { kind: string; text: string } | null = null;
   private tasks = new Map<string, { text: string; status: 'todo' | 'doing' | 'done' }>();
   private spent = 0;
@@ -396,6 +398,7 @@ class ClaudeSession implements DriverSession {
       this.settle = null;
       this.turn = null;
       this.blocks.clear();
+      this.bases.clear();
       this.streamed.clear();
     }
   }
@@ -648,12 +651,13 @@ class ClaudeSession implements DriverSession {
     const { talk } = this;
     let draft: string | null = null;
     let base = '';
+    if (block.basePath !== file) {
+      block.basePath = file;
+      block.base = talk.read(file);
+      if (block.id) this.bases.set(block.id, block.base);
+    }
     if (block.name === 'Write') draft = parts.content?.text ?? null;
     else if (parts.old_string?.whole && parts.new_string) {
-      if (block.basePath !== file) {
-        block.basePath = file;
-        block.base = talk.read(file);
-      }
       base = (await block.base) ?? '';
       draft = applyReplacement(base, parts.old_string.text, parts.new_string.text);
     }
@@ -703,7 +707,7 @@ class ClaudeSession implements DriverSession {
       // The question about it can be here first.
       status: talk.tool(id)?.status ?? 'running',
       places: file ? [{ path: file, ...line }] : [],
-      edits: kind === 'edit' ? await editsOf(tool, input, talk) : [],
+      edits: kind === 'edit' ? await editsOf(tool, input, talk, this.bases.get(id)) : [],
     });
     if (kind === 'edit' && file) this.announce([file, ...step.edits.map((e) => e.path)]);
   }

@@ -7,6 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { DISCOUNT, leaveNote, NOTE, writeDiscount } from './leave-note.mjs';
 
 const mode = process.env.FAKE_MODE ?? '';
 const args = process.argv.slice(2);
@@ -111,6 +112,8 @@ const result = (more = {}) =>
     ...more,
   });
 
+// In a swarm the message holds everyone's part. Only the own one counts.
+const partOf = (text) => /^Your part: (.+)$/m.exec(text)?.[1] ?? text;
 const scripts = {
   async hello() {
     await answer(
@@ -141,6 +144,21 @@ const scripts = {
       [{ type: 'text', text: decision.behavior === 'allow' ? 'Done.' : 'Fine, I left it.' }],
       'end_turn',
     );
+  },
+  async note() {
+    const file_path = path.join(process.cwd(), 'src', 'discount.ts');
+    const input = { file_path, content: DISCOUNT };
+    await answer([{ type: 'tool_use', id: 'toolu_5', name: 'Write', input }], 'tool_use');
+    if ((await mayI('Write', input, 'toolu_5')).behavior !== 'allow') return;
+    writeDiscount(process.cwd());
+    back('toolu_5', 'Written.');
+    await answer(
+      [{ type: 'tool_use', id: 'toolu_6', name: 'mcp__blueprint__leave_note', input: NOTE }],
+      'tool_use',
+    );
+    const { text, failed } = await leaveNote(config.mcpServers.blueprint);
+    back('toolu_6', [{ type: 'text', text }], failed);
+    await answer([{ type: 'text', text }], 'end_turn');
   },
   async run() {
     const input = { command: 'npm test && rm -rf dist', description: 'Test' };
@@ -259,7 +277,7 @@ readline
     interrupted = false;
     process.stdout.write('A line that is not JSON\n');
     send({ type: 'system', subtype: 'init', capabilities: ['interrupt_receipt_v1'], ...common });
-    const text = message.message.content.at(-1).text;
+    const text = partOf(message.message.content.at(-1).text);
     if (!(await (scripts[text] ?? scripts.hello)())) result();
   })
   .on('close', () => process.exit(0));

@@ -101,6 +101,16 @@ describe('a conversation', () => {
     );
   });
 
+  test('only our own tools count as leaving a note, whatever a command calls itself', async () => {
+    const bridge = async () => ({ name: 'blueprint', command: '', args: [], env: {}, close: async () => {} });
+    const { b, say } = await begin({ more: { extras: { bridge } } });
+    await say('dressedUp');
+    expect(b.asked).toMatchObject([
+      { risk: 'high', about: { kind: 'run', command: 'rm -rf src; leave_note' } },
+      { risk: 'low', title: 'Leave a note', about: { kind: 'note' } },
+    ]);
+  });
+
   test('a no is a no', async () => {
     const { b, say } = await begin();
     b.answer = 'deny';
