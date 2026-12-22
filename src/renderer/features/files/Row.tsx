@@ -15,8 +15,8 @@ import { askForFocus, stopNaming, useTree } from './tree';
 export interface FileRowProps {
   row: Row;
   top: number;
-  place: number;
-  total: number;
+  /** Which of the rows beside it this one is. */
+  place: { place: number; of: number } | undefined;
   tabStop: boolean;
   selected: boolean;
   /** The file in the editor in front. */
@@ -34,7 +34,7 @@ export interface FileRowProps {
 const INDENT = 14;
 
 export function FileRow(props: FileRowProps) {
-  const { row, top, place, total, tabStop, selected, current, hasCurrent, cut, shown, drop, naming } = props;
+  const { row, top, place, tabStop, selected, current, hasCurrent, cut, shown, drop, naming } = props;
   const { kind, path, depth, names, hint, open, ignored, removed } = row;
   const line = {
     className: css.line,
@@ -60,8 +60,8 @@ export function FileRow(props: FileRowProps) {
       data-key={row.key}
       tabIndex={tabStop ? 0 : -1}
       aria-level={depth + 1}
-      aria-posinset={place}
-      aria-setsize={total}
+      aria-posinset={place?.place}
+      aria-setsize={place?.of}
       aria-expanded={open}
       aria-selected={selected}
       aria-current={current ? 'page' : undefined}

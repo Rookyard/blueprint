@@ -9,6 +9,7 @@ import {
   findRows,
   friendlyName,
   lastChanges,
+  placesOf,
   type Row,
   recentRows,
   stemLength,
@@ -66,6 +67,10 @@ describe('folders', () => {
       ['naming', 'a', 1],
       ['folder', 'a/b', 1],
     ]);
+  });
+  it('counts brothers and sisters', () => {
+    const rows = treeRows({ ...base, folders: listing('a/x.ts', 'a/y.ts', 'b.ts'), open: new Set(['a']) });
+    expect(placesOf(rows).map(({ place, of }) => `${place}/${of}`)).toEqual(['1/2', '1/2', '2/2', '2/2']);
   });
   it('stays quick with 20,000 open files', () => {
     const paths = Array.from({ length: 20_000 }, (_, i) => `d${i % 200}/f${i}.ts`);
