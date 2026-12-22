@@ -143,7 +143,7 @@ export const agentCatalog: AgentKindInfo[] = [
   {
     kind: 'goose',
     name: 'goose',
-    maker: 'Open source',
+    maker: 'the goose project, open source',
     connect: 'installed',
     needs: 'goose, set up with whichever model provider you like.',
     install: {
@@ -223,7 +223,7 @@ export const agentCatalog: AgentKindInfo[] = [
     needs: 'The command that starts an agent speaking the Agent Client Protocol.',
     terms: {
       summary:
-        "This runs whatever you type, with everything your own account can do. Only use a program you trust, from a place you trust. Its maker's terms apply.",
+        "This runs whatever you type, and it can reach everything you can on this computer. Only use a program you trust. Its maker's terms apply.",
       source: 'https://agentclientprotocol.com/get-started/registry',
     },
     accounts: 'many',

@@ -1,39 +1,24 @@
 /** The agents someone has connected: who they are, whether they answer, and everything to change. */
-import {
-  ArrowSquareIn,
-  DotsThree,
-  Info,
-  PencilSimple,
-  Plugs,
-  SignIn as SignInIcon,
-  Star,
-  UserPlus,
-} from '@phosphor-icons/react';
+import { ArrowSquareIn, DotsThree } from '@phosphor-icons/react';
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { type AgentKindInfo, AppError, type ConnectedAgent } from '../../../shared';
+import { type AgentKindInfo, AppError, type ConnectedAgent, type Detected } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { changeSettings, useSettings } from '../../state/settings';
-import {
-  askPerson,
-  Button,
-  cx,
-  Menu,
-  type MenuItem,
-  Select,
-  TextField,
-  toastError,
-  Working,
-} from '../../ui';
+import { askPerson, Button, cx, Menu, type MenuItem, Select, TextField, toastError, Working } from '../../ui';
 import css from './Agents.module.css';
-import { About, HelloLine } from './Available';
+import { About, HelloLine, intoView, Plugged } from './Parts';
 import { connect, forgetHello, freeName, openSignIn, sayHello, useConnect } from './store';
 
 /** Color names, because a row of colors says nothing out loud. */
 const COLORS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
 
 /** How it gets in, in a few words. */
-export function accountOf(agent: ConnectedAgent, info: AgentKindInfo | undefined): string {
+export function accountOf(
+  agent: ConnectedAgent,
+  info: AgentKindInfo | undefined,
+  detected?: Detected,
+): string {
   if (info?.connect === 'practice') return 'Follows a script';
   if (info?.connect === 'api-key') {
     const provider = info.keyProviders?.find((p) => p.id === agent.provider);
@@ -42,7 +27,10 @@ export function accountOf(agent: ConnectedAgent, info: AgentKindInfo | undefined
   }
   if (info && !info.install) return agent.address ?? '';
   if (agent.auth === 'api-key') return `With your ${info?.takesKey?.name ?? 'API key'}`;
-  return agent.profileFolder ? 'A separate sign-in' : "This computer's sign-in";
+  if (agent.profileFolder) return 'A separate sign-in';
+  if (detected?.signedInWith === 'plan') return 'Signed in with your plan';
+  if (detected?.signedInWith === 'api-key') return 'Signed in with an API key';
+  return "This computer's sign-in";
 }
 
 export function Connected() {
@@ -51,7 +39,7 @@ export function Connected() {
   return (
     <ul className={cx(css.list, css.connected)} aria-label="Connected agents">
       {agents.map((agent) => (
-        <Row key={agent.id} agent={agent} />
+        <AgentRow key={agent.id} agent={agent} />
       ))}
     </ul>
   );
@@ -59,20 +47,27 @@ export function Connected() {
 
 type Open = 'change' | 'account' | 'about' | null;
 
-function Row({ agent }: { agent: ConnectedAgent }) {
+/** `brief` is for setup and the dialog, where it only has to say that it's in. */
+export function AgentRow({ agent, brief = false }: { agent: ConnectedAgent; brief?: boolean }) {
   const info = useAgents((s) => s.catalog.find((c) => c.kind === agent.kind));
   const detected = useConnect((s) => s.found[agent.kind]);
   const looked = useConnect((s) => s.looked);
-  const busy = useConnect((s) => s.hello[agent.id]?.busy);
+  const hello = useConnect((s) => s.hello[agent.id]);
   const first = useSettings((s) => s.agents.defaultAgentId);
   const several = useAgents((s) => s.connected.length > 1);
   const [open, setOpen] = useState<Open>(null);
+  const dots = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(null);
+    dots.current?.focus();
+  };
 
   const program = Boolean(info?.install);
   const gone = program && looked && !detected?.found;
   // Only the computer's own sign-in can be known without asking the agent something.
   const signedOut =
     program && agent.auth === 'own-sign-in' && !agent.profileFolder && detected?.signedIn === 'no';
+  const failed = hello?.ok === false;
   const isFirst = first === agent.id;
 
   const disconnect = async () => {
@@ -96,39 +91,38 @@ function Row({ agent }: { agent: ConnectedAgent }) {
     }
   };
   const items: MenuItem[] = [
-    { label: 'Change', icon: PencilSimple, run: () => setOpen('change') },
+    { label: 'Change', run: () => setOpen('change') },
     ...(several && !isFirst
       ? [
           {
             label: 'Use this one first',
-            icon: Star,
             run: () => void changeSettings({ agents: { defaultAgentId: agent.id } }).catch(toastError),
           },
         ]
       : []),
     ...(program && agent.auth === 'own-sign-in' && !gone
-      ? [{ label: 'Sign in again', icon: SignInIcon, run: () => openSignIn(agent) }]
+      ? [{ label: 'Sign in again', run: () => openSignIn(agent) }]
       : []),
     ...(program && info?.accounts === 'many'
-      ? [{ label: 'Add another account', icon: UserPlus, run: () => setOpen('account') }]
+      ? [{ label: 'Add another account', run: () => setOpen('account') }]
       : []),
-    ...(program ? [{ label: 'What its maker allows', icon: Info, run: () => setOpen('about') }] : []),
+    ...(program ? [{ label: 'What its maker allows', run: () => setOpen('about') }] : []),
     'divider',
-    { label: 'Disconnect', icon: Plugs, danger: true, run: () => void disconnect() },
+    { label: 'Disconnect', danger: true, run: () => void disconnect() },
   ];
   const facts = [
     info && !agent.name.toLowerCase().startsWith(info.name.toLowerCase()) && info.connect !== 'api-key'
       ? info.name
       : null,
-    gone ? null : accountOf(agent, info),
+    gone || signedOut ? null : accountOf(agent, info, detected),
     agent.model ? `Model ${agent.model}` : null,
     isFirst && several ? 'Used first' : null,
   ].filter(Boolean);
   return (
-    <li className={css.line}>
+    <li className={css.line} data-agent={agent.id}>
       <span
         className={css.socket}
-        data-plugged={!gone && !signedOut}
+        data-plugged={!gone && !signedOut && !failed}
         style={{ color: `var(--agent-${agent.color})` }}
         aria-hidden="true"
       />
@@ -147,27 +141,33 @@ function Row({ agent }: { agent: ConnectedAgent }) {
           <Button onClick={() => openSignIn(agent)} aria-label={`Sign in to ${agent.name}`}>
             Sign in
           </Button>
+        ) : brief ? (
+          !gone && !failed && <Plugged />
         ) : (
           !gone && (
-            <Button disabled={busy} onClick={() => sayHello(agent)} aria-label={`Say hello to ${agent.name}`}>
+            <Button
+              disabled={hello?.busy}
+              onClick={() => sayHello(agent)}
+              aria-label={`Say hello to ${agent.name}`}
+            >
               Say hello
             </Button>
           )
         )}
         <Menu items={items} align="end">
-          <button type="button" className={css.dots} aria-label={`More for ${agent.name}`}>
+          <button ref={dots} type="button" className={css.dots} aria-label={`More for ${agent.name}`}>
             <DotsThree size={18} weight="bold" aria-hidden="true" />
           </button>
         </Menu>
       </div>
-      <HelloLine agent={agent} onKey={() => setOpen('change')} />
-      {open === 'change' && <Change agent={agent} info={info} onClose={() => setOpen(null)} />}
-      {open === 'account' && info && <OtherAccount info={info} onClose={() => setOpen(null)} />}
+      <HelloLine agent={agent} onKey={() => setOpen('change')} again={brief} />
+      {open === 'change' && <Change agent={agent} info={info} onClose={close} />}
+      {open === 'account' && info && <OtherAccount info={info} onClose={close} />}
       {open === 'about' && info && (
-        <div className={css.about}>
+        <div ref={intoView} className={css.about}>
           <About info={info} />
           <div className={css.formButtons}>
-            <Button look="quiet" onClick={() => setOpen(null)}>
+            <Button look="quiet" onClick={close}>
               Close
             </Button>
           </div>
@@ -175,6 +175,19 @@ function Row({ agent }: { agent: ConnectedAgent }) {
       )}
     </li>
   );
+}
+
+/** These forms open from a menu, which hands the keyboard back to its button first. */
+function useFirstField() {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      form.current?.querySelector('input')?.focus();
+      intoView(form.current);
+    }, 40);
+    return () => clearTimeout(timer);
+  }, []);
+  return form;
 }
 
 /** Name, color, model, and the key or address when it has one. */
@@ -187,6 +200,7 @@ function Change({
   info: AgentKindInfo | undefined;
   onClose: () => void;
 }) {
+  const form = useFirstField();
   const [name, setName] = useState(agent.name);
   const [color, setColor] = useState(agent.color);
   const [model, setModel] = useState(agent.model ?? '');
@@ -220,9 +234,8 @@ function Change({
     }
   };
   return (
-    <form className={css.form} onSubmit={save} noValidate>
+    <form ref={form} className={css.form} onSubmit={save} noValidate>
       <TextField
-        autoFocus
         label="Name"
         value={name}
         maxLength={40}
@@ -347,6 +360,7 @@ function ModelPicker({
 
 /** A second sign-in of the same program, for keeping work and personal apart. */
 function OtherAccount({ info, onClose }: { info: AgentKindInfo; onClose: () => void }) {
+  const form = useFirstField();
   const [name, setName] = useState(() => freeName(`${info.name}, work`));
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
@@ -367,14 +381,13 @@ function OtherAccount({ info, onClose }: { info: AgentKindInfo; onClose: () => v
     }
   };
   return (
-    <form className={css.form} onSubmit={submit}>
+    <form ref={form} className={css.form} onSubmit={submit}>
       <p>
         This account gets its own sign-in and settings, apart from the one you have. It's meant for keeping
         work and personal separate. Agents never switch accounts by themselves, also not when one reaches its
         limit.
       </p>
       <TextField
-        autoFocus
         label="What to call it"
         value={name}
         maxLength={40}

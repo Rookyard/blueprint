@@ -20,7 +20,7 @@ export function ConnectAgents({ mode, onConnected }: ConnectAgentsProps) {
     // Setup has its own button for the practice agent.
     return (
       <div className={css.board}>
-        <Available calm practice={false} onConnected={onConnected} />
+        <Available mode="setup" practice={false} onConnected={onConnected} />
         <SignInDialog onSignedIn={onConnected} />
       </div>
     );
@@ -29,7 +29,7 @@ export function ConnectAgents({ mode, onConnected }: ConnectAgentsProps) {
     <div className={css.manage}>
       <Connected />
       {some && <h3 className={css.heading}>Connect another</h3>}
-      <Available calm={false} practice onConnected={onConnected} />
+      <Available mode="settings" practice onConnected={onConnected} />
       <SignInDialog onSignedIn={onConnected} />
     </div>
   );
@@ -59,7 +59,9 @@ export function ConnectDialog() {
           </Button>
         }
       >
-        <Available calm={false} practice onConnected={(agent) => setFresh(agent.id)} />
+        <div className={css.scroll}>
+          <Available mode="dialog" practice onConnected={(agent) => setFresh(agent.id)} />
+        </div>
       </Dialog>
       {open && <SignInDialog onSignedIn={(agent) => setFresh(agent.id)} />}
     </>

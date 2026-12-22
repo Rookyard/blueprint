@@ -1,12 +1,14 @@
 /** Agents that aren't connected yet: found ones first, then how to get the others. */
-import { ArrowClockwise, CaretDown, CaretRight, Check, Info } from '@phosphor-icons/react';
-import { useEffect, useId, useState } from 'react';
-import { type AgentKindInfo, type ConnectedAgent, type Detected, PRODUCT } from '../../../shared';
+import { ArrowClockwise, CaretDown, CaretRight, Info } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { AgentKindInfo, ConnectedAgent, Detected } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { Button, cx, IconButton, TextField, toastError, Working } from '../../ui';
 import css from './Agents.module.css';
+import { AgentRow } from './Connected';
 import { CommandLine, WebLink } from './Copy';
 import { KeyForm } from './KeyForm';
+import { About, Line } from './Parts';
 import { connect, lookAround, openSignIn, sayHello, useConnect } from './store';
 
 /** What the app is sure of, in the words of someone looking at the shelf. */
@@ -22,13 +24,19 @@ export function describe(detected: Detected | undefined): string {
   return detected.version ? `Found, version ${detected.version}` : 'Found';
 }
 
+/** How many agents to get are shown in setup before asking for the rest. */
+const FEW = 3;
+
 export function Available({
-  calm,
+  mode,
   practice,
   onConnected,
 }: {
-  /** Setup: only what helps someone get going. */
-  calm: boolean;
+  /**
+   * `setup` has only what helps someone get going, `dialog` has everything, and `settings` leaves out
+   * what's connected, because that has its own list there.
+   */
+  mode: 'setup' | 'dialog' | 'settings';
   practice: boolean;
   onConnected?: (agent: ConnectedAgent) => void;
 }) {
@@ -36,21 +44,33 @@ export function Available({
   const connected = useAgents((s) => s.connected);
   const { found, looking, looked } = useConnect();
   const [more, setMore] = useState<boolean | null>(null);
+  const [all, setAll] = useState(mode !== 'setup');
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     lookAround().catch(toastError);
   }, []);
 
+  const made = (agent: ConnectedAgent) => {
+    onConnected?.(agent);
+    // The button that was pressed is gone, so the keyboard goes on from the agent it made.
+    requestAnimationFrame(() =>
+      list.current
+        ?.querySelector<HTMLElement>(`[data-agent="${agent.id}"] button`)
+        ?.focus({ preventScroll: true }),
+    );
+  };
   const installed = catalog.filter((a) => a.connect === 'installed' && a.install);
   const here = installed.filter((a) => found[a.kind]?.found);
   const elsewhere = installed.filter((a) => !found[a.kind]?.found);
-  const waiting = here.filter((a) => !connected.some((c) => c.kind === a.kind));
+  const of = (kind: string | undefined) => connected.filter((c) => c.kind === kind);
   // The first one that's ready is the obvious thing to do, so it gets the strong button.
-  const first =
-    connected.length === 0 ? waiting.find((a) => found[a.kind]?.signedIn !== 'no')?.kind : undefined;
+  const first = connected.length === 0 ? here.find((a) => found[a.kind]?.signedIn !== 'no')?.kind : undefined;
   const own = catalog.find((a) => a.connect === 'api-key');
   const custom = catalog.find((a) => a.connect === 'installed' && !a.install);
-  const pretend = practice ? catalog.find((a) => a.connect === 'practice') : undefined;
+  const pretend = catalog.find((a) => a.connect === 'practice');
   const open = more ?? (looked && here.length === 0);
+  const rows = (kind: string | undefined) =>
+    mode !== 'settings' && of(kind).map((agent) => <AgentRow key={agent.id} agent={agent} brief />);
 
   if (!looked) {
     return (
@@ -66,25 +86,36 @@ export function Available({
           No coding agent was found on this computer. Get one below, use an API key, or both.
         </p>
       )}
-      <ul className={css.list}>
-        {here.map((info) => (
-          <Found
-            key={info.kind}
-            info={info}
-            detected={found[info.kind] as Detected}
-            strong={info.kind === first}
-            onConnected={onConnected}
-          />
-        ))}
+      <ul ref={list} className={css.list}>
+        {here.map((info) =>
+          of(info.kind).length > 0 ? (
+            rows(info.kind)
+          ) : (
+            <Found
+              key={info.kind}
+              info={info}
+              detected={found[info.kind] as Detected}
+              strong={info.kind === first}
+              onConnected={made}
+            />
+          ),
+        )}
+        {elsewhere.map((info) => rows(info.kind))}
+        {rows(own?.kind)}
+        {rows(custom?.kind)}
         {own && (
           <WithKey
             info={own}
             strong={here.length === 0 && connected.length === 0}
-            onConnected={onConnected}
+            again={of(own.kind).length > 0}
+            onConnected={made}
           />
         )}
-        {pretend && <Practice info={pretend} onConnected={onConnected} />}
-        {!calm && custom && <OwnCommand info={custom} onConnected={onConnected} />}
+        {mode !== 'setup' && custom && <OwnCommand info={custom} onConnected={made} />}
+        {practice && pretend && of(pretend.kind).length === 0 && (
+          <Practice info={pretend} onConnected={made} />
+        )}
+        {practice && rows(pretend?.kind)}
       </ul>
       <div className={css.moreLine}>
         <Button
@@ -105,56 +136,19 @@ export function Available({
       </div>
       {open && (
         <ul className={cx(css.list, css.shop)}>
-          {elsewhere.map((info) => (
+          {(all ? elsewhere : elsewhere.slice(0, FEW)).map((info) => (
             <Missing key={info.kind} info={info} />
           ))}
         </ul>
       )}
+      {open && !all && elsewhere.length > FEW && (
+        <Button look="quiet" className={css.rest} onClick={() => setAll(true)}>
+          Show {elsewhere.length - FEW} more
+        </Button>
+      )}
     </div>
   );
 }
-
-/** One line on the board: a socket, a name, what we know, and what to do. */
-function Line({
-  name,
-  text,
-  plugged,
-  color,
-  trouble,
-  action,
-  children,
-}: {
-  name: string;
-  text: string;
-  plugged?: boolean;
-  color?: number;
-  trouble?: boolean;
-  action: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <li className={css.line}>
-      <span
-        className={css.socket}
-        data-plugged={plugged}
-        style={color === undefined ? undefined : { color: `var(--agent-${color})` }}
-        aria-hidden="true"
-      />
-      <div className={css.what}>
-        <strong>{name}</strong>
-        <span className={cx(trouble && css.trouble)}>{text}</span>
-      </div>
-      <div className={css.act}>{action}</div>
-      {children && <div className={css.under}>{children}</div>}
-    </li>
-  );
-}
-const Plugged = () => (
-  <span className={css.plugged}>
-    <Check size={14} weight="bold" aria-hidden="true" />
-    Connected
-  </span>
-);
 
 function Found({
   info,
@@ -165,9 +159,8 @@ function Found({
   info: AgentKindInfo;
   detected: Detected;
   strong: boolean;
-  onConnected?: (agent: ConnectedAgent) => void;
+  onConnected: (agent: ConnectedAgent) => void;
 }) {
-  const agent = useAgents((s) => s.connected.find((c) => c.kind === info.kind));
   const [open, setOpen] = useState<'about' | 'key' | null>(null);
   const [busy, setBusy] = useState(false);
   const about = useId();
@@ -177,12 +170,11 @@ function Found({
     try {
       const made = await connect({ kind: info.kind, name: info.name, auth: 'own-sign-in' });
       if (detected.signedIn === 'no') return openSignIn(made, true);
-      onConnected?.(made);
+      onConnected(made);
       // It can't be asked whether it's signed in, so the only way to know is to say hello.
       if (detected.signedIn === 'unknown') void sayHello(made);
     } catch (error) {
       toastError(error);
-    } finally {
       setBusy(false);
     }
   };
@@ -192,8 +184,6 @@ function Found({
       name={info.name}
       text={describe(detected)}
       trouble={signedOut || Boolean(detected.problem)}
-      plugged={Boolean(agent)}
-      color={agent?.color}
       action={
         <>
           <IconButton
@@ -203,18 +193,14 @@ function Found({
             aria-controls={about}
             onClick={() => setOpen(open ? null : 'about')}
           />
-          {agent ? (
-            <Plugged />
-          ) : (
-            <Button
-              look={strong ? 'primary' : 'plain'}
-              disabled={busy}
-              onClick={go}
-              aria-label={`${signedOut ? 'Sign in to' : 'Connect'} ${info.name}`}
-            >
-              {signedOut ? 'Sign in' : 'Connect'}
-            </Button>
-          )}
+          <Button
+            look={strong ? 'primary' : 'plain'}
+            disabled={busy}
+            onClick={go}
+            aria-label={`${signedOut ? 'Sign in to' : 'Connect'} ${info.name}`}
+          >
+            {signedOut ? 'Sign in' : 'Connect'}
+          </Button>
         </>
       }
     >
@@ -225,42 +211,16 @@ function Found({
               info={info}
               onCancel={() => setOpen('about')}
               onConnected={(made) => {
-                setOpen(null);
-                onConnected?.(made);
+                onConnected(made);
                 void sayHello(made);
               }}
             />
           ) : (
-            <About info={info} onKey={agent ? undefined : () => setOpen('key')} />
+            <About info={info} onKey={() => setOpen('key')} />
           )}
         </div>
       )}
-      {agent && <HelloLine agent={agent} />}
     </Line>
-  );
-}
-
-/** Who makes it, what it costs in kind, and what its maker allows, in plain words. */
-export function About({ info, onKey }: { info: AgentKindInfo; onKey?: () => void }) {
-  return (
-    <>
-      <p>
-        By {info.maker}. {info.needs}
-      </p>
-      {info.terms && (
-        <p>
-          {info.terms.summary} <WebLink to={info.terms.source}>Read it yourself</WebLink>
-        </p>
-      )}
-      <p>
-        {PRODUCT.name} runs your own copy of {info.name} with its own sign-in, and never reads that sign-in.
-      </p>
-      {onKey && info.takesKey && (
-        <div>
-          <Button onClick={onKey}>Use an API key instead</Button>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -306,35 +266,37 @@ function Missing({ info }: { info: AgentKindInfo }) {
 function WithKey({
   info,
   strong,
+  again,
   onConnected,
 }: {
   info: AgentKindInfo;
   strong: boolean;
-  onConnected?: (agent: ConnectedAgent) => void;
+  /** There is one already. */
+  again: boolean;
+  onConnected: (agent: ConnectedAgent) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   return (
     <Line
       name={info.name}
       text="Anthropic, OpenAI, Google, OpenRouter, or a model on this computer"
       action={
-        <Button
-          look={strong ? 'primary' : 'plain'}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          aria-label="Add a key"
-        >
-          Add a key
+        <Button look={strong ? 'primary' : 'plain'} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {again ? 'Add another' : 'Add a key'}
         </Button>
       }
     >
       {open && (
         <KeyForm
           info={info}
-          onCancel={() => setOpen(false)}
+          onCancel={() => {
+            setOpen(false);
+            toggle.current?.focus();
+          }}
           onConnected={(agent) => {
             setOpen(false);
-            onConnected?.(agent);
+            onConnected(agent);
             void sayHello(agent);
           }}
         />
@@ -348,28 +310,21 @@ function Practice({
   onConnected,
 }: {
   info: AgentKindInfo;
-  onConnected?: (agent: ConnectedAgent) => void;
+  onConnected: (agent: ConnectedAgent) => void;
 }) {
-  const agent = useAgents((s) => s.connected.find((c) => c.kind === info.kind));
   return (
     <Line
       name={info.name}
       text="Follows a script in the practice project. No account needed"
-      plugged={Boolean(agent)}
-      color={agent?.color}
       action={
-        agent ? (
-          <Plugged />
-        ) : (
-          <Button
-            aria-label={`Connect ${info.name}`}
-            onClick={() =>
-              connect({ kind: info.kind, name: info.name, auth: 'none' }).then(onConnected, toastError)
-            }
-          >
-            Connect
-          </Button>
-        )
+        <Button
+          aria-label={`Connect ${info.name}`}
+          onClick={() =>
+            connect({ kind: info.kind, name: info.name, auth: 'none' }).then(onConnected, toastError)
+          }
+        >
+          Connect
+        </Button>
       }
     />
   );
@@ -380,9 +335,10 @@ function OwnCommand({
   onConnected,
 }: {
   info: AgentKindInfo;
-  onConnected?: (agent: ConnectedAgent) => void;
+  onConnected: (agent: ConnectedAgent) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState('');
   const [command, setCommand] = useState('');
   const [problem, setProblem] = useState('');
@@ -392,6 +348,7 @@ function OwnCommand({
       text="Any program that speaks the Agent Client Protocol"
       action={
         <Button
+          ref={toggle}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           aria-label="Add another agent by its command"
@@ -415,11 +372,17 @@ function OwnCommand({
               setOpen(false);
               setCommand('');
               setName('');
-              onConnected?.(agent);
+              onConnected(agent);
             }, toastError);
           }}
         >
-          <TextField label="Name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+          <TextField
+            autoFocus
+            label="Name"
+            value={name}
+            maxLength={40}
+            onChange={(e) => setName(e.target.value)}
+          />
           <TextField
             label="Command that starts it"
             code
@@ -439,40 +402,18 @@ function OwnCommand({
             <Button look="primary" type="submit">
               Connect
             </Button>
-            <Button look="quiet" onClick={() => setOpen(false)}>
+            <Button
+              look="quiet"
+              onClick={() => {
+                setOpen(false);
+                toggle.current?.focus();
+              }}
+            >
               Cancel
             </Button>
           </div>
         </form>
       )}
     </Line>
-  );
-}
-
-/** What came of the last hello, and the way to put it right. */
-export function HelloLine({ agent, onKey }: { agent: ConnectedAgent; onKey?: () => void }) {
-  const hello = useConnect((s) => s.hello[agent.id]);
-  if (!hello) return null;
-  if (hello.busy) {
-    return (
-      <div className={css.hello}>
-        <Working label={`Saying hello to ${agent.name}`} />
-      </div>
-    );
-  }
-  const canSignIn = hello.fix === 'sign-in' && agent.auth === 'own-sign-in';
-  const canChangeKey = hello.fix === 'key' && onKey;
-  const hint =
-    hello.fix === 'sign-in' ? (canSignIn ? '' : 'Sign in to it in a terminal, then try again.') : hello.hint;
-  return (
-    <div className={css.hello} role="status">
-      <p className={cx(hello.ok ? 'voice' : css.trouble, 'selectable')}>
-        {hello.message}
-        {!hello.ok && hint && <span> {hint}</span>}
-      </p>
-      {canSignIn && <Button onClick={() => openSignIn(agent)}>Sign in</Button>}
-      {canChangeKey && <Button onClick={onKey}>Change the key</Button>}
-      {!hello.ok && !canSignIn && !canChangeKey && <Button onClick={() => sayHello(agent)}>Try again</Button>}
-    </div>
   );
 }
