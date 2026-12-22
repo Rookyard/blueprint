@@ -489,6 +489,7 @@ export class Field {
     const ground = this.groundAt();
     const picture = new Dots(width, height);
     const last = bands.length - 1;
+    const eight = new Uint32Array(8);
     for (let y = 0; y < height; y++) {
       // Each ink holds for a while, then hands over to the next one in a short run of dots.
       const at = Math.min(0.9999, y / Math.max(1, ground)) * last;
@@ -497,7 +498,13 @@ export class Field {
       const ink1 = bands[index] ?? 0;
       const ink2 = bands[Math.min(last, index + 1)] ?? 0;
       const row = y * width;
-      for (let x = 0; x < width; x++) picture.data[row + x] = threshold(x, y) < share ? ink2 : ink1;
+      if (share <= 0) {
+        picture.data.fill(ink1, row, row + width);
+        continue;
+      }
+      // The pattern comes back every eight dots.
+      for (let x = 0; x < 8; x++) eight[x] = threshold(x, y) < share ? ink2 : ink1;
+      for (let x = 0; x < width; x++) picture.data[row + x] = eight[x & 7] ?? ink1;
     }
     this.base = picture.data;
     this.land = new Uint8Array(width * height);
