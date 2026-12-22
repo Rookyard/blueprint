@@ -1,0 +1,73 @@
+name: An agent, working or not
+description: What happened when you connected Claude Code, Codex or another agent with your own account.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most agents were never tried with a real account, so "it works" helps us as much as "it doesn't".
+        Please leave out keys, sign-in codes and private code. We'll never ask you for them.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent?
+      options:
+        - Claude Code
+        - Codex
+        - GitHub Copilot CLI
+        - Antigravity CLI
+        - Gemini CLI
+        - Grok Build
+        - OpenCode
+        - goose
+        - An API key
+        - A model on my own computer
+        - Another agent, connected by its command
+    validations:
+      required: true
+  - type: input
+    id: agent-version
+    attributes:
+      label: Its version
+      description: Most of them say it with `--version` in a terminal. For a key or a model, the name of the model.
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      options:
+        - label: Blueprint found it
+        - label: It was signed in, or signing in from Blueprint worked
+        - label: It answered
+        - label: It changed files, and the change carried its name on the timeline
+        - label: It asked before running a command
+        - label: It left a note
+        - label: Stopping it, and going on with the conversation later
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: If something failed, the exact message, and whether the same agent works in a normal terminal.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Blueprint
+      description: Settings, About.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows on Arm
+        - macOS on Apple silicon
+        - macOS on Intel
+        - Linux, built from source
+    validations:
+      required: true

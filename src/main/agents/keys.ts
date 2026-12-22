@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { Folder } from '../../core/platform';
-import { AppError } from '../../shared';
+import { AppError, isMac } from '../../shared';
 import { JsonFile } from '../json-file';
 
 export interface Vault {
@@ -77,7 +77,7 @@ export class Keys {
       // Never pass the original error on: it isn't ours, so nobody knows what it quotes.
       throw new AppError(
         'locked-key',
-        "The saved key can't be opened on this Windows account.",
+        `The saved key can't be opened on this ${isMac ? 'Mac' : 'Windows'} account.`,
         'Add the key again in Settings.',
       );
     }
