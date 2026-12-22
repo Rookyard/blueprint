@@ -92,6 +92,9 @@
   flex: none;
   font-size: var(--text-xs);
 }
+.line[aria-selected='true'] :is(small, .where) {
+  color: var(--ink-2);
+}
 .line .note {
   padding: 0 5px;
   border-radius: 3px;

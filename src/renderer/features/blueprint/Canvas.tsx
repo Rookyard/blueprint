@@ -325,6 +325,8 @@ export function Canvas(props: CanvasProps) {
         return {
           id: box.id,
           type: 'box',
+          // The box an agent is in, with its name above it, lies over its neighbors.
+          zIndex: live.boxes.has(box.id) ? 4 : 0,
           position: shown.layout.places.get(box.id) ?? { x: 0, y: 0 },
           ...size,
           data: {
