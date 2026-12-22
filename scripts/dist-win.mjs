@@ -6,6 +6,9 @@
  *   npm run dist:win -- --folder     only the app's folder, quicker while working on it
  *   npm run dist:win -- --quick      less squeezing: bigger files, much faster
  *   npm run dist:win -- --arm64      for Windows on Arm
+ *   npm run dist:win -- --again      packs what was built the last time once more
+ *
+ * With `BLUEPRINT_VERSION=99.0.0` it calls itself that. Only for trying updates.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +23,7 @@ const { values } = parseArgs({
     folder: { type: 'boolean', default: false },
     quick: { type: 'boolean', default: false },
     arm64: { type: 'boolean', default: false },
+    again: { type: 'boolean', default: false },
   },
 });
 const root = path.resolve(import.meta.dirname, '..');
@@ -28,15 +32,19 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
 try {
   if (process.platform === 'win32') await startCompilerDirectly();
   else pretendWine();
-  // First, because the app shows these in its settings.
-  run('scripts/notices.mjs');
-  run('node_modules/electron-vite/bin/electron-vite.js', 'build');
+  if (!values.again) {
+    // First, because the app shows these in its settings.
+    run('scripts/notices.mjs');
+    run('node_modules/electron-vite/bin/electron-vite.js', 'build');
+  }
   rmSync(path.join(root, 'release'), { recursive: true, force: true });
   run(
     'node_modules/electron-builder/cli.js',
     ...['--win', ...(values.installer ? ['nsis'] : []), values.arm64 ? '--arm64' : '--x64'],
     ...['--config', 'electron-builder.config.ts', '--publish', 'never'],
     ...(values.folder ? ['--dir'] : []),
+    // On GitHub it would try to send them somewhere. That's up to release.yml.
+    ...['--publish', 'never'],
     ...(values.quick ? ['-c.compression=store'] : []),
   );
   run('scripts/check-package.mjs', values.arm64 ? 'arm64' : 'x64');

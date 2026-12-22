@@ -96,6 +96,16 @@ undone. What it's about to do is on disk until it's done, so a crash in the midd
 start. When the disk refuses the timeline, `history:held` says so and closing asks first.
 `tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
 
+**New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
+four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,
+`updater.ts` does the work with `electron-updater`, and `way.ts` knows which copies can replace themselves: one from
+the Windows installer, and a signed one on a Mac. The others only say that there's a new version. The number that
+`electron-updater` gives each computer is never made, and the request says `Blueprint`, English and nothing
+else. A download has to have the size and SHA-512 from the release, and a signature by the same maker once we have
+one. It goes in when the app closes, or right away with a restart, which asks about unsaved work like closing does.
+Switched off, nothing is asked, and `tests/e2e/updates.test.ts` proves it. [RELEASING.md](RELEASING.md) has the
+other side.
+
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the
 memory. Closing a tab ends everything running in it, but leaves programs with their own window open.
@@ -124,8 +134,8 @@ The window (`src/main/locks.ts`):
   the real app.
 - It can't navigate, open windows, or get permissions, apart from the clipboard for copy and paste.
 - A web address to load from (`ELECTRON_RENDERER_URL`) only counts while developing.
-- Chromium's habit of fetching a spelling dictionary is switched off. At start the app asks the network
-  for nothing.
+- Chromium's habit of fetching a spelling dictionary is switched off. The one thing the app asks the network
+  by itself is which version is the newest, below.
 
 The program (fuses, set in `electron-builder.config.ts` and checked after each build):
 

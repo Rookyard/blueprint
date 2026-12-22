@@ -49,6 +49,10 @@
 .notes ul,
 .notes ol {
   padding-left: 18px;
+  list-style: disc;
+}
+.notes ol {
+  list-style: decimal;
 }
 .notes li + li {
   margin-top: 5px;
