@@ -104,7 +104,14 @@ memory. Closing a tab ends everything running in it, but leaves programs with th
 except the few in `packaging/shipped.ts` that hold programs or WebAssembly: those are copied as they
 are, and only the files on that list. A new package of that kind has to be added there.
 `scripts/check-package.mjs` looks inside the result and stops the build when something is missing,
-doesn't belong, or isn't locked.
+doesn't belong, or isn't locked. `npm run dist:mac` does the same for a Mac, and [MAC.md](MAC.md) says how it's
+signed.
+
+**On a Mac.** The app goes on without its window (`main/index.ts`): the project stays open and agents keep
+working. The window tells the main program which commands there are and their keys (`renderer/app/menu-bar.ts`),
+and that draws the menu at the top of the screen (`main/menu-template.ts`). What someone picks comes back as
+`app:command`. macOS gives a key to the window first, and to the menu only when the window left it alone, so
+nothing runs twice. `BLUEPRINT_SYSTEM=mac` tells the app it's on a Mac, for tests and pictures made elsewhere.
 
 ## Locks
 
@@ -133,7 +140,8 @@ The program (fuses, set in `electron-builder.config.ts` and checked after each b
   program. Someone who swaps files in the install folder gets an app that won't start.
 - `--inspect` and `NODE_OPTIONS` are ignored, so other programs can't slip code into a running app.
   Our tests come in through Chromium's debugging port, which has to be asked for at start.
-- Cookies are encrypted.
+- Cookies are encrypted, though the window keeps none. Not on a Mac without a certificate: there it would ask for
+  the keychain after each update, and protect nothing.
 - **Run as Node stays on**, and that's a trade. The bridge that lets an agent leave notes is started by
   the agent's program, not by us, so it has to be a command: ours is `Blueprint.exe` with
   `ELECTRON_RUN_AS_NODE`. A `utilityProcess` only works for things we start ourselves. The cost is that
