@@ -21,8 +21,13 @@ export function SetWords({ text, leaving = false, className }: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: new text is set again, though only the page's copy is read
   useLayoutEffect(() => {
     if (!words.current || !layer.current) return;
-    if (!still.current) return typeset(words.current, layer.current, leaving ? 'leave' : 'arrive', () => {});
-    const fade = words.current.animate?.({ opacity: leaving ? [1, 0] : [0, 1] }, { duration: leaving ? 90 : 240 });
+    if (!still.current) return typeset(words.current, layer.current, leaving ? 'leave' : 'arrive');
+    const fade = words.current.animate?.(
+      { opacity: leaving ? [1, 0] : [0, 1] },
+      { duration: leaving ? 90 : 240 },
+    );
+    // Stopping it early is normal, not an error.
+    fade?.finished.catch(() => {});
     words.current.style.opacity = leaving ? '0' : '';
     return () => fade?.cancel();
   }, [text, leaving]);

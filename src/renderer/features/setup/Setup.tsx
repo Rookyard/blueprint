@@ -14,8 +14,8 @@ import { LookStep } from './LookStep';
 import { NameStep } from './NameStep';
 import { tidyName } from './name';
 import { Progress } from './Progress';
-import { SetWords } from './SetWords';
 import css from './Setup.module.css';
+import { SetWords } from './SetWords';
 import { type Place, question, STEPS, type Step, stepAfter, stepBefore } from './steps';
 
 /** How long the words take to leave, and how long the goodbye stays. */

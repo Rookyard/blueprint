@@ -4,7 +4,16 @@ import { fitName, NAME_LENGTH, tidyName } from './name';
 
 describe('names', () => {
   it('keeps names in any language as they are', () => {
-    for (const name of ['Sam', 'José María', '王小明', 'Ólöf Ýr', 'سلمى', 'Nguyễn Ánh', '🦊', "D'Arcy-Jones"]) {
+    for (const name of [
+      'Sam',
+      'José María',
+      '王小明',
+      'Ólöf Ýr',
+      'سلمى',
+      'Nguyễn Ánh',
+      '🦊',
+      "D'Arcy-Jones",
+    ]) {
       expect(tidyName(name)).toBe(name);
     }
   });

@@ -2,7 +2,7 @@
 import { Check } from '@phosphor-icons/react';
 import css from './Progress.module.css';
 import { type Answers, answer, type Place, STEP_LABELS, STEPS, type Step, WITHOUT } from './steps';
-import { DOT, SPAN, wirePath } from './wire';
+import { DOT, runPath, type WirePath, wirePath } from './wire';
 
 interface Props {
   place: Place;
@@ -38,7 +38,7 @@ export function Progress({ place, answers, onGo }: Props) {
                   </span>
                 </span>
               </button>
-              <Wire on={state === 'past'} />
+              <Wire path={index === STEPS.length - 1 ? onwards : between} on={state === 'past'} />
             </li>
           );
         })}
@@ -47,11 +47,21 @@ export function Progress({ place, answers, onGo }: Props) {
   );
 }
 
-const path = wirePath();
+const between = wirePath();
+/** Long enough for a very wide screen. The window cuts it off. */
+const onwards = runPath(40);
+
 /** Dotted until the box before it has its answer, then drawn in. Decoration: the boxes say it in words. */
-function Wire({ on }: { on: boolean }) {
+function Wire({ path, on }: { path: WirePath; on: boolean }) {
   return (
-    <svg className={css.wire} data-on={on} width={SPAN * DOT} height={9 * DOT} aria-hidden="true">
+    <svg
+      className={css.wire}
+      data-on={on}
+      data-onwards={path === onwards}
+      width={path.width}
+      height={9 * DOT}
+      aria-hidden="true"
+    >
       <path d={path.dotted} />
       <path d={path.full} className={css.drawn} />
     </svg>

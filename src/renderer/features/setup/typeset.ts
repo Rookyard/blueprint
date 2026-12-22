@@ -53,14 +53,34 @@ export const LEAVE = { tries: 1, step: 5, most: 90 };
 
 export type Way = 'arrive' | 'leave';
 
-/** Moves the words in or out, then calls `done`. Returns a function that stops it where it is. */
-export function typeset(text: HTMLElement, layer: HTMLElement, way: Way, done: () => void): () => void {
+/** Moves the words in or out. Returns a function that stops it where it is. */
+export function typeset(text: HTMLElement, layer: HTMLElement, way: Way): () => void {
+  if (document.fonts?.status !== 'loading') return move(text, layer, way);
+  // Measuring has to wait for the real letterforms, though never for long.
+  text.style.opacity = '0';
+  let stop = () => {};
+  let waiting = true;
+  const start = () => {
+    if (!waiting) return;
+    waiting = false;
+    clearTimeout(late);
+    stop = move(text, layer, way);
+  };
+  const late = setTimeout(start, 600);
+  document.fonts.ready.then(start);
+  return () => {
+    waiting = false;
+    clearTimeout(late);
+    stop();
+  };
+}
+
+function move(text: HTMLElement, layer: HTMLElement, way: Way): () => void {
   const node = text.firstChild;
   const host = layer.offsetParent;
   const cells = node instanceof Text && host instanceof HTMLElement ? place(node, host) : [];
   if (cells.length === 0 || document.hidden) {
     text.style.opacity = way === 'leave' ? '0' : '';
-    done();
     return () => {};
   }
   const { tries, step, most } = way === 'arrive' ? ARRIVE : LEAVE;
@@ -88,7 +108,6 @@ export function typeset(text: HTMLElement, layer: HTMLElement, way: Way, done: (
   const finish = () => {
     stop();
     text.style.opacity = way === 'leave' ? '0' : '';
-    done();
   };
   const stop = () => {
     cancelAnimationFrame(frame);

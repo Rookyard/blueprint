@@ -115,6 +115,9 @@
   clip-path: inset(0 100% 0 0);
   transition: clip-path 420ms steps(22);
 }
+.wire[data-onwards='true'] .drawn {
+  transition: clip-path 1800ms linear;
+}
 .wire[data-on='true'] .drawn {
   clip-path: inset(0);
 }
