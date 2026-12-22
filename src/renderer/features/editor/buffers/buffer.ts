@@ -97,6 +97,7 @@ export class Buffer {
   private savedHash: string | null = null;
   private views = new Set<EditorView>();
   private turn: Promise<unknown> = Promise.resolve();
+  private listeners = new Set<() => void>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private told: Text | null = null;
   private closed = false;
@@ -302,7 +303,13 @@ export class Buffer {
     for (const restore of back) restore();
   }
 
+  /** Called after every change to the text, whoever made it. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
   private changed() {
+    for (const listener of this.listeners) listener();
     if (this.info.clash && !this.dirty) {
       // The person undid their side, so there's nothing left to settle.
       const { theirs, hash, actor } = this.info.clash;

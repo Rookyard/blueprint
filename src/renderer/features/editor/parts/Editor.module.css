@@ -52,6 +52,9 @@
   color: var(--ink-2);
   white-space: nowrap;
 }
+.crumb > svg {
+  flex: none;
+}
 .crumb > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,7 +143,8 @@
 @container editor (max-width: 560px) {
   .crumb[data-part='folder'],
   .slash[data-part='folder'],
-  .where {
+  .where,
+  .long {
     display: none;
   }
 }
@@ -288,7 +292,13 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-@container editor (max-width: 480px) {
+@container editor (max-width: 540px) {
+  .barRow {
+    flex-wrap: wrap;
+  }
+  .barField {
+    flex: 1 1 100%;
+  }
   .count {
     min-width: 0;
   }

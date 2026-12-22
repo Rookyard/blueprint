@@ -38,7 +38,14 @@ export interface EditorCommand {
 }
 
 export const editorCommands: EditorCommand[] = [
-  { id: 'editor.save', title: 'Save', group: 'File', keys: 'Ctrl+S', run: (_v, s) => saveFile(s.path) },
+  {
+    id: 'editor.save',
+    title: 'Save',
+    group: 'File',
+    keys: 'Ctrl+S',
+    // While two versions wait for a choice, saving means choosing.
+    run: (_v, s) => (s.buffer.info.clash ? s.set({ comparing: true }) : saveFile(s.path)),
+  },
   {
     id: 'editor.saveAll',
     title: 'Save all files',

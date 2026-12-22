@@ -37,6 +37,7 @@ export function Header({ session }: { session: Session }) {
         <button
           type="button"
           className={css.chip}
+          aria-label={`${elsewhere.name} changed line ${elsewhere.line}. Go there`}
           onClick={() => {
             const { view } = session;
             const place = { line: elsewhere.line, column: 0 };
@@ -45,7 +46,9 @@ export function Header({ session }: { session: Session }) {
           }}
         >
           <i className={css.who} style={{ '--who': elsewhere.color } as CSSProperties} aria-hidden="true" />
-          {elsewhere.name} changed line {elsewhere.line}
+          <span>
+            <span className={css.long}>{elsewhere.name} changed </span>line {elsewhere.line}
+          </span>
           {isAbove(session, elsewhere.line) ? (
             <ArrowUp size={13} aria-hidden="true" />
           ) : (
