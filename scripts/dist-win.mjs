@@ -26,8 +26,9 @@ const env = { ...process.env };
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
 try {
   if (process.platform !== 'win32') pretendWine();
-  run('node_modules/electron-vite/bin/electron-vite.js', 'build');
+  // First, because the app shows these in its settings.
   run('scripts/notices.mjs');
+  run('node_modules/electron-vite/bin/electron-vite.js', 'build');
   run('scripts/stand-in-icon.mjs');
   rmSync(path.join(root, 'release'), { recursive: true, force: true });
   run(

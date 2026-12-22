@@ -12,11 +12,7 @@ export const setup = (page: Page) => ({
   name: page.getByRole('textbox', { name: /name/i }),
   next: page.getByRole('button', { name: 'Continue', exact: true }),
   /** The theme picker offers each theme by name. */
-  theme: (name: string) =>
-    page
-      .getByRole('radio', { name: new RegExp(name, 'i') })
-      .or(page.getByRole('button', { name: new RegExp(`^${name}`, 'i') }))
-      .first(),
+  theme: (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`, 'i') }).first(),
   practiceAgent: page.getByRole('button', { name: /practice agent/i }),
 });
 
@@ -25,13 +21,16 @@ export const home = (page: Page) => ({
   open: page.getByRole('button', { name: 'Open a project', exact: true }),
   moreWays: page.getByRole('button', { name: 'More ways to start' }),
   practice: page.getByRole('menuitem', { name: 'Practice project' }),
-  recent: (name: string) => page.getByRole('button', { name: new RegExp(name) }).first(),
+  /** A project's building in the town. */
+  recent: (name: string) =>
+    page
+      .getByRole('navigation', { name: 'Your projects' })
+      .getByRole('button', { name: new RegExp(`^${name}`) }),
 });
 
 export const workspace = (page: Page) => ({
   view: (name: string) =>
     page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) }),
-  goHome: page.getByRole('button', { name: 'Back to the home screen' }),
   tab: (name: string) =>
     page
       .getByRole('region', { name: /open tabs/i })
@@ -39,7 +38,6 @@ export const workspace = (page: Page) => ({
       .getByText(name)
       .first(),
   panel: (name: string | RegExp) => page.locator('header').getByRole('button', { name }).first(),
-  commandBox: page.getByRole('dialog').getByRole('combobox'),
 });
 
 export const files = (page: Page) => {
@@ -59,21 +57,23 @@ export const blueprint = (page: Page) => ({
   box: (name: string) => page.locator('[data-box]:visible').filter({ hasText: name }).first(),
 });
 
-export const timeline = (page: Page) => ({
-  /** The stops along the line, newest first. */
-  stop: (words: string | RegExp) =>
-    page
-      .getByRole('option', { name: words })
-      .or(page.getByRole('listitem').filter({ hasText: words }))
+export const timeline = (page: Page) => {
+  const line = page.getByRole('listbox', { name: /^changes/i });
+  return {
+    line,
+    stop: (words: string | RegExp) => line.getByRole('option', { name: words }).first(),
+    goBack: page
+      .getByRole('article')
+      .getByRole('button', { name: /^go back to here/i })
       .first(),
-  goBack: page.getByRole('button', { name: /^go back to here/i }).first(),
-  confirm: page.getByRole('dialog').getByRole('button', { name: /go back/i }),
-});
+    confirm: page.getByRole('dialog').getByRole('button', { name: 'Go back to here' }),
+  };
+};
 
 export const chat = (page: Page) => ({
   message: page.getByRole('combobox', { name: /^message/i }),
   /** Things the practice agent offers to do. */
-  suggestions: page.getByRole('button', { name: /second cup|favou?rite|reset/i }),
+  suggestions: page.getByRole('button', { name: /second cup|favou?rite|rings twice/i }),
   question: page.getByRole('region', { name: /asks$/ }),
   whatChanged: page.getByRole('region', { name: 'What changed' }),
 });
