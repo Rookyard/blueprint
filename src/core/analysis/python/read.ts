@@ -341,6 +341,8 @@ class Reader {
     const decorators = whole.children
       .filter((child) => child.type === 'decorator')
       .map((child) => this.say(child).slice(1).trim());
+    // `@overload` only says more about the types of the real function, which comes after.
+    if (!/\.pyi$/.test(this.path) && decorators.some((d) => /^(\w+\.)?overload$/.test(d))) return;
     const isStatic = decorators.includes('staticmethod');
     const isClassMethod = decorators.includes('classmethod');
     const parameters = field(node, 'parameters');
