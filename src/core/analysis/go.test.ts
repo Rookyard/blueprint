@@ -106,6 +106,18 @@ func (s *Store) Keep(t *tea.Tea) error {
 };
 
 describe('Go', () => {
+  it('says in the graph which language a file is in', async () => {
+    const graph = await readProject({
+      'a.go': 'package a\n',
+      'B.java': 'class B {}\n',
+      'c.css': '',
+    }).service.get();
+    const said = Object.values(graph.files).map((f) => [f.path, f.language]);
+    expect(said).toEqual([
+      ['a.go', 'go'],
+      ['B.java', 'java'],
+    ]);
+  });
   it('finds boxes', async () => {
     expect(await boxesOf({ 'tea.go': files['tea/tea.go'] })).toEqual([
       'class tea.go#Tea',
