@@ -1,4 +1,4 @@
-import { CaretDown, DotsThree, MagnifyingGlass, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { CaretDown, DotsThree, MagnifyingGlass, Plus, Trash } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as practice from '../../../core/agents/drivers/practice';
 import type { AgentSession, ConnectedAgent, Project } from '../../../shared';
@@ -114,10 +114,9 @@ function Header({ session, listing }: { session?: AgentSession; listing: boolean
         items={[
           ...(session
             ? [
-                { label: 'Rename', icon: PencilSimple, run: () => setRenaming(true) },
+                { label: 'Rename', run: () => setRenaming(true) },
                 {
                   label: 'Delete this conversation',
-                  icon: Trash,
                   danger: true,
                   run: () => void removeSession(session),
                 },

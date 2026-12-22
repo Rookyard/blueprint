@@ -48,6 +48,8 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [dropping, setDropping] = useState(false);
   const [sending, setSending] = useState(false);
+  const [active, setActive] = useState<string>();
+  const listId = useId();
   const past = useRef<{ list: string[]; at: number; own: string } | null>(null);
 
   useEffect(() => {
@@ -159,7 +161,8 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           query={mention.query}
           attached={draft.attach}
           onPick={pick}
-          listId="chat-mentions"
+          listId={listId}
+          onActive={setActive}
         />
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is an extra way, "@" does the same */}
@@ -187,10 +190,9 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
             busy ? 'Add something. It goes out when this is done.' : `Tell ${agent.name} what you'd like`
           }
           aria-label={`Message to ${agent.name}`}
-          aria-expanded={open}
-          aria-controls={open ? 'chat-mentions' : undefined}
           aria-autocomplete="list"
-          role="combobox"
+          aria-controls={open && active ? listId : undefined}
+          aria-activedescendant={open ? active : undefined}
           spellCheck
           onChange={(e) => {
             setDraft(key, { text: e.target.value });
@@ -388,19 +390,21 @@ function Picker({
   attached,
   onPick,
   listId,
+  onActive,
   ref,
 }: {
   query: string;
   attached: Attachment[];
   onPick: (c: Candidate) => void;
   listId: string;
+  /** The id of the marked option, for screen readers. */
+  onActive: (id: string | undefined) => void;
   ref: React.RefObject<PickerHandle | null>;
 }) {
   const graph = useGraph((s) => s.graph);
   const tabs = useWorkspace((s) => s.tabs);
   const [files, setFiles] = useState<string[]>([]);
   const [at, setAt] = useState(0);
-  const id = useId();
   useEffect(() => {
     const load = () => void api.files.all().then(setFiles, () => {});
     load();
@@ -416,6 +420,10 @@ function Picker({
     );
   }, [all, query, tabs, attached]);
   const active = Math.min(at, found.length - 1);
+  useEffect(() => {
+    onActive(active >= 0 ? `${listId}-${active}` : undefined);
+    return () => onActive(undefined);
+  }, [active, listId, onActive]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new word starts at the best match again
   useEffect(() => setAt(0), [query]);
   useEffect(() => {
@@ -445,7 +453,7 @@ function Picker({
         return (
           <div
             key={JSON.stringify(c.attachment)}
-            id={`${id}-${index}`}
+            id={`${listId}-${index}`}
             role="option"
             tabIndex={-1}
             aria-selected={index === active}
