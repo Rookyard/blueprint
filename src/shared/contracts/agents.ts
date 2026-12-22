@@ -44,6 +44,17 @@ export interface Detected {
   /** What the program itself says it's signed in with, when it says so. */
   signedInWith?: 'plan' | 'api-key';
   problem?: string;
+  /** Where it came from, when that's not a normal install. */
+  from?: 'desktop-app' | 'picked';
+  /**
+   * The maker's own desktop app is on this computer. When `found` is false, `why` says what's missing:
+   * it brought no program along, or the one it has is locked inside the app.
+   */
+  desktopApp?: { name: string; why?: 'no-program' | 'locked' };
+  /** The folders it was looked for in, when it wasn't found. */
+  looked?: string[];
+  /** Linux systems inside Windows, by name. Nothing is looked for in there. */
+  linux?: string[];
 }
 
 /** An agent the person connected. Two accounts of the same kind are two of these. */
@@ -305,6 +316,15 @@ export interface AgentsApi {
   models(agentId: string): Promise<Array<{ id: string; name: string }>>;
   /** Opens a terminal that runs the program's own sign-in. Resolves with the terminal's id. */
   signIn(agentId: string): Promise<{ terminalId: string }>;
+  /** Runs the maker's own install command from the catalog in a terminal, which ends when it's done. */
+  install(kind: AgentKind): Promise<{ terminalId: string }>;
+  /**
+   * Lets the person point at the program. It's started once to see whether it's the right one, and
+   * remembered for this kind. Null when they changed their mind.
+   */
+  pickProgram(kind: AgentKind): Promise<Detected | null>;
+  /** Forgets the program that was picked and looks for one again. */
+  forgetProgram(kind: AgentKind): Promise<Detected>;
 
   sessions(): Promise<AgentSession[]>;
   start(input: { agentId: string; title?: string; model?: string; mode?: string }): Promise<AgentSession>;

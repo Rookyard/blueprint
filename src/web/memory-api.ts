@@ -95,6 +95,12 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       signIn: async () => {
         throw new AppError('preview', "The preview can't open programs on your computer.");
       },
+      install: async () => {
+        throw new AppError('preview', "The preview can't install anything on your computer.");
+      },
+      pickProgram: async () => null,
+      forgetProgram: async (kind) =>
+        (options.detected ?? []).find((d) => d.kind === kind) ?? { kind, found: false, signedIn: 'unknown' },
     },
     emitter,
     () => settings,
