@@ -66,6 +66,8 @@ export interface AskInput {
     command?: string;
     /** For the network: the address or host. */
     address?: string;
+    /** Everything else about it, when the title doesn't say it all. "Always" then means just this. */
+    exact?: string;
   };
 }
 
