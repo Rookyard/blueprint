@@ -402,8 +402,11 @@ const size = (sizes: Map<string, Size>, id: string): Size => sizes.get(id) ?? { 
 
 const r = (n: number) => Math.round(n * 10) / 10;
 /** Leaves and arrives level, like a cable hanging between two sockets. */
-export function wirePath(from: Point, to: Point, via: readonly Point[] = [], top?: number): string {
-  if (to.x - from.x < 24) return loopPath(from, to, top ?? Math.min(from.y, to.y) - 40);
+export function wirePath(from: Point, to: Point, via: readonly Point[] = [], back?: Lane): string {
+  if (goesBack(from, to)) {
+    const y = Math.min(from.y, to.y) - 40;
+    return loopPath(from, to, back ?? { y, left: to.x - OUT, right: from.x + OUT });
+  }
   let path = `M${r(from.x)} ${r(from.y)}`;
   let last = from;
   for (const next of [...via, to]) {
@@ -417,20 +420,98 @@ export function wirePath(from: Point, to: Point, via: readonly Point[] = [], top
   }
   return path;
 }
-/** For a wire that goes back: over the top of the boxes and in from the left. */
-function loopPath(from: Point, to: Point, top: number): string {
-  const out = 34;
-  const right = from.x + out;
-  const left = to.x - out;
-  const corner = 14;
+/** For a wire that goes back: out, along a level that's free, and in from the left. */
+function loopPath(from: Point, to: Point, { y, left, right }: Lane): string {
+  const leave = Math.min(14, Math.abs(y - from.y) / 2) * (y < from.y ? -1 : 1);
+  const arrive = Math.min(14, Math.abs(to.y - y) / 2) * (to.y < y ? -1 : 1);
+  const [a, b] = [Math.abs(leave), Math.abs(arrive)];
   return [
     `M${r(from.x)} ${r(from.y)}`,
-    `C${r(right)} ${r(from.y)} ${r(right)} ${r(from.y)} ${r(right)} ${r(from.y - corner)}`,
-    `L${r(right)} ${r(top + corner)}`,
-    `Q${r(right)} ${r(top)} ${r(right - corner)} ${r(top)}`,
-    `L${r(left + corner)} ${r(top)}`,
-    `Q${r(left)} ${r(top)} ${r(left)} ${r(top + corner)}`,
-    `L${r(left)} ${r(to.y - corner)}`,
-    `C${r(left)} ${r(to.y)} ${r(left)} ${r(to.y)} ${r(to.x)} ${r(to.y)}`,
+    `L${r(right - a)} ${r(from.y)}`,
+    `Q${r(right)} ${r(from.y)} ${r(right)} ${r(from.y + leave)}`,
+    `L${r(right)} ${r(y - leave)}`,
+    `Q${r(right)} ${r(y)} ${r(right - a)} ${r(y)}`,
+    `L${r(left + b)} ${r(y)}`,
+    `Q${r(left)} ${r(y)} ${r(left)} ${r(y + arrive)}`,
+    `L${r(left)} ${r(to.y - arrive)}`,
+    `Q${r(left)} ${r(to.y)} ${r(left + b)} ${r(to.y)}`,
+    `L${r(to.x)} ${r(to.y)}`,
   ].join('');
+}
+
+/** A level stretch of wire between two heights, kept clear of every box. */
+export interface Lane {
+  y: number;
+  left: number;
+  right: number;
+}
+/** How far a wire that goes back sticks out of its boxes before it turns. */
+const OUT = 34;
+/** Air between a lane and a box, and between two lanes. */
+const AIR = 10;
+const APART = 8;
+export const goesBack = (from: Point, to: Point) => to.x - from.x < 24;
+
+/** The nearest free height for a stretch from left to right. */
+function freeLevel(left: number, right: number, ends: Point[], boxes: Bounds[], taken: Lane[]): number {
+  const inWay = boxes.filter((b) => b.x < right + AIR && b.x + b.width > left - AIR);
+  const free = (y: number) =>
+    inWay.every((b) => y <= b.y - AIR || y >= b.y + b.height + AIR) &&
+    taken.every((t) => t.right < left || t.left > right || Math.abs(t.y - y) >= APART);
+  const far = (y: number) => ends.reduce((sum, p) => sum + Math.abs(p.y - y), 0);
+  const middle = ends.reduce((sum, p) => sum + p.y, 0) / ends.length;
+  // Under a box there may be a line that says who changed it.
+  const levels = inWay.flatMap((b) => [
+    ...[14, 22, 30].map((d) => b.y - d),
+    ...[24, 32, 40].map((d) => b.y + b.height + d),
+  ]);
+  const best = [middle, ...levels].filter(free).sort((a, b) => far(a) - far(b))[0];
+  return best ?? Math.min(...inWay.map((b) => b.y), ...ends.map((p) => p.y)) - 40;
+}
+/** The way back for a wire whose second box is to the left of its first, around everything in between. */
+export function laneBack(from: Point, to: Point, boxes: Bounds[], taken: Lane[]): Lane {
+  let left = to.x - OUT;
+  let right = from.x + OUT;
+  const y = freeLevel(left, right, [from, to], boxes, taken);
+  // A box in the same column may be wider than the one this starts or ends at.
+  const beside = (x: number, end: Point) =>
+    boxes.filter(
+      (b) =>
+        b.x - AIR < x &&
+        b.x + b.width + AIR > x &&
+        b.y < Math.max(end.y, y) &&
+        b.y + b.height > Math.min(end.y, y) &&
+        !(b.y <= end.y && b.y + b.height >= end.y),
+    );
+  right = Math.max(right, ...beside(right, from).map((b) => b.x + b.width + AIR));
+  left = Math.min(left, ...beside(left, to).map((b) => b.x - AIR));
+  return { y, left, right };
+}
+/** Boxes grow and get dragged, and then a way that was clear can end up under one. */
+export function stillClear(via: readonly Point[], boxes: Bounds[]): boolean {
+  for (let i = 0; i + 1 < via.length; i += 2) {
+    const [a, b] = [via[i], via[i + 1]];
+    if (!a || !b) continue;
+    const hit = boxes.some(
+      (box) => box.x < b.x && box.x + box.width > a.x && a.y > box.y - 4 && a.y < box.y + box.height + 4,
+    );
+    if (hit) return false;
+  }
+  return true;
+}
+/**
+ * The way forward for a wire that would run under a box: past everything in between, on one level.
+ * Null when it's fine as it is.
+ */
+export function laneThrough(from: Point, to: Point, boxes: Bounds[], taken: Lane[]): Lane | null {
+  const between = boxes.filter((b) => b.x > from.x && b.x + b.width < to.x);
+  const hit = between.some((b) => {
+    const share = (b.x + b.width / 2 - from.x) / (to.x - from.x);
+    const y = from.y + (to.y - from.y) * share;
+    return y > b.y - AIR / 2 && y < b.y + b.height + AIR / 2;
+  });
+  if (!hit) return null;
+  const left = Math.min(...between.map((b) => b.x)) - 14;
+  const right = Math.max(...between.map((b) => b.x + b.width)) + 14;
+  return { y: freeLevel(left, right, [from, to], between, taken), left, right };
 }

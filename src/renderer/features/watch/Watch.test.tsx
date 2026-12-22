@@ -188,10 +188,18 @@ test('the big stage takes over from the panel instead of showing everything twic
     key: () => 'watch',
     component: () => null,
   } as never);
+  const wide = innerWidth;
+  Object.assign(window, { innerWidth: 1440 });
   useWorkspace.setState({ right: { open: true, panel: 'watch', width: 380 } });
   watchBig();
   expect(Object.values(useWorkspace.getState().tabs).map((t) => t.type)).toContain('watch');
   expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
+  // In a small window even the chat would lie over it.
+  Object.assign(window, { innerWidth: 1000 });
+  useWorkspace.setState({ right: { open: true, panel: 'watch', width: 380 } });
+  watchBig();
+  expect(useWorkspace.getState().right.open).toBe(false);
+  Object.assign(window, { innerWidth: wide });
 });
 
 test('several agents get a tile each, and picking one follows it', async () => {
