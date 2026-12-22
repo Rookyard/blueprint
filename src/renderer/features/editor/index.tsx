@@ -1,24 +1,9 @@
-/** v0. Owned by the `editor` area. */
 import { FileCode } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
-import { baseName, type ProjectPath } from '../../../shared';
-import { api } from '../../api';
-import { registerView, type ViewProps } from '../../workspace/registry';
+import { baseName } from '../../../shared';
+import { commandById, registerCommands, registerView } from '../../workspace/registry';
+import { Editor, type EditorParams } from './Editor';
+import { activeSession, editorCommands } from './view/commands';
 
-export interface EditorParams {
-  path: ProjectPath;
-}
-function Editor({ params }: ViewProps<EditorParams>) {
-  const [text, setText] = useState('');
-  useEffect(() => {
-    void api.files.read(params.path).then((file) => setText(file.text ?? ''));
-  }, [params.path]);
-  return (
-    <pre className="selectable" style={{ height: '100%', overflow: 'auto', margin: 0, padding: 16 }}>
-      {text}
-    </pre>
-  );
-}
 registerView<EditorParams>({
   type: 'editor',
   icon: FileCode,
@@ -26,3 +11,22 @@ registerView<EditorParams>({
   key: (p) => p.path,
   component: Editor,
 });
+
+registerCommands(
+  ...editorCommands.map((command) => ({
+    id: command.id,
+    title: command.title,
+    group: command.group,
+    keys: command.keys,
+    when: () => {
+      // The command box can go to a line by itself. One entry is enough.
+      if (command.id === 'editor.goToLine' && commandById('go.line')) return false;
+      return command.anywhere || Boolean(activeSession()?.view);
+    },
+    run: async () => {
+      const session = activeSession();
+      if (session?.view) await command.run(session.view, session);
+      else if (command.anywhere) await command.run(undefined as never, undefined as never);
+    },
+  })),
+);

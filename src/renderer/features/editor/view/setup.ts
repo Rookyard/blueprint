@@ -1,0 +1,177 @@
+/** Puts the editor together. */
+import { acceptCompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import {
+  cursorMatchingBracket,
+  indentLess,
+  indentMore,
+  selectParentSyntax,
+  selectSyntaxLeft,
+  selectSyntaxRight,
+  simplifySelection,
+  standardKeymap,
+  toggleTabFocusMode,
+} from '@codemirror/commands';
+import { bracketMatching, codeFolding, foldGutter, indentOnInput } from '@codemirror/language';
+import { highlightSelectionMatches } from '@codemirror/search';
+import { Compartment, EditorState, type Extension, Prec } from '@codemirror/state';
+import {
+  crosshairCursor,
+  drawSelection,
+  dropCursor,
+  EditorView,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  highlightSpecialChars,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
+  scrollPastEnd,
+  tooltips,
+} from '@codemirror/view';
+import type { Settings } from '../../../../shared';
+import { changeMarks, changesField } from './changes';
+import { keysFor } from './commands';
+import { completions } from './complete';
+import { finding } from './find';
+import { hoverCards } from './hover';
+import { indentGuides } from './indent';
+import { ctrlClick, revealField } from './jump';
+import { joinedSymbols } from './ligatures';
+import { look } from './look';
+import { functionFacts, margins } from './margins';
+import { problems } from './problems';
+import { ruler } from './ruler';
+import { type Session, sessionFacet } from './session';
+import { stickyFunctions } from './sticky';
+import { symbolReader, symbolsField } from './symbols';
+
+/** Parts that can be swapped while the editor is open. */
+export class Parts {
+  readonly language = new Compartment();
+  readonly indent = new Compartment();
+  readonly settings = new Compartment();
+  readonly margins = new Compartment();
+  readonly keys = new Compartment();
+  readonly readonly = new Compartment();
+  readonly calm = new Compartment();
+}
+
+const FOLD =
+  '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="%"/></svg>';
+export const folding: Extension = [
+  codeFolding({
+    preparePlaceholder: (state, range) =>
+      state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number,
+    placeholderDOM: (_view, onclick, lines: number) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cm-foldPlaceholder';
+      button.textContent = lines > 0 ? `${lines} line${lines === 1 ? '' : 's'}` : '…';
+      button.title = 'Unfold';
+      button.setAttribute('aria-label', `Unfold ${button.textContent}`);
+      button.onclick = onclick;
+      return button;
+    },
+  }),
+  foldGutter({
+    markerDOM(open) {
+      const mark = document.createElement('span');
+      mark.className = 'cm-foldMark';
+      mark.dataset.open = String(open);
+      mark.title = open ? 'Fold' : 'Unfold';
+      mark.innerHTML = FOLD.replace('%', open ? 'M2 3.5 5 6.5 8 3.5' : 'M3.5 2 6.5 5 3.5 8');
+      return mark;
+    },
+  }),
+];
+
+export function settingsPart(settings: Settings['editor']): Extension {
+  return [
+    settings.wrap ? EditorView.lineWrapping : [],
+    // Inside everything else, so a joined symbol takes the color of what it's in.
+    settings.ligatures ? Prec.lowest(joinedSymbols) : [],
+    settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
+    EditorView.editorAttributes.of({
+      style: [`--code-size: ${settings.fontSize}px`, `--code-line: ${settings.lineHeight}`].join('; '),
+    }),
+  ];
+}
+export const calmPart = (calm: boolean): Extension => drawSelection({ cursorBlinkRate: calm ? 0 : 1100 });
+
+/** What every editor has, big or small. */
+export const basics = (session: Session): Extension => [
+  sessionFacet.of(session),
+  // Files keep their own line breaks: the text here always uses \n, and saving puts the others back.
+  EditorState.lineSeparator.of('\n'),
+  EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, '\n')),
+  EditorState.allowMultipleSelections.of(true),
+  look,
+  highlightSpecialChars(),
+  dropCursor(),
+  indentOnInput(),
+  bracketMatching(),
+  closeBrackets(),
+  tooltips({ position: 'fixed', parent: document.body }),
+  EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
+  rectangularSelection({ eventFilter: (event) => (event.altKey && event.shiftKey) || event.button === 1 }),
+  crosshairCursor({ key: 'Shift' }),
+  keymap.of([
+    ...closeBracketsKeymap,
+    { key: 'Mod-z', run: (view) => session.buffer.undo(view), preventDefault: true },
+    { key: 'Mod-y', run: (view) => session.buffer.redo(view), preventDefault: true },
+    { key: 'Mod-Shift-z', run: (view) => session.buffer.redo(view), preventDefault: true },
+    { key: 'Tab', run: indentMore, shift: indentLess },
+    { key: 'Escape', run: simplifySelection },
+    { key: 'Shift-Alt-ArrowLeft', run: selectSyntaxLeft },
+    { key: 'Shift-Alt-ArrowRight', run: selectSyntaxRight },
+    { key: 'Mod-i', run: selectParentSyntax, preventDefault: true },
+    { key: 'Shift-Mod-\\', run: cursorMatchingBracket },
+    // Tab moves lines. This makes it move the focus instead, and Escape followed by Tab works too.
+    { key: 'Ctrl-m', run: toggleTabFocusMode },
+    ...standardKeymap,
+  ]),
+];
+
+export function fullEditor(
+  session: Session,
+  parts: Parts,
+  options: { settings: Settings; calm: boolean; readonly: boolean; label: string },
+): Extension {
+  const { settings, calm, readonly, label } = options;
+  return [
+    Prec.high(parts.keys.of(keymap.of(keysFor(session, settings.keys)))),
+    Prec.high(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
+    symbolsField,
+    changesField,
+    functionFacts,
+    parts.margins.of(settings.editor.margins ? margins : []),
+    parts.settings.of(settingsPart(settings.editor)),
+    folding,
+    changeMarks,
+    basics(session),
+    parts.calm.of(calmPart(calm)),
+    parts.language.of([]),
+    parts.indent.of([]),
+    parts.readonly.of(EditorState.readOnly.of(readonly)),
+    highlightActiveLine(),
+    highlightSelectionMatches({ minSelectionLength: 2, highlightWordAroundCursor: false }),
+    indentGuides,
+    finding,
+    revealField,
+    completions,
+    hoverCards,
+    ctrlClick,
+    problems,
+    symbolReader,
+    stickyFunctions,
+    ruler,
+    scrollPastEnd(),
+    EditorView.contentAttributes.of({
+      'aria-label': label,
+      spellcheck: 'false',
+      autocorrect: 'off',
+      autocapitalize: 'off',
+      translate: 'no',
+    }),
+  ];
+}

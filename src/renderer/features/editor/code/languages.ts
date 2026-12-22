@@ -1,0 +1,61 @@
+/** Finds the language of a file by its name and loads it the first time it's needed. */
+import type { LanguageDescription, LanguageSupport } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
+import { baseName, extensionOf, type ProjectPath } from '../../../../shared';
+
+/** Files the language list doesn't know by name. */
+const BY_NAME: Record<string, string> = {
+  '.gitignore': 'Properties files',
+  '.dockerignore': 'Properties files',
+  '.npmrc': 'Properties files',
+  '.env': 'Properties files',
+  '.editorconfig': 'Properties files',
+  '.babelrc': 'JSON',
+  '.prettierrc': 'JSON',
+  '.eslintrc': 'JSON',
+  'package-lock.json': 'JSON',
+  makefile: 'CMake',
+};
+const BY_EXTENSION: Record<string, string> = {
+  mts: 'TypeScript',
+  cts: 'TypeScript',
+  jsonc: 'JSON',
+  json5: 'JSON',
+  webmanifest: 'JSON',
+  svg: 'XML',
+  mdx: 'Markdown',
+  zsh: 'Shell',
+  bat: 'Shell',
+  cmd: 'Shell',
+  htm: 'HTML',
+  toml: 'TOML',
+};
+
+export function languageOf(path: ProjectPath): LanguageDescription | null {
+  const name = baseName(path);
+  const extension = extensionOf(path);
+  const wanted =
+    BY_NAME[name.toLowerCase()] ?? (name.startsWith('.env.') ? 'Properties files' : BY_EXTENSION[extension]);
+  if (wanted) return languages.find((l) => l.name === wanted) ?? null;
+  return (
+    languages.find((l) => l.filename?.test(name)) ??
+    (extension ? languages.find((l) => l.extensions.includes(extension)) : undefined) ??
+    null
+  );
+}
+
+/** "TypeScript", "Plain text". */
+export const languageName = (path: ProjectPath): string => languageOf(path)?.name ?? 'Plain text';
+
+export function loadLanguage(path: ProjectPath): Promise<LanguageSupport | null> {
+  const found = languageOf(path);
+  if (!found) return Promise.resolve(null);
+  if (found.support) return Promise.resolve(found.support);
+  return found.load().catch((error) => {
+    // Code without colors is better than no code.
+    console.error(`Couldn't load the colors for ${found.name}`, error);
+    return null;
+  });
+}
+/** The language when it's already here, so code that was seen before shows in color right away. */
+export const languageNow = (path: ProjectPath): LanguageSupport | null => languageOf(path)?.support ?? null;
