@@ -58,7 +58,7 @@ export async function bench(
     announced: [],
     focus: [],
     answer: 'allow',
-    clean: () => rm(home, { recursive: true, force: true, maxRetries: 5 }),
+    clean: () => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
     context: {
       sessionId: 's_1',
       agent: {
