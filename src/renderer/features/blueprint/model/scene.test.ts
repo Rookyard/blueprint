@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { atlasOf } from './atlas';
-import { arrange, keepArranged, wirePath } from './layout';
+import { arrange, keepArranged, laneBack, laneThrough, stillClear, wirePath } from './layout';
 import { pinIn, pinOut, sizeOf } from './measure';
 import { buildScene, groupFiles, MOST_BOXES, type Scene, splitParam } from './scene';
 import type { Scope } from './scope';
@@ -275,9 +275,36 @@ describe('wires', () => {
     expect(c2y).toBe(90);
   });
   it('go around when they lead back', () => {
-    const path = wirePath({ x: 300, y: 50 }, { x: 0, y: 80 }, [], -20);
+    const path = wirePath({ x: 300, y: 50 }, { x: 0, y: 80 }, [], { y: -20, left: -34, right: 334 });
     expect(path).toContain('-20');
     expect(path.endsWith('0 80')).toBe(true);
+  });
+  it('never run under a box on the way back', () => {
+    const row = (x: number, y: number, width = 160, height = 100) => ({ x, y, width, height });
+    // From the lower box on the right to the lower one on the left, with a wider one above it.
+    const boxes = [row(0, 0, 200), row(0, 140), row(300, 0, 230), row(300, 140)];
+    const from = { x: 460, y: 155 };
+    const to = { x: 0, y: 155 };
+    const lane = laneBack(from, to, boxes, []);
+    for (const b of boxes) {
+      expect(lane.y <= b.y - 10 || lane.y >= b.y + b.height + 10).toBe(true);
+    }
+    // A second one gets a level of its own.
+    expect(Math.abs(laneBack(from, to, boxes, [lane]).y - lane.y)).toBeGreaterThanOrEqual(8);
+  });
+  it('go around a box that lies between, and only then', () => {
+    const between = { x: 200, y: 0, width: 100, height: 100 };
+    expect(laneThrough({ x: 100, y: 200 }, { x: 400, y: 200 }, [between], [])).toBeNull();
+    const lane = laneThrough({ x: 100, y: 40 }, { x: 400, y: 40 }, [between], []);
+    expect(lane && (lane.y <= -10 || lane.y >= 110)).toBe(true);
+    const via = lane
+      ? [
+          { x: lane.left, y: lane.y },
+          { x: lane.right, y: lane.y },
+        ]
+      : [];
+    expect(stillClear(via, [between])).toBe(true);
+    expect(stillClear(via, [{ ...between, y: (lane?.y ?? 0) - 20 }])).toBe(false);
   });
   it('arrive at the head of a box, or at a row', () => {
     const scene = sceneOf(kettle(), { at: 'area', area: 'area:src/lib' });

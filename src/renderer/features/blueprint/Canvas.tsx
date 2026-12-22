@@ -30,7 +30,18 @@ import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import { Frames } from './Frames';
 import type { Live } from './live';
-import { type Bounds, frameOf, type Layout, type Point, wirePath } from './model/layout';
+import {
+  type Bounds,
+  frameOf,
+  goesBack,
+  type Lane,
+  type Layout,
+  laneBack,
+  laneThrough,
+  type Point,
+  stillClear,
+  wirePath,
+} from './model/layout';
 import { HEAD, pinIn, pinOut } from './model/measure';
 import type { Scene, SceneBox, SceneWire } from './model/scene';
 import { direction, doorway, type Scope } from './model/scope';
@@ -191,15 +202,19 @@ export function Canvas(props: CanvasProps) {
     setShown(value);
   }, []);
 
-  const fitted = useCallback((value: typeof next, all = false) => {
-    const start = value.scene.center ?? firstBox(value.scene, value.layout) ?? null;
-    return fitCamera(
-      frameOf(value.scene, value.layout),
-      pane.current,
-      all,
-      rect(value.layout, start) ?? undefined,
-    );
-  }, []);
+  const fitted = useCallback(
+    (value: typeof next, all = false) => {
+      const start = value.scene.center ?? firstBox(value.scene, value.layout) ?? null;
+      return fitCamera(
+        frameOf(value.scene, value.layout),
+        pane.current,
+        all,
+        // What's picked stays in sight, also when the code opens beside the picture.
+        rect(value.layout, hot.getState().selected) ?? rect(value.layout, start) ?? undefined,
+      );
+    },
+    [hot],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new picture starts a move
   useLayoutEffect(() => {
@@ -540,6 +555,15 @@ export function Canvas(props: CanvasProps) {
 
 export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<string>): DrawnWire[] {
   const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
+  const all = scene.boxes.flatMap((b): Bounds[] => {
+    const place = layout.places.get(b.id);
+    const size = layout.sizes.get(b.id);
+    return place && size ? [{ ...place, ...size }] : [];
+  });
+  const taken: Lane[] = [...layout.via.values()].flatMap((points) => {
+    const [a, b] = [points[0], points.at(-1)];
+    return a && b ? [{ y: a.y, left: a.x, right: b.x }] : [];
+  });
   return scene.wires.flatMap((wire) => {
     const a = boxes.get(wire.from);
     const b = boxes.get(wire.to);
@@ -552,17 +576,31 @@ export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<str
     const start = { x: at.x + out.x, y: at.y + out.y };
     // Ends at the back of the wedge, not under it.
     const end = { x: to.x + into.x - 4, y: to.y + into.y };
-    const via = layout.via.get(wire.id) ?? [];
-    const back = end.x - start.x < 24;
-    const top = Math.min(at.y, to.y) - (wire.from === wire.to ? 18 : 28);
+    let via = layout.via.get(wire.id) ?? [];
+    if (!stillClear(via, all)) via = [];
+    let back: Lane | undefined;
+    if (wire.from === wire.to) back = { y: at.y - 18, left: end.x - 34, right: start.x + 34 };
+    else if (goesBack(start, end)) {
+      back = laneBack(start, end, all, taken);
+      taken.push(back);
+    } else if (via.length === 0) {
+      const lane = laneThrough(start, end, all, taken);
+      if (lane) {
+        taken.push(lane);
+        via = [
+          { x: lane.left, y: lane.y },
+          { x: lane.right, y: lane.y },
+        ];
+      }
+    }
     // On the level part of a long wire, where the count is easy to read.
     const [a1, a2] = via.length > 1 ? via : [start, end];
     const mid = { x: ((a1?.x ?? 0) + (a2?.x ?? 0)) / 2, y: ((a1?.y ?? 0) + (a2?.y ?? 0)) / 2 };
     return [
       {
         wire,
-        path: wirePath(start, end, via, top),
-        middle: back ? { x: (start.x + end.x) / 2, y: top } : mid,
+        path: wirePath(start, end, via, back),
+        middle: back ? { x: (back.left + back.right) / 2, y: back.y } : mid,
         color: kindColor(a.tint),
         fresh: arrived.has(wire.from) || arrived.has(wire.to),
       },
