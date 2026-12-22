@@ -244,8 +244,8 @@ const eyeFor = (sessionId: string) => {
 /** The request each conversation opened the panel for, so closing it means closed until the next one. */
 const openedFor = new Map<string, string>();
 const watchShowing = () => {
-  const { right, panes, tabs } = useWorkspace.getState();
-  if (right.open && right.panel === 'watch') return true;
+  const { right, focusMode, panes, tabs } = useWorkspace.getState();
+  if (right.open && !focusMode && right.panel === 'watch') return true;
   return panes.some((p) => p.active && tabs[p.active]?.type === 'watch');
 };
 /** The big stage and the panel would show the same thing twice, so the chat takes the panel's place. */
@@ -266,8 +266,8 @@ const midSentence = () => {
 };
 /** A panel would cover the code in a small window, and focus mode means no panels at all. */
 const noRoom = () => {
-  const { focusMode } = useWorkspace.getState() as { focusMode?: boolean };
-  return Boolean(focusMode) || (typeof innerWidth === 'number' && innerWidth < 900);
+  const now = useWorkspace.getState();
+  return now.focusMode || fits(innerWidth, now).rightFloats;
 };
 function openByItself(sessionId: string) {
   if (!settingsNow().watch.follow || useWatch.getState().held || !useProject.getState().current) return;
