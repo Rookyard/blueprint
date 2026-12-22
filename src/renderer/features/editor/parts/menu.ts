@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { type MenuItem, toast } from '../../../ui';
 import { goTo } from '../../../workspace/store';
-import { draftMessage } from '../../chat/public';
+import { askAgent } from '../../chat/public';
 import { writeNote } from '../../notes/public';
 import { takeApart } from '../../parts/public';
 import { functionAt } from '../view/commands';
@@ -94,7 +94,7 @@ export function menuFor(session: Session): MenuItem[] {
       label: selected ? 'Ask an agent about the selection' : `Ask an agent about ${name ?? 'this line'}`,
       icon: ChatText,
       run: () =>
-        draftMessage({
+        askAgent({
           attach: [
             {
               kind: 'selection',
