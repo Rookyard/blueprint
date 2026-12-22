@@ -35,6 +35,7 @@ import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
 import { type ParsedScript, ScriptProject } from './typescript/project';
 import { isConfigFile, type OutsideFiles } from './typescript/resolve';
+import { isSingleFile, singleOf } from './typescript/single';
 
 export { makeAreas } from './areas';
 export { languageOf } from './languages';
@@ -278,7 +279,7 @@ export class GraphService implements GraphReader {
       this.store.setFile(
         {
           path,
-          language,
+          language: singleOf(file.source)?.language ?? language,
           lines: file.outline.lines,
           symbols: file.outline.symbols.map((s) => s.id),
           imports: known?.imports ?? [],
@@ -385,7 +386,8 @@ export class GraphService implements GraphReader {
       this.scripts.forgetImports();
       this.store.setAreas(makeAreas([...this.store.files.keys()]));
     }
-    for (const path of this.refreshImports(filesChanged || configChanged ? undefined : first)) first.add(path);
+    for (const path of this.refreshImports(filesChanged || configChanged ? undefined : first))
+      first.add(path);
     const near = this.touchedBy(outside, before, users);
 
     // What was already waiting stays in line behind the news.
@@ -522,7 +524,8 @@ export class GraphService implements GraphReader {
       done++;
       if (status === 'ready') {
         // The change itself goes out at once. What it did to others follows.
-        if (done === this.first || (done > this.first && performance.now() - this.lastBeat > BEAT)) this.say('ready');
+        if (done === this.first || (done > this.first && performance.now() - this.lastBeat > BEAT))
+          this.say('ready');
       } else if (performance.now() - this.lastBeat > BEAT) {
         this.say('reading', { done: (total + done) >> 1, total });
       }
@@ -604,13 +607,13 @@ export class GraphService implements GraphReader {
       this.helpers.setDraft(path, null);
       return;
     }
-    if (isScript(path)) this.helpers.setDraft(path, text);
+    if (hasHelpers(path)) this.helpers.setDraft(path, text);
     this.draftBoxes.set(path, await this.parseText(path, text));
   }
 
   async hover(path: ProjectPath, line: number, column: number): Promise<HoverInfo | null> {
     await this.ready(path);
-    const found = this.helpers.hover(path, line, column);
+    const found = hasHelpers(path) ? this.helpers.hover(path, line, column) : undefined;
     const [made] = await this.definition(path, line, column);
     const symbolId = made && this.boxNamedAt(made);
     if (found) return { ...found, symbolId };
@@ -622,7 +625,7 @@ export class GraphService implements GraphReader {
 
   async definition(path: ProjectPath, line: number, column: number): Promise<Location[]> {
     await this.ready(path);
-    if (isScript(path)) return this.helpers.definition(path, line, column);
+    if (hasHelpers(path)) return this.helpers.definition(path, line, column);
     const at = { line, column };
     const size = (site: Location['range']) =>
       (site.end.line - site.start.line) * 1000 + site.end.column - site.start.column;
@@ -641,7 +644,7 @@ export class GraphService implements GraphReader {
   async references(path: ProjectPath, line: number, column: number): Promise<Location[]> {
     await this.ready(path);
     await this.settle();
-    const places = isScript(path) ? this.helpers.references(path, line, column) : [];
+    const places = hasHelpers(path) ? this.helpers.references(path, line, column) : [];
     const [made] = await this.definition(path, line, column);
     const id = made && this.boxNamedAt(made);
     if (made && id) {
@@ -663,20 +666,26 @@ export class GraphService implements GraphReader {
   }
 
   async complete(path: ProjectPath, line: number, column: number): Promise<Completion[]> {
-    if (!isScript(path)) return [];
+    if (!hasHelpers(path)) return [];
     await this.ready(path);
     return this.helpers.complete(path, line, column);
   }
 
   async diagnostics(path: ProjectPath): Promise<Diagnostic[]> {
     await this.ready(path);
-    if (isScript(path)) return this.helpers.diagnostics(path);
+    if (hasHelpers(path)) return this.helpers.diagnostics(path);
     const problem = this.store.files.get(path)?.problem;
     const line = Number(/^Line (\d+)/.exec(problem ?? '')?.[1] ?? 0);
     if (!problem || line === 0) return [];
     const range = { start: { line, column: 0 }, end: { line, column: 200 } };
     return [
-      { path, range, severity: 'error', message: problem.replace(/^Line \d+: /, ''), source: 'Python' },
+      {
+        path,
+        range,
+        severity: 'error',
+        message: problem.replace(/^Line \d+: /, ''),
+        source: languageOf(path) === 'python' ? 'Python' : 'Blueprint',
+      },
     ];
   }
 
@@ -719,6 +728,9 @@ export class GraphService implements GraphReader {
     return { start: { line: site.end.line, column: site.end.column - name.length }, end: site.end };
   }
 }
+
+/** Vue and Svelte get their answers from the graph, like Python. Their markup needs tools of its own. */
+const hasHelpers = (path: ProjectPath) => isScript(path) && !isSingleFile(path);
 
 /** Some code sends the type checker in circles. That's never a reason to stop reading. */
 function quietly<T>(work: () => T): T | undefined {

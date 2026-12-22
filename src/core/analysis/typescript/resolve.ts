@@ -407,7 +407,9 @@ export class Resolver {
         const json = readJson('package.json', this.outside.read(`${folder}/package.json`) ?? '{}');
         const main = json?.types ?? json?.typings;
         const tries = [typeof main === 'string' ? absoluteJoin(folder, main) : '', `${folder}/index.d.ts`];
-        const found = tries.flatMap((t) => (t === '' ? [] : [t, `${t}.d.ts`])).find((t) => this.outside?.fileExists(t));
+        const found = tries
+          .flatMap((t) => (t === '' ? [] : [t, `${t}.d.ts`]))
+          .find((t) => this.outside?.fileExists(t));
         if (found && /\.d\.[mc]?ts$/.test(found)) return this.outside.realPath(found);
       }
     }

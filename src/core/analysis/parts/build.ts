@@ -63,7 +63,8 @@ function longestRun(parts: Draft[]): [number, number] | undefined {
   for (let i = 1; i <= parts.length; i++) {
     const kind = parts[from]?.kind;
     if (i < parts.length && parts[i]?.kind === kind) continue;
-    if (i - from > (best ? best[1] - best[0] : 1) && /^(handler|effect|loop|check|choice)$/.test(kind ?? '')) best = [from, i];
+    if (i - from > (best ? best[1] - best[0] : 1) && /^(handler|effect|loop|check|choice)$/.test(kind ?? ''))
+      best = [from, i];
     from = i;
   }
   return best;
@@ -142,8 +143,14 @@ class Builder {
       const last = group[group.length - 1];
       if (!first || !last) break;
       const names = group.map((part, index) => (index === 0 ? part.label : lower(part.label)));
-      const label = first.kind === 'handler' ? listed(names) : `${names[0]} and ${group.length - 1} more like it`;
-      const together: Draft = { kind: first.kind, label, range: over(first.range, last.range), children: group };
+      const label =
+        first.kind === 'handler' ? listed(names) : `${names[0]} and ${group.length - 1} more like it`;
+      const together: Draft = {
+        kind: first.kind,
+        label,
+        range: over(first.range, last.range),
+        children: group,
+      };
       parts = [...parts.slice(0, from), together, ...parts.slice(to)];
     }
     if (parts.length <= most) return parts;
@@ -492,7 +499,10 @@ class Builder {
     }
     const does = main ? lower(main.label).replace(/^afterwards, /, '') : '';
     if (main?.kind === 'output' && inner.length === 1) {
-      when = when === 'Once at the start' ? 'When it goes away' : `Before ${lower(when).replace(/^when |^after /, '')}`;
+      when =
+        when === 'Once at the start'
+          ? 'When it goes away'
+          : `Before ${lower(when).replace(/^when |^after /, '')}`;
     }
     return {
       kind: 'effect',
@@ -531,7 +541,11 @@ class Builder {
     }
     const call = nameOf(from.t === 'call' ? from.fn : { t: 'other', code: '' });
     const callback = from.t === 'call' ? from.args.find((arg) => arg.t === 'function') : undefined;
-    if (/^use(State|Reducer|Ref|ImperativeHandle|OptimisticState|Optimistic|Signal)$/.test(call)) {
+    if (
+      /^use(State|Reducer|Ref|ImperativeHandle|OptimisticState|Optimistic|Signal)$|^(ref|shallowRef|reactive|\$state|signal|createSignal)$/.test(
+        call,
+      )
+    ) {
       const state = named[0] ?? 'a value';
       return [
         {
@@ -581,9 +595,16 @@ class Builder {
     if (/^use[A-Z]/.test(call)) {
       const hook = words(call.slice(3));
       const [given] = from.t === 'call' ? from.args : [];
-      if (call === 'useContext' && given) return [{ kind: 'step', label: `Take ${said} from ${thing(given)}`, ...base }];
+      if (call === 'useContext' && given)
+        return [{ kind: 'step', label: `Take ${said} from ${thing(given)}`, ...base }];
       if (/(Store|Selector|Context)$/.test(call) && callback) {
-        return [{ kind: 'step', label: `Take ${said} from ${/^selector$/.test(hook) ? 'the store' : hook}`, ...vague }];
+        return [
+          {
+            kind: 'step',
+            label: `Take ${said} from ${/^selector$/.test(hook) ? 'the store' : hook}`,
+            ...vague,
+          },
+        ];
       }
       return [
         {
@@ -845,8 +866,7 @@ class Builder {
           callback?.t === 'function' && callback.body.length > 1 ? this.inner(callback.body) : [];
         const name = thing(what);
         if (what.made) return out(phrase, children);
-        if (phrase && !/^(Run|Go through|Check)/.test(phrase))
-          return out(andGive(phrase), children);
+        if (phrase && !/^(Run|Go through|Check)/.test(phrase)) return out(andGive(phrase), children);
         return out(name ? `Give back ${name}` : 'Give back the result', children);
       }
       default:
@@ -865,7 +885,7 @@ class Builder {
 
   showing(root: Tag): string {
     const names = this.shown(root);
-    return names.length > 0 ? `Show ${listed(names, 4)}` : 'Show nothing yet';
+    return names.length > 0 ? `Show ${listed(names, 4)}` : 'Show the page';
   }
   /** What someone would see, from the outside in. */
   private shown(tag: Tag): string[] {

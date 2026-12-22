@@ -438,12 +438,19 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
   const name = nameOf(fn);
   const of = fn.t === 'member' ? thing(fn.of) : '';
   const first = thing(args[0]);
-  if (/^(hasOwnProperty|hasOwn)$/.test(name) || (name === 'call' && fn.t === 'member' && nameOf(fn.of) === 'hasOwnProperty')) {
+  if (
+    /^(hasOwnProperty|hasOwn)$/.test(name) ||
+    (name === 'call' && fn.t === 'member' && nameOf(fn.of) === 'hasOwnProperty')
+  ) {
     const [holder, key] = args.length > 1 ? [first, thing(args[1])] : [of, first];
     return `${holder || 'it'} ${isNot ? "doesn't have" : 'has'} ${key || 'it'}`;
   }
   if (/^(isNaN|isnan)$/.test(name)) return `${first || 'it'} ${isNot ? 'is' : "isn't"} a number`;
-  if (/^(isFinite|isInteger|isSafeInteger)$/.test(name)) return `${first || 'it'} ${isNot ? "isn't" : 'is'} a whole number`.replace(name === 'isFinite' ? 'whole ' : '\u0000', '');
+  if (/^(isFinite|isInteger|isSafeInteger)$/.test(name))
+    return `${first || 'it'} ${isNot ? "isn't" : 'is'} a whole number`.replace(
+      name === 'isFinite' ? 'whole ' : '\u0000',
+      '',
+    );
   if (fn.t === 'name' && /^(Boolean|bool)$/.test(name) && args[0]) return condition(args[0], isNot);
   if (of && first) {
     const table: Record<string, [string, string]> = {
@@ -468,7 +475,12 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
   }
   if (name === 'hasattr' && args[1]) return `${first || 'it'} ${isNot ? 'has no' : 'has'} ${thing(args[1])}`;
   if (name === 'callable') return `${first || 'it'} ${isNot ? "can't" : 'can'} be called`;
-  const kinds: Record<string, string> = { isdir: 'a folder', isfile: 'a file', islink: 'a link', isabs: 'a full path' };
+  const kinds: Record<string, string> = {
+    isdir: 'a folder',
+    isfile: 'a file',
+    islink: 'a link',
+    isabs: 'a full path',
+  };
   if (kinds[name]) return `${first || of || 'it'} ${isNot ? "isn't" : 'is'} ${kinds[name]}`;
   if (name === 'some' || name === 'any') return `${isNot ? 'none' : 'any'} of ${of || first || 'them'} fit`;
   if (name === 'every' || name === 'all')
@@ -535,7 +547,8 @@ export function claim(name: string, of: string): string {
   return /^(is|has|can|should|was|needs|allows|will)[A-Z_]/.test(name) ? stated(name, of, false) : '';
 }
 
-const LIBRARIES = /^(os|shutil|fs|fsp|fsPromises|path|re|subprocess|np|pd|torch|math|Math|random|_|lodash|R|ts|React|Object|Array|Reflect|crypto)$/;
+const LIBRARIES =
+  /^(os|shutil|fs|fsp|fsPromises|path|re|subprocess|np|pd|torch|math|Math|random|_|lodash|R|ts|React|Object|Array|Reflect|crypto)$/;
 
 export interface Known {
   /** `setLeft` changes `left`, from useState. */
@@ -571,7 +584,12 @@ export function action(input: Say, known: Known): string {
       return simple ? `Set ${words(state)} to ${simple}` : `Update ${words(state)}`;
     }
     // `set(names)` turns names into another kind of list, it doesn't set anything.
-    if (/^(set|list|tuple|dict|frozenset|str|int|float|bool|bytes|sorted|reversed|iter|String|Number|Boolean|BigInt)$/.test(name)) return '';
+    if (
+      /^(set|list|tuple|dict|frozenset|str|int|float|bool|bytes|sorted|reversed|iter|String|Number|Boolean|BigInt)$/.test(
+        name,
+      )
+    )
+      return '';
     if (name === 'fetch') return first ? `Fetch ${first}` : 'Fetch it';
     if (name === 'setTimeout') return second ? `Wait, then go on (${second} ms)` : 'Go on a moment later';
     if (name === 'setInterval') return second ? `Repeat every ${second} ms` : 'Repeat on a timer';
@@ -598,7 +616,8 @@ export function action(input: Say, known: Known): string {
     if (ofName === 'Object' && name === 'assign') return first ? `Update ${first}` : '';
     const whole = thing(of);
     // `os.unlink(name)` does something to the name, not to os.
-    const isLibrary = LIBRARIES.test(ofName) || (ofName === 'path' && of.t === 'member' && LIBRARIES.test(nameOf(of.of)));
+    const isLibrary =
+      LIBRARIES.test(ofName) || (ofName === 'path' && of.t === 'member' && LIBRARIES.test(nameOf(of.of)));
     const target = whole === 'this' || isLibrary ? '' : whole;
     const into = target ? ` to ${target}` : '';
     switch (name) {

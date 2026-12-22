@@ -7,6 +7,7 @@ import type { Completion, Diagnostic, Location, ProjectPath, Range } from '../..
 import { Lines, shorten } from '../text';
 import { LIBRARY_FOLDER, type ScriptProject } from './project';
 import type { ScriptConfig } from './resolve';
+import { isSingleFile, singleOf } from './single';
 
 interface Draft {
   text: string;
@@ -167,7 +168,7 @@ export class ScriptHelpers {
       },
       getScriptSnapshot: (name) => {
         const path = project.toProject(name);
-        const text = path === undefined ? project.textOf(name) : this.textOf(path);
+        const text = path === undefined ? project.textOf(name) : project.codeOf(path, this.textOf(path));
         return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
       },
       getCurrentDirectory: () => project.root,
@@ -186,6 +187,7 @@ export class ScriptHelpers {
   /** Hands out the syntax trees that were already made for the graph, so nothing is parsed twice. */
   private registry(config: ScriptConfig | null): ts.DocumentRegistry {
     // The compiler notes in the tree itself where a file's JSX comes from.
+    const { project } = this;
     const isShared = (config?.options.jsxImportSource ?? 'react') === this.project.jsxSource;
     const get = (name: string, snapshot: ts.IScriptSnapshot, version: string): ts.SourceFile => {
       const path = this.project.toProject(name);
@@ -207,7 +209,8 @@ export class ScriptHelpers {
         return draft.source;
       }
       const file = this.project.files.get(path);
-      if (file && isShared && file.source.text === file.text) {
+      const isWhole = file && file.source.text === (singleOf(file.source) ? project.codeOf(path) : file.text);
+      if (file && isShared && isWhole) {
         (file.source as { version?: string }).version = version;
         return file.source;
       }
@@ -277,9 +280,14 @@ export class ScriptHelpers {
   private location(name: string, span: ts.TextSpan): Location | undefined {
     const { root } = this.project;
     if (!name.startsWith(`${root}/`)) return undefined;
-    const path = name.slice(root.length + 1);
+    const path = this.project.toProject(name) ?? name.slice(root.length + 1);
     const text = this.textOf(path) ?? this.project.outside?.read(name);
     if (text === undefined) return undefined;
+    // Behind the end of a Vue file stands what was added for the compiler: that's the file as a whole.
+    if (span.start >= text.length && isSingleFile(path)) {
+      const start = { line: 1, column: 0 };
+      return { path, range: { start, end: start } };
+    }
     return { path, range: new Lines(text).range(span.start, span.start + span.length) };
   }
 

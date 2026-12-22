@@ -5,8 +5,9 @@
 import ts from 'typescript-api';
 import type { Param, Position, Range, SymbolId, SymbolKind, SymbolNode } from '../../../shared';
 import { baseName, folderOf, symbolId } from '../../../shared';
-import { firstSentence, hashText, Names } from '../text';
+import { countLines, firstSentence, hashText, Names } from '../text';
 import { Compact } from './compact';
+import { isSingleFile, rememberSingle, type SingleFile, singleOf, splitSingle } from './single';
 import {
   bare,
   calleeName,
@@ -78,8 +79,14 @@ export function readOutline(path: string, source: ts.SourceFile): Outline {
   return new Reader(path, source).read();
 }
 
-export function parseSource(path: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+export function parseSource(name: string, text: string): ts.SourceFile {
+  // The compiler knows `Shelf.vue` as `Shelf.vue.ts`.
+  const real = name.replace(/(\.(?:vue|svelte))\.ts$/i, '$1');
+  if (!isSingleFile(real)) return ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+  const single = splitSingle(real, text);
+  const source = ts.createSourceFile(`${real}.ts`, single.code, ts.ScriptTarget.Latest, true);
+  rememberSingle(source, single);
+  return source;
 }
 
 class Reader {
@@ -90,6 +97,7 @@ class Reader {
   private names = new Names();
   private compact: Compact;
   private text: string;
+  private single: SingleFile | undefined;
   /** Local names that `export { a }` or `module.exports = { a }` hand out. */
   private handedOut = new Set<string>();
   /** Bodies other files can't see into, because the type is written down. */
@@ -101,25 +109,129 @@ class Reader {
   ) {
     this.text = source.text;
     this.compact = new Compact(source);
+    this.single = singleOf(source);
   }
 
   read(): Outline {
-    this.list(this.source.statements, { direct: true, top: true });
+    if (this.single) this.component(this.single);
+    else this.list(this.source.statements, { direct: true, top: true });
     for (const symbol of this.symbols) {
       if (!symbol.parentId && this.handedOut.has(symbol.name)) symbol.exported = true;
     }
-    const problem = syntaxProblems(this.source)[0];
+    const [problem] = syntaxProblems(this.source);
+    // `foo(` without an end is only noticed behind the script.
+    const line = problem && this.at(Math.min(problem.start, this.lastPlace())).line;
     return {
       symbols: this.symbols,
       boxes: this.boxes,
       syntax: this.syntax,
       twins: this.twins,
-      lines: this.source.getLineStarts().length,
+      lines: this.single ? countLines(this.single.text) : this.source.getLineStarts().length,
       ...this.shapes(),
       problem: problem
-        ? `Line ${this.at(problem.start).line}: ${ts.flattenDiagnosticMessageText(problem.messageText, ' ')}`
+        ? `Line ${line}: ${ts.flattenDiagnosticMessageText(problem.messageText, ' ')}`
         : undefined,
     };
+  }
+
+  /** The end of what's really written in the script. */
+  private lastPlace(): number {
+    return this.single ? this.text.slice(0, this.single.length).trimEnd().length : this.text.length;
+  }
+
+  /** A Vue or Svelte file is one component, and its functions are inside it. */
+  private component(single: SingleFile) {
+    const name = this.fileName();
+    const id = symbolId(this.path, this.names.take(name));
+    const props = this.props();
+    const start = { line: 1, column: 0 };
+    const lines = countLines(single.text);
+    const end = { line: lines, column: single.text.length - (single.text.lastIndexOf('\n') + 1) };
+    const box: SymbolNode = {
+      id,
+      name,
+      kind: 'component',
+      path: this.path,
+      range: { start, end },
+      nameRange: { start, end: start },
+      params: props,
+      signature: props.length > 0 ? `${name}({ ${props.map((p) => p.name).join(', ')} })` : name,
+      exported: true,
+      async: false,
+      lines,
+      bodyHash: hashText(single.text.replace(/\s+/g, '')),
+    };
+    this.symbols.push(box);
+    this.boxes.set(this.source, box);
+    this.syntax.set(id, { whole: this.source });
+    const place: Place = { owner: box, direct: true, top: false };
+    const statements = this.source.statements.filter((node) => {
+      if (!ts.isExportAssignment(node)) return true;
+      this.boxes.set(node, box);
+      this.value(node.expression, { ...place, top: true }, '');
+      return false;
+    });
+    this.list(statements, place);
+  }
+  /** `defineProps<{ tea: Tea }>()`, `props: ['tea']`, `export let tea`, `let { tea } = $props()` */
+  private props(): Param[] {
+    const found: Param[] = [];
+    const fromMembers = (members: readonly ts.TypeElement[] | undefined) => {
+      for (const member of members ?? []) {
+        const name = staticName(member.name);
+        if (name === undefined) continue;
+        const type = ts.isPropertySignature(member) && member.type ? this.flat(member.type) : undefined;
+        found.push({ name, type, optional: Boolean(member.questionToken) });
+      }
+    };
+    // `['tea', 'size']` or `{ tea: String }`
+    const fromValue = (given: ts.Expression | undefined) => {
+      if (given && ts.isObjectLiteralExpression(given)) {
+        for (const p of given.properties) {
+          const name = staticName(p.name);
+          if (name !== undefined) found.push({ name, optional: false });
+        }
+      } else if (given && ts.isArrayLiteralExpression(given)) {
+        for (const e of given.elements)
+          if (ts.isStringLiteralLike(e)) found.push({ name: e.text, optional: false });
+      }
+    };
+    const options = vueOptions(this.source);
+    for (const p of options?.properties ?? [])
+      if (ts.isPropertyAssignment(p) && staticName(p.name) === 'props') fromValue(bare(p.initializer));
+    const look = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'defineProps'
+      ) {
+        fromMembers(this.membersOf(node.typeArguments?.[0]));
+        fromValue(node.arguments[0]);
+      } else if (ts.isVariableDeclaration(node) && node.initializer) {
+        const init = bare(node.initializer);
+        const isProps = ts.isCallExpression(init) && calleeName(init.expression) === '$props';
+        if (isProps && ts.isObjectBindingPattern(node.name)) {
+          for (const e of node.name.elements) {
+            const name = staticName(e.propertyName ?? e.name);
+            if (name !== undefined && !e.dotDotDotToken)
+              found.push({ name, optional: Boolean(e.initializer) });
+          }
+        } else look(node.initializer);
+      } else if (!ts.isFunctionLike(node)) ts.forEachChild(node, look);
+    };
+    for (const node of this.source.statements) {
+      if (ts.isVariableStatement(node) && isExported(node) && /\.svelte$/i.test(this.path)) {
+        for (const d of node.declarationList.declarations) {
+          if (!ts.isIdentifier(d.name)) continue;
+          found.push({
+            name: d.name.text,
+            type: d.type && this.flat(d.type),
+            optional: Boolean(d.initializer),
+          });
+        }
+      } else look(node);
+    }
+    return found;
   }
 
   private shapes(): Pick<Outline, 'shape' | 'visible' | 'handsOut'> {
@@ -138,6 +250,7 @@ class Reader {
     };
     const spanOf = (symbol: SymbolNode): [number, number] => {
       const { whole } = this.syntax.get(symbol.id)!;
+      if (ts.isSourceFile(whole)) return [0, whole.end];
       return [whole.getStart(this.source), whole.end];
     };
     const visible = new Map<SymbolId, string>();
@@ -158,13 +271,20 @@ class Reader {
     };
     const top = inside.get(undefined) ?? [];
     for (const symbol of top) look(symbol);
-    const others = this.source.statements.flatMap((node): Array<[number, number]> =>
-      ts.isImportDeclaration(node) || ts.isExpressionStatement(node) ? [[node.getStart(this.source), node.end]] : [],
+    const others = this.source.statements.flatMap(
+      (node): Array<[number, number]> =>
+        ts.isImportDeclaration(node) || ts.isExpressionStatement(node)
+          ? [[node.getStart(this.source), node.end]]
+          : [],
     );
     return {
       shape: cut(0, this.text.length, this.hidden),
       visible,
-      handsOut: cut(0, this.text.length, [...top.map(spanOf), ...others].sort((a, b) => a[0] - b[0])),
+      handsOut: cut(
+        0,
+        this.text.length,
+        [...top.map(spanOf), ...others].sort((a, b) => a[0] - b[0]),
+      ),
     };
   }
 
@@ -901,3 +1021,14 @@ const contains = (outer: ts.Node, inner: ts.Node) => outer.pos <= inner.pos && o
 const containsImport = (node: ts.Node): boolean =>
   (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) ||
   Boolean(ts.forEachChild(node, containsImport));
+
+/** What a Vue component without `setup` hands out: `export default { props, methods }`, also inside `defineComponent()`. */
+export function vueOptions(source: ts.SourceFile): ts.ObjectLiteralExpression | undefined {
+  for (const node of source.statements) {
+    if (!ts.isExportAssignment(node)) continue;
+    let value = bare(node.expression);
+    if (ts.isCallExpression(value) && value.arguments[0]) value = bare(value.arguments[0]);
+    if (ts.isObjectLiteralExpression(value) && value.properties.length > 0) return value;
+  }
+  return undefined;
+}

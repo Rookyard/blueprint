@@ -247,6 +247,7 @@ describe('wires in TypeScript and JavaScript', () => {
           export const table = { a: find, b() {} };
         `,
         'b.ts':
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: this is code to read
           "import { find, Size, Tools, html, right, table } from './a';\nexport function b() { find(1); Tools.fix(); right(); table.b(); table['b'](); return html`x${Size.Small}`; }",
       }),
     ).toEqual([

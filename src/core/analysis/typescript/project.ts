@@ -8,6 +8,7 @@ import type { ProjectPath } from '../../../shared';
 import { extensionOf } from '../../../shared';
 import { type Outline, parseSource, readOutline } from './outline';
 import { absoluteJoin, type OutsideFiles, Resolver } from './resolve';
+import { isSingleFile, splitSingle } from './single';
 
 export interface ScriptFile {
   path: ProjectPath;
@@ -111,12 +112,14 @@ export class ScriptProject {
   // Files
 
   absolute(path: ProjectPath): string {
-    return `${this.root}/${path}`;
+    return isSingleFile(path) ? `${this.root}/${path}.ts` : `${this.root}/${path}`;
   }
   toProject(name: string): ProjectPath | undefined {
     if (!name.startsWith(`${this.root}/`)) return undefined;
     const path = name.slice(this.root.length + 1);
-    return this.files.has(path) ? path : undefined;
+    if (this.files.has(path)) return path;
+    const single = path.slice(0, -3);
+    return isSingleFile(single) && this.files.has(single) ? single : undefined;
   }
 
   /** Reads a file's new text without taking it in yet. */
@@ -278,10 +281,14 @@ export class ScriptProject {
   }
   textOf(name: string): string | undefined {
     const path = this.toProject(name);
-    if (path !== undefined) return this.files.get(path)?.text;
+    if (path !== undefined) return this.codeOf(path);
     if (name.startsWith(`${LIBRARY_FOLDER}/`))
       return this.libraries?.get(name.slice(LIBRARY_FOLDER.length + 1));
     return this.outside?.read(name);
+  }
+  /** A file as the compiler sees it. */
+  codeOf(path: ProjectPath, text = this.files.get(path)?.text): string | undefined {
+    return text !== undefined && isSingleFile(path) ? splitSingle(path, text).code : text;
   }
   exists(name: string): boolean {
     if (this.toProject(name) !== undefined) return true;
@@ -300,7 +307,7 @@ export class ScriptProject {
     const found = this.resolver.resolve(from, spec);
     if (found.kind === 'package') return found.types;
     if (found.kind !== 'project' || !this.files.has(found.path)) return undefined;
-    const ext = extensionOf(found.path);
+    const ext = isSingleFile(found.path) ? 'ts' : extensionOf(found.path);
     return {
       resolvedFileName: this.absolute(found.path),
       extension: (/\.d\.[mc]?ts$/.test(found.path) ? `.d.${ext}` : `.${ext}`) as ts.Extension,

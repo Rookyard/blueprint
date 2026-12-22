@@ -11,9 +11,13 @@ const add = 'function add(a: number, b: number) {\n  const sum = a + b;\n  retur
 
 describe('matchSymbols', () => {
   it('follows a new name and a new file', () => {
-    expect(match({ 'a.ts': add }, { 'a.ts': add.replace('add', 'plus') })).toEqual(['a.ts#add renamed a.ts#plus']);
+    expect(match({ 'a.ts': add }, { 'a.ts': add.replace('add', 'plus') })).toEqual([
+      'a.ts#add renamed a.ts#plus',
+    ]);
     expect(match({ 'a.ts': add }, { 'b.ts': `export ${add}` })).toEqual(['a.ts#add moved b.ts#add']);
-    expect(match({ 'a.ts': add }, { 'a.ts': add.replace('a + b', 'a - b') })).toEqual(['a.ts#add changed a.ts#add']);
+    expect(match({ 'a.ts': add }, { 'a.ts': add.replace('a + b', 'a - b') })).toEqual([
+      'a.ts#add changed a.ts#add',
+    ]);
     expect(match({ 'a.ts': add }, { 'a.ts': 'const other = 1;' })).toEqual([]);
   });
   it('notices when a name now means something else', () => {
@@ -31,6 +35,8 @@ describe('matchSymbols', () => {
   it("doesn't guess", () => {
     const empty = 'const a = () => {};';
     expect(match({ 'a.ts': empty }, { 'b.ts': 'const z = () => {};' })).toEqual([]);
-    expect(match({ 'a.ts': add }, { 'b.ts': add.replace('add', 'x'), 'c.ts': add.replace('add', 'y') })).toEqual([]);
+    expect(
+      match({ 'a.ts': add }, { 'b.ts': add.replace('add', 'x'), 'c.ts': add.replace('add', 'y') }),
+    ).toEqual([]);
   });
 });
