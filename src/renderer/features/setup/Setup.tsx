@@ -186,7 +186,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
             id={id}
             tabIndex={-1}
             className={css.question}
-            data-long={words.length > 34}
+            data-long={words.length > 30}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.repeat && place === 'look') go('agent');
             }}

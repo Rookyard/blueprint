@@ -24,8 +24,11 @@ export function AgentStep({ hidden, onFinish }: { hidden: boolean; onFinish: () 
   const names = connected.map((a) => a.name);
   return (
     <div className={css.body} hidden={hidden}>
-      <p className={css.caption}>
-        <span>Connect a coding agent you already use. You can add more whenever you like.</span>
+      <p id="setup-practice" className={css.caption}>
+        <span>
+          Connect a coding agent you already use. Or look around first with the practice agent, which follows
+          a script and needs no account.
+        </span>
       </p>
       <div className={css.agents}>
         <ConnectAgents mode="setup" />
@@ -36,31 +39,28 @@ export function AgentStep({ hidden, onFinish }: { hidden: boolean; onFinish: () 
         )}
       </p>
       <div className={css.actions}>
-        {names.length > 0 ? (
-          <Button look="primary" size="l" onClick={() => go()}>
-            Finish setup
-          </Button>
-        ) : (
-          <>
-            <Button size="l" onClick={() => go()}>
-              I'll do this later
+        <div className={css.buttons}>
+          {names.length > 0 ? (
+            <Button look="primary" size="l" onClick={() => go()}>
+              Finish setup
             </Button>
-            <Button
-              size="l"
-              className={css.quiet}
-              onClick={() => go(() => api.agents.connect({ kind: 'practice', auth: 'none' }))}
-              aria-describedby="setup-practice"
-            >
-              Look around with the practice agent
-            </Button>
-          </>
-        )}
+          ) : (
+            <>
+              <Button size="l" onClick={() => go()}>
+                I'll do this later
+              </Button>
+              <Button
+                size="l"
+                className={css.quiet}
+                onClick={() => go(() => api.agents.connect({ kind: 'practice', auth: 'none' }))}
+                aria-describedby="setup-practice"
+              >
+                Look around with the practice agent
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-      {names.length === 0 && (
-        <p id="setup-practice" className={css.caption}>
-          <span>The practice agent follows a script in a practice project. It needs no account.</span>
-        </p>
-      )}
     </div>
   );
 }

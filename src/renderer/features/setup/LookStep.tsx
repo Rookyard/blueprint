@@ -26,9 +26,11 @@ export function LookStep({ onContinue }: { onContinue: () => void }) {
         <span aria-hidden="true">Calm motion: things appear without moving</span>
       </div>
       <div className={css.actions}>
-        <Button look="primary" size="l" onClick={onContinue}>
-          Continue
-        </Button>
+        <div className={css.buttons}>
+          <Button look="primary" size="l" onClick={onContinue}>
+            Continue
+          </Button>
+        </div>
       </div>
     </div>
   );

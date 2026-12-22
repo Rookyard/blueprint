@@ -4,9 +4,11 @@
  */
 .setup {
   --side: max(24px, 8cqw);
-  --ground: max(64px, 14%);
-  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 54px);
-  --write: clamp(44px, min(6.6cqw, 13cqh), 96px);
+  /* Big words stay left of the sun, where light letters would get lost. */
+  --words: 61cqw;
+  --ground: max(52px, 14%);
+  --ask: clamp(30px, min(3.7cqw, 7.4cqh), 66px);
+  --big: clamp(44px, min(6.6cqw, 13cqh), 120px);
 
   position: fixed;
   inset: 0;
@@ -22,7 +24,7 @@
 /* Ends at the horizon: what doesn't fit scrolls down behind the ground. */
 .sky {
   position: absolute;
-  inset: var(--title-bar) 0 max(64px, 14%);
+  inset: var(--title-bar) 0 var(--ground);
   overflow: hidden auto;
 }
 .page {
@@ -30,8 +32,7 @@
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100%;
-  padding: 4cqh 8cqw 16px;
-  padding-inline: max(24px, 8cqw);
+  padding: 4cqh var(--side) 16px;
 }
 .setup[data-place='name'] .page,
 .setup[data-place='done'] .page {
@@ -39,11 +40,12 @@
 }
 .question {
   --casl: 1;
-  font-size: clamp(30px, min(3.7cqw, 7.4cqh), 54px);
+  max-width: var(--words);
+  font-size: var(--ask);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-wrap: balance;
   transition: color 500ms;
 }
@@ -51,13 +53,17 @@
   outline: none;
 }
 .question[data-long='true'] {
-  font-size: clamp(26px, min(2.9cqw, 6cqh), 42px);
+  font-size: calc(var(--ask) * 0.8);
 }
 .setup[data-place='done'] .question {
   max-width: 14ch;
   font-size: var(--text-hero);
   line-height: 1.02;
   letter-spacing: -0.02em;
+}
+.setup[data-place='done'] .question[data-long='true'] {
+  max-width: var(--words);
+  font-size: calc(var(--text-hero) * 0.72);
 }
 
 /* What's under the question arrives just behind it, from top to bottom. */
@@ -107,14 +113,13 @@
   display: flex;
   align-items: flex-end;
   width: 100%;
-  max-width: 1080px;
+  max-width: var(--words);
   height: calc(var(--big) * 1.42);
   margin-top: 1.5cqh;
   font-size: calc(var(--big) * var(--fit));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  --big: clamp(44px, min(6.6cqw, 13cqh), 96px);
   --casl: 1;
 }
 .hi {
@@ -169,9 +174,11 @@
 
 /* Small words get a flat strip behind them, like captions in a printed comic. */
 .caption {
+  max-width: 78ch;
   margin-top: var(--space-3);
   font-size: var(--text-m);
   line-height: 1.75;
+  text-wrap: balance;
 }
 .caption:empty {
   display: none;
@@ -182,13 +189,33 @@
   color: var(--frame-ink);
   box-decoration-break: clone;
 }
+/*
+ * Always in reach: when the answers are longer than the window, the buttons stay at the horizon on a
+ * strip of their own.
+ */
 .actions {
   position: sticky;
-  bottom: 0;
+  bottom: -1px;
+  z-index: 1;
+  align-self: stretch;
+  margin-top: 13px;
+  container-type: scroll-state;
+}
+.buttons {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-5);
+  padding: 10px 0;
+}
+@container scroll-state(stuck: bottom) {
+  .buttons {
+    background: var(--frame);
+    /* Out to both edges of the window. */
+    box-shadow:
+      min(-24px, -8cqw) 0 0 var(--frame),
+      max(24px, 8cqw) 0 0 var(--frame);
+  }
 }
 .quiet {
   background: var(--frame);
