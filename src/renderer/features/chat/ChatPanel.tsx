@@ -341,6 +341,11 @@ function Beginning({ agent, project }: { agent?: ConnectedAgent; project: Projec
             ? 'It follows a script, and really changes the practice project. Try one of these.'
             : 'Type @ to point at a file or a function. Everything it changes lands on the timeline, so you can always go back.'}
       </p>
+      {outside && (
+        <Button look="primary" onClick={connectAgent}>
+          Connect an agent
+        </Button>
+      )}
       {ideas.length > 0 && empty && (
         <ul>
           {ideas.map((idea) => (

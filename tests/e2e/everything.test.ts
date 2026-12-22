@@ -29,8 +29,11 @@ const RULES: Omit<Rules, 'opened'> = {
   quiet: [
     { item: /button\|Press the new keys/, because: 'The field listens from the start.' },
     { item: /button\|Fit to screen/, because: 'It fits already.' },
+    { item: /button\|> commands/, because: 'They are showing already.' },
   ],
   few: [
+    // Every command is one of a kind.
+    { item: /^dialog Go anywhere\|option/, most: 200 },
     { item: /^section [A-Z]\w+\|button\|(Ctrl|Alt|Shift|F#|None)/, most: 3 },
     { item: /^dialog Keys for/, most: 6 },
   ],
@@ -144,6 +147,7 @@ const SCENES: Scene[] = [
   { name: 'notes panel', go: panel(/^notes/i) },
   { name: 'terminal', go: panel(/^terminal/i) },
   { name: 'commands', go: command('>') },
+  { name: 'commands at home', go: command('>', atHome) },
   {
     name: 'setup',
     go: async (app) => {
@@ -171,6 +175,7 @@ test('there is something to look at', async () => {
   await project(app);
   const chat = screens.chat(app.page);
   await chat.suggestions.first().click();
+  await expect(chat.message).toBeFocused();
   await app.page.keyboard.press('Enter');
   await chat.question.getByRole('button').first().click({ timeout: 40_000 });
   await expect(chat.done).toBeVisible({ timeout: 40_000 });
