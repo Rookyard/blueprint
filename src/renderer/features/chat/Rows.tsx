@@ -510,4 +510,7 @@ export function Counts({ plus, minus }: { plus: number; minus: number }) {
   );
 }
 export const whoColor = (agent?: ConnectedAgent) =>
-  ({ '--who': agent ? `var(--agent-${agent.color})` : 'var(--ink-3)' }) as CSSProperties;
+  ({
+    '--who': agent ? `var(--agent-${agent.color})` : 'var(--ink-3)',
+    '--who-ink': agent ? `var(--agent-${agent.color}-ink)` : 'var(--panel)',
+  }) as CSSProperties;

@@ -96,9 +96,20 @@
 .focus .number {
   color: var(--ink-2);
 }
+/* On a tint, comments need a little more ink to stay readable. */
+.added,
+.changed,
+.removed,
+.focus {
+  --code-comment: var(--ink-2);
+}
 /* The words that changed inside a changed line. */
 .word {
   border-radius: 2px;
+}
+.added .word,
+.removed .word {
+  color: var(--ink);
 }
 .added .word {
   background: color-mix(in srgb, var(--added) 19%, var(--added-soft));
