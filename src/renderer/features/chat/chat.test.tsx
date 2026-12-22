@@ -104,6 +104,31 @@ describe('the panel', () => {
     expect(useChat.getState().drafts[NEW]?.attach).toEqual([]);
   });
 
+  it('takes a pasted picture only when the agent can look at it', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice', title: 'T' });
+    showSession(session.id);
+    show();
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'shot.png', { type: 'image/png' });
+    const paste = () => fireEvent.paste(writingBox(), { clipboardData: { files: [file], types: ['Files'] } });
+    await waitFor(() => expect(writingBox()).toBeTruthy());
+    paste();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(useChat.getState().drafts[session.id]?.pictures ?? []).toEqual([]);
+    const now = useAgents.getState().sessions[session.id]!;
+    act(() =>
+      useAgents.setState({ sessions: { [session.id]: { ...now, status: 'ready', pictures: true } } }),
+    );
+    paste();
+    expect(await screen.findByAltText('shot.png')).toBeTruthy();
+    const send = vi.spyOn(api.agents, 'send').mockResolvedValue();
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(send).toHaveBeenCalledWith(session.id, {
+      text: '',
+      pictures: [{ name: 'shot.png', type: 'image/png', data: 'iVBORw==' }],
+    });
+  });
+
   it('keeps what was typed when sending fails', async () => {
     await begin([agent('a', 'Ada', 0)]);
     show();

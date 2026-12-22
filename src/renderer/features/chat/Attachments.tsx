@@ -1,9 +1,11 @@
 import { ClockCounterClockwise, Function as FunctionIcon, TextAlignLeft, X } from '@phosphor-icons/react';
+import type { Picture } from '../../../shared';
 import { baseName, nameOfSymbol } from '../../../shared';
 import { goTo } from '../../workspace/store';
 import { fileIcon } from '../files/public';
 import { About } from '../notes/public';
 import css from './Attachments.module.css';
+import { pictureUrl } from './pictures';
 import type { Attachment } from './store';
 
 export function attachmentLabel(a: Attachment): string {
@@ -68,6 +70,25 @@ export function Attachments({ list, onRemove }: { list: Attachment[]; onRemove?:
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** Small versions of the pictures that go with a message. */
+export function Pictures({ list, onRemove }: { list: Picture[]; onRemove?: (p: Picture) => void }) {
+  if (list.length === 0) return null;
+  return (
+    <ul className={css.pictures} aria-label="Pictures">
+      {list.map((p) => (
+        <li key={`${p.name} ${p.data.length} ${p.data.slice(-24)}`}>
+          <img src={pictureUrl(p)} alt={p.name} />
+          {onRemove && (
+            <button type="button" aria-label={`Take off ${p.name}`} onClick={() => onRemove(p)}>
+              <X size={11} aria-hidden="true" />
+            </button>
+          )}
+        </li>
+      ))}
     </ul>
   );
 }

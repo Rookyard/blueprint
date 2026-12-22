@@ -16,7 +16,7 @@ import { goTo } from '../../workspace/store';
 import { DiffView } from '../editor/public';
 import { fileIcon } from '../files/public';
 import { About } from '../notes/public';
-import { Attachments } from './Attachments';
+import { Attachments, Pictures } from './Attachments';
 import { AgentText, CodeBlock } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './rows';
@@ -109,6 +109,7 @@ function FromYou({ item }: { item: You }) {
         <When at={item.at} className={css.when} />
       </p>
       {item.input.text && <p className={`${css.youText} voice selectable`}>{item.input.text}</p>}
+      <Pictures list={item.input.pictures ?? []} />
       <Attachments list={item.input.attach ?? []} />
       {item.told && item.told !== item.input.text && (
         <Fold label="Everything it was told">

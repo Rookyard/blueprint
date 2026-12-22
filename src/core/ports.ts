@@ -106,6 +106,8 @@ export interface DriverContext {
 export interface DriverSession {
   /** The program still knows the earlier conversation. */
   resumed?: boolean;
+  /** It takes `PromptInput.pictures`. Without this the person can't send any. */
+  pictures?: boolean;
   /** Resolves when the turn is over. Must settle soon after `stop()`. */
   send(input: PromptInput): Promise<TurnResult>;
   stop(): Promise<void>;

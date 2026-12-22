@@ -181,7 +181,7 @@ export class AgentsService implements AgentsApi {
     return (await this.talk(id)).output(itemId);
   }
   async send(id: string, input: PromptInput) {
-    if (!input.text.trim() && !input.attach?.length) return;
+    if (!input.text.trim() && !input.attach?.length && !input.pictures?.length) return;
     await (await this.talk(id)).send(input);
   }
   async stop(id: string) {
