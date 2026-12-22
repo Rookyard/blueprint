@@ -24,7 +24,7 @@ const ALLOWED = new Set([
   'OFL-1.1',
 ]);
 /** Shipped, but not among the packages the app depends on at run time. */
-const ALSO_SHIPPED = ['tree-sitter-python'];
+const ALSO_SHIPPED = ['tree-sitter-python', 'tree-sitter-go', 'tree-sitter-java'];
 /** Programs that come inside another package, with licenses of their own. */
 const INSIDE = [
   {
@@ -40,6 +40,16 @@ const INSIDE = [
     license: 'MIT',
     source: 'https://github.com/rprichard/winpty',
     file: 'deps/winpty/LICENSE',
+  },
+];
+
+/** Made by us from someone else's source, and kept in the repository. */
+const KEPT = [
+  {
+    name: 'tree-sitter-swift@0.7.1',
+    license: 'MIT',
+    source: 'https://github.com/alex-pinkus/tree-sitter-swift',
+    file: 'src/core/analysis/data/tree-sitter-swift.LICENSE.txt',
   },
 ];
 
@@ -137,6 +147,12 @@ for (const part of INSIDE) {
   if (!from) stop(`${part.name} should come with ${part.from}, which isn't there anymore.`);
   const text = part.file ? readFileSync(path.join(from.folder, part.file), 'utf8').trim() : mit(part.holder);
   add(text, `${part.name} (${part.license}), ${part.source}`);
+}
+for (const part of KEPT) {
+  add(
+    readFileSync(path.join(root, part.file), 'utf8').trim(),
+    `${part.name} (${part.license}), ${part.source}`,
+  );
 }
 const line = '-'.repeat(78);
 const content = `${[

@@ -732,7 +732,9 @@ export class GraphService implements GraphReader {
         range,
         severity: 'error',
         message: problem.replace(/^Line \d+: /, ''),
-        source: { python: 'Python', go: 'Go', java: 'Java' }[languageOf(path) as string] ?? PRODUCT.name,
+        source:
+          { python: 'Python', go: 'Go', java: 'Java', swift: 'Swift' }[languageOf(path) as string] ??
+          PRODUCT.name,
       },
     ];
   }
@@ -777,7 +779,7 @@ export class GraphService implements GraphReader {
   }
 }
 
-const TREE_LANGUAGES: TreeLanguage[] = ['python', 'go', 'java'];
+const TREE_LANGUAGES: TreeLanguage[] = ['python', 'go', 'java', 'swift'];
 const isTree = (language: LanguageId): language is TreeLanguage =>
   TREE_LANGUAGES.some((known) => known === language);
 const isSettings = (path: ProjectPath) => isConfigFile(path) || isGoSettings(path);
