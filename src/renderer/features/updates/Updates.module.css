@@ -1,0 +1,89 @@
+/* On the window's frame, beside the other buttons there. */
+.mark {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  height: 24px;
+  margin-right: 6px;
+  padding: 0 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--frame-ink);
+  font-size: var(--text-s);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background var(--fast);
+}
+.mark:hover {
+  background: var(--frame-hover);
+}
+@media (width < 1040px) {
+  .mark {
+    padding: 0 6px;
+  }
+  .mark span {
+    display: none;
+  }
+}
+
+.news {
+  max-width: 560px;
+}
+.notes {
+  max-height: min(420px, 55vh);
+  overflow-y: auto;
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.notes > * + * {
+  margin-top: var(--space-3);
+}
+.notes h3 {
+  font-size: var(--text-m);
+  font-weight: 620;
+}
+.notes ul,
+.notes ol {
+  padding-left: 18px;
+}
+.notes li + li {
+  margin-top: 5px;
+}
+.notes pre {
+  overflow-x: auto;
+}
+.notes a {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.steps {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.part {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.progress {
+  display: block;
+  width: min(280px, 100%);
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--panel-3, var(--line));
+}
+.progress::-webkit-progress-bar {
+  background: transparent;
+}
+.progress::-webkit-progress-value {
+  background: var(--accent);
+}

@@ -5,17 +5,22 @@
  *   &agent=practice                          with the practice agent connected
  *   &projects=6                              with that many made-up projects in the recent list
  *   &programs=some                           as if a few agent programs were installed
+ *   &update=ready                            a new version: found, by-hand, getting, ready, newest or news
  */
 import './storage';
 import { mount } from '../renderer/app/mount';
 import type { ThemeId } from '../shared';
 import { createMemoryApi } from './memory-api';
+import { pretendNews, pretendStates } from './pretend-updates';
 import { madeUpProjects } from './projects';
 
 const query = new URLSearchParams(location.search);
 const at = query.get('at');
 const settled = at === 'home' || at === 'workspace';
+const update = query.get('update') ?? '';
 const api = createMemoryApi({
+  update: pretendStates[update === 'news' ? 'newest' : update],
+  news: update === 'news' ? pretendNews : null,
   recent: madeUpProjects(Number(query.get('projects') ?? 0)),
   settings: {
     name: query.get('name') ?? (settled ? 'Sam' : ''),

@@ -19,6 +19,7 @@ import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
 import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
+import { UpdateMark } from '../features/updates/public';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
 import { IconButton, Keys, Menu, type MenuItem, Tooltip, toastError } from '../ui';
@@ -112,6 +113,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
           </button>
         ) : (
           <>
+            <UpdateMark />
             {panels.map((panel) => (
               <PanelButton key={panel.id} panel={panel} />
             ))}

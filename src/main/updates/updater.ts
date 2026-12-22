@@ -216,6 +216,8 @@ export async function createUpdater(options: {
   return wrap(() => {
     const kind = windowsKind(set(new NsisUpdater()));
     // A build from source has nothing to put a new version in the place of.
-    return options.packaged ? kind : { ...kind, install: (again) => options.log?.(`installer ${again ? 'again' : 'once'}`) };
+    return options.packaged
+      ? kind
+      : { ...kind, install: (again) => options.log?.(`installer ${again ? 'again' : 'once'}`) };
   });
 }
