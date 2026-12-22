@@ -11,7 +11,7 @@ import {
   TreeStructure,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { FileEdit, Moment, SymbolId, TouchedSymbol } from '../../../shared';
+import type { FileEdit, Moment, SymbolId } from '../../../shared';
 import { baseName } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
@@ -45,13 +45,6 @@ export function Detail({
   const file = moment.files.find((f) => f.path === path) ?? moment.files[0];
   const { plus, minus } = totals(moment);
   const kind = stopKind(moment);
-  const symbols = useMemo(() => moment.files.flatMap((f) => f.symbols), [moment.files]);
-  const known = useGraph((s) => s.graph.symbols);
-  const center =
-    symbolId && known[symbolId] && symbols.some((s) => s.id === symbolId)
-      ? symbolId
-      : symbols.find((s) => known[s.id])?.id;
-
   const read = useCallback<ReadSide>(
     (at, side, run) => api.history.fileAt(moment.id, at, side, run),
     [moment.id],
@@ -138,7 +131,7 @@ export function Detail({
               {show === 'changes' ? (
                 <Change id={moment.id} file={file} read={read} />
               ) : (
-                <Touched moment={moment} symbols={symbols} center={center} />
+                <Touched moment={moment} symbolId={symbolId} />
               )}
             </div>
           </section>
@@ -276,34 +269,60 @@ async function besideNow(moment: Moment, file: FileEdit) {
   openBeside(moment.id, file.path, file.after === null && !file.notKept ? 'before' : 'after', exists);
 }
 
-function Touched({
-  moment,
-  symbols,
-  center,
-}: {
-  moment: Moment;
-  symbols: TouchedSymbol[];
-  center: SymbolId | undefined;
-}) {
+/** Every function of the change with the boxes around it, or only the one picked in the list. */
+function Touched({ moment, symbolId }: { moment: Moment; symbolId: string | null }) {
   const agents = useAgents((s) => s.connected);
+  const known = useGraph((s) => s.graph.symbols);
+  const [all, setAll] = useState(false);
+  const touched = useMemo(
+    () => moment.files.flatMap((file) => file.symbols.map((symbol) => ({ ...symbol, path: file.path }))),
+    [moment.files],
+  );
   const marks = useMemo(() => {
     const color = moment.actor.kind === 'agent' ? agentColor(agents, moment.actor.agentId) : 'var(--accent)';
-    return Object.fromEntries(symbols.map((s) => [s.id, color]));
-  }, [symbols, moment.actor, agents]);
-  if (!center) {
+    return Object.fromEntries(touched.map((s) => [s.id, color]));
+  }, [touched, moment.actor, agents]);
+
+  const here = touched.filter((s) => known[s.id]);
+  const gone = touched.filter((s) => !known[s.id]);
+  const picked = here.filter((s) => s.id === symbolId);
+  const wanted = picked.length > 0 ? picked : here;
+  const shown = all ? wanted : wanted.slice(0, 12);
+  if (here.length === 0) {
     return (
       <Empty
         title="No boxes to show"
         text={
-          symbols.length > 0
+          touched.length > 0
             ? "The functions this change touched aren't in the project anymore."
             : "This change didn't touch any function."
         }
       />
     );
   }
-  return <MiniBlueprint center={center} reach={1} marks={marks} onPick={(id) => goTo({ symbolId: id })} />;
+  return (
+    <div className={css.touched}>
+      {shown.map((symbol) => (
+        <section key={symbol.id} aria-label={symbol.name}>
+          <p>
+            {TOUCHED_WORDS[symbol.change]} <span className="code">{symbol.name}</span> in{' '}
+            {baseName(symbol.path)}
+          </p>
+          <MiniBlueprint center={symbol.id} reach={1} marks={marks} onPick={(id) => goTo({ symbolId: id })} />
+        </section>
+      ))}
+      {shown.length < wanted.length && (
+        <Button look="quiet" onClick={() => setAll(true)}>
+          {`Show ${wanted.length - shown.length} more`}
+        </Button>
+      )}
+      {picked.length === 0 && gone.length > 0 && (
+        <p>Not in the project anymore: {gone.map((s) => s.name).join(', ')}</p>
+      )}
+    </div>
+  );
 }
+const TOUCHED_WORDS = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const;
 
 function Nothing({ moment }: { moment: Moment }) {
   const [files, setFiles] = useState<string[] | null>(null);
