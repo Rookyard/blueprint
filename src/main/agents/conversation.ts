@@ -62,16 +62,16 @@ export function trimOutput(text: string): string {
 
 /** An absolute path, or a `file:` address, as a project path. Null when it's outside the project. */
 export function insideProject(root: string, given: string): ProjectPath | null {
+  const flat = (text: string) => text.replace(/^\\\\\?\\/, '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const windows = /^[a-z]:|^\/\//i.test(flat(root));
   let file = given;
   if (/^file:/i.test(file)) {
     try {
-      file = fileURLToPath(file);
+      file = fileURLToPath(file, { windows });
     } catch {
       return null;
     }
   }
-  const flat = (text: string) => text.replace(/^\\\\\?\\/, '').replace(/\\/g, '/').replace(/\/+$/, '');
-  const windows = /^[a-z]:|^\/\//i.test(flat(root));
   const fold = (text: string) => (windows ? text.toLowerCase() : text);
   const base = flat(root);
   let path = flat(file);
