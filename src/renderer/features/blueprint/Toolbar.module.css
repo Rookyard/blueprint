@@ -32,7 +32,6 @@
   flex: none;
   align-items: center;
   margin: 0 2px;
-  background: linear-gradient(var(--line-2), var(--line-2)) 0 50% / 9px 1.5px no-repeat;
 }
 .joint::before {
   width: 9px;
