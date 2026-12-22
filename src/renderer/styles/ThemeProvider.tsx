@@ -143,8 +143,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const byItself = asked.current === ask;
     let timer: ReturnType<typeof setTimeout>;
     const go = () => {
-      // The sky can wait until the person has finished their sentence.
-      if (byItself && Date.now() - lastTouch < QUIET_MS) timer = setTimeout(go, 500);
+      // The sky can wait until the person has finished their sentence. The clock can also go back.
+      if (byItself && Math.abs(Date.now() - lastTouch) < QUIET_MS) timer = setTimeout(go, 500);
       else change(themes[wanted], calm ? 0 : byItself ? CLOCK_MS : PICKED_MS, () => setShown(wanted));
     };
     timer = setTimeout(go);
