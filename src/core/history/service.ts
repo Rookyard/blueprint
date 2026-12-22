@@ -36,6 +36,7 @@ import {
   isBig,
   Journal,
   type Key,
+  realRuns,
   type SavedMoment,
   type Side,
   sameActor,
@@ -552,7 +553,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   }
   async fileAt(momentId: string, path: ProjectPath, side: Side, run?: number): Promise<FileVersion> {
     const entry = this.need(momentId);
-    const stretch = run === undefined ? undefined : entry.runs.get(path)?.[run];
+    const stretch = run === undefined ? undefined : realRuns(entry, path)[run];
     const key = stretch ? stretch[side] : this.journal.at(path, this.journal.position(entry, side, path));
     if (key === null) return { text: null, exists: false, binary: false };
     const bytes = isBig(key) ? null : await this.read(key);
@@ -783,9 +784,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
       if (ops.length === 0) {
         throw new AppError('nothing-to-do', 'The project is already as it was then.');
       }
-      // Look at the disk again. Anything new goes on the timeline first, and then the answer the
-      // person gave is only good if it still means the same thing.
-      await this.catchUp(whole ? undefined : ops.map((op) => op.path));
+      // Look at the whole disk again, so the safety moment really holds everything. Then the answer
+      // the person gave is only good if it still means the same thing.
+      await this.catchUp();
       const fresh = whole ? await this.stillTrue(plan, ops) : ops.every((op) => this.isNow(op));
       if (!fresh) throw outdated();
       const what = target.label ?? target.title;
@@ -952,7 +953,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       this.refuseWhileWorking(options);
       const { moment } = entry;
       const files = moment.files.filter((f) => !paths || paths.includes(f.path));
-      await this.catchUp(files.flatMap((f) => (f.from === undefined ? [f.path] : [f.path, f.from])));
+      await this.catchUp();
       const conflicts: Array<{ path: ProjectPath; reason: string }> = [];
       const ops: Op[] = [];
       for (const file of files) {
@@ -980,7 +981,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     from: ProjectPath | undefined,
   ): Promise<{ ops: Op[] } | { reason: string }> {
     const { journal } = this;
-    const runs = [...(entry.runs.get(path) ?? [])];
+    const runs = realRuns(entry, path);
     if (from !== undefined) {
       // Moving back: the old name has to be free, and edits made on the way are taken out as well.
       const old = entry.runs.get(from)?.[0]?.before ?? null;

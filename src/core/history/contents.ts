@@ -152,7 +152,15 @@ export class Contents {
     for (let look = 0; look < 2; look++) {
       const place = this.where.get(key);
       if (place === undefined) return null;
-      const bytes = await this.readAt(key, place);
+      let bytes: Uint8Array | null;
+      try {
+        bytes = await this.readAt(key, place);
+      } catch {
+        // Locked for a moment, for example by a virus scanner. That's not damage.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        bytes = await this.readAt(key, place).catch(() => null);
+        if (!bytes) return null;
+      }
       if (bytes && (await sha256(bytes)) === key) {
         this.remember(key, bytes);
         return bytes;
@@ -167,23 +175,19 @@ export class Contents {
     return null;
   }
   private async readAt(key: string, place: Place | null): Promise<Uint8Array | null> {
-    try {
-      if (!place) {
-        const packed = await this.folder.read(`${this.base}/one/${key}`);
-        return packed && (await unpack(packed));
-      }
-      const id = `pack:${place.pack}`;
-      let raw = this.recent.get(id);
-      if (!raw) {
-        const packed = await this.folder.read(`${this.base}/packs/${place.pack}.pack`);
-        if (!packed) return null;
-        raw = await unpack(packed);
-        this.remember(id, raw);
-      }
-      return raw.slice(place.at, place.at + place.size);
-    } catch {
-      return null;
+    if (!place) {
+      const packed = await this.folder.read(`${this.base}/one/${key}`);
+      return packed && (await unpack(packed).catch(() => null));
     }
+    const id = `pack:${place.pack}`;
+    let raw = this.recent.get(id) ?? null;
+    if (!raw) {
+      const packed = await this.folder.read(`${this.base}/packs/${place.pack}.pack`);
+      raw = packed && (await unpack(packed).catch(() => null));
+      if (!raw) return null;
+      this.remember(id, raw);
+    }
+    return raw.slice(place.at, place.at + place.size);
   }
   private remember(key: string, bytes: Uint8Array) {
     if (bytes.length > PACK_SIZE * 3) return;

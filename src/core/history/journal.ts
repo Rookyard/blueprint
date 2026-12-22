@@ -61,6 +61,12 @@ export interface Entry {
 }
 export type Side = 'before' | 'after';
 
+/** What a moment really did to a file. Empty for one it made and removed again, or put back. */
+export function realRuns(entry: Entry, path: ProjectPath): Run[] {
+  const runs = (entry.runs.get(path) ?? []).filter((run) => run.before !== run.after);
+  return runs[0]?.before === null && runs.at(-1)?.after === null ? [] : runs;
+}
+
 export class Journal {
   started = false;
   /** The files as they were on the first day. */
@@ -110,15 +116,18 @@ export class Journal {
    * around its own changes, so somebody else's work in the middle is never counted as its own.
    */
   position(entry: Entry, side: Side, path?: ProjectPath): number {
-    const runs = path === undefined ? undefined : entry.runs.get(path);
-    const first = runs?.[0];
-    const last = runs?.at(-1);
+    const runs = path === undefined ? [] : realRuns(entry, path);
+    const first = runs[0];
+    const last = runs.at(-1);
     if (first && last) return side === 'before' ? first.first : last.last + 1;
     return side === 'before' ? entry.from : entry.to;
   }
 
   apply(event: Event): void {
-    if (event.e === 'start') return this.start(event);
+    if (event.e === 'start') {
+      this.start(event);
+      return;
+    }
     if (event.e === 'moment') {
       if (this.byId.has(event.moment.id)) return;
       const entry = this.add(event.moment, event.files, event.open ?? false);
