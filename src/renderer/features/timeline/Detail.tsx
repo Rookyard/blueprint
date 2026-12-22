@@ -16,18 +16,7 @@ import { baseName } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
-import {
-  Button,
-  Choice,
-  cx,
-  Empty,
-  IconButton,
-  Menu,
-  type MenuItem,
-  Tooltip,
-  useActor,
-  Who,
-} from '../../ui';
+import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, useActor, Who } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
 import { SaidIn } from '../chat/public';
