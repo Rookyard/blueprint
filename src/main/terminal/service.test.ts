@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -108,6 +108,17 @@ describe.runIf(unix)('real terminals', () => {
     await until(() => running() === 0);
     expect(await service.list()).toEqual([]);
     expect(changes.at(-1)).toMatchObject({ id, closed: true });
+  });
+
+  it('ends a program that would rather stay', async () => {
+    const mark = `32${Math.floor(Math.random() * 1e6)}`;
+    const { id } = await service.create({
+      command: `sh -c 'trap "" HUP TERM; sleep ${mark}; sleep ${mark}'`,
+    });
+    const running = () => spawnSync('pgrep', ['-f', `^sleep ${mark}`]).status === 0;
+    await until(running);
+    await service.close(id);
+    await until(() => !running());
   });
 
   it('closes with the project', async () => {
