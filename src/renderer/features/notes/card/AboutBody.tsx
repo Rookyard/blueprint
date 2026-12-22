@@ -7,7 +7,7 @@ import { useGraph } from '../../../state/graph';
 import { useNotesFor } from '../../../state/notes';
 import { Button, IconButton, When, Who } from '../../../ui';
 import { goTo } from '../../../workspace/store';
-import { draftMessage } from '../../chat/public';
+import { askAgent } from '../../chat/public';
 import type { AboutTarget } from '../hover/controller';
 import { NoteSheet } from '../sheet/NoteSheet';
 import { writeNote } from '../write/open';
@@ -183,7 +183,7 @@ function Actions({
         size="s"
         label="Ask an agent to explain this"
         onClick={run(() =>
-          draftMessage({
+          askAgent({
             text: `Explain what ${name} does, why it's written this way, and what would break if it changed.`,
             attach: [
               'symbolId' in target

@@ -5,6 +5,7 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findSymbol } from '../../core/agents/drivers/blueprint-tools';
 import { textOf } from '../../core/files/text';
 import { toText } from '../../core/platform';
 import type { AskInput, DriverContext } from '../../core/ports';
@@ -213,6 +214,17 @@ export class Conversation {
     this.context.say(item);
     if (!over) this.focusOn(item);
     return item;
+  }
+  /** Notes name their function. Once one is written, its step can point there instead of at the file. */
+  async noted(id: string, about: Record<string, unknown> | undefined): Promise<void> {
+    const path = typeof about?.path === 'string' ? this.path(about.path) : null;
+    if (!path || typeof about?.function !== 'string') return;
+    try {
+      const { nameRange } = findSymbol(await this.context.graph(), path, about.function);
+      if (this.tools.has(id)) this.step(id, { places: [{ path, line: nameRange.start.line }] });
+    } catch {
+      // Not in the blueprint, so the file has to do.
+    }
   }
   /** Steps that never reported back, because the turn was stopped or the program died. */
   finish(status: 'done' | 'failed') {

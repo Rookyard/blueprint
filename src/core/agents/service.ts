@@ -14,7 +14,7 @@ import type {
   Settings,
   SymbolId,
 } from '../../shared';
-import { AppError, newId } from '../../shared';
+import { AppError, newId, PRODUCT } from '../../shared';
 import type { Emitter } from '../emitter';
 import type { AgentDriver } from '../ports';
 import type { OpenProject } from '../project';
@@ -133,7 +133,7 @@ export class AgentsService implements AgentsApi {
   async connect(given: ConnectInput) {
     const input = checked(connectShape, given);
     const info = agentCatalog.find((a) => a.kind === input.kind);
-    if (!info) throw new AppError('no-agent', "Blueprint doesn't know that agent.");
+    if (!info) throw new AppError('no-agent', `${PRODUCT.name} doesn't know that agent.`);
     const agents = await this.connected();
     const id = newId('agent');
     const used = new Set(agents.map((a) => a.color));
@@ -161,7 +161,7 @@ export class AgentsService implements AgentsApi {
   }
   private driverFor(agent: ConnectedAgent) {
     const driver = this.host.drivers.find((d) => d.handles(agent));
-    if (!driver) throw new AppError('no-driver', `Blueprint can't talk to ${agent.name} yet.`);
+    if (!driver) throw new AppError('no-driver', `${PRODUCT.name} can't talk to ${agent.name} yet.`);
     return driver;
   }
   async check(agentId: string) {

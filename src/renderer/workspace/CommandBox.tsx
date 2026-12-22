@@ -112,8 +112,16 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
   const id = useId();
   const inProject = usePhase((s) => s.phase === 'workspace');
   // On the home screen there are no files yet, so everything typed looks for a command.
-  const later = useDeferredValue(inProject || query.startsWith('>') ? query : `>${query}`);
+  const wanted = inProject || query.startsWith('>') ? query : `>${query}`;
+  const later = useDeferredValue(wanted);
   const { rows, nothing, hint } = useAnswer(later);
+  /** Enter came before the answer did. The rows are still those of fewer letters, so it waits for its own. */
+  const [early, setEarly] = useState<{ beside: boolean } | null>(null);
+  useEffect(() => {
+    if (!early || later !== wanted) return;
+    setEarly(null);
+    if (rows[0]) onPick(rows[0], early.beside);
+  }, [early, later, wanted, rows, onPick]);
   const chosen = Math.min(at, rows.length - 1);
 
   useLayoutEffect(() => {
@@ -144,8 +152,10 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
       setAt(Math.abs(step) === 1 ? (next + rows.length) % rows.length : Math.max(0, Math.min(last, next)));
     } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
+      const beside = e.ctrlKey || e.metaKey;
+      if (later !== wanted) return setEarly({ beside });
       const row = rows[chosen];
-      if (row) onPick(row, e.ctrlKey || e.metaKey);
+      if (row) onPick(row, beside);
     }
   };
   return (
@@ -340,10 +350,8 @@ const pathIcon = (path: ProjectPath) => {
 
 /** Kept between openings, and made again only when the project changed. */
 let index: { paths: ProjectPath[]; symbols: ProjectGraph['symbols']; made: Index } | null = null;
-function useIndex(): Index {
+function useIndex(symbols: ProjectGraph['symbols']): Index {
   const paths = useFileList((s) => s.paths);
-  // While the box is open the list stands still, even when agents are busy.
-  const [symbols] = useState(() => useGraph.getState().graph.symbols);
   const made = useMemo(() => {
     if (index?.paths !== paths || index.symbols !== symbols) {
       index = { paths, symbols, made: indexOf(paths, Object.values(symbols)) };
@@ -385,7 +393,15 @@ function foundRow(found: Found, line: number | null, heading?: string): Row {
 }
 
 function useAnswer(query: string): Answer {
-  const index = useIndex();
+  // While the box is open the list stands still, even when agents are busy.
+  const [symbols, setSymbols] = useState(() => useGraph.getState().graph.symbols);
+  const answer = useAnswerFrom(useIndex(symbols), query);
+  // With nothing in it, there's nothing to hold still: a function that was just written still turns up.
+  const latest = useGraph((s) => (answer.rows.length === 0 ? s.graph.symbols : symbols));
+  useEffect(() => setSymbols(latest), [latest]);
+  return answer;
+}
+function useAnswerFrom(index: Index, query: string): Answer {
   const paths = useFileList((s) => s.paths);
   const ready = useFileList((s) => s.ready);
   return useMemo(() => {

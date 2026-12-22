@@ -10,7 +10,7 @@ import {
 import { useSymbol } from '../../state/graph';
 import { cx, IconButton } from '../../ui';
 import { goTo } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import { writeNote } from '../notes/public';
 import { takeApart, worthTakingApart } from '../parts/public';
 import css from './BoxTools.module.css';
@@ -54,7 +54,7 @@ export function BoxTools({ id, focused, onFocusOn, onPeek }: Props) {
         icon={ChatCircle}
         label="Ask an agent about this"
         onClick={() =>
-          draftMessage({ attach: [symbol ? { kind: 'symbol', symbolId: id } : { kind: 'file', path: id }] })
+          askAgent({ attach: [symbol ? { kind: 'symbol', symbolId: id } : { kind: 'file', path: id }] })
         }
       />
     </div>

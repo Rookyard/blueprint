@@ -11,7 +11,7 @@ import { useProject } from '../../state/project';
 import { changeSettings, settingsNow } from '../../state/settings';
 import { toastError } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
-import { useWorkspace } from '../../workspace/store';
+import { showSidebar, useWorkspace } from '../../workspace/store';
 import type { Arrange } from './rows';
 import { openSearch, step, useSearch } from './searchState';
 import {
@@ -27,7 +27,6 @@ import {
 
 const group = 'Files';
 const inProject = () => useProject.getState().current !== null;
-const showSidebar = () => useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, open: true } }));
 const fileInFront = (): string | null => {
   const { panes, activePane, tabs } = useWorkspace.getState();
   const active = panes.find((pane) => pane.id === activePane)?.active;
@@ -103,7 +102,7 @@ registerCommands(
   },
   {
     id: 'files.focus',
-    title: 'Go to the file organizer',
+    title: 'Go to the file list',
     group,
     keys: 'Ctrl+Shift+E',
     icon: TreeStructure,
@@ -115,7 +114,7 @@ registerCommands(
   },
   {
     id: 'files.find',
-    title: 'Find a file in the organizer',
+    title: 'Find a file in the list',
     group,
     icon: MagnifyingGlass,
     when: inProject,
@@ -126,7 +125,7 @@ registerCommands(
   },
   {
     id: 'files.show-current',
-    title: 'Show the open file in the organizer',
+    title: 'Show this file in the list',
     group,
     icon: Crosshair,
     when: () => fileInFront() !== null,

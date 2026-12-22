@@ -23,7 +23,7 @@ import { lastChangeTo, useHistory } from '../../state/history';
 import { useNotes } from '../../state/notes';
 import type { MenuItem } from '../../ui';
 import { goTo } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import { showInFiles } from '../files/public';
 import { writeNote } from '../notes/public';
 import { takeApart, worthTakingApart } from '../parts/public';
@@ -104,7 +104,7 @@ export function boxMenu(
       label: 'Ask an agent about this',
       icon: ChatCircle,
       run: () =>
-        draftMessage({ attach: [isFile ? { kind: 'file', path } : { kind: 'symbol', symbolId: box.id }] }),
+        askAgent({ attach: [isFile ? { kind: 'file', path } : { kind: 'symbol', symbolId: box.id }] }),
     },
   );
   if (change) {

@@ -19,7 +19,7 @@ import { changeSettings, useSettings } from '../../state/settings';
 import { IconButton, Menu, type MenuItem, RightClickMenu, toastError } from '../../ui';
 import { useKeysOf } from '../../workspace/keys';
 import { useWorkspace } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { askAgent } from '../chat/public';
 import { finishNaming } from './actions';
 import { useDragging } from './dragging';
 import css from './Files.module.css';
@@ -379,7 +379,7 @@ function Nothing({ rows }: { rows: number }) {
       <strong>This folder is empty.</strong>
       <p>Make the first file, or ask an agent to start something.</p>
       <FrameButton label="New file" onClick={() => void startNew('new-file', '')} />
-      <FrameButton label="Ask an agent" onClick={() => draftMessage({})} />
+      <FrameButton label="Ask an agent" onClick={() => askAgent()} />
     </div>
   );
 }

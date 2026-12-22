@@ -18,7 +18,7 @@ import type {
   SymbolNode,
   TouchedSymbol,
 } from '../../shared';
-import { baseName, folderOf, joinPath, pathOfSymbol } from '../../shared';
+import { baseName, folderOf, joinPath, PRODUCT, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
 import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
@@ -276,7 +276,7 @@ export class GraphService implements GraphReader {
         const files = this.trees[language];
         const before = files.modules.get(path);
         const { module, keep } = files.read(path, parse(text));
-        if (module.problem && before && !before.problem) {
+        if (module.problem && before && !before.problem && before.symbols.length > 0) {
           this.note(path, module.problem);
           return 'nothing';
         }
@@ -320,7 +320,7 @@ export class GraphService implements GraphReader {
     } catch (error) {
       console.error(`[analysis] ${path}`, error);
       const lines = text.split('\n').length;
-      const problem = "Blueprint couldn't read this file.";
+      const problem = `${PRODUCT.name} couldn't read this file.`;
       this.store.setFile({ path, language, lines, symbols: [], imports: [], packages: [], problem }, []);
       return 'outside';
     }
@@ -732,7 +732,7 @@ export class GraphService implements GraphReader {
         range,
         severity: 'error',
         message: problem.replace(/^Line \d+: /, ''),
-        source: { python: 'Python', go: 'Go', java: 'Java' }[languageOf(path) as string] ?? 'Blueprint',
+        source: { python: 'Python', go: 'Go', java: 'Java' }[languageOf(path) as string] ?? PRODUCT.name,
       },
     ];
   }

@@ -5,6 +5,7 @@ import { app, type BrowserWindow, shell } from 'electron';
 import type { AppApi, Project } from '../../shared';
 import { AppError, toProjectPath } from '../../shared';
 import { TITLE_BAR_HEIGHT } from '../window';
+import { hours24 } from './date-habits';
 
 export function appService(
   window: () => BrowserWindow | null,
@@ -42,6 +43,8 @@ export function appService(
         platform: process.platform as 'win32' | 'darwin' | 'linux',
         isPreview: false,
         suggestedName,
+        region: app.getSystemLocale() || undefined,
+        hours24: await hours24(),
       };
     },
     async windowState() {
