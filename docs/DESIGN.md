@@ -40,6 +40,13 @@ easy to read. One accent per theme, used for the one main action, focus and the 
 Kinds of code have their own box colors. Agents have their own colors, always shown with their name.
 Color is never the only sign: added, changed and removed also differ by mark or word.
 
+- `--box-hook` and friends are bright fills with `--box-ink` on them. For a word or an icon in the
+  color of a kind, use `--box-hook-text`.
+- Inside `.on-frame` the same names give colors that are clear on the frame: `--ink`, `--agent-3`,
+  `--box-hook`, `--added`. Nothing has to know where it is.
+- `--edge` on a panel's `box-shadow` draws a hard line in the high contrast theme, and nothing in others.
+- With a Windows contrast theme, every variable becomes one of the person's own colors.
+
 ## Shape and space
 
 - Radius 4 for small things, 7 for controls, 11 for panels. Boxes in the blueprint use 7.

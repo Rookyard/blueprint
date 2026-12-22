@@ -155,7 +155,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Windows colors came or went
   useEffect(() => paint(theme), [contrast]);
   useEffect(() => {
-    // The native window buttons sit on the frame in the IDE, and on the top of the sky elsewhere.
+    // The opening starts as one flat ink and colors the native window buttons itself.
+    if (phase === 'opening') return;
+    // They sit on the frame in the IDE, and on the top of the sky everywhere else.
     const background =
       phase === 'workspace' ? theme.colors.frame : (theme.sky.bands[0] ?? theme.colors.frame);
     fadeTitleBar({ background, symbols: theme.colors.frameInk }, calm ? 0 : pace);

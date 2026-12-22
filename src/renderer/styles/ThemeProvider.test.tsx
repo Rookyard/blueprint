@@ -95,6 +95,9 @@ describe('theme', () => {
   it('colors the native buttons like the sky outside and like the frame inside', async () => {
     await start('12:00:00');
     await wait(400);
+    expect(bars).toEqual([]);
+    act(() => usePhase.setState({ phase: 'home' }));
+    await wait(400);
     const { sky, colors } = themes.day;
     expect(bars.at(-1)).toEqual({ background: sky.bands[0], symbols: colors.frameInk });
     act(() => usePhase.setState({ phase: 'workspace' }));
