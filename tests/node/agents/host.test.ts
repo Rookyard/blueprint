@@ -123,11 +123,16 @@ describe.skipIf(process.platform === 'win32')('the desktop side of agents', () =
       terminalId: 't1',
     });
     expect(opened).toEqual([
-      { command: 'codex login', title: 'Sign in: Codex, work', env: { CODEX_HOME: '/p' }, cwd: home },
+      {
+        command: `"${path.join(bin, 'codex')}" login`,
+        title: 'Sign in: Codex, work',
+        env: { CODEX_HOME: '/p' },
+        cwd: home,
+      },
     ]);
     await expect(h.signIn(agent({ kind: 'gemini-cli' }))).rejects.toMatchObject({ code: 'not-installed' });
     await expect(host().signIn(agent({ kind: 'codex' }))).rejects.toMatchObject({
-      hint: expect.stringContaining('codex login'),
+      hint: expect.stringMatching(/codex"? login/),
     });
   });
 

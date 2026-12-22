@@ -13,6 +13,7 @@ import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { allPanels, commandById, viewType } from '../../workspace/registry';
 import { useWorkspace } from '../../workspace/store';
+import { closeSignIn } from '../agents/store';
 import './index';
 import { ChatPanel } from './ChatPanel';
 import { draftMessage, showSession } from './public';
@@ -283,6 +284,36 @@ describe('entries', () => {
     expect(answer).toHaveBeenCalledWith(session.id, 'q', 'a');
   });
 
+  it('says what to do about a problem, with a button that does it', async () => {
+    const end = (more: object): ChatItem => ({ id: 'e', at, type: 'turn-end', reason: 'failed', ...more });
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice' });
+    const codex = { ...agent('x', 'Codex, work', 1), auth: 'own-sign-in' as const };
+    const show = (item: ChatItem) =>
+      render(
+        <UiProvider>
+          {toRows([item]).map((row) => (
+            <RowView key={row.key} row={row} session={session} agent={codex} tail={false} />
+          ))}
+        </UiProvider>,
+      );
+    const signIn = vi.spyOn(api.agents, 'signIn').mockReturnValue(new Promise(() => {}));
+    const { unmount } = show(
+      end({ message: "Codex isn't signed in.", hint: 'Look in Settings.', fix: 'sign-in' }),
+    );
+    expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
+    // The button says it already.
+    expect(screen.queryByText('Look in Settings.')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith('x'));
+    act(() => closeSignIn());
+    unmount();
+
+    show(end({ message: 'It stopped.', hint: 'Its last words: out of cheese' }));
+    expect(screen.getByText('Its last words: out of cheese')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
   it('never runs what a message contains, or loads pictures from it', async () => {
     const text =
       'Hi <img src=x onerror=alert(1)> <script>x</script> ![a](https://evil.example/p.png) [go](javascript:alert(1))';
@@ -393,6 +424,16 @@ it('says so when an agent waits for an answer out of sight', async () => {
   act(() => useAgents.setState({ sessions: session('asking') }));
   await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
   expect(useChat.getState().open).toBe('s');
+
+  // Answered somewhere else, in Watch for example: the message has nothing left to say.
+  const now = (status: 'asking' | 'working') =>
+    act(() => useAgents.setState((s) => ({ sessions: { s: { ...s.sessions.s!, status } } })));
+  act(() => useChat.setState({ open: NEW }));
+  now('working');
+  now('asking');
+  expect(await screen.findByText('Ada needs your answer.')).toBeTruthy();
+  now('working');
+  await waitFor(() => expect(screen.queryByText('Ada needs your answer.')).toBeNull());
 });
 
 it('asks before closing while an agent works', async () => {

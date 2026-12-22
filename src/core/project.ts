@@ -31,6 +31,8 @@ export interface OpenProjectOptions {
 }
 /** After this long, a change goes on the timeline without the names of the functions it touched. */
 const PATIENCE = 4000;
+/** How long an agent gets to say that a change was its own, when it could be another's too. */
+const CONTESTED = 500;
 /** Notes kept inside the project aren't code: they stay out of the timeline and the blueprint. */
 const isOurs = (path: string) => isInside(path, PRODUCT.projectFolder);
 
@@ -107,6 +109,7 @@ export class OpenProject {
   }
   async stop() {
     for (const stopper of this.stoppers) await stopper();
+    for (const look of [...this.contested]) await look();
     await this.notes.stop();
     await this.graph.stop?.();
     await this.history.stop?.();
@@ -117,18 +120,40 @@ export class OpenProject {
     this.stoppers.add(stopper);
   }
 
+  /** Changes two agents may have made. Each says so itself in a moment, when its step is over. */
+  private contested = new Set<() => Promise<void>>();
   /**
-   * What the folder watcher saw. It knows where, not who. It also sees what the person just saved in
-   * here, a moment after everyone was told. That's still theirs, but the next change to it isn't.
+   * What the folder watcher saw. It knows where, not who, so that's worked out here. It also sees what
+   * the person just saved in here, a moment after everyone was told. That's still theirs, but the next
+   * change to it isn't.
    */
-  async noticed(changes: Array<Omit<FileChange, 'actor'>>) {
-    const all: FileChange[] = [];
-    for (const change of changes) {
+  async noticed(changes: Array<Omit<FileChange, 'actor'>>): Promise<void> {
+    const whose = async (change: Omit<FileChange, 'actor'>): Promise<FileChange> => {
       const saved = this.attribution.justSaved(change.path);
       const isEcho = saved && !change.ignored && (await this.history.knows(change.path));
-      all.push({ ...change, actor: isEcho ? saved : this.attribution.actorFor(change.path) });
+      return { ...change, actor: isEcho ? saved : this.attribution.actorFor(change.path) };
+    };
+    const unsure = changes.filter((change) => this.attribution.isContested(change.path));
+    const sure = changes.filter((change) => !unsure.includes(change));
+    if (unsure.length > 0) {
+      const look = async () => {
+        clearTimeout(timer);
+        if (!this.contested.delete(look)) return;
+        for (const one of unsure) {
+          const change = await whose(one);
+          // Nothing new on the timeline: the agent that did it has told already.
+          const fresh = change.kind !== 'file' || (await this.history.record([change.path], change.actor));
+          if (fresh) await this.changed([change]);
+        }
+      };
+      const timer = setTimeout(() => {
+        void look().catch((error) => console.error('[project] a change was not noted', error));
+      }, CONTESTED);
+      this.contested.add(look);
     }
-    await this.changed(all);
+    const all: FileChange[] = [];
+    for (const change of sure) all.push(await whose(change));
+    if (all.length > 0) await this.changed(all);
   }
 
   /**

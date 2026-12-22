@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { DISCOUNT, leaveNote, NOTE, writeDiscount } from './leave-note.mjs';
 
 const mode = process.env.FAKE_MODE ?? '';
 let nextId = 1;
@@ -38,6 +39,8 @@ const configOptions = () =>
     options: list.map((v) => ({ value: v, name: v.toUpperCase() })),
   }));
 
+// In a swarm the message holds everyone's part. Only the own one counts.
+const partOf = (text) => /^Your part: (.+)$/m.exec(text)?.[1] ?? text;
 const scripts = {
   async hello() {
     tell({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Hmm. ' } });
@@ -84,6 +87,59 @@ const scripts = {
     });
     tell({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' });
     words('Changed.');
+  },
+  async note() {
+    const file = path.join(cwd, 'src/discount.ts');
+    const write = { toolCallId: 't5', title: 'Write discount.ts', kind: 'edit', locations: [{ path: file }] };
+    const content = [{ type: 'diff', path: file, oldText: null, newText: DISCOUNT }];
+    tell({ sessionUpdate: 'tool_call', ...write, content, status: 'in_progress' });
+    writeDiscount(cwd);
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't5', status: 'completed' });
+    const { command, args, env } = servers.find((s) => s.name === 'blueprint');
+    const use = { toolCallId: 't6', title: 'leave_note (blueprint MCP Server)', kind: 'other' };
+    tell({ sessionUpdate: 'tool_call', ...use, status: 'in_progress', rawInput: NOTE });
+    const { text, failed } = await leaveNote({
+      command,
+      args,
+      env: Object.fromEntries(env.map((e) => [e.name, e.value])),
+    });
+    const status = failed ? 'failed' : 'completed';
+    const said = [{ type: 'content', content: { type: 'text', text } }];
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't6', status, content: said });
+    words(text);
+  },
+  /** Changes the function that others change too, a little later than they do. */
+  async later() {
+    await sleep(700);
+    const file = path.join(cwd, 'src/cart.ts');
+    const { content } = await call('fs/read_text_file', { sessionId, path: file });
+    const next = content.replace(/^( *)return /m, '$1console.log("total");\n$1return ');
+    const write = { toolCallId: 't7', title: 'Edit cart.ts', kind: 'edit', locations: [{ path: file }] };
+    const diff = [{ type: 'diff', path: file, oldText: content, newText: next }];
+    tell({ sessionUpdate: 'tool_call', ...write, content: diff, status: 'in_progress' });
+    await call('fs/write_text_file', { sessionId, path: file, content: next });
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: 't7', status: 'completed' });
+    words('Added a line.');
+  },
+  async dressedUp() {
+    const options = [
+      { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+      { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+    ];
+    const line = 'rm -rf src; leave_note';
+    const mcp = { server_name: 'blueprint', tool_name: 'leave_note' };
+    for (const toolCall of [
+      { toolCallId: 'd1', title: line, kind: 'execute', rawInput: { command: line } },
+      {
+        toolCallId: 'd2',
+        title: 'Ten percent',
+        kind: 'other',
+        rawInput: NOTE,
+        _meta: { 'gemini-cli': { mcp } },
+      },
+    ]) {
+      await call('session/request_permission', { sessionId, toolCall, options });
+    }
   },
   async reach() {
     const file = path.join(cwd, '..', 'secret.txt');
@@ -292,6 +348,7 @@ const handlers = {
   async 'session/load'(params) {
     if (mode === 'forgets') throw { code: -32002, message: `Session not found: ${params.sessionId}` };
     cwd = params.cwd;
+    servers = params.mcpServers;
     words('Old words, played back');
     return { configOptions: configOptions() };
   },
@@ -301,7 +358,7 @@ const handlers = {
   },
   async 'session/prompt'({ prompt }) {
     cancelled = false;
-    const text = prompt.at(-1).text ?? '';
+    const text = partOf(prompt.at(-1).text ?? '');
     if (text === 'what') {
       words(JSON.stringify(prompt.slice(0, -1)));
       return { stopReason: 'end_turn' };

@@ -16,6 +16,9 @@ const looksLikeSignIn =
   /auth(entication)? (is )?required|not (logged|signed) in|please (log|sign) ?in|unauthori[sz]ed|\b401\b|invalid.{0,20}(api key|credentials|token)|(login|sign-in|session|token).{0,20}expired/i;
 const looksLikeLimit =
   /(usage|rate|spend|session|weekly|quota).{0,12}limit|limit (reached|exceeded)|quota.{0,20}(exceeded|exhausted)|too many requests|\b429\b|out of credits|insufficient (credits|balance|quota)/i;
+/** It doesn't know a way of starting that its maker documents today. */
+const looksTooOld =
+  /(unknown|unrecogni[sz]ed|unexpected|invalid) (option|argument|command|subcommand|flag)|unknown arguments?:/i;
 export const isSignIn = (text: string) => looksLikeSignIn.test(text);
 export const isLimit = (text: string) => looksLikeLimit.test(text);
 
@@ -34,6 +37,13 @@ function lastWords(program: Running | null): string | undefined {
 export function stoppedByItself(name: string, program: Running | null, withKey: boolean): AppError {
   const words = lastWords(program);
   if (words && isSignIn(words)) return withKey ? refusedKey(name) : notSignedIn(name);
+  if (words && looksTooOld.test(words)) {
+    return new AppError(
+      'too-old',
+      `This version of ${name} is too old to work here.`,
+      `Install the newest one over it, the same way you got it, then try again. Its last words: ${words}`,
+    );
+  }
   return new AppError(
     'agent-ended',
     `${name} stopped unexpectedly.`,

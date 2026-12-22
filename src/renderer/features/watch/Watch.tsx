@@ -207,8 +207,9 @@ function Live({
           ) : scene?.command ? (
             <Output
               title={sayNow({ doing: 'run', title: scene.command }).what}
-              text={running?.output}
+              text={asking ? undefined : running?.output}
               running={running ? running.status === 'running' : true}
+              waiting={asking}
             />
           ) : (
             <div className={css.waiting}>

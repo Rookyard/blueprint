@@ -88,7 +88,7 @@ export async function suggestSplit(input: {
     });
     const result = await Promise.race([session.send({ text: splitPrompt(input.goal, input.parts) }), late]);
     if (result.reason !== 'done') {
-      throw new AppError('no-split', result.message || `${agent.name} couldn't make a plan.`);
+      throw new AppError('no-split', result.message || `${agent.name} couldn't make a plan.`, result.hint);
     }
   } finally {
     clearTimeout(timer);

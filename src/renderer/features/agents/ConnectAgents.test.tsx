@@ -141,7 +141,7 @@ describe('in setup', () => {
     await start('setup');
     expect(screen.getByText(/No coding agent was found/)).toBeTruthy();
     await press('How to get Claude Code');
-    expect(screen.getByText('winget install Anthropic.ClaudeCode')).toBeTruthy();
+    expect(screen.getByText('irm https://claude.ai/install.ps1 | iex')).toBeTruthy();
     computer = [claude];
     await press("It's installed, look again");
     expect(await screen.findByRole('button', { name: 'Connect Claude Code' })).toBeTruthy();

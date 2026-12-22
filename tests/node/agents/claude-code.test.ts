@@ -71,6 +71,14 @@ const flags = async ({ b, say }: Awaited<ReturnType<typeof begin>>) => {
 };
 
 describe.skipIf(process.platform === 'win32')('Claude Code', () => {
+  test('says which model and mode it uses, and when it stops planning by itself', async () => {
+    const uses: unknown[] = [];
+    const { session, say } = await begin({ extra: { uses: (now) => void uses.push(now) } });
+    expect(uses).toEqual([{ model: 'default', mode: 'default' }]);
+    await session.setMode?.('plan');
+    await say('plan');
+    expect(uses.slice(1)).toEqual([{ model: 'default', mode: 'plan' }, { mode: 'default' }]);
+  });
   test('thoughts and words, streamed once and not repeated', async () => {
     const { b, say } = await begin();
     expect(await say('hello')).toEqual({ reason: 'done', usage: { input: 15, output: 7 } });
@@ -252,6 +260,12 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
     expect((await flags(all)).args.join(' ')).toContain(`--resume ${id}`);
     expect(kept).toEqual([id]);
   });
+  test('suggesting parts for a swarm leaves nothing in the list of conversations', async () => {
+    const all = await begin();
+    expect((await flags(all)).args).not.toContain('--no-session-persistence');
+    const plan = await begin({ extra: { sessionId: 'plan_1' } });
+    expect((await flags(plan)).args).toContain('--no-session-persistence');
+  });
   test('and starts fresh when it does not, or when the id is not one', async () => {
     const id = '5e0c0000-0000-4000-8000-000000000009';
     const gone = await begin({ mode: 'forgets', extra: { resume: id } });
@@ -262,7 +276,7 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
   });
 
   test.each([
-    ['dies', { code: 'agent-ended', hint: expect.stringContaining('unknown option') }],
+    ['dies', { code: 'too-old', hint: expect.stringContaining('unknown option') }],
     ['signed-out', { code: 'sign-in', message: 'Claude Code is installed but not signed in.' }],
   ])('at the start: %s', async (mode, error) => {
     await expect(begin({ mode })).rejects.toMatchObject(error);

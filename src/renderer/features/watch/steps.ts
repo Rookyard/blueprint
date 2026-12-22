@@ -1,5 +1,6 @@
 /** Turns a conversation into the things an agent did, one step each. */
 import type { ChatItem, IsoTime, ProjectPath, ToolKind } from '../../../shared';
+import { heldBack } from '../../state/agents';
 
 type ToolItem = Extract<ChatItem, { type: 'tool' }>;
 type TurnEnd = Extract<ChatItem, { type: 'turn-end' }>;
@@ -59,10 +60,11 @@ export function lastTurn(items: ChatItem[]): Turn | null {
   const first = mine[0];
   if (!first) return null;
   const steps: Step[] = [];
+  const held = heldBack(mine);
   let end: TurnEnd | null = null;
   for (const item of mine) {
     if (item.type === 'turn-end') end = item;
-    if (item.type !== 'tool') continue;
+    if (item.type !== 'tool' || held.has(item.id)) continue;
     for (const step of stepsOf(item)) {
       const last = steps.at(-1);
       // Reading one file in several bites is one step.

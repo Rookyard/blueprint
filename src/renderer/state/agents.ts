@@ -29,6 +29,18 @@ export function agentColor(agents: ConnectedAgent[], id: string): string {
   return agent ? `var(--agent-${agent.color})` : 'var(--ink-3)';
 }
 
+/** Steps that wait for a yes or got a no. The question says it all, and "Running" would be untrue. */
+export function heldBack(items: ChatItem[]): Set<string> {
+  const held = new Set<string>();
+  for (const item of items) {
+    if (item.type !== 'ask' || !item.toolId) continue;
+    const answer = item.options.find((o) => o.id === item.answer);
+    if (item.answer === undefined || item.dropped || answer?.meaning === 'deny') held.add(item.toolId);
+    else held.delete(item.toolId);
+  }
+  return held;
+}
+
 /**
  * Several agents writing at once send hundreds of small updates a second, and drawing each one of
  * them takes more than the words are worth. The first goes through right away, and what follows

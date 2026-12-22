@@ -322,7 +322,8 @@ export const lmstudio = compatible({
 });
 export const custom = compatible({
   id: 'custom',
-  name: 'Another server',
+  // Only used in sentences: "That server didn't accept the key."
+  name: 'That server',
   address: '',
   customAddress: true,
   needsKey: false,

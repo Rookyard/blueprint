@@ -380,8 +380,8 @@ function ModelChoice({ agent, session }: { agent: ConnectedAgent; session?: Agen
     Object.values(sessions)
       .filter((s) => s.agentId === agent.id && (s.models || s.modes))
       .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))[0];
-  const model = session ? session.model : (choice?.model ?? agent.model);
-  const mode = session ? session.mode : choice?.mode;
+  const model = (session ? session.model : (choice?.model ?? agent.model)) ?? known?.uses?.model;
+  const mode = (session ? session.mode : choice?.mode) ?? known?.uses?.mode;
   const choose = (patch: { model?: string; mode?: string }) => {
     useChat.setState((s) => ({ choices: { ...s.choices, [agent.id]: { ...choice, ...patch } } }));
     if (!session) return;

@@ -28,7 +28,7 @@ import {
   PermissionDesk,
   type PermissionQuestion,
 } from './desk';
-import { HELLO, listModels, sayHello } from './hello';
+import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
 import { readPartialTexts } from './partial-json';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
@@ -126,6 +126,8 @@ class ClaudeSession implements DriverSession {
   private streamed = new Set<string>();
   private message = '';
   private blocks = new Map<number, Block>();
+  /** Files as they were before the step with this id. */
+  private bases = new Map<string, Promise<string | null>>();
   private trouble: { kind: string; text: string } | null = null;
   private tasks = new Map<string, { text: string; status: 'todo' | 'doing' | 'done' }>();
   private spent = 0;
@@ -243,7 +245,8 @@ class ClaudeSession implements DriverSession {
       await writeFile(words, guide, { mode: 0o600 });
       args.push('--append-system-prompt-file', words);
     }
-    if (context.sessionId.startsWith(HELLO)) args.push('--no-session-persistence');
+    // Saying hello or suggesting parts for a swarm isn't a conversation to find back later.
+    if (/^(hello|plan)_/.test(context.sessionId)) args.push('--no-session-persistence');
     if (this.id) args.push('--resume', this.id);
 
     const program = await launch({
@@ -306,6 +309,8 @@ class ClaudeSession implements DriverSession {
     const signedOut =
       account?.apiProvider === 'firstParty' && account.tokenSource === 'none' && !account.apiKeySource;
     if (signedOut) throw notSignedIn(this.name);
+    const usual = models.some((m) => m.value === 'default') ? 'default' : undefined;
+    this.context.uses?.({ model: this.model ?? usual, mode: this.mode });
   }
 
   /** Asks the program itself something. Null when it doesn't know the question. */
@@ -365,6 +370,7 @@ class ClaudeSession implements DriverSession {
       this.settle = null;
       this.turn = null;
       this.blocks.clear();
+      this.bases.clear();
       this.streamed.clear();
     }
   }
@@ -565,6 +571,12 @@ class ClaudeSession implements DriverSession {
     }
   }
   private system(message: Json) {
+    const mode = message.permissionMode;
+    // It leaves planning by itself once the plan is approved.
+    if (mode !== this.mode && !this.stale && this.modes?.some((m) => m.id === mode)) {
+      this.mode = String(mode);
+      this.context.uses?.({ mode: this.mode });
+    }
     if (message.subtype === 'init') {
       void this.papersDrop?.();
       this.papersDrop = null;
@@ -625,12 +637,13 @@ class ClaudeSession implements DriverSession {
     const { talk } = this;
     let draft: string | null = null;
     let base = '';
+    if (block.basePath !== file) {
+      block.basePath = file;
+      block.base = talk.read(file);
+      if (block.id) this.bases.set(block.id, block.base);
+    }
     if (block.name === 'Write') draft = parts.content?.text ?? null;
     else if (parts.old_string?.whole && parts.new_string) {
-      if (block.basePath !== file) {
-        block.basePath = file;
-        block.base = talk.read(file);
-      }
       base = (await block.base) ?? '';
       draft = applyReplacement(base, parts.old_string.text, parts.new_string.text);
     }
@@ -680,7 +693,7 @@ class ClaudeSession implements DriverSession {
       // The question about it can be here first.
       status: talk.tool(id)?.status ?? 'running',
       places: file ? [{ path: file, ...line }] : [],
-      edits: kind === 'edit' ? await editsOf(tool, input, talk) : [],
+      edits: kind === 'edit' ? await editsOf(tool, input, talk, this.bases.get(id)) : [],
     });
     if (kind === 'edit' && file) this.announce([file, ...step.edits.map((e) => e.path)]);
   }

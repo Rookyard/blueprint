@@ -1,5 +1,6 @@
 /** Turns a conversation's entries into the rows on screen. */
 import type { ChatItem } from '../../../shared';
+import { heldBack } from '../../state/agents';
 
 export type You = Extract<ChatItem, { type: 'you' }>;
 export type Said = Extract<ChatItem, { type: 'agent' }>;
@@ -30,6 +31,7 @@ const looking = (item: ChatItem): item is Tool =>
 
 export function toRows(items: ChatItem[]): Row[] {
   const rows: Row[] = [];
+  const held = heldBack(items);
   let named = false;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -47,6 +49,7 @@ export function toRows(items: ChatItem[]): Row[] {
       continue;
     }
     if ((item.type === 'agent' || item.type === 'thought') && !item.text.trim()) continue;
+    if (item.type === 'tool' && held.has(item.id)) continue;
     if (!named) {
       rows.push({ key: `${item.id}:who`, type: 'who', at: item.at });
       named = true;

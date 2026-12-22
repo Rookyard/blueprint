@@ -212,7 +212,7 @@ function noAnswer({ who, local, url }: Call, slow: boolean): ProviderError {
       'network',
       slow
         ? `${who} took too long to answer. A smaller model may work better on this computer.`
-        : `Nothing answers at ${addressOf(url)}. Start ${who}, then try again.`,
+        : `Nothing answers at ${addressOf(url)}. Start ${who.replace(/^That /, 'that ')}, then try again.`,
     );
   }
   return new ProviderError(

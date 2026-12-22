@@ -303,6 +303,13 @@ li[data-status='doing'] .box {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.askWords {
+  max-height: min(420px, 50vh);
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: var(--radius-s);
+  background: var(--panel);
+}
 .askNote {
   color: var(--ink-2);
   font-size: var(--text-s);
