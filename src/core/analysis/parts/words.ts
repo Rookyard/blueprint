@@ -21,7 +21,7 @@ const VERBS = new Set(
   resize resolve respond rest restart restore resume retrieve retry return reveal reverse revert revoke rewrite rollback rotate round route
   run sample sanitize save scale scan schedule scroll search seed seek select send separate serialize serve set settle setup shift show
   shrink shuffle shut sign simplify skip slice slide smooth snap solve sort spawn split spread stage start steal stop store strip
-  stringify submit subscribe substitute subtract sum summarize suspend swap switch sync take tear tell terminate test throttle throw tick tidy toggle
+  stringify submit subscribe substitute subtract sum summarize suspend swap switch sync take tear tell terminate test throttle throw tick tidy toggle defer mirror propagate inherit seal hoist inline encourage
   tokenize touch trace track train transfer transform translate traverse trigger trim truncate try tune turn undo unlink unlock unmount
   unpack unregister unsubscribe unwrap unzip update upgrade upload upsert use validate verify visit wait wake walk warm warn watch wipe wrap
   write zip zoom`.split(/\s+/),
@@ -61,7 +61,12 @@ export function wordsIn(name: string): string[] {
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[\s_$-]+/)
     .filter(Boolean)
-    .map((word) => (CAPITALS.has(word.toLowerCase()) ? word.toUpperCase() : word.toLowerCase()));
+    .map((word) => {
+      const low = word.toLowerCase();
+      if (!CAPITALS.has(low)) return low;
+      // `ids` is "IDs", but `dns` and `css` have no plural in them.
+      return /^(ids|uris|urls)$/.test(low) ? `${low.slice(0, -1).toUpperCase()}s` : low.toUpperCase();
+    });
 }
 /** `onChoose` stays as it is: it's the name of something to call, not a sentence. */
 export const words = (name: string) => (/^on[A-Z]/.test(name) ? name : wordsIn(name).join(' '));
@@ -274,11 +279,16 @@ export function condition(say: Say, isNot = false): string {
     case 'member': {
       const list = isEmptyCheck(say);
       if (list) return emptiness(list, isNot);
+      // What a ref holds, by the name of the ref.
+      if (say.name === 'current') return condition(say.of, isNot);
       const of = thing(say.of);
       return stated(say.name, of === 'this' ? '' : of, isNot);
     }
     case 'index': {
-      const name = thing(say) || thing(say.of) || 'it';
+      const key = say.at.t === 'number' ? '' : thing(say.at);
+      const of = thing(say.of);
+      if (key && of) return isNot ? `${of} doesn't have ${key}` : `${of} has ${key}`;
+      const name = thing(say) || of || 'it';
       return isNot ? `${name} is missing` : `${name} is there`;
     }
     case 'other':
@@ -297,11 +307,15 @@ export function condition(say: Say, isNot = false): string {
 
 /** A name used as a condition: `isOpen`, `running`, `user`. */
 function stated(name: string, of: string, isNot: boolean): string {
+  if (/^on[A-Z]/.test(name)) return `${name} is ${isNot ? 'missing' : 'there'}`;
   const list = wordsIn(name);
   const [first = '', ...rest] = list;
   const who = of || 'it';
   const more = rest.join(' ');
   if (more) {
+    if (first === 'are' && rest.length > 1 && STATES.has(rest[rest.length - 1] ?? '')) {
+      return `${rest.slice(0, -1).join(' ')} ${isNot ? "aren't" : 'are'} ${rest[rest.length - 1]}`;
+    }
     if (first === 'is' || first === 'are' || first === 'was') {
       return `${who} ${isNot ? (first === 'was' ? "wasn't" : "isn't") : first === 'was' ? 'was' : 'is'} ${withArticle(rest)}`;
     }
@@ -424,6 +438,12 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
   const name = nameOf(fn);
   const of = fn.t === 'member' ? thing(fn.of) : '';
   const first = thing(args[0]);
+  if (/^(hasOwnProperty|hasOwn)$/.test(name) || (name === 'call' && fn.t === 'member' && nameOf(fn.of) === 'hasOwnProperty')) {
+    const [holder, key] = args.length > 1 ? [first, thing(args[1])] : [of, first];
+    return `${holder || 'it'} ${isNot ? "doesn't have" : 'has'} ${key || 'it'}`;
+  }
+  if (/^(isNaN|isnan)$/.test(name)) return `${first || 'it'} ${isNot ? 'is' : "isn't"} a number`;
+  if (/^(isFinite|isInteger|isSafeInteger)$/.test(name)) return `${first || 'it'} ${isNot ? "isn't" : 'is'} a whole number`.replace(name === 'isFinite' ? 'whole ' : '\u0000', '');
   if (fn.t === 'name' && /^(Boolean|bool)$/.test(name) && args[0]) return condition(args[0], isNot);
   if (of && first) {
     const table: Record<string, [string, string]> = {
@@ -433,6 +453,8 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
       startswith: [`${of} starts with ${first}`, `${of} doesn't start with ${first}`],
       endsWith: [`${of} ends with ${first}`, `${of} doesn't end with ${first}`],
       endswith: [`${of} ends with ${first}`, `${of} doesn't end with ${first}`],
+      contains: [`${of} has ${first}`, `${of} doesn't have ${first}`],
+      matches: [`${of} matches ${first}`, `${of} doesn't match ${first}`],
       equals: [`${of} is ${first}`, `${of} isn't ${first}`],
     };
     const found = table[name];
@@ -444,6 +466,10 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
     const kind = words(nameOf(args[1])) || 'that';
     return `${first || 'it'} ${isNot ? "isn't" : 'is'} ${article(kind)} ${kind}`;
   }
+  if (name === 'hasattr' && args[1]) return `${first || 'it'} ${isNot ? 'has no' : 'has'} ${thing(args[1])}`;
+  if (name === 'callable') return `${first || 'it'} ${isNot ? "can't" : 'can'} be called`;
+  const kinds: Record<string, string> = { isdir: 'a folder', isfile: 'a file', islink: 'a link', isabs: 'a full path' };
+  if (kinds[name]) return `${first || of || 'it'} ${isNot ? "isn't" : 'is'} ${kinds[name]}`;
   if (name === 'some' || name === 'any') return `${isNot ? 'none' : 'any'} of ${of || first || 'them'} fit`;
   if (name === 'every' || name === 'all')
     return `${isNot ? 'not all' : 'all'} of ${of || first || 'them'} fit`;
@@ -453,9 +479,9 @@ function called(say: Extract<Say, { t: 'call' }>, isNot: boolean): string {
     const who = fn.t === 'member' && of && of !== 'this' ? of : first;
     return stated(name, who, isNot);
   }
-  const [verb = ''] = wordsIn(name);
-  const said = name ? `${words(name)}${first && !isVerb(verb) ? ` of ${first}` : ''}` : 'it';
-  return isNot ? `${said} says no` : `${said} says yes`;
+  const said = name ? words(name) : 'it';
+  const about = listed(args.map(thing).filter(Boolean), 2);
+  return `${said} says ${isNot ? 'no' : 'yes'}${about ? ` for ${about}` : ''}`;
 }
 
 export function shortCode(say: Say): string {
@@ -509,6 +535,8 @@ export function claim(name: string, of: string): string {
   return /^(is|has|can|should|was|needs|allows|will)[A-Z_]/.test(name) ? stated(name, of, false) : '';
 }
 
+const LIBRARIES = /^(os|shutil|fs|fsp|fsPromises|path|re|subprocess|np|pd|torch|math|Math|random|_|lodash|R|ts|React|Object|Array|Reflect|crypto)$/;
+
 export interface Known {
   /** `setLeft` changes `left`, from useState. */
   setters: Map<string, string>;
@@ -529,6 +557,10 @@ export function action(input: Say, known: Known): string {
   // `done.current()` calls what the ref holds.
   if (name === 'current' && of) return `Call ${words(nameOf(of))}`;
   if (say.made) return name ? `Make ${article(name)} ${words(name)}` : '';
+  const [given] = args;
+  if (/^(setState|set|patch|update|merge|assign)$/.test(name) && args.length === 1 && given?.t === 'object') {
+    return given.keys.length > 0 ? `Update ${listed(given.keys.map(words))}` : '';
+  }
   if (fn.t === 'name') {
     const state = known.setters.get(name);
     if (state) {
@@ -538,6 +570,8 @@ export function action(input: Say, known: Known): string {
         value && ['name', 'member', 'text', 'number', 'word', 'list'].includes(value.t) ? thing(value) : '';
       return simple ? `Set ${words(state)} to ${simple}` : `Update ${words(state)}`;
     }
+    // `set(names)` turns names into another kind of list, it doesn't set anything.
+    if (/^(set|list|tuple|dict|frozenset|str|int|float|bool|bytes|sorted|reversed|iter|String|Number|Boolean|BigInt)$/.test(name)) return '';
     if (name === 'fetch') return first ? `Fetch ${first}` : 'Fetch it';
     if (name === 'setTimeout') return second ? `Wait, then go on (${second} ms)` : 'Go on a moment later';
     if (name === 'setInterval') return second ? `Repeat every ${second} ms` : 'Repeat on a timer';
@@ -563,7 +597,9 @@ export function action(input: Say, known: Known): string {
     if (ofName === 'Promise' && /^(all|allSettled)$/.test(name)) return 'Wait for all of them';
     if (ofName === 'Object' && name === 'assign') return first ? `Update ${first}` : '';
     const whole = thing(of);
-    const target = whole === 'this' ? '' : whole;
+    // `os.unlink(name)` does something to the name, not to os.
+    const isLibrary = LIBRARIES.test(ofName) || (ofName === 'path' && of.t === 'member' && LIBRARIES.test(nameOf(of.of)));
+    const target = whole === 'this' || isLibrary ? '' : whole;
     const into = target ? ` to ${target}` : '';
     switch (name) {
       case 'push':
@@ -606,6 +642,7 @@ export function action(input: Say, known: Known): string {
       case 'sort':
         return target ? `Sort ${target}` : '';
       case 'join':
+        if (isLibrary && first && second) return `Join ${first} and ${args.length > 2 ? 'more' : second}`;
         return target ? `Join ${target}` : '';
       case 'split':
         return target ? `Split ${target}` : '';
@@ -625,6 +662,7 @@ export function action(input: Say, known: Known): string {
         return `${capital(name)} ${withThe(first)}`;
       if (!target) {
         if (whole === 'this' && !first) return capital(name);
+        if (isLibrary) return first ? `${capital(name)} ${withThe(first)}` : '';
         return first && isTelling(first)
           ? `${capital(name)} ${withThe(first)}`
           : whole === 'this'
@@ -654,4 +692,10 @@ export function action(input: Say, known: Known): string {
   if (/^on[A-Z]/.test(name)) return `Call ${name}`;
   if (/^use[A-Z]/.test(name)) return `Use ${words(name.slice(3))}`;
   return `Run ${words(name)}`;
+}
+
+/** "Load the teas and give them back" */
+export function andGive(phrase: string): string {
+  const last = phrase.split(' ').pop() ?? '';
+  return `${phrase} and give ${isPlural(last) ? 'them' : 'it'} back`;
 }

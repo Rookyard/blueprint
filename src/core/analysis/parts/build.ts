@@ -4,6 +4,7 @@ import { shorten } from '../text';
 import type { Say, Step, Subject, Tag } from './model';
 import {
   action,
+  andGive,
   capital,
   claim,
   condition,
@@ -53,6 +54,19 @@ export function number(drafts: Draft[], id: string, usesIn: (range: Range) => Sy
       uses: usesIn(draft.range),
     };
   });
+}
+
+/** The longest row of neighbours that are the same kind of thing. */
+function longestRun(parts: Draft[]): [number, number] | undefined {
+  let best: [number, number] | undefined;
+  let from = 0;
+  for (let i = 1; i <= parts.length; i++) {
+    const kind = parts[from]?.kind;
+    if (i < parts.length && parts[i]?.kind === kind) continue;
+    if (i - from > (best ? best[1] - best[0] : 1) && /^(handler|effect|loop|check|choice)$/.test(kind ?? '')) best = [from, i];
+    from = i;
+  }
+  return best;
 }
 
 const over = (a: Range, b: Range): Range => ({ start: a.start, end: b.end });
@@ -118,20 +132,36 @@ class Builder {
     parts = this.join(parts, (a, b) => !b.gap && !b.told && !(a.told && a.children.length === 0 && b.gap));
     if (parts.length > most) parts = this.join(parts, (_a, b) => !b.told);
     if (parts.length > most) parts = this.join(parts, () => true);
+    // Handlers next to each other are one group, and so are effects.
+    while (parts.length > most) {
+      const run = longestRun(parts);
+      if (!run) break;
+      const [from, to] = run;
+      const group = parts.slice(from, to);
+      const [first] = group;
+      const last = group[group.length - 1];
+      if (!first || !last) break;
+      const names = group.map((part, index) => (index === 0 ? part.label : lower(part.label)));
+      const label = first.kind === 'handler' ? listed(names) : `${names[0]} and ${group.length - 1} more like it`;
+      const together: Draft = { kind: first.kind, label, range: over(first.range, last.range), children: group };
+      parts = [...parts.slice(0, from), together, ...parts.slice(to)];
+    }
     if (parts.length <= most) return parts;
-    // Still too many: the last ones go in one part, which can be opened.
-    const head = parts.slice(0, most - 1);
-    const tail = parts.slice(most - 1);
-    const [first, last] = [tail[0], tail[tail.length - 1]];
-    if (!first || !last) return parts;
+    // Still too many: what's in the middle goes in one part, which can be opened. How it ends always shows.
+    const end = parts[parts.length - 1];
+    const head = parts.slice(0, most - 2);
+    const middle = parts.slice(most - 2, -1);
+    const [first, last] = [middle[0], middle[middle.length - 1]];
+    if (!first || !last || !end) return parts;
     return [
       ...head,
       {
         kind: 'step',
-        label: `Then ${tail.length} more steps, starting with ${lower(first.label)}`,
+        label: `Then ${middle.length} more steps, starting with ${lower(first.label)}`,
         range: over(first.range, last.range),
-        children: tail,
+        children: middle,
       },
+      end,
     ];
   }
   /** `const a = 1; const b = 2;` is one thought, even in a short function. */
@@ -225,7 +255,8 @@ class Builder {
         if (!target) return plain('Update a value');
         if (step.op === '+=') return plain(value ? `Add ${value} to ${target}` : `Add to ${target}`);
         if (step.op === '-=') return plain(value ? `Take ${value} off ${target}` : `Take some off ${target}`);
-        const phrase = step.op === '=' && !value ? action(step.value, this.known) : '';
+        const isMade = step.value.t === 'call' && step.value.made;
+        const phrase = step.op === '=' && !value && !isMade ? action(step.value, this.known) : '';
         if (step.op !== '=') return plain(`Change ${target}`);
         if (value && value !== target) return plain(`Set ${target} to ${value}`);
         return plain(phrase && !phrase.startsWith('Run ') ? `${phrase} as ${target}` : `Set ${target}`);
@@ -419,7 +450,7 @@ class Builder {
         else if (name === 'setTimeout') label = ms ? `After ${ms} ms` : 'A moment later';
         else if (name === 'addEventListener' || name === 'on')
           label = first?.t === 'text' ? `On ${thing(first)}` : label;
-        else if (name === 'then') label = 'Then';
+        else if (name === 'then') label = label ? `${label}, then go on` : 'Then';
         if (/^(Repeat|After|A moment|On "|Then)/.test(label) && only && inner.length === 1) {
           return [{ kind: 'step', label: `${label}, ${lower(only.label)}`, range, children: only.children }];
         }
@@ -459,9 +490,13 @@ class Builder {
           ? 'Once at the start'
           : `When ${listed(names).replace(/ and ([^,]+)$/, ' or $1')} changes`;
     }
+    const does = main ? lower(main.label).replace(/^afterwards, /, '') : '';
+    if (main?.kind === 'output' && inner.length === 1) {
+      when = when === 'Once at the start' ? 'When it goes away' : `Before ${lower(when).replace(/^when |^after /, '')}`;
+    }
     return {
       kind: 'effect',
-      label: main ? `${when}, ${lower(main.label)}` : when,
+      label: does ? `${when}, ${does}` : when,
       range,
       children: this.fit(inner, MOST_PARTS),
     };
@@ -545,6 +580,11 @@ class Builder {
     }
     if (/^use[A-Z]/.test(call)) {
       const hook = words(call.slice(3));
+      const [given] = from.t === 'call' ? from.args : [];
+      if (call === 'useContext' && given) return [{ kind: 'step', label: `Take ${said} from ${thing(given)}`, ...base }];
+      if (/(Store|Selector|Context)$/.test(call) && callback) {
+        return [{ kind: 'step', label: `Take ${said} from ${/^selector$/.test(hook) ? 'the store' : hook}`, ...vague }];
+      }
       return [
         {
           kind: 'step',
@@ -706,10 +746,13 @@ class Builder {
         : `Choose between ${branches.length} ways`;
     return [{ kind: 'choice', label, range, children: branches }];
   }
-  private branch(when: string, body: Step[], range: Range): Draft {
+  private branch(why: string, body: Step[], range: Range): Draft {
+    let when = why;
     const parts = this.steps(body);
     const [only] = parts;
     const isShort = only && parts.length === 1;
+    const [first] = body;
+    if (!only && first?.s === 'stop') when += first.next ? ', go on with the next one' : ', stop there';
     return {
       kind: 'choice',
       label: isShort ? `${when}, ${lower(only.label)}` : when,
@@ -803,7 +846,7 @@ class Builder {
         const name = thing(what);
         if (what.made) return out(phrase, children);
         if (phrase && !/^(Run|Go through|Check)/.test(phrase))
-          return out(`${phrase} and give it back`, children);
+          return out(andGive(phrase), children);
         return out(name ? `Give back ${name}` : 'Give back the result', children);
       }
       default:
