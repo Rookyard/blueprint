@@ -1,0 +1,39 @@
+# Tries the makers' own programs on Windows, with a pretend service instead of an account. By hand
+# (Actions, Real agents, "Run workflow"), or for a branch called agents/something. Takes about 3 minutes.
+name: Real agents
+on:
+  workflow_dispatch:
+  push:
+    branches: ["agents/**"]
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - name: The programs
+        run: npm install --prefix "$env:RUNNER_TEMP\agents" --no-audit --no-fund @openai/codex@0.179.0 @anthropic-ai/claude-code@2.1.355
+      - name: Codex
+        run: |
+          $env:REAL_CODEX = "$env:RUNNER_TEMP\agents\node_modules\.bin\codex.cmd"
+          npm test -- tests/node/agents/codex-real
+      - name: Claude Code
+        if: ${{ !cancelled() }}
+        run: |
+          $env:REAL_CLAUDE = "$env:RUNNER_TEMP\agents\node_modules\.bin\claude.cmd"
+          npm test -- tests/node/agents/claude-real

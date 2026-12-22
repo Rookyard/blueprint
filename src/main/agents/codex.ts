@@ -17,6 +17,7 @@ import {
 } from './conversation';
 import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
+import { onlyLooks } from './looks';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
 import type { Ready } from './programs';
 
@@ -657,6 +658,14 @@ class CodexSession implements DriverSession {
             ? `Run ${short(command)}`
             : 'Run a command';
         const folder = network?.host ? [] : talk.reach([String(params.cwd ?? '.')]);
+        // It asks about every command, also about reading. Looking around in the project is what it's for.
+        const cwd = path.resolve(talk.root, String(params.cwd ?? '.'));
+        const inProject = (word: string) => {
+          const file = path.resolve(cwd, word);
+          return talk.path(file) !== null && talk.reach([file]).every((real) => talk.path(real) !== null);
+        };
+        const more = params.additionalPermissions ?? params.networkApprovalContext;
+        if (!more && inProject('.') && onlyLooks(command, inProject)) return { decision: 'accept' };
         const where = folder.length > 0 ? `In ${folder.join(' ')}` : undefined;
         const unsaid = command ? undefined : "It didn't say which command.";
         const decision = await decide(
@@ -740,7 +749,10 @@ const USUAL_SHELL =
 export function plainCommand(command: string): string {
   const found = WRAPPED.exec(command.trim());
   const shell = found?.[1] ?? found?.[2] ?? found?.[3] ?? '';
-  const inner = found?.[4]?.trim();
+  // On Windows it can set the letters of the output first, which nobody asked about.
+  const inner = found?.[4]
+    ?.trim()
+    .replace(/^(["']?)\[Console\]::OutputEncoding=\[System\.Text\.Encoding\]::UTF8;\s*/, '$1');
   if (!inner || !USUAL_SHELL.test(shell) || shell.includes('..')) return command;
   const quoted = /^(["'])([\s\S]*)\1$/.exec(inner);
   if (!quoted) return inner;

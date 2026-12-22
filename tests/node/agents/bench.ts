@@ -98,6 +98,12 @@ export async function bench(
   return bench;
 }
 
+/** Windows itself can't start programs without a few of these. */
+export const needed = Object.fromEntries(
+  ['SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'].flatMap(
+    (name) => (process.platform === 'win32' && process.env[name] ? [[name, process.env[name]]] : []),
+  ),
+);
 export const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);

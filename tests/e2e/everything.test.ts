@@ -35,6 +35,10 @@ const RULES: Omit<Rules, 'opened' | 'tell'> = {
     { item: /button\|Press the new keys/, because: 'The field listens from the start.' },
     { item: /button\|Fit to screen/, because: 'It fits already.' },
     { item: /button\|> commands/, because: 'They are showing already.' },
+    {
+      item: /^section Nothing open\|button\|Chat with/,
+      because: 'The cursor may be in the message already.',
+    },
   ],
   few: [
     // Every command is one of a kind.

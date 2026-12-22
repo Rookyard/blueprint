@@ -55,6 +55,14 @@ async function reload() {
   // Asking for the version starts the reading, and its updates bring the graph piece by piece. All of
   // a big project at once would hold the window up, so that's only for a window that came later.
   const mine = ++asked;
+  try {
+    await read(mine);
+  } catch (error) {
+    // Somebody went on to the next project before this one was read.
+    if (mine === asked && (error as { code?: string }).code !== 'closed') throw error;
+  }
+}
+async function read(mine: number) {
   const version = await api.graph.version();
   if (mine !== asked || (isWhole && useGraph.getState().graph.version >= version)) return;
   const graph = await api.graph.get();

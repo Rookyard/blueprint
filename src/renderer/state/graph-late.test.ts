@@ -13,6 +13,7 @@ const graph = (version: number, file: string): ProjectGraph => ({
 });
 let listeners: Map<string, (payload: never) => void>;
 let answers: Array<(graph: ProjectGraph) => void>;
+let refusals: Array<(error: Error) => void>;
 const tell = <E extends EventName>(event: E, payload: ApiEvents[E]) =>
   listeners.get(event)?.(payload as never);
 const files = () => Object.keys(useGraph.getState().graph.files);
@@ -21,6 +22,7 @@ const settle = () => new Promise((r) => setTimeout(r));
 beforeEach(() => {
   listeners = new Map();
   answers = [];
+  refusals = [];
   connectApi({
     on: (event: string, listener: (payload: never) => void) => {
       listeners.set(event, listener);
@@ -29,7 +31,11 @@ beforeEach(() => {
     projects: { current: async () => null },
     graph: {
       version: async () => 9,
-      get: () => new Promise<ProjectGraph>((resolve) => answers.push(resolve)),
+      get: () =>
+        new Promise<ProjectGraph>((resolve, reject) => {
+          answers.push(resolve);
+          refusals.push(reject);
+        }),
     },
   } as unknown as ApiClient);
   startGraph();
@@ -47,6 +53,19 @@ it('never shows the blueprint of the project that was open before', async () => 
   answers[0]?.(graph(9, 'a.ts'));
   await settle();
   expect(files()).toEqual(['b.ts']);
+});
+
+it('says nothing about a project that was closed before it was read', async () => {
+  const failed: unknown[] = [];
+  const hear = (error: unknown) => void failed.push(error);
+  process.on('unhandledRejection', hear);
+  tell('projects:opened', {} as never);
+  await settle();
+  tell('projects:closed', { id: 'a' });
+  refusals[0]?.(Object.assign(new Error('That project is closed.'), { code: 'closed' }));
+  await settle();
+  process.off('unhandledRejection', hear);
+  expect(failed).toEqual([]);
 });
 
 it('keeps what arrived while the whole answer was on its way', async () => {
