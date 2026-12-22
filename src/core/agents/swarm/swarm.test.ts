@@ -431,6 +431,31 @@ describe('own copies', () => {
     });
     expect(await three.world.text('x.txt')).toBe('both\nb\n');
   });
+
+  it('never brings in a file that still has both versions between marks', async () => {
+    let turns = 0;
+    const world = await agentWorld({
+      files: { 'x.txt': 'a\nb\n' },
+      scripts: {
+        a: async (turn) => {
+          // The second time it gets both versions to put together, and gives up.
+          if (++turns === 1) await edit('x.txt', () => 'agent\nb\n')(turn);
+          return { reason: turns === 1 ? 'done' : 'failed' };
+        },
+      },
+    });
+    const { id } = await start(world, ['a']);
+    const sessionId = (await over(world, id)).members[0]?.sessionId ?? '';
+    await world.folder.write('x.txt', new TextEncoder().encode('person\nb\n'));
+    await world.project.changed([{ path: 'x.txt', type: 'changed', kind: 'file', actor: { kind: 'you' } }]);
+    expect(await world.service.mergeMember(id, sessionId)).toMatchObject({ conflicts: ['x.txt'] });
+    await world.service.settleConflict(id, sessionId, 'x.txt', 'ask');
+    await until(async () => (await now(world, id)).members[0]?.state === 'failed', 'giving up');
+    const again = await world.service.mergeMember(id, sessionId);
+    expect(again).toMatchObject({ merged: [], conflicts: ['x.txt'] });
+    expect(await world.text('x.txt')).toBe('person\nb\n');
+  });
+
   it('leaves a file alone that the person saves at the very moment it comes in', async () => {
     const world = await agentWorld({
       files: { 'x.txt': 'a\nb\n', 'y.txt': 'y\n' },
