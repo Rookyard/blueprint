@@ -20,6 +20,8 @@ export interface AgentKindInfo {
   /** What the provider's terms allow, in plain words, with where that was read. */
   terms?: { summary: string; source: string };
   accounts: 'one' | 'many';
+  /** An installed program that can also run on an API key instead of its own sign-in. */
+  takesKey?: { name: string; keysPage: string };
   keyProviders?: KeyProvider[];
 }
 export interface KeyProvider {
@@ -28,6 +30,8 @@ export interface KeyProvider {
   keysPage: string;
   /** A local or company server instead of a fixed address. */
   customAddress: boolean;
+  /** Where that server usually answers, to start from. */
+  usualAddress?: string;
   needsKey: boolean;
 }
 
@@ -52,6 +56,7 @@ export interface ConnectedAgent {
   /** For a second account: where the program keeps that account's sign-in. */
   profileFolder?: string;
   provider?: string;
+  /** The provider's server. For an agent of the person's own (`custom`), the command that starts it. */
   address?: string;
   model?: string;
   /** Keys never leave the main process. The renderer only learns that one exists. */
