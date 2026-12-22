@@ -130,7 +130,8 @@ export class ScriptProject {
     const source = parseSource(this.absolute(path), text);
     const outline = readOutline(path, source);
     const { problem } = outline;
-    if (problem !== undefined && before && !before.outline.problem) {
+    // An empty file has nothing worth keeping: someone's first function may well have a typo in it.
+    if (problem !== undefined && before && !before.outline.problem && before.outline.symbols.length > 0) {
       return { file: { ...before, text, version, problem }, isKept: true, isReshaped: false };
     }
     return {
