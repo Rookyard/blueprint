@@ -27,7 +27,6 @@ import {
   Tooltip,
   useActor,
   Who,
-  Working,
 } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
@@ -38,6 +37,7 @@ import { Change, type ReadSide } from './Change';
 import css from './Detail.module.css';
 import { FileList } from './FileList';
 import { sayFull, sayMoment, stopKind, totals } from './rows';
+import { StillOpen } from './StillOpen';
 import { setFilter, useTimeline } from './store';
 
 export function Detail({
@@ -82,7 +82,7 @@ export function Detail({
                 </SaidIn>
               </span>
               {moment.open ? (
-                <Working kind="write" label="Still working on it" color={color} quiet />
+                <StillOpen moment={moment} label="Still working on it" color={color} />
               ) : (
                 <Tooltip text={sayFull(moment.at)}>
                   <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
