@@ -20,12 +20,15 @@ export function Replay() {
 function Curtain() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [field, setField] = useState<Field | null>(null);
+  const [open, setOpen] = useState(false);
   const [town] = useState(townNow);
   // A modal dialog keeps the keyboard out of the room underneath and gives focus back afterwards.
   // It has to close before it leaves the page, or focus is lost.
   useLayoutEffect(() => {
     const el = dialog.current;
     el?.showModal();
+    // A closed dialog has no size, and the picture needs to know its own from the start.
+    setOpen(true);
     return () => el?.close();
   }, []);
   const lift = () => {
@@ -41,7 +44,7 @@ function Curtain() {
       aria-label={`The ${PRODUCT.name} opening`}
       onCancel={(event) => event.preventDefault()}
     >
-      <FieldView className={css.paper} projects={town.projects} onReady={setField} />
+      {open && <FieldView className={css.paper} projects={town.projects} onReady={setField} />}
       <Show field={field} first={town.first} onDone={() => {}} onGone={lift} />
     </dialog>
   );
