@@ -107,6 +107,10 @@ export class Talk {
   /** Paths written through Blueprint this turn. */
   private wrote = new Set<ProjectPath>();
   private lastDiskChange = 0;
+  /** Changes on their way to the timeline. The turn can't close before they're on it. */
+  private telling = new Set<Promise<void>>();
+  /** A command ran this turn, and those change files nobody announced. */
+  private ranSomething = false;
   private closed = false;
 
   constructor(
@@ -325,6 +329,7 @@ export class Talk {
       project.attribution.setWorking(this.id, null);
     }
     this.announced.clear();
+    this.ranSomething = false;
     this.say({
       id: newId('i'),
       at: now(),
@@ -360,7 +365,8 @@ export class Talk {
 
   /** Programs that write files themselves are heard through the folder watcher, a little later. */
   private async untilQuiet() {
-    if (this.announced.size === 0 && this.lastDiskChange === 0) return;
+    await within(Promise.all(this.telling), 5000);
+    if (this.announced.size === 0 && this.lastDiskChange === 0 && !this.ranSomething) return;
     const { project } = this.home;
     for (const path of this.announced) await this.tellProject(path);
     if (project.root === null) return;
@@ -594,9 +600,13 @@ export class Talk {
       attribution.expect(path, this.actor);
     }
     if (item.status !== 'done' && item.status !== 'failed') return;
+    if (item.kind === 'run' || item.kind === 'other') this.ranSomething = true;
     for (const { path } of [...item.edits, ...item.places]) {
       if (!this.announced.delete(path) || item.status === 'failed') continue;
-      void this.tellProject(path).catch((error) => console.error('[chats]', error));
+      const told = this.tellProject(path)
+        .catch((error) => console.error('[chats]', error))
+        .finally(() => this.telling.delete(told));
+      this.telling.add(told);
     }
   }
 
