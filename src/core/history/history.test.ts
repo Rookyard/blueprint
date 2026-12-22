@@ -884,3 +884,46 @@ test('says how far going back is, and always that it is over', async () => {
   await expect(t.history.goBack('no such plan')).rejects.toMatchObject({ code: 'plan-outdated' });
   expect(heard).toEqual([null]);
 });
+
+describe('another program changing files on the person’s word', () => {
+  test('keeps what nobody had noted yet, and says in one point what it did', async () => {
+    const t = await open({ 'a.ts': 'one\n', 'b.ts': 'b\n' });
+    await t.write('a.ts', 'mine\n');
+    const { moment, before } = await t.history.carry(
+      { title: 'Switched to branch menu', through: 'git', keep: { title: 'Before it' } },
+      async () => {
+        await t.write('a.ts', 'theirs\n');
+        await t.folder.remove('b.ts');
+      },
+    );
+    expect(moment).toMatchObject({ title: 'Switched to branch menu', through: 'git', actor: you });
+    await goBack(t.history, before?.id as string);
+    expect([await t.read('a.ts'), await t.read('b.ts')]).toEqual(['mine\n', 'b\n']);
+    // A save right after it is work of its own.
+    await t.write('a.ts', 'more\n');
+    await t.history.record(['a.ts'], you);
+    expect(await newest(t.history)).not.toMatchObject({ through: 'git' });
+  });
+  test('says what happened when it stopped halfway, so that can be undone too', async () => {
+    const t = await open({ 'a.ts': 'one\n', 'b.ts': 'b\n' });
+    const work = t.history.carry({ title: 'Merged', through: 'git' }, async () => {
+      await t.write('a.ts', 'half\n');
+      throw new Error('the power went');
+    });
+    await expect(work).rejects.toThrow('the power went');
+    const last = await newest(t.history);
+    expect(last).toMatchObject({ through: 'git', actor: you });
+    expect(last.title).not.toBe('Merged');
+    await goBack(t.history, last.id, 'before');
+    expect(await t.read('a.ts')).toBe('one\n');
+  });
+  test('waits for no agent’s turn: it is refused while one works', async () => {
+    const t = await open({ 'a.ts': 'one\n' });
+    await t.history.beginTurn({ sessionId: 's1', actor: agent(), title: 'Work' });
+    const work = vi.fn(async () => {});
+    await expect(t.history.carry({ title: 'x', through: 'git' }, work)).rejects.toMatchObject({
+      code: 'agent-working',
+    });
+    expect(work).not.toHaveBeenCalled();
+  });
+});

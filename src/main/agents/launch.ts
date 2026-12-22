@@ -128,7 +128,7 @@ export interface Ended {
 export interface Running {
   pid: number;
   /** Resolves false when the program no longer listens. */
-  write(text: string): Promise<boolean>;
+  write(text: string | Uint8Array): Promise<boolean>;
   /** Says "that's all": most programs finish by themselves then. */
   endInput(): void;
   interrupt(): void;
@@ -153,6 +153,8 @@ export interface LaunchInput {
   onLine?: (line: string) => void;
   /** Everything it prints, both outputs, as it comes. For commands rather than protocols. */
   onText?: (text: string, from: 'output' | 'error') => void;
+  /** Its ordinary output, byte for byte. For files and for programs that don't write UTF-8. */
+  onBytes?: (bytes: Buffer) => void;
 }
 
 /** One line may be this long. A program that never sends a line break is cut off, not collected. */
@@ -206,6 +208,8 @@ export async function launch(input: LaunchInput): Promise<Running> {
   let rest: string[] = [];
   let length = 0;
   child.stdout.on('data', (chunk: Buffer) => {
+    input.onBytes?.(chunk);
+    if (!input.onText && !input.onLine) return;
     const text = output.write(chunk);
     input.onText?.(text, 'output');
     if (!input.onLine) return;

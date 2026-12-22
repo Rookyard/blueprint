@@ -17,12 +17,13 @@ import { Crawler, type Rules, type Scene } from './crawler';
 import { type Pretend, pretendComputer, realPrograms } from './pretend';
 import * as screens from './screens';
 
-test.skip(process.platform === 'win32', 'It would open real web pages and Explorer windows.');
+test.skip(process.platform !== 'linux', 'It would open real web pages and real folders.');
 test.describe.configure({ mode: 'serial' });
 
 const picker = 'It opens the folder picker of the system, which only a person can close.';
 const RULES: Omit<Rules, 'opened' | 'tell'> = {
   leave: [
+    { item: /it's somewhere else|use another copy/i, because: "it opens the system's window to pick a file" },
     {
       item: /\|button\|(Open a project|Open a folder|Open another folder|Choose another place)/,
       because: picker,
