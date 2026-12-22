@@ -25,6 +25,8 @@ export type Say =
   | { t: 'markup'; root: Tag }
   /** A list made from another list: `[f(x) for x in rows if x]`. */
   | { t: 'each'; of: Say; names: string[]; body: Say; when?: Say }
+  /** A call that is already in words: "Read the JSON". */
+  | { t: 'phrase'; words: string }
   | { t: 'other'; code: string };
 
 export interface Tag {
@@ -49,8 +51,8 @@ export type Step = {
   comment?: string;
   /** A blank line or a comment came before. */
   gap: boolean;
-} & (
-  | { s: 'do'; what: Say }
+} /** `aside` when nobody waits for it: `go save()`. */ & (
+  | { s: 'do'; what: Say; aside?: boolean }
   | { s: 'make'; names: string[]; from: Say | undefined; taken: boolean }
   | { s: 'set'; target: Say; op: string; value: Say }
   | { s: 'if'; cond: Say; yes: Step[]; no: Step[]; yesRange: Range; noRange?: Range; inline?: boolean }
@@ -58,7 +60,8 @@ export type Step = {
   | { s: 'count'; name: string; from: Say; to: Say; body: Step[] }
   | { s: 'while'; cond: Say; body: Step[] }
   | { s: 'try'; body: Step[]; caught?: { range: Range; body: Step[] }; last?: { range: Range; body: Step[] } }
-  | { s: 'switch'; on: Say; cases: Array<{ range: Range; values: Say[]; body: Step[] }> }
+  /** With `waits`, the values are where something may come from: `select` in Go. */
+  | { s: 'switch'; waits?: boolean; on: Say; cases: Array<{ range: Range; values: Say[]; body: Step[] }> }
   /** `brief` for `() => save()`, which may give something back or may just do it. */
   | { s: 'return'; what?: Say; brief?: boolean }
   | { s: 'throw'; what?: Say }

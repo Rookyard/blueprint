@@ -249,7 +249,7 @@ class Builder {
       case 'skip':
         return [];
       case 'do':
-        return this.doing(step.what, range);
+        return step.aside ? this.aside(step.what, range) : this.doing(step.what, range);
       case 'make':
         return this.making(step, range);
       case 'set': {
@@ -299,11 +299,14 @@ class Builder {
       case 'try': {
         const parts = this.steps(step.body);
         if (step.caught) {
+          const inner = this.inner(step.caught.body);
+          const [only] = inner;
           parts.push({
             kind: 'error',
             label: this.failing(step.caught.body),
             range: step.caught.range,
-            children: this.inner(step.caught.body),
+            // One thing is already in the name.
+            children: only && inner.length === 1 ? only.children : inner,
           });
         }
         if (step.last) {
@@ -324,8 +327,16 @@ class Builder {
           const values = one.values.map(thing).filter(Boolean);
           const body = this.steps(one.body);
           const [only] = body;
-          const when =
-            values.length > 0
+          const from = one.values[0];
+          const waits =
+            from?.t === 'phrase'
+              ? from.words
+              : from
+                ? `When ${thing(from) || words(nameOf(from))} has something`
+                : 'When nothing is there yet';
+          const when = step.waits
+            ? waits
+            : values.length > 0
               ? `When it's ${listed(values).replace(/ and ([^ ]+)$/, ' or $1')}`
               : one.values.length === 0
                 ? 'Otherwise'
@@ -337,6 +348,7 @@ class Builder {
             children: body.length > 1 ? body : [],
           };
         });
+        if (step.waits) return draft('choice', 'Wait for whichever comes first', cases);
         return draft('choice', on ? `Choose by ${on}` : 'Choose what to do', cases);
       }
       case 'return':
@@ -428,6 +440,15 @@ class Builder {
   }
 
   // One statement
+
+  private aside(what: Say, range: Range): Draft[] {
+    const fn = what.t === 'call' && what.fn.t === 'function' ? what.fn : undefined;
+    const inner = fn ? this.inner(fn.body) : this.doing(what, range);
+    const [only] = inner;
+    if (!only) return [];
+    const label = inner.length === 1 ? `In the background, ${lower(only.label)}` : 'In the background';
+    return [{ kind: 'step', label, range, children: inner.length > 1 ? inner : only.children }];
+  }
 
   private doing(what: Say, range: Range): Draft[] {
     if (what.t === 'call') {

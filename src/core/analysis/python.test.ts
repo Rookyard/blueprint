@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
 import { readPython } from './python/read';
 import { scanPython } from './python/scan';
-import { loadPython } from './python/tree';
 import { readProject, wiresOf } from './testing';
+import { loadTree } from './tree';
 
-const parse = await loadPython(builtInAssets);
+const parse = await loadTree('python', builtInAssets);
 const read = (text: string, path = 'a.py') => readPython(path, parse(text));
 const SHOP = `
 """A shop."""

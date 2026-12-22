@@ -1,21 +1,13 @@
 /** Reads Python into the same steps as `script.ts`. */
 import type { Range } from '../../../shared';
-import { field, type PyNode, type PyTree, pyBare } from '../python/tree';
 import { firstSentence } from '../text';
+import { type CodeNode, field, pyBare } from '../tree';
 import type { Plain, Say, Step } from './model';
+import { TreeSteps } from './tree';
 
-export class PythonSteps {
-  constructor(private tree: PyTree) {}
-
-  range(node: PyNode): Range {
-    return this.tree.lines.range(node.start, node.end);
-  }
-  private text(node: PyNode | undefined) {
-    return node ? this.tree.text.slice(node.start, node.end) : '';
-  }
-
+export class PythonSteps extends TreeSteps {
   /** What a function takes, without `self` and `cls`. */
-  params(fn: PyNode, isMethod: boolean): string[] {
+  params(fn: CodeNode, isMethod: boolean): string[] {
     const names = (field(fn, 'parameters')?.children ?? []).flatMap((child) => {
       if (/^(comment|keyword_separator|positional_separator)$/.test(child.type)) return [];
       const at = field(child, 'name') ?? (child.type === 'typed_parameter' ? child.children[0] : child);
@@ -24,40 +16,7 @@ export class PythonSteps {
     return isMethod && /^(self|cls)$/.test(names[0] ?? '') ? names.slice(1) : names;
   }
 
-  steps(block: PyNode | undefined): Step[] {
-    if (!block) return [];
-    const found: Step[] = [];
-    let comments: PyNode[] = [];
-    let end = block.start;
-    for (const node of block.children) {
-      if (node.type === 'comment') {
-        // One at the end of a line belongs to that line.
-        const isOwn =
-          this.tree.text.slice(this.tree.text.lastIndexOf('\n', node.start) + 1, node.start).trim() === '';
-        if (isOwn) comments.push(node);
-        continue;
-      }
-      const from = comments[0]?.start ?? node.start;
-      const gap = /\n[ \t]*\r?\n/.test(this.tree.text.slice(end, from)) || comments.length > 0;
-      const said = comments.map((c) => this.text(c).replace(/^#+:?\s?/, '')).join('\n');
-      const isProse =
-        /[a-z]{2}/i.test(said) &&
-        !/^(type:|noqa|pylint|todo|fixme|[-=#*]{3})/i.test(said) &&
-        !/[=(:]\s*$/.test(said);
-      const steps = this.step(node);
-      const [first] = steps;
-      if (first) {
-        first.gap = gap;
-        if (isProse) first.comment = firstSentence(said);
-      }
-      found.push(...steps);
-      comments = [];
-      end = node.end;
-    }
-    return found;
-  }
-
-  private step(node: PyNode): Step[] {
+  protected override step(node: CodeNode): Step[] {
     const base = { range: this.range(node), gap: false };
     switch (node.type) {
       case 'expression_statement': {
@@ -149,7 +108,7 @@ export class PythonSteps {
       case 'try_statement': {
         const caught = node.children.find((child) => /^except/.test(child.type));
         const last = node.children.find((child) => child.type === 'finally_clause');
-        const blockOf = (at: PyNode) => at.children.find((child) => child.type === 'block');
+        const blockOf = (at: CodeNode) => at.children.find((child) => child.type === 'block');
         return [
           {
             ...base,
@@ -247,13 +206,13 @@ export class PythonSteps {
         return [];
     }
   }
-  documentation(body: PyNode | undefined): string | undefined {
+  documentation(body: CodeNode | undefined): string | undefined {
     const first = body?.children.find((child) => child.type !== 'comment')?.children[0];
     if (first?.type !== 'string') return undefined;
     return firstSentence(this.text(first).replace(/^[a-zA-Z]*("""|'''|"|')|("""|'''|"|')$/g, ''));
   }
 
-  private assignment(node: PyNode): Plain<Extract<Step, { s: 'make' | 'set' }>> {
+  private assignment(node: CodeNode): Plain<Extract<Step, { s: 'make' | 'set' }>> {
     const left = field(node, 'left');
     const right = field(node, 'right');
     const value = right && this.say(right);
@@ -262,16 +221,16 @@ export class PythonSteps {
     }
     return { s: 'make', names: left ? this.names(left) : [], from: value, taken: false };
   }
-  names(node: PyNode): string[] {
+  names(node: CodeNode): string[] {
     if (node.type === 'identifier') return [this.text(node)];
     return node.children.flatMap((child) => this.names(child));
   }
-  private sayField(node: PyNode, name: string): Say {
+  private sayField(node: CodeNode, name: string): Say {
     const found = field(node, name);
     return found ? this.say(found) : { t: 'other', code: '' };
   }
 
-  say(input: PyNode): Say {
+  override say(input: CodeNode): Say {
     const node = pyBare(input);
     const { children } = node;
     switch (node.type) {
@@ -395,8 +354,5 @@ export class PythonSteps {
       default:
         return this.other(node);
     }
-  }
-  private other(node: PyNode): Say {
-    return { t: 'other', code: this.text(node).replace(/\s+/g, ' ') };
   }
 }

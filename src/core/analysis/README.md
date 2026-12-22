@@ -8,13 +8,15 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | -------------- | ---------------------------------------------------------------------------------------- |
 | `typescript/`  | `outline` finds boxes by syntax, `project` is the program, `links` follows calls by type |
 |                | `resolve` finds the file behind an import, `helpers` answers the editor                  |
-| `python/`      | `tree` runs the parser, `read` finds boxes and names, `links` follows them across files  |
+| `python/`      | `read` finds boxes and names, `links` follows them across files, `scan` needs no parser  |
+| `go/`          | the same for Go, by the types it writes down, `systems` knows files for one computer     |
+| `tree.ts`      | runs the parsers for Python and Go                                                       |
 | `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`   |
 | `areas.ts`     | groups folders                                                                           |
 | `match.ts`     | recognises renamed and moved boxes                                                       |
 | `touched.ts`   | which functions a change touched, from two texts, without waiting for anything           |
 | `languages.ts` | which files count                                                                        |
-| `assets.ts`    | type libraries and the Python grammar, built in as text so nothing extra is packaged     |
+| `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged               |
 
 - Ids: `path#Outer.inner`, `~2` for a repeat, `path#default` for a default export without a name.
 - A file's own id is a box only when code at its top is connected to something.

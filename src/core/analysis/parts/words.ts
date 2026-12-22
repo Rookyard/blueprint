@@ -559,6 +559,7 @@ export interface Known {
 export function action(input: Say, known: Known): string {
   const say = input;
   if (say.t === 'not') return action(say.of, known);
+  if (say.t === 'phrase') return say.words;
   if (say.t !== 'call') return '';
   const { fn, args } = say;
   const name = nameOf(fn);
