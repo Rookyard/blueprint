@@ -274,6 +274,9 @@ export class Resolver {
       const found = this.inWorkspace(own, spec.slice(name.length));
       if (found) return { kind: 'project', path: found };
     }
+    // SvelteKit writes the settings that say where `$lib` is only when the app was started once.
+    const inLib = /^\$lib(?:\/(.*))?$/.exec(spec);
+    if (inLib) return project(join(home?.folder ?? '', `src/lib/${inLib[1] ?? ''}`)) ?? { kind: 'missing' };
     // `@/lib/cart` in a project whose bundler knows the alias but no tsconfig says so.
     const alias = /^(?:[@~]|@@|~~)\/(.+)$/.exec(spec)?.[1];
     if (alias) {
