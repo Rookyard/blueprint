@@ -20,14 +20,16 @@ type Linked = Pick<GitCommit, 'id' | 'parents'>;
 export function lanesOf(commits: Linked[], head: string | null): Drawn[] {
   const known = new Map(commits.map((c) => [c.id, c]));
   const own = new Set<string>();
-  for (let id = head; id && known.has(id) && !own.has(id); id = known.get(id)?.parents[0] ?? null) own.add(id);
+  for (let id = head; id && known.has(id) && !own.has(id); id = known.get(id)?.parents[0] ?? null)
+    own.add(id);
   type Lane = { next: string; own: boolean; drawn: boolean } | null;
   const lanes: Lane[] = head && known.has(head) ? [{ next: head, own: true, drawn: false }] : [];
   const free = () => {
     const at = lanes.indexOf(null);
     return at === -1 ? lanes.length : at;
   };
-  const drawnAt = (at: number[]) => at.flatMap((lane) => (lanes[lane]?.drawn ? [{ lane, own: lanes[lane].own }] : []));
+  const drawnAt = (at: number[]) =>
+    at.flatMap((lane) => (lanes[lane]?.drawn ? [{ lane, own: lanes[lane].own }] : []));
   return commits.map(({ id, parents }) => {
     const all = lanes.map((_, i) => i);
     const here = all.filter((i) => lanes[i]?.next === id);
@@ -55,14 +57,25 @@ export type LogRow =
 
 const dayOf = (at: string) => new Date(at).toDateString();
 /** The history as rows down the page. With a filter there are gaps between commits, so no wires. */
-export function toLogRows(commits: GitCommit[], head: string | null, more: boolean, filtered: boolean): LogRow[] {
+export function toLogRows(
+  commits: GitCommit[],
+  head: string | null,
+  more: boolean,
+  filtered: boolean,
+): LogRow[] {
   const drawn = filtered ? [] : lanesOf(commits, head);
   const rows: LogRow[] = [];
   commits.forEach((commit, i) => {
     const line = drawn[i] ?? { lane: 0, own: commit.id === head, into: [], out: [], past: [] };
     const above = commits[i - 1];
     if (!above || dayOf(above.at) !== dayOf(commit.at)) {
-      rows.push({ type: 'day', key: `day:${commit.id}`, at: commit.at, past: [...line.past, ...line.into], height: 30 });
+      rows.push({
+        type: 'day',
+        key: `day:${commit.id}`,
+        at: commit.at,
+        past: [...line.past, ...line.into],
+        height: 30,
+      });
     }
     rows.push({ type: 'commit', key: commit.id, commit, drawn: line, height: 48 });
   });
@@ -77,7 +90,11 @@ export const widestOf = (rows: LogRow[]) =>
     rows.reduce(
       (most, row) =>
         row.type === 'commit'
-          ? Math.max(most, row.drawn.lane + 1, ...[...row.drawn.past, ...row.drawn.out, ...row.drawn.into].map((w) => w.lane + 1))
+          ? Math.max(
+              most,
+              row.drawn.lane + 1,
+              ...[...row.drawn.past, ...row.drawn.out, ...row.drawn.into].map((w) => w.lane + 1),
+            )
           : most,
       1,
     ),

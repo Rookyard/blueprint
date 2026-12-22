@@ -34,7 +34,7 @@ import { choose, choosePart, drop, dropPart, unchoose } from './actions';
 import css from './Difference.module.css';
 import { lineKey, pickedIn, sayLines, touchOf } from './pieces';
 import { type Touch, useReading } from './readings';
-import { setFilter, showPage, type Source, useGitView } from './store';
+import { isSide, type Source, setFilter, showPage, useGitView } from './store';
 import { many } from './words';
 
 /** Lines drawn before asking. A change longer than this is something to skim. */
@@ -60,7 +60,7 @@ export function Difference({
 }) {
   const reading = useReading(source, path);
   const Glyph = fileIcon(path);
-  const side = source === 'open' || source === 'chosen' ? source : null;
+  const side = isSide(source) ? source : null;
   const change = reading?.change;
   const lines = change?.pieces.flatMap((p) => p.lines) ?? [];
   const plus = lines.filter((l) => l.kind === 'added').length;
@@ -128,7 +128,13 @@ export function Difference({
       ) : !change ? (
         <Empty title="This change can't be shown" text={reading.problem} />
       ) : (
-        <Body key={`${source}:${path}`} source={source} change={change} touches={reading.touches} from={from} />
+        <Body
+          key={`${source}:${path}`}
+          source={source}
+          change={change}
+          touches={reading.touches}
+          from={from}
+        />
       )}
     </section>
   );
@@ -156,7 +162,7 @@ function Body({
 }) {
   const { path, pieces } = change;
   const settings = useSettings((s) => s.editor);
-  const side = source === 'open' || source === 'chosen' ? source : null;
+  const side = isSide(source) ? source : null;
   // A file that's all new or gone goes in whole: there's nothing to leave the rest of it in.
   const whole = change.before === null || change.after === null;
   const mayPick = side !== null && !whole;
@@ -272,7 +278,9 @@ function Body({
   }
   if (change.huge) {
     return (
-      <p className={css.note}>This change is too big to show in lines. The whole file can still go in the commit.</p>
+      <p className={css.note}>
+        This change is too big to show in lines. The whole file can still go in the commit.
+      </p>
     );
   }
   if (pieces.length === 0) {

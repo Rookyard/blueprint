@@ -5,8 +5,8 @@ import {
   CloudArrowDown,
   Copy,
   DotsThree,
-  GitBranch as Glyph,
   GitMerge,
+  GitBranch as Glyph,
   HardDrives,
   ListBullets,
   PencilSimple,
@@ -82,7 +82,9 @@ export function Branches({ git }: { git: GitReady }) {
             }
           >
             {!branches && <Slow label="Reading branches" />}
-            {branches && here.length === 0 && <p className={css.none}>The first commit makes the first branch.</p>}
+            {branches && here.length === 0 && (
+              <p className={css.none}>The first commit makes the first branch.</p>
+            )}
             {shown(here).map((b) => (
               <BranchRow key={b.name} branch={b} git={git} />
             ))}
@@ -113,7 +115,9 @@ export function Branches({ git }: { git: GitReady }) {
             }
           >
             {git.shelf.length === 0 && (
-              <p className={css.none}>Empty. Changes you aren't done with can wait here while you do something else.</p>
+              <p className={css.none}>
+                Empty. Changes you aren't done with can wait here while you do something else.
+              </p>
             )}
             {git.shelf.map((item) => (
               <div key={item.id} className={css.row} data-row="">
@@ -145,7 +149,9 @@ export function Branches({ git }: { git: GitReady }) {
             }
           >
             {git.remotes.length === 0 && (
-              <p className={css.none}>None yet. With one, your commits have a second home and others can get them.</p>
+              <p className={css.none}>
+                None yet. With one, your commits have a second home and others can get them.
+              </p>
             )}
             {git.remotes.map(({ name, address, page }) => (
               <div key={name} className={css.row} data-row="">
@@ -230,9 +236,7 @@ function BranchRow({ branch, git }: { branch: GitBranch; git: GitReady }) {
       },
     },
     { label: 'New branch from here', icon: Plus, run: () => void newBranch({ name, id: branch.id }) },
-    ...(remote
-      ? []
-      : [{ label: 'Rename it', icon: PencilSimple, run: () => void renameBranch(branch) }]),
+    ...(remote ? [] : [{ label: 'Rename it', icon: PencilSimple, run: () => void renameBranch(branch) }]),
     ...(remote || current
       ? []
       : [

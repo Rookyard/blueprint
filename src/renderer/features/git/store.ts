@@ -10,6 +10,7 @@ export type Page = 'changes' | 'history' | 'branches';
 export type Side = 'open' | 'chosen';
 /** Where a difference comes from: what's open, what's chosen, or a commit by its id. */
 export type Source = Side | (string & {});
+export const isSide = (source: Source): source is Side => source === 'open' || source === 'chosen';
 
 interface GitView {
   page: Page;
@@ -72,7 +73,14 @@ export function showFile(path: ProjectPath, side: Side, symbol: SymbolId | null 
   set((s) => ({ front: { path, side }, picked: new Set([keyOf(side, path)]), symbol, asked: s.asked + 1 }));
 }
 export function showCommit(id: string, path: ProjectPath | null = null): void {
-  set((s) => ({ page: 'history', commit: id, commitPath: path, symbol: null, filter: {}, asked: s.asked + 1 }));
+  set((s) => ({
+    page: 'history',
+    commit: id,
+    commitPath: path,
+    symbol: null,
+    filter: {},
+    asked: s.asked + 1,
+  }));
   openView('git', {});
   void loadLog();
 }
@@ -80,7 +88,7 @@ export const lookAtSymbol = (path: ProjectPath, symbol: SymbolId, source: Source
   set((s) => ({
     symbol,
     asked: s.asked + 1,
-    ...(source === 'open' || source === 'chosen'
+    ...(isSide(source)
       ? { front: { path, side: source }, picked: new Set([keyOf(source, path)]) }
       : { commitPath: path }),
   }));
@@ -133,14 +141,21 @@ export function settleFront(git: GitReady): void {
   const { front, picked } = get();
   const inList = ({ path, side }: { path: ProjectPath; side: Side }) => {
     const file = git.files.find((f) => f.path === path);
-    return file ? (side === 'open' ? file.open !== null || Boolean(file.clash) : file.chosen !== null) : false;
+    return file
+      ? side === 'open'
+        ? file.open !== null || Boolean(file.clash)
+        : file.chosen !== null
+      : false;
   };
   if (front && inList(front)) {
     const left = [...picked].filter((key) => inList(pathOfKey(key)));
     if (left.length !== picked.size) set({ picked: new Set(left) });
     return;
   }
-  const other = front && { path: front.path, side: front.side === 'open' ? ('chosen' as const) : ('open' as const) };
+  const other = front && {
+    path: front.path,
+    side: front.side === 'open' ? ('chosen' as const) : ('open' as const),
+  };
   const clash = git.files.find((f) => f.clash);
   const open = git.files.find((f) => f.open);
   const chosen = git.files.find((f) => f.chosen);

@@ -61,7 +61,14 @@ test('days come between commits, and a filter draws no wires', () => {
     shared: false,
   });
   const list = [at('c', 3, 'b'), at('b', 3, 'a'), at('a', 1)];
-  expect(toLogRows(list, 'c', true, false).map((r) => r.type)).toEqual(['day', 'commit', 'commit', 'day', 'commit', 'more']);
+  expect(toLogRows(list, 'c', true, false).map((r) => r.type)).toEqual([
+    'day',
+    'commit',
+    'commit',
+    'day',
+    'commit',
+    'more',
+  ]);
   const filtered = toLogRows(list, 'c', false, true);
   expect(filtered.every((r) => r.type !== 'commit' || r.drawn.out.length === 0)).toBe(true);
 });

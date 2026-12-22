@@ -112,7 +112,14 @@ function Form({ question, settle }: { question: Question; settle: (answers: Answ
           onChange={(e) => setValues((old) => ({ ...old, [field.name]: e.target.value }))}
         />
       ))}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 'var(--space-2)',
+          marginTop: 'var(--space-2)',
+        }}
+      >
         <Button look="quiet" onClick={() => settle(null)}>
           Cancel
         </Button>

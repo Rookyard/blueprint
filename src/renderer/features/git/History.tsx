@@ -1,7 +1,16 @@
 /** Every commit, on wires down the page: the line you're on is the strong one, others come from it and join it. */
 import { GitBranch as Glyph, MagnifyingGlass, Tag, X } from '@phosphor-icons/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type CSSProperties, type KeyboardEvent, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { baseName, type GitCommit, type GitReady } from '../../../shared';
 import { Button, dateFormat, Empty, IconButton, RightClickMenu, sayWhen, Working } from '../../ui';
 import { commitMenu } from './Commit';
@@ -29,7 +38,10 @@ export function History({
   const filter = useGitView((s) => s.filter);
   const picked = useGitView((s) => s.commit);
   const filtered = Boolean(filter.text || filter.path);
-  const rows = useMemo(() => toLogRows(commits, git.head, more, filtered), [commits, git.head, more, filtered]);
+  const rows = useMemo(
+    () => toLogRows(commits, git.head, more, filtered),
+    [commits, git.head, more, filtered],
+  );
   const gutter = x(widestOf(rows) - 1) + 20;
   const at = rows.findIndex((r) => r.key === picked);
 
@@ -90,7 +102,10 @@ export function History({
         </div>
       ) : commits.length === 0 && status === 'ready' ? (
         filtered ? (
-          <Empty title="No commit fits this" text="It looks in the words of a commit, who made it and its number.">
+          <Empty
+            title="No commit fits this"
+            text="It looks in the words of a commit, who made it and its number."
+          >
             <Button onClick={() => setFilter({ text: undefined, path: undefined, of: undefined })}>
               Show every commit
             </Button>
@@ -118,7 +133,11 @@ export function History({
                   <div
                     key={item.key}
                     className={css.place}
-                    style={{ height: row.height, paddingLeft: gutter, transform: `translateY(${item.start}px)` }}
+                    style={{
+                      height: row.height,
+                      paddingLeft: gutter,
+                      transform: `translateY(${item.start}px)`,
+                    }}
                   >
                     <RowView
                       row={row}
@@ -180,13 +199,23 @@ function Find() {
           {filter.path && (
             <span className={css.chip}>
               changed <b title={filter.path}>{baseName(filter.path)}</b>
-              <IconButton icon={X} size="s" label="Commits to every file" onClick={() => setFilter({ path: undefined })} />
+              <IconButton
+                icon={X}
+                size="s"
+                label="Commits to every file"
+                onClick={() => setFilter({ path: undefined })}
+              />
             </span>
           )}
           {filter.of && (
             <span className={css.chip}>
               on <b>{filter.of}</b>
-              <IconButton icon={X} size="s" label="Commits of every branch" onClick={() => setFilter({ of: undefined })} />
+              <IconButton
+                icon={X}
+                size="s"
+                label="Commits of every branch"
+                onClick={() => setFilter({ of: undefined })}
+              />
             </span>
           )}
         </div>
@@ -240,14 +269,23 @@ const RowView = memo(function RowView({
       onClick={() => onPick(commit.id)}
       onContextMenu={() => useGitView.setState({ commit: commit.id, commitPath: null, symbol: null })}
     >
-      <Wires height={height} past={drawn.past} drawn={drawn} node={commit} here={commit.id === head} server={server} />
+      <Wires
+        height={height}
+        past={drawn.past}
+        drawn={drawn}
+        node={commit}
+        here={commit.id === head}
+        server={server}
+      />
       <p className={css.title}>
         <span>{commit.title}</span>
         <NamesHere commit={commit} branch={branch} most={2} />
       </p>
       <p className={css.meta}>
         <span>{commit.author}</span>
-        <time dateTime={commit.at}>{dateFormat({ hour: 'numeric', minute: '2-digit' }).format(new Date(commit.at))}</time>
+        <time dateTime={commit.at}>
+          {dateFormat({ hour: 'numeric', minute: '2-digit' }).format(new Date(commit.at))}
+        </time>
       </p>
     </div>
   );
@@ -281,7 +319,15 @@ function spoken(commit: GitCommit, head: string | null, server: boolean): string
 }
 
 /** The branches and tags that end at a commit. The one you're on comes first. */
-export function NamesHere({ commit, branch, most }: { commit: GitCommit; branch: string | null; most: number }) {
+export function NamesHere({
+  commit,
+  branch,
+  most,
+}: {
+  commit: GitCommit;
+  branch: string | null;
+  most: number;
+}) {
   const mine = commit.branches.filter((name) => name === branch);
   // `origin/main` beside `main` says nothing that the hollow marks don't.
   const others = commit.branches.filter(
@@ -297,7 +343,11 @@ export function NamesHere({ commit, branch, most }: { commit: GitCommit; branch:
     <>
       {names.slice(0, most).map(({ name, kind }) => (
         <span key={`${kind}:${name}`} className={css.name} data-current={kind === 'mine'} title={name}>
-          {kind === 'tag' ? <Tag size={10} weight="fill" aria-label="Tag" /> : <Glyph size={10} aria-hidden="true" />}
+          {kind === 'tag' ? (
+            <Tag size={10} weight="fill" aria-label="Tag" />
+          ) : (
+            <Glyph size={10} aria-hidden="true" />
+          )}
           <span>{name}</span>
         </span>
       ))}

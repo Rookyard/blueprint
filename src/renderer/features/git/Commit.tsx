@@ -29,9 +29,17 @@ export function commitMenu(git: GitReady, commit: GitCommit): MenuItem[] {
   const free = !git.middle;
   return [
     ...(free && commit.id === git.head && !commit.shared && commit.parents.length < 2
-      ? [{ label: 'Take it back and change it (reset)', icon: ArrowUUpLeft, run: () => void takeBack(commit) }]
+      ? [
+          {
+            label: 'Take it back and change it (reset)',
+            icon: ArrowUUpLeft,
+            run: () => void takeBack(commit),
+          },
+        ]
       : []),
-    ...(free ? [{ label: 'Take it out again (revert)', icon: Scissors, run: () => void takeOut(commit) }] : []),
+    ...(free
+      ? [{ label: 'Take it out again (revert)', icon: Scissors, run: () => void takeOut(commit) }]
+      : []),
     ...(free
       ? [
           {
@@ -44,7 +52,9 @@ export function commitMenu(git: GitReady, commit: GitCommit): MenuItem[] {
     { label: 'Tag it', icon: Tag, run: () => void tagCommit(commit) },
     'divider',
     { label: 'Copy its number', icon: Copy, run: () => void copy(commit.id, 'its number') },
-    ...(page ? [{ label: "See it on the server's page", icon: ArrowSquareOut, run: () => void openPage(page) }] : []),
+    ...(page
+      ? [{ label: "See it on the server's page", icon: ArrowSquareOut, run: () => void openPage(page) }]
+      : []),
   ];
 }
 
@@ -135,7 +145,9 @@ export function Commit({ git, id, onBack }: { git: GitReady; id: string | null; 
       {files.length === 0 ? (
         <Empty
           title={merge ? 'Nothing of its own' : 'No file in it'}
-          text={merge ? 'Everything it brought in is in the commits it follows.' : 'This commit only has words.'}
+          text={
+            merge ? 'Everything it brought in is in the commits it follows.' : 'This commit only has words.'
+          }
         />
       ) : (
         <>

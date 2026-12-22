@@ -273,7 +273,10 @@ export async function addServer(): Promise<void> {
   const { name, address } = answers;
   await tried(async () => {
     await api.git.addRemote(name, address);
-    toast(`Added ${name}.`, git?.head ? { action: { label: 'Send this branch', run: () => void pushNow() } } : {});
+    toast(
+      `Added ${name}.`,
+      git?.head ? { action: { label: 'Send this branch', run: () => void pushNow() } } : {},
+    );
   });
 }
 export async function removeServer(name: string): Promise<void> {
@@ -287,7 +290,8 @@ export async function removeServer(name: string): Promise<void> {
 
 // Branches
 
-const openFiles = (git: GitReady | null) => git?.files.filter((f) => f.chosen || (f.open && f.open !== 'new')) ?? [];
+const openFiles = (git: GitReady | null) =>
+  git?.files.filter((f) => f.chosen || (f.open && f.open !== 'new')) ?? [];
 
 /** Open changes can come along or wait on the shelf. Undefined: the person stays where they are. */
 async function whatAboutOpen(where: string): Promise<{ open?: 'take' | 'shelve' } | undefined> {
@@ -313,7 +317,9 @@ export async function newBranch(from?: { name: string; id: string }, name = ''):
   const taken = (await api.git.branches().catch(() => [])).map((b) => b.name);
   const answers = await askFor({
     title: 'New branch',
-    text: from ? `It starts at ${from.name}.` : 'It starts from where you are now, and your open changes come along.',
+    text: from
+      ? `It starts at ${from.name}.`
+      : 'It starts from where you are now, and your open changes come along.',
     fields: [
       {
         name: 'name',
@@ -329,15 +335,25 @@ export async function newBranch(from?: { name: string; id: string }, name = ''):
   if (!answers?.name) return;
   const options = from ? await whatAboutOpen(answers.name) : { open: 'take' as const };
   if (!options) return;
-  await tried(() => api.git.switchTo(answers.name!, { ...options, create: true, ...(from ? { from: from.id } : {}) }));
+  await tried(() =>
+    api.git.switchTo(answers.name!, { ...options, create: true, ...(from ? { from: from.id } : {}) }),
+  );
 }
 export async function renameBranch(branch: GitBranch): Promise<void> {
-  const taken = (await api.git.branches().catch(() => [])).map((b) => b.name).filter((n) => n !== branch.name);
+  const taken = (await api.git.branches().catch(() => []))
+    .map((b) => b.name)
+    .filter((n) => n !== branch.name);
   const answers = await askFor({
     title: `Rename ${branch.name}`,
     text: branch.upstream ? 'Only here. On the server it keeps its name until you send it again.' : undefined,
     fields: [
-      { name: 'name', label: 'Name', value: branch.name, code: true, check: (value) => checkName(value, taken) },
+      {
+        name: 'name',
+        label: 'Name',
+        value: branch.name,
+        code: true,
+        check: (value) => checkName(value, taken),
+      },
     ],
     yes: 'Rename',
   });
@@ -426,7 +442,9 @@ export async function tagCommit(commit: GitCommit): Promise<void> {
   const answers = await askFor({
     title: 'Tag this commit',
     text: `A tag is a name that stays with one commit, like the number of a version. This one is "${commit.title}".`,
-    fields: [{ name: 'name', label: 'Tag', placeholder: 'v1.0', code: true, check: (value) => checkName(value) }],
+    fields: [
+      { name: 'name', label: 'Tag', placeholder: 'v1.0', code: true, check: (value) => checkName(value) },
+    ],
     yes: 'Tag it',
   });
   if (answers?.name) await tried(() => api.git.tag(answers.name!, commit.id));

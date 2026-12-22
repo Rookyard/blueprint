@@ -111,12 +111,19 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   }
   const pieces = clashesIn(parts);
   if (pieces.length === 0) {
-    return <OneOrOther git={git} file={file} why="There's nothing left to choose in this file. If it looks right to you, say so." />;
+    return (
+      <OneOrOther
+        git={git}
+        file={file}
+        why="There's nothing left to choose in this file. If it looks right to you, say so."
+      />
+    );
   }
   const left = pieces.filter((p) => settled[p.index] === undefined).length;
   const answer = (index: number, how: Settled | undefined) =>
     setSettled(({ [index]: _, ...rest }) => (how === undefined ? rest : { ...rest, [index]: how }));
-  const every = (how: Settled) => setSettled(Object.fromEntries(pieces.map((p) => [p.index, settled[p.index] ?? how])));
+  const every = (how: Settled) =>
+    setSettled(Object.fromEntries(pieces.map((p) => [p.index, settled[p.index] ?? how])));
   const save = async () => {
     const whole = putTogether(parts, settled);
     if (whole === null) return;
@@ -141,12 +148,14 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   return (
     <>
       <p className={css.says}>
-        {pieces.length === 1 ? 'One place has' : `${pieces.length} places have`} two versions: the one on {mine}, and the
-        one from {theirs}. Choose what stays. The file is written when {pieces.length === 1 ? 'it is' : 'all are'} settled.
+        {pieces.length === 1 ? 'One place has' : `${pieces.length} places have`} two versions: the one on{' '}
+        {mine}, and the one from {theirs}. Choose what stays. The file is written when{' '}
+        {pieces.length === 1 ? 'it is' : 'all are'} settled.
       </p>
       <div className={css.scroller}>
         {parts.map((part, i) =>
           part.kind === 'same' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move
             <Same key={`same-${i}`} lines={part.lines} first={i === 0} last={i === parts.length - 1} />
           ) : (
             <Choose
@@ -162,7 +171,9 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
         )}
       </div>
       <footer className={css.foot}>
-        <span role="status">{left === 0 ? 'Everything here is settled.' : `${many(left, 'place')} left`}</span>
+        <span role="status">
+          {left === 0 ? 'Everything here is settled.' : `${many(left, 'place')} left`}
+        </span>
         {left > 0 && pieces.length > 1 && (
           <>
             <Button look="quiet" onClick={() => every('ours')}>
@@ -196,7 +207,9 @@ function Same({ lines, first, last }: { lines: string[]; first: boolean; last: b
 }
 function Code({ lines }: { lines: string[] }) {
   return (
-    <pre className={`selectable ${css.code}`}>{lines.length > 0 ? lines.join('\n') : <i>nothing here</i>}</pre>
+    <pre className={`selectable ${css.code}`}>
+      {lines.length > 0 ? lines.join('\n') : <i>nothing here</i>}
+    </pre>
   );
 }
 
@@ -251,7 +264,14 @@ function Choose({
   }
   const write = () => setDraft(linesFor(piece, how ?? 'both').join('\n'));
   if (how !== undefined) {
-    const words = how === 'ours' ? 'Yours stays' : how === 'theirs' ? `The one from ${theirs} stays` : how === 'both' ? 'Both stay' : 'What you wrote';
+    const words =
+      how === 'ours'
+        ? 'Yours stays'
+        : how === 'theirs'
+          ? `The one from ${theirs} stays`
+          : how === 'both'
+            ? 'Both stay'
+            : 'What you wrote';
     return (
       <section className={`${css.piece} ${css.result}`} aria-label={`${label}: ${words}`}>
         <header className={css.sideHead}>

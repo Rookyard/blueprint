@@ -70,7 +70,8 @@ function Ready({ git, visible }: { git: GitReady; visible: boolean }) {
   }, []);
   /** Escape goes back to the list, from wherever the keyboard is in the lines. */
   const leave = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !(e.target as HTMLElement).closest('[data-front]')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !(e.target as HTMLElement).closest('[data-front]'))
+      return;
     e.preventDefault();
     setOpened(false);
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[role=listbox]')?.focus());

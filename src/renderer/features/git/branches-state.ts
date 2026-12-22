@@ -7,7 +7,7 @@ import { useGit } from '../../state/git';
 export function useBranches(wanted: boolean): GitBranch[] | null {
   const [list, setList] = useState<GitBranch[] | null>(null);
   const version = useGit((s) => (s.git.kind === 'ready' ? s.git.version : -1));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new version can be another list
+  // A new version can be another list.
   useEffect(() => {
     if (!wanted || version < 0) return;
     let current = true;

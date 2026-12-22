@@ -234,7 +234,14 @@ function tell(now: Tree, today: number) {
   const c10 = add('Say it is a timer for tea', spelling, 25, [c7], NOOR);
   const lighter = edit(head, { [styles]: (t) => t.replace('#3b8f6a', '#4fa37e') });
   const c11 = add('Show when each tea was brewed', lighter, 5, [c7]);
-  const c12 = add('A darker green for the ring', head, 3, [c11], ME, 'It was hard to see in a bright kitchen.');
+  const c12 = add(
+    'A darker green for the ring',
+    head,
+    3,
+    [c11],
+    ME,
+    'It was hard to see in a bright kitchen.',
+  );
   return {
     commits,
     local: new Map([
@@ -903,15 +910,18 @@ export function pretendGit(
       await changed();
     },
     blame: async (path) => {
-      const text = headTree().get(path);
-      if (text === undefined) return [];
+      const committed = headTree().get(path)?.split('\n');
+      const text = (await work()).get(path);
+      if (text === undefined || !committed) return [];
       // The first commit from the top in which a line was new, one line at a time.
       const line = [...above(headId())]
         .map((id) => commits.get(id)!)
         .sort((a, b) => a.at.localeCompare(b.at));
-      return text.split('\n').map((words, i) => {
+      // Lines that aren't in a commit yet are nobody's.
+      return text.split('\n').flatMap((words, i) => {
+        if (!committed.includes(words)) return [];
         const by = line.find((c) => c.tree.get(path)?.split('\n').includes(words)) ?? line.at(-1)!;
-        return { line: i + 1, lines: 1, id: by.id, title: by.title, author: by.author, at: by.at };
+        return [{ line: i + 1, lines: 1, id: by.id, title: by.title, author: by.author, at: by.at }];
       });
     },
     shelve: async (title) => {

@@ -6,7 +6,7 @@ import type { GitChange, ProjectPath, SymbolId, SymbolKind, SymbolNode } from '.
 import { api } from '../../api';
 import { useGit } from '../../state/git';
 import type { TouchKind } from '../blueprint/public';
-import type { Source } from './store';
+import { isSide, type Source } from './store';
 
 /** One function a change touches, with the lines it has on both sides. First and last count. */
 export interface Touch {
@@ -31,8 +31,8 @@ const MOST_TEXT = 400_000;
 /** So many files say what a change is about. The rest is read when someone looks at it. */
 const MOST_FILES = 40;
 const AT_ONCE = 3;
-const isSide = (source: Source): source is 'open' | 'chosen' => source === 'open' || source === 'chosen';
-const plain = (text: string | null | undefined) => (text?.includes('\r') ? text.replace(/\r\n?/g, '\n') : text);
+const plain = (text: string | null | undefined) =>
+  text?.includes('\r') ? text.replace(/\r\n?/g, '\n') : text;
 
 const linesOf = (node: SymbolNode): [number, number] => [node.range.start.line, node.range.end.line];
 export function touchesBetween(before: SymbolNode[], after: SymbolNode[]): Touch[] {

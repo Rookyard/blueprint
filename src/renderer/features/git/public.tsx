@@ -3,8 +3,8 @@ import { GitBranch as Glyph } from '@phosphor-icons/react';
 import { useGit } from '../../state/git';
 import { Tooltip } from '../../ui';
 import { useKeysOf } from '../../workspace/keys';
-import { openSwitcher } from './BranchSwitcher';
 import css from './BranchButton.module.css';
+import { openSwitcher } from './BranchSwitcher';
 import { shortId } from './words';
 
 export { showCommit } from './store';
@@ -16,9 +16,14 @@ export function BranchButton() {
   if (git.kind !== 'ready') return null;
   const { branch, head, ahead, behind } = git;
   const name = branch ?? (head ? shortId(head) : 'nothing yet');
-  const apart = [behind > 0 && `${behind} to get`, ahead > 0 && `${ahead} to send`].filter(Boolean).join(', ');
+  const apart = [behind > 0 && `${behind} to get`, ahead > 0 && `${ahead} to send`]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <Tooltip text={`${branch ? `On ${branch}` : 'On one commit, not on a branch'}${apart && `. ${apart}`}`} keys={keys}>
+    <Tooltip
+      text={`${branch ? `On ${branch}` : 'On one commit, not on a branch'}${apart && `. ${apart}`}`}
+      keys={keys}
+    >
       <button
         type="button"
         className={css.branch}

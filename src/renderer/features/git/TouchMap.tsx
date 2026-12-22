@@ -28,7 +28,10 @@ export function TouchMap({
   const known = useGraph((s) => s.graph.symbols);
   const { touches, reading } = useTouches(source, paths);
   const marks = useMemo(
-    () => Object.fromEntries(touches.filter((t) => known[t.id]).map((t): [SymbolId, TouchKind] => [t.id, t.change])),
+    () =>
+      Object.fromEntries(
+        touches.filter((t) => known[t.id]).map((t): [SymbolId, TouchKind] => [t.id, t.change]),
+      ),
     [touches, known],
   );
   const gone = touches.filter((t) => !known[t.id]);
@@ -68,7 +71,13 @@ export function TouchMap({
       )}
       {open && gone.length > 0 && (
         <p className={css.gone}>
-          Not in the project now: <span className="code">{gone.slice(0, 6).map((t) => t.name).join(', ')}</span>
+          Not in the project now:{' '}
+          <span className="code">
+            {gone
+              .slice(0, 6)
+              .map((t) => t.name)
+              .join(', ')}
+          </span>
           {gone.length > 6 && ` and ${gone.length - 6} more`}
         </p>
       )}
