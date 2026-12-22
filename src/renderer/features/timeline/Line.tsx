@@ -337,13 +337,15 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
         </p>
         <p className={css.meta}>
           <Who actor={actor} />
-          <Working
-            color={color}
-            kind={focus?.doing === 'edit' ? 'write' : 'think'}
-            label={
-              session.status === 'asking' ? 'Waiting for your answer' : (focus?.title ?? 'Getting started')
-            }
-          />
+          {session.status === 'asking' ? (
+            <span>Waiting for your answer</span>
+          ) : (
+            <Working
+              color={color}
+              kind={focus?.doing === 'edit' ? 'write' : 'think'}
+              label={focus?.title ?? 'Getting started'}
+            />
+          )}
         </p>
       </div>
     </div>

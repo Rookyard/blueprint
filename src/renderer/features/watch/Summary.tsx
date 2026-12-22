@@ -130,106 +130,112 @@ export function Summary({
   const marks = Object.fromEntries(boxes.filter((b) => symbols[b.id]).map((b) => [b.id, agent.color]));
 
   return (
-    <div className={css.summary}>
-      <div className={css.summaryWords}>
-        <header>
-          <h2>
-            <span className={css.dot} style={{ background: agent.color }} />
-            {TITLES[reason](agent.name)}
-          </h2>
-          {turn.end && <When at={turn.end.at} className={css.quietInline} />}
-          {tools && <div className={css.headTools}>{tools}</div>}
-        </header>
-        {turn.asked?.input.text && (
-          <p className={`voice ${css.asked}`}>“{firstLine(turn.asked.input.text)}”</p>
-        )}
-        <p className={css.tally}>
-          {parts.length > 0 ? `It ${sayList(parts)} in ${count(files, 'file')}.` : 'No code was changed.'}
-          {turn.end?.message && ` ${turn.end.message}`}
-        </p>
-      </div>
+    <>
+      <header className={css.doneHead}>
+        <h2>
+          <span className={css.dot} style={{ background: agent.color }} />
+          {TITLES[reason](agent.name)}
+        </h2>
+        {turn.end && <When at={turn.end.at} className={css.quietInline} />}
+        {tools && <div className={css.headTools}>{tools}</div>}
+      </header>
+      <div className={css.summary}>
+        <div className={css.summaryWords}>
+          {turn.asked?.input.text && (
+            <p className={`voice ${css.asked}`}>“{firstLine(turn.asked.input.text)}”</p>
+          )}
+          <p className={css.tally}>
+            {parts.length > 0 ? `It ${sayList(parts)} in ${count(files, 'file')}.` : 'No code was changed.'}
+            {turn.end?.message && ` ${turn.end.message}`}
+          </p>
+        </div>
 
-      <div className={css.actions}>
-        {canReplay && (
-          <Button look="primary" icon={Play} onClick={() => replay(turn.id)}>
-            Play it again
-          </Button>
-        )}
-        {turn.end?.momentId ? (
-          <Button icon={ClockCounterClockwise} onClick={() => goTo({ momentId: turn.end?.momentId ?? '' })}>
-            See it on the timeline
-          </Button>
-        ) : (
-          <Button onClick={() => showSession(session.id)}>Open the conversation</Button>
-        )}
-      </div>
+        <div className={css.actions}>
+          {canReplay && (
+            <Button look="primary" icon={Play} onClick={() => replay(turn.id)}>
+              Play it again
+            </Button>
+          )}
+          {turn.end?.momentId ? (
+            <Button icon={ClockCounterClockwise} onClick={() => goTo({ momentId: turn.end?.momentId ?? '' })}>
+              See it on the timeline
+            </Button>
+          ) : (
+            <Button onClick={() => showSession(session.id)}>Open the conversation</Button>
+          )}
+        </div>
 
-      {boxes.length > 0 && (
-        <section aria-label="Boxes it touched">
-          <ul className={css.boxes}>
-            {boxes.map((box) => (
-              <li key={`${box.id}${box.change}`}>
-                <About target={{ symbolId: box.id }} side="left">
-                  <button
-                    type="button"
-                    disabled={box.change === 'removed'}
-                    onClick={() => goTo(box.kind ? { symbolId: box.id } : { path: box.path })}
-                  >
-                    <span className={css.change} data-change={box.change}>
-                      <span aria-hidden="true">{MARK[box.change]}</span>
-                      <span className="visually-hidden">{WORD[box.change]}</span>
+        {boxes.length > 0 && (
+          <section aria-label="Boxes it touched">
+            <ul className={css.boxes}>
+              {boxes.map((box) => (
+                <li key={`${box.id}${box.change}`}>
+                  <About target={{ symbolId: box.id }} side="left">
+                    <button
+                      type="button"
+                      disabled={box.change === 'removed'}
+                      onClick={() => goTo(box.kind ? { symbolId: box.id } : { path: box.path })}
+                    >
+                      <span className={css.change} data-change={box.change}>
+                        <span aria-hidden="true">{MARK[box.change]}</span>
+                        <span className="visually-hidden">{WORD[box.change]}</span>
+                      </span>
+                      <span className={css.kind} style={{ background: boxColor(box.kind) }} />
+                      <span className={`code ${css.boxName}`}>{box.name}</span>
+                      {box.kind && <span className={css.boxFile}>{baseName(box.path)}</span>}
+                    </button>
+                  </About>
+                  {box.change !== 'removed' && worth(box.id) && (
+                    <IconButton
+                      icon={ArrowsOutLineVertical}
+                      label={`Take ${box.name} apart`}
+                      size="s"
+                      onClick={() => takeApart(box.id)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {notes.length > 0 && (
+          <section className={css.notes}>
+            <h3>{count(notes.length, 'note')} for you</h3>
+            <ul>
+              {notes.map((note) => (
+                <li key={note.id}>
+                  <button type="button" onClick={() => goTo({ noteId: note.id })}>
+                    <span className={`voice ${css.noteTitle}`}>{note.title}</span>
+                    {note.body && <span className={`voice ${css.noteBody}`}>{withCode(note.body)}</span>}
+                    <span className={css.noteAbout}>
+                      {note.symbolName ? (
+                        <span className="code">{note.symbolName}</span>
+                      ) : (
+                        baseName(note.path)
+                      )}
+                      {' · '}
+                      <When at={note.createdAt} />
                     </span>
-                    <span className={css.kind} style={{ background: boxColor(box.kind) }} />
-                    <span className={`code ${css.boxName}`}>{box.name}</span>
-                    {box.kind && <span className={css.boxFile}>{baseName(box.path)}</span>}
                   </button>
-                </About>
-                {box.change !== 'removed' && worth(box.id) && (
-                  <IconButton
-                    icon={ArrowsOutLineVertical}
-                    label={`Take ${box.name} apart`}
-                    size="s"
-                    onClick={() => takeApart(box.id)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      {notes.length > 0 && (
-        <section className={css.notes}>
-          <h3>{count(notes.length, 'note')} for you</h3>
-          <ul>
-            {notes.map((note) => (
-              <li key={note.id}>
-                <button type="button" onClick={() => goTo({ noteId: note.id })}>
-                  <span className={`voice ${css.noteTitle}`}>{note.title}</span>
-                  {note.body && <span className={`voice ${css.noteBody}`}>{withCode(note.body)}</span>}
-                  <span className={css.noteAbout}>
-                    {note.symbolName ? <span className="code">{note.symbolName}</span> : baseName(note.path)}
-                    {' · '}
-                    <When at={note.createdAt} />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {center && reach > 0 && (
-        <section className={css.around} aria-label="Where it landed in the blueprint">
-          <MiniBlueprint
-            center={center.id}
-            reach={reach}
-            marks={marks}
-            onPick={(symbolId) => goTo({ symbolId })}
-          />
-        </section>
-      )}
-    </div>
+        {center && reach > 0 && (
+          <section className={css.around} aria-label="Where it landed in the blueprint">
+            <MiniBlueprint
+              center={center.id}
+              reach={reach}
+              marks={marks}
+              onPick={(symbolId) => goTo({ symbolId })}
+            />
+          </section>
+        )}
+      </div>
+    </>
   );
 }
 

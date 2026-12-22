@@ -506,35 +506,31 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-  padding: 0 14px 14px;
+  padding: var(--space-3);
   overflow-y: auto;
 }
 .summary .around {
   flex: 1 0 172px;
-  margin: 0 -14px -14px;
+  margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
   border-top: 1px solid var(--line);
 }
 .summaryWords {
   display: grid;
   gap: 6px;
 }
-.summary header {
-  position: sticky;
-  z-index: 1;
-  top: 0;
+.doneHead {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   height: var(--head);
-  margin: 0 -14px 8px;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
 }
-.summary header time {
+.doneHead time {
   flex: none;
 }
-.summary h2 {
+.doneHead h2 {
   flex: 1;
   overflow: hidden;
   font-size: var(--text-m);
@@ -772,17 +768,17 @@
 .big .around > * {
   zoom: 1.25;
 }
+.big .doneHead,
 .big .summary {
   align-self: center;
   width: min(720px, 100%);
-  padding-top: var(--space-6);
 }
-.big .summary header {
-  position: static;
+.big .doneHead {
   height: auto;
+  padding-top: var(--space-6);
   border-bottom: 0;
 }
-.big .summary h2 {
+.big .doneHead h2 {
   font-size: var(--text-2xl);
   font-weight: 660;
   letter-spacing: -0.01em;
