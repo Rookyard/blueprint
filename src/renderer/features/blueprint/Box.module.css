@@ -248,6 +248,9 @@
   padding: 0 6px;
   line-height: 22px;
 }
+.row[data-inner] > button {
+  padding-left: 19px;
+}
 .row[data-live] > button {
   box-shadow: inset 0 0 0 1.5px var(--agent);
 }

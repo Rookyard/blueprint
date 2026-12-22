@@ -102,6 +102,30 @@ describe('an area', () => {
       true,
     );
   });
+  it('shows what a class can do when the file is about that class', () => {
+    const methods = ['open', 'pour', 'close'].map((m) => `Kettle.${m}:method`).join(' ');
+    const many = Array.from({ length: 12 }, (_, i) => `Shelf.put${i}:method`).join(' ');
+    const graph = makeGraph(
+      {
+        'src/a/kettle.ts': `Kettle:class ${methods}`,
+        'src/a/shelf.ts': `Shelf:class ${many}`,
+        'src/a/use.ts': 'use',
+      },
+      ['use>Kettle.pour', 'use>Shelf.put11', 'use>Shelf.put0'],
+    );
+    const scene = sceneOf(graph, { at: 'project' });
+    expect(box(scene, 'src/a/kettle.ts').rows.map((r) => [r.name, r.inner ?? false])).toEqual([
+      ['Kettle', false],
+      ['open', true],
+      ['pour', true],
+      ['close', true],
+    ]);
+    expect(scene.wires.find((w) => w.to === 'src/a/kettle.ts')?.toPin).toBe('src/a/kettle.ts#Kettle.pour');
+    // With too many, the ones others use come first, and the rest is counted.
+    const shelf = box(scene, 'src/a/shelf.ts').rows;
+    expect(shelf.map((r) => r.name)).toEqual(expect.arrayContaining(['Shelf', 'put0', 'put11']));
+    expect(shelf.at(-1)?.more).toBe(12 - (shelf.length - 2));
+  });
   it('shows folders when it has too many files', () => {
     const files = Array.from({ length: 40 }, (_, i) => `src/lib/part${i % 4}/file${i}.ts`);
     const groups = groupFiles([...files, 'src/lib/index.ts'], 'src/lib');

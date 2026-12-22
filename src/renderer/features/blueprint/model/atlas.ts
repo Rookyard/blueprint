@@ -109,6 +109,10 @@ export class Atlas {
   inFile(path: ProjectPath): SymbolNode[] {
     return this.symbolsByPath.get(path) ?? [];
   }
+  /** What a class can do, in the order it's written. */
+  methodsOf(id: SymbolId): SymbolNode[] {
+    return this.methods.get(id) ?? [];
+  }
   area(id: string): Area | undefined {
     return this.areaById.get(id);
   }

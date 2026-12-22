@@ -231,7 +231,7 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
     </button>
   );
   return (
-    <li className={css.row} style={style} data-live={live ? true : undefined}>
+    <li className={css.row} style={style} data-live={live ? true : undefined} data-inner={row.inner}>
       <RowChange id={row.id} />
       {row.wiredIn && <span className={css.rowIn} />}
       {isPlace(box.kind) && /^(area|folder):/.test(row.id) ? (
