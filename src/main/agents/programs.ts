@@ -1,0 +1,251 @@
+/**
+ * How each program is run, as its own documentation says. Sources and dates: docs/AGENTS.md.
+ * Nothing here reads a program's stored sign-in: the only question ever asked is the program's own
+ * "am I signed in" command, where it has one.
+ */
+import path from 'node:path';
+import { CUSTOM_KIND, kindInfo } from '../../core/agents/catalog';
+import { AppError, type ConnectedAgent, type Detected } from '../../shared';
+import { type Computer, findProgram, searchFolders, thisComputer } from './find';
+import { programEnv, runOnce } from './launch';
+
+export interface Program {
+  /** File names, without `.exe` or `.cmd`. */
+  names: string[];
+  speaks: 'acp' | 'claude' | 'codex';
+  /** Puts it in the mode where an app can talk to it. */
+  args: string[];
+  signIn: string[];
+  signOut?: string[];
+  /** Keeps a second account apart: the folder the program uses for its settings and sign-in. */
+  profileVariable?: string;
+  /** Where the program reads an API key from. */
+  keyVariable?: string;
+  /** Any of these would quietly win over a second account's own sign-in, so that one never sees them. */
+  overrides: string[];
+  status?: { args: string[]; read(result: { code: number | null; output: string }): Status };
+  /** ACP sign-in methods that need no window: with our key, and with the sign-in it already has. */
+  methods?: { key?: string; own?: string };
+  /** What `--version` says when it's a different program that happens to share the name. */
+  otherProgram?: RegExp;
+}
+type Status = Pick<Detected, 'signedIn' | 'signedInWith'>;
+
+export const programs: Record<string, Program> = {
+  'claude-code': {
+    names: ['claude'],
+    speaks: 'claude',
+    args: [],
+    signIn: ['auth', 'login'],
+    signOut: ['auth', 'logout'],
+    profileVariable: 'CLAUDE_CONFIG_DIR',
+    keyVariable: 'ANTHROPIC_API_KEY',
+    overrides: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_PROFILE'],
+    status: {
+      args: ['auth', 'status'],
+      read: ({ code, output }) => {
+        const method = /"authMethod":\s*"([^"]+)"/.exec(output)?.[1];
+        if (code === 1 || method === 'none') return { signedIn: 'no' };
+        if (code !== 0) return { signedIn: 'unknown' };
+        if (method === 'claude.ai' || method === 'oauth_token')
+          return { signedIn: 'yes', signedInWith: 'plan' };
+        return { signedIn: 'yes', signedInWith: method?.startsWith('api_key') ? 'api-key' : undefined };
+      },
+    },
+  },
+  codex: {
+    names: ['codex'],
+    speaks: 'codex',
+    args: ['app-server'],
+    signIn: ['login'],
+    signOut: ['logout'],
+    profileVariable: 'CODEX_HOME',
+    overrides: ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
+    status: {
+      args: ['login', 'status'],
+      read: ({ code, output }) => {
+        if (/not logged in/i.test(output)) return { signedIn: 'no' };
+        if (code !== 0) return { signedIn: 'unknown' };
+        if (/api key/i.test(output)) return { signedIn: 'yes', signedInWith: 'api-key' };
+        return { signedIn: 'yes', signedInWith: /chatgpt/i.test(output) ? 'plan' : undefined };
+      },
+    },
+  },
+  copilot: {
+    names: ['copilot'],
+    speaks: 'acp',
+    args: ['--acp', '--stdio'],
+    signIn: ['login'],
+    overrides: [],
+    otherProgram: /^copilot version:/im,
+  },
+  antigravity: {
+    names: ['agy'],
+    speaks: 'acp',
+    args: ['acp'],
+    signIn: ['acp', '--login'],
+    keyVariable: 'GEMINI_API_KEY',
+    overrides: [],
+    methods: { key: 'gemini-api-key' },
+  },
+  'gemini-cli': {
+    names: ['gemini'],
+    speaks: 'acp',
+    args: ['--acp'],
+    signIn: [],
+    profileVariable: 'GEMINI_CLI_HOME',
+    keyVariable: 'GEMINI_API_KEY',
+    overrides: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+    methods: { key: 'gemini-api-key' },
+  },
+  'grok-build': {
+    names: ['grok'],
+    speaks: 'acp',
+    args: ['agent', 'stdio'],
+    signIn: ['login'],
+    keyVariable: 'XAI_API_KEY',
+    overrides: [],
+    methods: { key: 'xai.api_key', own: 'cached_token' },
+  },
+  opencode: { names: ['opencode'], speaks: 'acp', args: ['acp'], signIn: ['auth', 'login'], overrides: [] },
+  goose: {
+    names: ['goose'],
+    speaks: 'acp',
+    args: ['acp'],
+    signIn: ['configure'],
+    overrides: [],
+    // A database tool has the same name.
+    otherProgram: /^goose version:/im,
+  },
+};
+
+/** Splits a command line the person typed: spaces separate, double quotes hold things together. */
+export function splitCommand(line: string): string[] {
+  const parts: string[] = [];
+  for (const match of line.matchAll(/(?:"([^"]*)"|[^\s"])+/g)) parts.push(match[0].replaceAll('"', ''));
+  return parts.filter(Boolean);
+}
+
+export interface Ready {
+  file: string;
+  args: string[];
+  env: Record<string, string>;
+  program: Program;
+  /** To keep out of anything shown or logged. */
+  secrets: string[];
+}
+
+/** Everything needed to start this agent's program, with its own account and nothing of the others'. */
+export async function prepare(
+  agent: ConnectedAgent,
+  key: string | null,
+  computer: Computer = thisComputer,
+): Promise<Ready> {
+  const folders = await searchFolders(computer);
+  const custom = agent.kind === CUSTOM_KIND;
+  const program: Program | undefined = custom
+    ? { names: [], speaks: 'acp', args: [], signIn: [], overrides: [] }
+    : programs[agent.kind];
+  if (!program) throw new AppError('no-driver', `${agent.name} can't be started from here.`);
+
+  let file: string | null;
+  let args = program.args;
+  if (custom) {
+    const [name = '', ...rest] = splitCommand(agent.address ?? '');
+    const kit = computer.platform === 'win32' ? path.win32 : path.posix;
+    if (kit.isAbsolute(name)) file = (await computer.exists(name)) ? name : null;
+    // `.\agent.exe` would be looked up in whichever project is open.
+    else file = name && !/[\\/]/.test(name) ? await findProgram([name], computer, folders) : null;
+    args = rest;
+    if (!file) {
+      throw new AppError(
+        'not-installed',
+        name ? `"${name}" wasn't found on this computer.` : 'This agent has no command to start it with.',
+        'Check the command in Settings. A full path always works.',
+      );
+    }
+  } else {
+    file = await findProgram(program.names, computer, folders);
+    if (!file) {
+      const name = kindInfo(agent.kind)?.name ?? agent.name;
+      throw new AppError(
+        'not-installed',
+        `${name} isn't installed on this computer anymore.`,
+        'Install it again, or connect another agent.',
+      );
+    }
+  }
+
+  const set: Record<string, string> = {};
+  const unset: string[] = [];
+  if (agent.profileFolder) {
+    if (!program.profileVariable) throw new AppError('one-account', `${agent.name} can only use one account.`);
+    set[program.profileVariable] = agent.profileFolder;
+    if (agent.auth === 'own-sign-in') unset.push(...program.overrides);
+  }
+  if (agent.auth === 'api-key') {
+    if (!program.keyVariable) throw new AppError('no-key', `${agent.name} signs in by itself, without a key.`);
+    if (!key) {
+      throw new AppError('no-key', `The key for ${agent.name} is gone.`, 'Add it again in Settings.');
+    }
+    unset.push(...program.overrides);
+    set[program.keyVariable] = key;
+  }
+  return {
+    file,
+    args,
+    env: await programEnv({ set, unset }, computer, folders),
+    program,
+    secrets: key ? [key] : [],
+  };
+}
+
+/** Looks for one kind: is it here, which version, and does it say it's signed in. */
+export async function look(
+  kind: string,
+  home: string,
+  computer: Computer = thisComputer,
+  given?: string[],
+): Promise<Detected> {
+  const program = programs[kind];
+  const missing: Detected = { kind, found: false, signedIn: 'unknown' };
+  if (!program) return missing;
+  const folders = given ?? (await searchFolders(computer));
+  const file = await findProgram(program.names, computer, folders);
+  if (!file) return missing;
+  const found: Detected = { kind, found: true, program: file, signedIn: 'unknown' };
+  const env = await programEnv({}, computer, folders);
+  const run = (args: string[]) => runOnce({ file, args, cwd: home, env, timeout: 12_000 });
+  try {
+    const [version, status] = await Promise.all([
+      run(['--version']),
+      program.status ? run(program.status.args) : null,
+    ]);
+    if (program.otherProgram?.test(version.output)) return missing;
+    found.version = /\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?/.exec(version.output)?.[0];
+    if (version.timedOut) found.problem = 'It was found, but it takes very long to answer.';
+    else if (version.code !== 0 && !found.version)
+      found.problem = 'It was found, but it stopped with an error when it was started.';
+    if (status && !status.timedOut) Object.assign(found, program.status?.read(status));
+  } catch (error) {
+    found.problem = error instanceof AppError ? error.message : "It was found, but it didn't start.";
+  }
+  return found;
+}
+
+/** The sign-in command as someone would type it: by name when a terminal can find it that way. */
+export async function signInCommand(
+  file: string,
+  program: Program,
+  computer: Computer = thisComputer,
+): Promise<{ command: string; shell?: string }> {
+  const windows = computer.platform === 'win32';
+  const kit = windows ? path.win32 : path.posix;
+  const name = kit.basename(file).replace(/\.(exe|cmd|bat)$/i, '');
+  const byName = await findProgram([name], computer, await searchFolders(computer, true));
+  if (byName === file) return { command: [name, ...program.signIn].join(' ') };
+  // PowerShell needs the `&`, so ask for the one that every Windows has.
+  return windows
+    ? { command: [`& "${file}"`, ...program.signIn].join(' '), shell: 'powershell' }
+    : { command: [`"${file}"`, ...program.signIn].join(' ') };
+}

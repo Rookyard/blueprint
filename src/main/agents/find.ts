@@ -106,8 +106,11 @@ function usualFolders({ platform, env, home }: Computer): string[] {
   ];
 }
 
-/** Every folder worth looking in, in order, without repeats. Relative ones are dropped on purpose. */
-export async function searchFolders(computer: Computer = thisComputer): Promise<string[]> {
+/**
+ * Every folder worth looking in, in order, without repeats. Relative ones are dropped on purpose.
+ * `strict` leaves out the usual folders, for what a terminal would find by name.
+ */
+export async function searchFolders(computer: Computer = thisComputer, strict = false): Promise<string[]> {
   const windows = computer.platform === 'win32';
   const kit = windows ? path.win32 : path.posix;
   const stored = await computer.storedPaths().catch(() => []);
@@ -118,7 +121,7 @@ export async function searchFolders(computer: Computer = thisComputer): Promise<
   const lists = [readEnv(computer.env, 'PATH') ?? '', ...stored].flatMap((list) => list.split(kit.delimiter));
   const seen = new Set<string>();
   const folders: string[] = [];
-  for (const raw of [...lists, ...usualFolders(computer)]) {
+  for (const raw of [...lists, ...(strict ? [] : usualFolders(computer))]) {
     const folder = expand(raw.trim().replace(/^"(.*)"$/, '$1'));
     // On Windows `\tools` is "absolute" but depends on the current drive.
     if (!kit.isAbsolute(folder) || (windows && !/^([a-z]:|\\\\)/i.test(folder))) continue;

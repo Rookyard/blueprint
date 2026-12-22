@@ -137,6 +137,8 @@ export interface LaunchInput {
   env: Record<string, string>;
   /** Never shown in anything this module hands back. */
   secrets?: string[];
+  /** `file` is a whole command line for the system's shell. Only for commands an agent asked to run. */
+  shell?: boolean;
   onLine?: (line: string) => void;
   /** Everything it prints, both outputs, as it comes. For commands rather than protocols. */
   onText?: (text: string) => void;
@@ -155,8 +157,12 @@ export function hideSecrets(text: string, secrets: string[] = []): string {
 }
 
 export async function launch(input: LaunchInput): Promise<Running> {
-  const command = await resolveCommand(input.file, input.args ?? []);
   const windows = process.platform === 'win32';
+  const command: Command = !input.shell
+    ? await resolveCommand(input.file, input.args ?? [])
+    : windows
+      ? { file: cmdProgram(), args: ['/d', '/s', '/c', `"${input.file}"`], verbatim: true }
+      : { file: '/bin/sh', args: ['-c', input.file] };
   const child = await new Promise<ChildProcessWithoutNullStreams>((resolve, reject) => {
     const started = spawn(command.file, command.args, {
       cwd: input.cwd,
