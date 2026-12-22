@@ -257,6 +257,35 @@ describe('a swarm in one folder', () => {
     expect(world.started.c).toBeUndefined();
   });
 
+  it('works again when the person goes on with one that was stopped, without waking the others', async () => {
+    const started: string[] = [];
+    const work: Script = async ({ context, stopped }) => {
+      const first = started.push(context.agent.id) === 1;
+      while (first && !stopped()) await sleep(5);
+    };
+    const world = await agentWorld({
+      scripts: { a: work, b: work },
+      settings: (s) => {
+        s.agents.maxAtOnce = 1;
+      },
+    });
+    const { id } = await world.service.startSwarm({
+      goal: 'Go',
+      workspace: 'shared',
+      members: [member('a'), member('b')],
+    });
+    await until(() => started.length === 1, 'the first one');
+    await world.service.stopSwarm(id);
+    await until(async () => (await now(world, id)).members[0]?.state === 'stopped', 'the stop');
+    const { members } = await now(world, id);
+    await world.service.retry(members[0]?.sessionId ?? '');
+    expect((await now(world, id)).status).toBe('working');
+    const done = await over(world, id);
+    expect(done.status).toBe('done');
+    expect(done.members.map((m) => m.state)).toEqual(['done', 'stopped']);
+    expect(started).toEqual(['a', 'a']);
+  });
+
   it('is listed after a restart, and nothing in it still claims to work', async () => {
     const world = await agentWorld({
       scripts: {

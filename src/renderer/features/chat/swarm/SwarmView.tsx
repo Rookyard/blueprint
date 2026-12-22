@@ -1,6 +1,6 @@
 /** Every agent at work, drawn as what it is: one goal, wired to the agents that share it. */
 import { ArrowsMerge, ClockCounterClockwise, Stop, UsersThree } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { Swarm } from '../../../../shared';
 import { baseName, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
@@ -125,19 +125,32 @@ export function SwarmView(_props: ViewProps<unknown>) {
   );
 }
 
-const statusOf = (swarm: Swarm, asking: number): string => {
+/** How it went or is going, with nobody left out: also who failed, was stopped or ran into a limit. */
+export const statusOf = (swarm: Swarm, asking: number): string => {
   const n = (state: string) => swarm.members.filter((m) => m.state === state).length;
-  if (swarm.status === 'stopped') return 'Stopped';
-  if (swarm.status === 'done') return 'Finished';
-  if (swarm.status === 'merging') return 'Finished. Bring in what you want to keep.';
-  return [
+  const trouble = [
+    n('failed') > 0 && `${n('failed')} ran into a problem`,
+    n('limit') > 0 && `${n('limit')} reached a limit`,
+  ];
+  const list = (parts: Array<string | false>) => parts.filter(Boolean).join(', ');
+  if (swarm.status !== 'working') {
+    const over = [
+      swarm.status === 'stopped' ? 'Stopped' : 'Finished',
+      list([...trouble, swarm.status !== 'stopped' && n('stopped') > 0 && `${n('stopped')} stopped`]),
+      swarm.members.some((m) => m.changed?.length) &&
+        swarm.workspace === 'own-copy' &&
+        'Bring in what you want to keep',
+    ].filter(Boolean);
+    return over.length > 1 ? `${over.join('. ')}.` : over[0] || '';
+  }
+  return list([
     asking > 0 && (asking === 1 ? '1 needs an answer' : `${asking} need an answer`),
     n('working') > asking && `${n('working') - asking} working`,
     n('waiting') > 0 && `${n('waiting')} waiting`,
     n('done') > 0 && `${n('done')} done`,
-  ]
-    .filter(Boolean)
-    .join(', ');
+    ...trouble,
+    n('stopped') > 0 && `${n('stopped')} stopped`,
+  ]);
 };
 
 function Board({ swarm }: { swarm: Swarm }) {
@@ -260,6 +273,15 @@ function Board({ swarm }: { swarm: Swarm }) {
   );
 }
 
+/** Names can hold a comma, like "Claude Code, work", so each one stands out by itself. */
+const Names = ({ of }: { of: string[] }) =>
+  of.map((name, i) => (
+    <Fragment key={name}>
+      {i > 0 && (i === of.length - 1 ? ' and ' : ', ')}
+      <strong>{name}</strong>
+    </Fragment>
+  ));
+
 function Overlaps({ swarm }: { swarm: Swarm }) {
   const connected = useAgents((s) => s.connected);
   if (swarm.overlaps.length === 0) return null;
@@ -272,8 +294,6 @@ function Overlaps({ swarm }: { swarm: Swarm }) {
     <section className={css.overlaps} aria-label="Where they met">
       {sorted.map((o) => {
         const who = [...new Set(o.sessionIds.map(name))];
-        const names =
-          who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who.at(-1)}` : 'Two of these agents';
         const what = o.symbolId
           ? `${nameOfSymbol(o.symbolId)} in ${baseName(o.path)}`
           : `${baseName(o.path)}${o.settled ? ', in different places' : ''}`;
@@ -284,7 +304,8 @@ function Overlaps({ swarm }: { swarm: Swarm }) {
             data-settled={o.settled || undefined}
           >
             <p>
-              {names} both changed {what}.{!o.settled && ' The later one checks it when its turn ends.'}
+              {who.length > 1 ? <Names of={who} /> : 'Two of these agents'} {who.length > 2 ? 'all' : 'both'}{' '}
+              changed {what}.{!o.settled && ' The later one checks it when its turn ends.'}
               {o.settled && o.symbolId && ' Checked.'}
             </p>
             <div>

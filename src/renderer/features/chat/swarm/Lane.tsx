@@ -1,5 +1,11 @@
 /** One agent at work: its part, what it's on right now, its files, and what came of it. */
-import { ArrowsMerge, ChatCircle, ClockCounterClockwise, Stop } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  ArrowsMerge,
+  ChatCircle,
+  ClockCounterClockwise,
+  Stop,
+} from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { AgentSession, Swarm, SwarmMember } from '../../../../shared';
 import { baseName } from '../../../../shared';
@@ -9,7 +15,7 @@ import { Button, toast, toastError, Working } from '../../../ui';
 import { goTo, togglePanel } from '../../../workspace/store';
 import { fileIcon } from '../../files/public';
 import { About } from '../../notes/public';
-import { agentName, whoColor } from '../Rows';
+import { agentName, FixButton, whoColor } from '../Rows';
 import { openSession } from '../store';
 import { count, focusWords, isBusy, markFor } from '../words';
 import { ConflictDialog } from './Conflict';
@@ -59,6 +65,7 @@ export function Lane({
       <div className={css.body}>
         <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
         {busy && session && !asking && <NowLine session={session} />}
+        {asking && session && <Question sessionId={session.id} />}
         {busy && !session && (
           <p className={css.now}>
             <Working
@@ -71,6 +78,7 @@ export function Lane({
         {member?.problem && (
           <div className={css.trouble} data-bad={state === 'failed' || undefined}>
             <p>{member.problem}</p>
+            {!busy && <FixButton fix={session?.problem?.fix} agent={agent} />}
           </div>
         )}
         <Files swarm={swarm} member={member} />
@@ -83,6 +91,15 @@ export function Lane({
               onClick={() => openChat(session.id)}
             >
               {asking ? 'Answer' : 'Conversation'}
+            </Button>
+          )}
+          {session && !busy && ['failed', 'limit', 'stopped'].includes(state) && (
+            <Button
+              look="quiet"
+              icon={ArrowCounterClockwise}
+              onClick={() => api.agents.retry(session.id).catch(toastError)}
+            >
+              Try again
             </Button>
           )}
           {member?.momentId && !busy && (
@@ -103,6 +120,15 @@ export function Lane({
       </div>
     </article>
   );
+}
+
+/** What it wants to know, so the person can tell which one to go to first. */
+function Question({ sessionId }: { sessionId: string }) {
+  const title = useAgents((s) => {
+    const ask = s.items[sessionId]?.findLast((i) => i.type === 'ask' && i.answer === undefined);
+    return ask?.type === 'ask' ? ask.title : null;
+  });
+  return title && <p className={css.question}>{title}</p>;
 }
 
 function NowLine({ session }: { session: AgentSession }) {
