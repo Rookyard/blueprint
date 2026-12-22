@@ -214,6 +214,7 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
       type="button"
       tabIndex={-1}
       className="nodrag"
+      data-tour-row={row.id}
       onClick={(e) => {
         e.stopPropagation();
         actions.enter(row.id);

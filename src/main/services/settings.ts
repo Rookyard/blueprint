@@ -104,7 +104,13 @@ export class SettingsService implements SettingsApi {
     }
     const next: Settings = section
       ? { ...this.value, [section]: fresh[section] }
-      : { ...fresh, name: this.value.name, setupDone: this.value.setupDone };
+      : {
+          ...fresh,
+          name: this.value.name,
+          setupDone: this.value.setupDone,
+          // Seen is seen: usual settings don't start it again.
+          walkthrough: this.value.walkthrough,
+        };
     const document = { ...this.document, ...next };
     for (const key of Object.keys(next) as Array<keyof Settings>) {
       // Shortcuts are a plain list: what isn't in the new one is gone.

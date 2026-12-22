@@ -5,6 +5,7 @@
  *   &agent=practice                          with the practice agent connected
  *   &projects=6                              with that many made-up projects in the recent list
  *   &programs=some                           as if a few agent programs were installed
+ *   &tour=on                                 being shown around, as when a first project opens
  */
 import './storage';
 import { mount } from '../renderer/app/mount';
@@ -20,6 +21,8 @@ const api = createMemoryApi({
   settings: {
     name: query.get('name') ?? (settled ? 'Sam' : ''),
     setupDone: settled,
+    // Pictures of other things shouldn't have it in them.
+    walkthrough: { state: settled && query.get('tour') !== 'on' ? 'done' : 'waiting' },
     appearance: {
       theme: (query.get('theme') as ThemeId | null) ?? 'auto',
       motion: query.get('motion') === 'calm' ? 'calm' : 'system',
