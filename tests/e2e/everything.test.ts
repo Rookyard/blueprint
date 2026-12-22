@@ -8,6 +8,7 @@
  *
  * Not on Windows: there it would open real web pages and Explorer windows.
  */
+import { appendFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -20,7 +21,7 @@ test.skip(process.platform === 'win32', 'It would open real web pages and Explor
 test.describe.configure({ mode: 'serial' });
 
 const picker = 'It opens the folder picker of the system, which only a person can close.';
-const RULES: Omit<Rules, 'opened'> = {
+const RULES: Omit<Rules, 'opened' | 'tell'> = {
   leave: [
     { item: /\|button\|(Open a project|Open another folder|Choose another place)/, because: picker },
     { item: /\|button\|(Open your first project|A folder you already have)/, because: picker },
@@ -108,6 +109,11 @@ const rightClick =
     await what(app.page).click({ button: 'right' });
     await app.page.waitForTimeout(200);
   };
+const commandsAgain = async (app: App) => {
+  await app.page.keyboard.press('Escape');
+  await app.page.keyboard.press(`${screens.mod}+Shift+P`);
+  await app.page.waitForTimeout(150);
+};
 const file = command('clock.ts');
 
 const SCENES: Scene[] = [
@@ -150,8 +156,8 @@ const SCENES: Scene[] = [
   { name: 'watch', go: panel(/^watch/i) },
   { name: 'notes panel', go: panel(/^notes/i) },
   { name: 'terminal', go: panel(/^terminal/i) },
-  { name: 'commands', go: command('>') },
-  { name: 'commands at home', go: command('>', atHome) },
+  { name: 'commands', go: command('>'), back: commandsAgain },
+  { name: 'commands at home', go: command('>', atHome), back: commandsAgain },
   {
     name: 'setup',
     go: async (app) => {
@@ -191,26 +197,18 @@ test.afterAll(async () => {
 
 test('everything that can be pressed does something', async () => {
   test.setTimeout(15 * 60_000);
-  const crawler = new Crawler(app, { ...RULES, opened: computer.opened });
+  const file = path.join('test-results', 'pressed.txt');
+  await mkdir('test-results', { recursive: true });
+  await writeFile(file, '');
+  const tell = (line: string) => appendFileSync(file, `${line}\n`);
+  const crawler = new Crawler(app, { ...RULES, opened: computer.opened, tell });
   for (const scene of SCENES) {
     if (process.env.CRAWL && !new RegExp(process.env.CRAWL).test(scene.name)) continue;
     const from = crawler.pressed.length;
     const start = Date.now();
     await crawler.crawl(scene);
-    await report(crawler);
     console.log(`${scene.name}: ${crawler.pressed.length - from} pressed in ${Date.now() - start} ms`);
   }
-  await report(crawler);
   expect(crawler.findings.map((f) => `${f.what} ${f.path.join(' > ')}`)).toEqual([]);
   expect(crawler.ranOutOfTime).toBe(false);
 });
-
-async function report(crawler: Crawler) {
-  const lines = [
-    ...crawler.findings.map((f) => `PROBLEM ${f.what}\n    ${f.path.join('\n    ')}`),
-    ...[...crawler.messages].map(([message, at]) => `MESSAGE ${message}\n    ${at.join('\n    ')}`),
-    ...crawler.pressed,
-  ];
-  await mkdir('test-results', { recursive: true });
-  await writeFile('test-results/pressed.txt', lines.join('\n'));
-}

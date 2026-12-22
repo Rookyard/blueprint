@@ -11,6 +11,8 @@ export interface Scene {
   name: string;
   /** Gets there from anywhere, after the window was loaded again. */
   go(app: App): Promise<unknown>;
+  /** A quicker way back to the start, tried first. */
+  back?(app: App): Promise<unknown>;
 }
 export interface Finding {
   /** The presses that led there, from the start of the scene. */
@@ -33,6 +35,8 @@ export interface Rules {
   quiet: Array<{ item: RegExp; because: string }>;
   /** Rows of things that all work the same way. A few are enough. */
   few: Array<{ item: RegExp; most: number }>;
+  /** Hears about every press and every finding right away, so a run that's cut short still tells. */
+  tell(line: string): void;
   /** A file that grows when the app hands something to the system. */
   opened: string;
   deepest: number;
@@ -84,9 +88,14 @@ export class Crawler {
   }
   /** Walks to the last thing in the path, from the nearest step that's on the screen or from the start. */
   private async find(path: string[], from?: Scene): Promise<Item | undefined> {
-    if (from) await this.start(from);
-    let items = await this.items();
+    let items: Item[] = [];
     const at = (step: string | undefined) => items.find((i) => i.key === step);
+    if (from?.back) {
+      await from.back(this.app).catch(() => {});
+      items = await this.items();
+    }
+    if (from && !at(path[0])) await this.start(from);
+    items = await this.items();
     let step = from ? 0 : path.findLastIndex((key) => at(key));
     if (step === -1) return undefined;
     for (; step < path.length - 1; step++) {
@@ -123,6 +132,7 @@ export class Crawler {
 
   private async check(item: Item, path: string[]) {
     this.pressed.push(path.join(' > '));
+    this.rules.tell(path.join(' > '));
     const problems = this.app.problems.length;
     const before = await this.look();
     if (!(await this.press(item))) return;
@@ -133,11 +143,16 @@ export class Crawler {
       after = await this.look();
     }
     if (after === before && !item.chosen && !this.rules.quiet.some((r) => r.item.test(item.key)))
-      this.findings.push({ path, what: 'Nothing happened.' });
-    for (const problem of this.app.problems.slice(problems)) this.findings.push({ path, what: problem });
+      this.found(path, 'Nothing happened.');
+    for (const problem of this.app.problems.slice(problems)) this.found(path, problem);
     for (const message of await this.page.locator('[role=status] [data-tone=problem] p').allInnerTexts()) {
+      if (!this.messages.has(message)) this.rules.tell(`  MESSAGE ${message}`);
       this.messages.set(message, path);
     }
+  }
+  private found(path: string[], what: string) {
+    this.findings.push({ path, what });
+    this.rules.tell(`  PROBLEM ${what}`);
   }
   private async press({ key }: Item) {
     // Looked up again, because listing a long page scrolls through it.
