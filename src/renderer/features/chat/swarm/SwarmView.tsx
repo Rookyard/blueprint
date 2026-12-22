@@ -145,10 +145,16 @@ export const statusOf = (swarm: Swarm, asking: number): string => {
   ];
   const list = (parts: Array<string | false>) => parts.filter(Boolean).join(', ');
   if (swarm.status !== 'working') {
+    const sum = (list: 'changed' | 'conflicts') =>
+      swarm.members.reduce((all, m) => all + (m[list]?.length ?? 0), 0);
+    const [toBringIn, toDecide] = [sum('changed'), sum('conflicts')];
     const over = [
       swarm.status === 'stopped' ? 'Stopped' : 'Finished',
       list([...trouble, swarm.status !== 'stopped' && n('stopped') > 0 && `${n('stopped')} stopped`]),
-      isWaiting(swarm) && 'Bring in what you want to keep',
+      isWaiting(swarm) &&
+        (toDecide === toBringIn
+          ? `${count(toDecide, 'file')} ${toDecide === 1 ? 'needs' : 'need'} a decision`
+          : 'Bring in what you want to keep'),
     ].filter(Boolean);
     return over.length > 1 ? `${over.join('. ')}.` : over[0] || '';
   }
@@ -243,9 +249,10 @@ function Board({ swarm }: { swarm: Swarm }) {
                       disabled={busy}
                       onClick={() =>
                         run(
-                          (async () => {
-                            for (const m of ready) if (m.sessionId) await bringIn(swarm.id, m.sessionId);
-                          })(),
+                          bringIn(
+                            swarm.id,
+                            ready.flatMap((m) => m.sessionId ?? []),
+                          ),
                         )
                       }
                     >

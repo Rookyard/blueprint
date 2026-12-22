@@ -29,6 +29,8 @@ const stateWords: Record<NonNullable<SwarmMember['state']>, string> = {
   failed: 'Ran into a problem',
   stopped: 'Stopped',
 };
+/** Everything it made in its own copy is in the project now. */
+const isIn = (member?: SwarmMember) => Boolean(member?.merged?.length) && !member?.changed?.length;
 const openChat = (id: string) => {
   openSession(id, { focus: true });
   togglePanel('right', 'chat', true);
@@ -60,7 +62,9 @@ export function Lane({
     >
       <header className={css.head}>
         <strong>{agentName(agent)}</strong>
-        <span className={css.state}>{asking ? 'Needs your answer' : stateWords[state]}</span>
+        <span className={css.state}>
+          {asking ? 'Needs your answer' : state === 'done' && isIn(member) ? 'Brought in' : stateWords[state]}
+        </span>
       </header>
       <div className={css.body}>
         <p className={`${css.brief} voice`}>{member?.brief ?? session?.title}</p>
@@ -201,7 +205,7 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
             disabled={busy}
             onClick={() => {
               setBusy(true);
-              bringIn(swarm.id, sessionId).finally(() => setBusy(false));
+              bringIn(swarm.id, [sessionId]).finally(() => setBusy(false));
             }}
           >
             {busy ? 'Bringing it in' : `Bring in ${count(waiting.length, 'file')}`}
@@ -230,19 +234,25 @@ function OwnWork({ swarm, member }: { swarm: Swarm; member: SwarmMember }) {
     </>
   );
 }
-export async function bringIn(swarmId: string, sessionId: string): Promise<void> {
+/** One after the other, with one message about all of it. */
+export async function bringIn(swarmId: string, sessionIds: string[]): Promise<void> {
+  const merged = new Set<string>();
+  let undecided = 0;
   try {
-    const { merged, conflicts } = await api.agents.mergeMember(swarmId, sessionId);
-    if (merged.length > 0) {
-      toast(`Brought in ${count(merged.length, 'file')}.`, {
-        hint: conflicts.length > 0 ? `${count(conflicts.length, 'file')} still needs a decision.` : undefined,
-      });
-    } else if (conflicts.length > 0) {
-      toast(`${count(conflicts.length, 'file')} changed on both sides.`, {
-        hint: 'Compare them and pick, or let the agent put them together.',
-      });
+    for (const id of sessionIds) {
+      const result = await api.agents.mergeMember(swarmId, id);
+      for (const path of result.merged) merged.add(path);
+      undecided += result.conflicts.length;
     }
   } catch (error) {
     toastError(error);
+  }
+  if (merged.size > 0) {
+    const decide = `${count(undecided, 'file')} still ${undecided === 1 ? 'needs' : 'need'} a decision.`;
+    toast(`Brought in ${count(merged.size, 'file')}.`, { hint: undecided > 0 ? decide : undefined });
+  } else if (undecided > 0) {
+    toast(`${count(undecided, 'file')} changed on both sides.`, {
+      hint: 'Compare them and pick, or let the agent put them together.',
+    });
   }
 }

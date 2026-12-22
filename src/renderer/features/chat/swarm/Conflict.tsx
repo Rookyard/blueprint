@@ -52,7 +52,7 @@ export function ConflictDialog({
             ? `${name} removed this file, and it changed in the project since.`
             : halfway
               ? `${name} was putting both versions together and didn't finish. The places that clash are still marked.`
-              : `The project and ${name} both changed the same lines. If you use ${name}'s, the timeline still has the project's version.`
+              : `The project and ${name} both changed the same lines. The timeline keeps the project's version, also when you use the agent's.`
       }
       actions={
         <>
@@ -77,7 +77,7 @@ export function ConflictDialog({
     >
       <div className={css.sides} aria-hidden="true">
         <span>In the project</span>
-        <span>{name}'s</span>
+        <span>By {name}</span>
       </div>
       <div className={css.compare}>
         {both && <DiffView path={path} before={both.project} after={both.agent} layout="side-by-side" fold />}
