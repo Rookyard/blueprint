@@ -39,7 +39,9 @@ removed.
 works out which functions a change touched. A big project shows before the timeline has read all of it
 (`project.begin()`): saving, going back and agents' turns wait for `caughtUp`, so nothing changes without
 a version to go back to. In the window, screens that the first picture doesn't need are registered with
-`later(() => import(...))`, and words from agents are drawn together about thirty times a second.
+`later(() => import(...))` and fetched once the opening is over, and words from agents are drawn
+together about thirty times a second. A computer that can't keep up with the opening sees fewer pictures
+of it, never a longer one (`stepFor` in `field/Field.ts`).
 `tests/node/weight.test.ts` notices when something heavy sneaks into the start.
 
 **Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A

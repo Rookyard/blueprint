@@ -17,7 +17,8 @@ const MOST = 2;
 export function stuckAt(state: EditorState, position: number): Placed[] {
   const line = state.doc.lineAt(position).number;
   const inside = symbolsIn(state).filter((p) => {
-    if (!isShown(p) || p.from >= position) return false;
+    // Asked on every step of a scroll, so first what's quick to answer: a long file has thousands of these.
+    if (p.from >= position || p.to <= position || !isShown(p)) return false;
     return state.doc.lineAt(p.nameFrom).number < line && state.doc.lineAt(p.to).number > line + 1;
   });
   if (inside.length <= MOST) return inside;
