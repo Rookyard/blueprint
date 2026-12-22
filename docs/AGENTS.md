@@ -60,8 +60,9 @@ it's signed in, connecting it sends one short "hello", which uses a little of th
 - Reading, writing and commands that go through Blueprint (the Agent Client Protocol allows that) are
   refused outside the project.
 - A finished plan is always shown to the person.
-- Programs decide for themselves what they ask about. Claude Code and Codex go ahead with commands that only
-  look around, also when the person wants to be asked about everything. The settings say so.
+- Programs decide for themselves what they ask about. Claude Code goes ahead with commands that only look
+  around, also when the person wants to be asked about everything. Codex asks about every command, so for
+  that one `looks.ts` lets the same few through, inside the project only. The settings say so.
 - Our own three tools never ask. A step counts as one of them only by the tool's exact name, or by the
   server Gemini CLI names with it. Never by words inside a command.
 
@@ -83,6 +84,8 @@ A project someone downloaded can hold settings that make an agent run commands.
 - **Codex** marks a Git project as trusted, for good, when a thread starts with permission to write.
   So threads start read-only, and what it may really do goes along with every message. Project
   settings then only count when the person trusted that project in Codex itself.
+- **Gemini CLI** starts no tool servers in a folder that nobody trusted in Gemini CLI itself. Ours is one
+  too, so it leaves no notes until then. Run `gemini` once in that folder's terminal and say yes.
 - The other agents follow their own rules, the same as in a terminal.
 
 ### Keys
@@ -110,11 +113,14 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 
 ## How sure this is
 
-- Claude Code: checked against the real program (version 2.1.355) with a pretend server and an empty
-  profile, so without an account: starting, talking, edits, questions, stopping and picking up later. Run it
-  again with `REAL_CLAUDE=/path/to/claude npx vitest run tests/node/agents/claude-real.test.ts`.
-- Codex and every agent that speaks the Agent Client Protocol: checked against pretend programs written
-  from the published types. **None of these were run for real yet.**
+- Claude Code 2.1.355, Codex 0.179.0, Gemini CLI 0.74.1 and OpenCode 1.19.6: checked with the real programs,
+  a pretend service and an empty profile, so without an account: starting, talking, edits, questions and
+  commands, and for the first two also notes, stopping and picking up later. On Linux, and on Windows with
+  the Actions workflow "Real agents". By hand, for example:
+  `REAL_CODEX=/path/to/codex npx vitest run tests/node/agents/codex-real.test.ts`
+- GitHub Copilot CLI 1.0.129: only that it starts, and says that nobody is signed in.
+- Antigravity CLI, Grok Build and goose: checked against pretend programs written from the published types.
+  **None of these three were run for real yet.**
 - An account that's really signed in, with any of them: **not tried yet.**
 - **Never try a real sign-in command to test something.** To look at the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with pretend ones. Without it none are found.

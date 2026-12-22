@@ -258,7 +258,7 @@ class AcpSession implements DriverSession {
       agent.request(methods.agent.initialize, {
         protocolVersion: PROTOCOL_VERSION,
         clientInfo: { name: PRODUCT.slug, title: PRODUCT.name, version: this.parts.extras.version ?? '0' },
-        clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true },
+        clientCapabilities: { fs: { readTextFile: !about.readsItself, writeTextFile: true }, terminal: true },
       }),
       this.parts.patience?.start ?? 45,
     );
