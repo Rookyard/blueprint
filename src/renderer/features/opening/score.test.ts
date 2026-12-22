@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cursorAt } from './paint';
 import {
   BEATS,
   BOX_OPENS,
@@ -127,5 +128,31 @@ describe('the big word', () => {
         }
       }
     }
+  });
+});
+
+describe('the cursor that becomes the sun', () => {
+  // A window of 1280x800, in dots, with the sun of an evening: near the ground, under the word.
+  const [width, height] = [427, 267];
+  const em = 55;
+  const word = { x: 335, y: 140, w: em * 0.15, h: em * 0.36, round: 0 };
+  const sun = { x: Math.round(width * 0.76), y: 208, r: 23 };
+  const wire = planWire(9, width, height);
+  const at = (time: number) => cursorAt(time, wire, { word, sun }, height);
+
+  it('sets around the word and not through it', () => {
+    const wordEnds = word.x - em * 0.24;
+    // The word ends in a letter that stands on the line and doesn't hang below it.
+    const letters = { top: word.y - em * 0.42, bottom: word.y + em * 0.25 };
+    // From when it has left its place behind the word.
+    for (let time = BEATS.jump + 200; time <= BEATS.sun; time += 5) {
+      const { x, y, w, h } = at(time);
+      const beside = y + h > letters.top && y - h < letters.bottom;
+      if (beside) expect(x - w, `at ${time}`).toBeGreaterThan(wordEnds);
+    }
+  });
+  it('ends exactly where the sky draws its sun', () => {
+    expect(at(BEATS.sun)).toMatchObject({ y: sun.y, w: sun.r, h: sun.r });
+    expect(at(BEATS.sun).x).toBeCloseTo(sun.x, 5);
   });
 });
