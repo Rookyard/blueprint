@@ -9,7 +9,7 @@ import { useGraph } from '../../state/graph';
 import { useNotes } from '../../state/notes';
 import { useSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
-import { openView, resetWorkspace, useWorkspace } from '../../workspace/store';
+import { goTo, openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import './index';
 import { unsavedWork } from './buffers';
 import { drafts, MemoryDrafts } from './buffers/drafts';
@@ -183,6 +183,16 @@ it('finds, counts and replaces', async () => {
   expect(view.state.doc.toString()).toBe(text.replaceAll('pour', 'fill'));
   await user.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'tea.ts' })).toBeTruthy();
+});
+
+it('goes to where a function is now, also with unsaved lines above it', async () => {
+  const { view } = await openTab();
+  act(() => view.dispatch({ changes: { from: 0, insert: '\n\n\n' }, userEvent: 'input.type' }));
+  act(() => goTo({ symbolId: `${path}#brew` }));
+  await waitFor(() => {
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    expect(line.text).toBe('export function brew() {');
+  });
 });
 
 it('says what a function connects to, and lists its uses', async () => {
