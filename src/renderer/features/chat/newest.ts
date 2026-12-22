@@ -12,7 +12,10 @@ export function stayAtNewest(box: () => Box | null) {
   let top = 0;
   const pin = () => {
     const el = box();
-    if (staying && el) el.scrollTop = el.scrollHeight;
+    if (!staying || !el) return;
+    el.scrollTop = el.scrollHeight;
+    // The news about this scroll comes a frame later, and the person may scroll up before that.
+    top = el.scrollTop;
   };
   return {
     pin,

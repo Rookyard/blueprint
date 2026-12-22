@@ -42,6 +42,28 @@ describe('staying at the newest entry', () => {
     newest.pin();
     expect(box.scrollTop).toBe(800);
   });
+  it('ends with a small scroll up while an answer pours in, before its own scroll was heard of', () => {
+    let top = 0;
+    const box = {
+      scrollHeight: 1000,
+      clientHeight: 400,
+      get scrollTop() {
+        return top;
+      },
+      set scrollTop(to: number) {
+        top = Math.min(to, box.scrollHeight - box.clientHeight);
+      },
+    };
+    const newest = stayAtNewest(() => box);
+    newest.pin();
+    newest.onScroll();
+    box.scrollHeight = 1050;
+    newest.pin();
+    box.scrollTop -= 12;
+    newest.onScroll();
+    newest.pin();
+    expect(box.scrollTop).toBe(638);
+  });
   it('comes back when the person says something', () => {
     const { box, newest } = scrollBox();
     box.scrollTop = 0;

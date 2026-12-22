@@ -64,6 +64,13 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .bar:has(.pick ~ .pick ~ .pick) .pick {
+    padding: 0 4px;
+  }
+  .bar:has(.pick ~ .pick ~ .pick) > button:last-child {
+    width: 34px;
+    padding: 0;
+  }
 }
 .pick {
   display: inline-flex;
