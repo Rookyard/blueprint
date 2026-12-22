@@ -23,6 +23,7 @@ import { menuFor, placeCursorForMenu } from './parts/menu';
 import { Notices } from './parts/Notices';
 import { NotText, Picture } from './parts/Other';
 import { Peek } from './parts/Peek';
+import { noteEditor, pluggedIn } from './plug';
 import { showEarlierChanges } from './view/changes';
 import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
@@ -219,6 +220,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
         selection: fits ? fits.selection : EditorSelection.cursor(0),
         extensions: [
           fullEditor(session, own, { settings, calm, readonly, label: `Editing ${baseName(path)}` }),
+          pluggedIn(path),
           EditorView.updateListener.of((update) => {
             if (!update.selectionSet && !update.docChanged) return;
             const cursor = cursorOf(update.state);
@@ -233,6 +235,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
       dispatchTransactions: (transactions, target) => buffer.dispatch(transactions, target),
     });
     const detach = buffer.attach(made);
+    noteEditor(made, path);
     session.view = made;
     session.set({ cursor: cursorOf(made.state) });
     setView(made);
@@ -242,6 +245,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     });
     return () => {
       detach();
+      noteEditor(made, null);
       forgetReveal(made);
       places.delete(key);
       places.set(key, { selection: made.state.selection, scroll: made.scrollSnapshot() });

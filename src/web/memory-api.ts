@@ -20,7 +20,11 @@ import {
   type Settings,
   type SettingsPatch,
   settingsSchema,
+  type UpdateState,
 } from '../shared';
+import { pretendDebug } from './pretend-debug';
+import { pretendGit } from './pretend-git';
+import { pretendUpdates } from './pretend-updates';
 
 const raw = import.meta.glob('../../resources/sample/kettle/**/*', {
   query: '?raw',
@@ -59,6 +63,8 @@ export interface MemoryApiOptions {
   detected?: Detected[];
   recent?: RecentProject[];
   suggestedName?: string | null;
+  /** What the update notice should show. */
+  update?: UpdateState;
 }
 
 export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
@@ -227,5 +233,8 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       restart: noTerminal,
       close: async () => {},
     },
+    git: pretendGit(emitter, () => open?.project ?? null),
+    debug: pretendDebug(emitter, () => open?.project ?? null),
+    updates: pretendUpdates(options.update),
   };
 }

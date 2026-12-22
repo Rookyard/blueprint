@@ -40,6 +40,7 @@
     "@codemirror/view": "^6.44.3",
     "@dagrejs/dagre": "^3.1.5",
     "@fontsource-variable/recursive": "^5.3.1",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -52,6 +53,7 @@
     "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^13.1.0",
     "diff": "^9.0.0",
+    "electron-updater": "^6.8.11",
     "fuzzysort": "^4.1.0",
     "ignore": "^7.0.18",
     "motion": "^15.0.3",
@@ -77,9 +79,11 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vscode/debugprotocol": "^1.68.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "gifenc": "^1.0.3",
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
     "tree-sitter-go": "^0.25.0",
@@ -88,5 +92,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "MIT"
 }

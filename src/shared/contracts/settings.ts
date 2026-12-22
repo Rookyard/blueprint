@@ -124,6 +124,41 @@ export const settingsSchema = z.object({
     })
     .prefault({}),
 
+  git: z
+    .object({
+      /** Looks on the server for new commits now and then, while a project is open. */
+      fetch: z.boolean().default(false),
+      /** Shows who wrote the line the cursor is on. */
+      blame: z.boolean().default(false),
+    })
+    .prefault({}),
+
+  debug: z
+    .object({
+      /** Shows values beside the code while it's paused. */
+      values: z.boolean().default(true),
+      /** Lights up the way the program went, in the blueprint. */
+      path: z.boolean().default(true),
+      /** Steps go around code that isn't in the project. */
+      skipPackages: z.boolean().default(true),
+    })
+    .prefault({}),
+
+  updates: z
+    .object({
+      /** Get new versions by itself, only say that there is one, or never ask. */
+      mode: z.enum(['auto', 'tell', 'off']).default('auto'),
+    })
+    .prefault({}),
+
+  walkthrough: z
+    .object({
+      /** `waiting` shows it when the first project opens. */
+      state: z.enum(['waiting', 'going', 'done']).default('waiting'),
+      step: z.string().default(''),
+    })
+    .prefault({}),
+
   /** Keyboard shortcuts the person changed: command id to key, or null to turn one off. */
   keys: z.record(z.string(), z.string().nullable()).default({}),
 });

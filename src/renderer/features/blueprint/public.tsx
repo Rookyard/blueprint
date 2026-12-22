@@ -14,6 +14,8 @@ import { count } from './model/scene';
 import { kindWord, sayConnections } from './model/words';
 import { kindColor } from './sheet';
 
+export { type BlueprintMarks, markBlueprint } from './marks';
+
 export interface MiniBlueprintProps {
   /** The box in the middle. */
   center: SymbolId;
