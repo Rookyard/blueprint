@@ -2,18 +2,11 @@
 import { diffLines } from 'diff';
 import type { FileEdit, ProjectPath, TouchedSymbol } from '../../shared';
 import { baseName } from '../../shared';
+import { touchedSymbols } from '../analysis/touched';
 import { looksBinary, toText } from '../platform';
 import { type Entry, isBig, type Key, type Run, realRuns, shown } from './journal';
 
 export type ReadKey = (key: string) => Promise<Uint8Array | null>;
-/** Which functions a change touched. Reading code takes a compiler, so the desktop asks another process. */
-export type Touched = (
-  path: ProjectPath,
-  before: string | null,
-  after: string | null,
-) => Promise<TouchedSymbol[]>;
-const touchedHere: Touched = async (...change) =>
-  (await import('../analysis/touched')).touchedSymbols(...change);
 
 /** Reading functions out of huge files costs more than it tells. */
 const SYMBOL_LIMIT = 400_000;
@@ -63,7 +56,6 @@ export async function compare(
   after: Key,
   read: ReadKey,
   closely = true,
-  touched = touchedHere,
 ): Promise<Facts> {
   if (isBig(before) || isBig(after)) return nothing;
   const a = before ? await read(before) : null;
@@ -75,7 +67,7 @@ export async function compare(
   let symbols: TouchedSymbol[] = [];
   if (closely && small) {
     try {
-      symbols = await touched(path, a ? old : null, b ? now : null);
+      symbols = touchedSymbols(path, a ? old : null, b ? now : null);
     } catch (error) {
       console.warn('[timeline] could not list the functions in', path, error);
     }
@@ -84,16 +76,10 @@ export async function compare(
 }
 
 const factsOf = new WeakMap<Run, { after: Key; facts: Facts }>();
-async function runFacts(
-  path: ProjectPath,
-  run: Run,
-  read: ReadKey,
-  closely: boolean,
-  touched?: Touched,
-): Promise<Facts> {
+async function runFacts(path: ProjectPath, run: Run, read: ReadKey, closely: boolean): Promise<Facts> {
   const known = factsOf.get(run);
   if (known && known.after === run.after) return known.facts;
-  const facts = await compare(path, run.before, run.after, read, closely, touched);
+  const facts = await compare(path, run.before, run.after, read, closely);
   factsOf.set(run, { after: run.after, facts });
   return facts;
 }
@@ -106,7 +92,6 @@ export async function describeFiles(
   entry: Entry,
   paths: Iterable<ProjectPath>,
   read: ReadKey,
-  functions?: Touched,
 ): Promise<{ files: FileEdit[]; gone: ProjectPath[] }> {
   const touched = new Set(paths);
   const moves = pairMoves(entry);
@@ -130,11 +115,11 @@ export async function describeFiles(
     const from = moves.get(path);
     if (from !== undefined) {
       const before = entry.runs.get(from)?.[0]?.before ?? null;
-      const facts = await compare(path, before, last.after, read, closely, functions);
+      const facts = await compare(path, before, last.after, read, closely);
       files.push({ path, from, change: 'moved', before: shown(before), after: shown(last.after), ...facts });
       continue;
     }
-    const facts = await Promise.all(runs.map((run) => runFacts(path, run, read, closely, functions)));
+    const facts = await Promise.all(runs.map((run) => runFacts(path, run, read, closely)));
     const notKept = runs.some((run) => isBig(run.before) || isBig(run.after));
     files.push({
       path,

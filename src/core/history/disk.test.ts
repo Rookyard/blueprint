@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DiskFolder } from '../../main/platform/disk';
-import { readHere } from '../analysis/service';
 import { Emitter } from '../emitter';
 import { OpenProject } from '../project';
 
@@ -31,7 +30,6 @@ async function open() {
       isSample: false,
       folder,
       data: new DiskFolder(path.join(root, 'data')),
-      readGraph: readHere(folder),
       hide: () => ['.git', 'node_modules'],
       trash: async (paths) => {
         for (const p of paths) await folder.remove(p);

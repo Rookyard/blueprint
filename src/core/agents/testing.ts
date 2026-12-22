@@ -8,7 +8,6 @@ import {
   type PromptInput,
   type Settings,
 } from '../../shared';
-import { readHere } from '../analysis/service';
 import { Emitter } from '../emitter';
 import { MemoryFolder } from '../platform/memory';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../ports';
@@ -75,7 +74,6 @@ export async function agentWorld(options: {
         isSample: false,
         folder,
         data,
-        readGraph: readHere(folder),
         hide: () => settings.files.hide,
         trash: async (paths) => {
           for (const path of paths) await folder.remove(path);

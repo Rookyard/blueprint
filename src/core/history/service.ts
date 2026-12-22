@@ -28,7 +28,7 @@ import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
 import { Queue } from './codec';
 import { Contents } from './contents';
-import { compare, describeFiles, type Touched, titleFor } from './describe';
+import { compare, describeFiles, titleFor } from './describe';
 import { matches } from './filter';
 import { type ReadSymbols, replaceFunction } from './function';
 import {
@@ -55,8 +55,6 @@ export interface HistoryOptions {
   entries?: (folder: ProjectPath) => Promise<FileEntry[]>;
   /** Functions in a piece of code, for going back with one function only. */
   symbols?: ReadSymbols;
-  /** Which functions a change touched. Without it, this thread reads the code itself. */
-  touched?: Touched;
   /** Tells the rest of the app that going back changed files, without waiting for the watcher. */
   changed?: (changes: FileChange[]) => Promise<void>;
   now?: () => number;
@@ -334,7 +332,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (open) event.open = true;
     this.journal.apply(event);
     const entry = this.journal.entry(moment.id) as Entry;
-    const { files } = await describeFiles(entry, entry.runs.keys(), this.read, this.options.touched);
+    const { files } = await describeFiles(entry, entry.runs.keys(), this.read);
     event.files = files;
     if (title === undefined) moment.title = titleFor(files);
     this.journal.setFiles(entry, files, [], moment.title);
@@ -347,7 +345,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     this.journal.apply(event);
     const entry = this.journal.entry(id) as Entry;
     const paths = changes.map(([path]) => path);
-    const { files, gone } = await describeFiles(entry, paths, this.read, this.options.touched);
+    const { files, gone } = await describeFiles(entry, paths, this.read);
     this.journal.setFiles(entry, files, gone);
     event.files = files;
     if (gone.length > 0) event.gone = gone;
@@ -416,7 +414,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       if (before === after) continue;
       between.runs.set(path, [{ before, after, first: from, last: to, arrived: after }]);
     }
-    const { files } = await describeFiles(between, between.runs.keys(), this.read, this.options.touched);
+    const { files } = await describeFiles(between, between.runs.keys(), this.read);
     return files.sort((x, y) => (x.path < y.path ? -1 : 1));
   }
   async storage() {
