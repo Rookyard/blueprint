@@ -98,7 +98,9 @@ export class Output {
       time: Date.now(),
     };
     if (this.onlyCalls) {
-      const text = call.args.map((one) => (one.type === 'string' ? String(one.value) : describe(one).value)).join(' ');
+      const text = call.args
+        .map((one) => (one.type === 'string' ? String(one.value) : describe(one).value))
+        .join(' ');
       this.work = this.work.then(() => this.tell({ kind, text }, entry));
       return;
     }
@@ -134,7 +136,9 @@ export class Output {
     // The nearest calls only: far behind, the same words are more likely to be from somewhere else.
     const at = this.calls
       .slice(0, 200)
-      .findIndex((c) => c.kind === line.kind && (c.whole ? line.text === c.head : line.text.startsWith(c.head)));
+      .findIndex(
+        (c) => c.kind === line.kind && (c.whole ? line.text === c.head : line.text.startsWith(c.head)),
+      );
     if (at === -1) return this.line(line);
     const [call] = this.calls.splice(at, 1) as [Call];
     if (call.value && call.value.subtype !== 'error' && /[{[(]$/.test(line.text)) {
@@ -147,7 +151,8 @@ export class Output {
   }
   private async tell(line: Printed, call: Call) {
     const { thread, at, value } = call;
-    const place = at && !thread.over ? await thread.spot(at).catch(() => null) : null;
+    // Its code is still known after it ended. Its values aren't.
+    const place = at ? await thread.spot(at).catch(() => null) : null;
     this.line({
       ...line,
       ...(value && !thread.over ? { value: this.opened.value(thread, '', value, LASTING) } : {}),
@@ -163,7 +168,8 @@ export function headOf(args: Protocol.RemoteObject[]): Pick<Call, 'head' | 'whol
   const first = args[0];
   // `%s` and the like are replaced by what comes behind.
   const format = first?.type === 'string' ? String(first.value).search(/%[sdifjoOc%]/) : -1;
-  if (format !== -1 && args.length > 1) return { head: firstLine(String(first?.value).slice(0, format)), whole: false, ...value };
+  if (format !== -1 && args.length > 1)
+    return { head: firstLine(String(first?.value).slice(0, format)), whole: false, ...value };
   let head = '';
   for (const [i, one] of args.entries()) {
     if (i > 0) head += ' ';

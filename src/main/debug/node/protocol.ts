@@ -132,7 +132,12 @@ export namespace Protocol {
       result: {
         result: PropertyDescriptor[];
         internalProperties?: Array<{ name: string; value?: RemoteObject }>;
-        privateProperties?: Array<{ name: string; value?: RemoteObject; get?: RemoteObject; set?: RemoteObject }>;
+        privateProperties?: Array<{
+          name: string;
+          value?: RemoteObject;
+          get?: RemoteObject;
+          set?: RemoteObject;
+        }>;
         exceptionDetails?: ExceptionDetails;
       };
     };
@@ -165,7 +170,7 @@ export namespace Protocol {
     'Debugger.removeBreakpoint': Does<{ breakpointId: string }>;
     'Debugger.getPossibleBreakpoints': {
       params: { start: Location; end?: Location; restrictToFunction?: boolean };
-      result: { locations: Location[] };
+      result: { locations: Array<Location & { type?: 'debuggerStatement' | 'call' | 'return' }> };
     };
     'Debugger.evaluateOnCallFrame': {
       params: {

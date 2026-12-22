@@ -51,9 +51,10 @@ export function fileOf(url: string): string | null {
 /** Where a name in a map leads. `from` is the folder of the script, `root` the one of the project. */
 export function sourceFile(source: string, base: string, root: string): string | null {
   // Bundlers put names of their own in front: webpack://shop/./src/cart.ts, turbopack:///[project]/src/cart.ts
-  const bundled = /^(?:webpack|turbopack|rspack|vite|rollup)(?:-internal)?:\/\/[^/]*\/(?:\[project\]\/|\.\/)?(.*)$/i.exec(
-    source,
-  );
+  const bundled =
+    /^(?:webpack|turbopack|rspack|vite|rollup)(?:-internal)?:\/\/[^/]*\/(?:\[project\]\/|\.\/)?(.*)$/i.exec(
+      source,
+    );
   if (bundled) {
     const inside = (bundled[1] ?? '').replace(/[?#].*$/, '');
     if (!inside || inside.startsWith('(') || inside.includes('[')) return null;
@@ -135,6 +136,13 @@ export class ScriptMap {
     return file ? { file, line: found[2] + 1, column: found[3] } : null;
   }
 
+  /** Where the code that was written begins in the running code. */
+  first(): Place | null {
+    const lines = decodedMappings(this.trace);
+    const line = lines.findIndex((segments) => segments.some((s) => s.length > 1));
+    const segment = lines[line]?.find((s) => s.length > 1);
+    return segment ? { line, column: segment[0] } : null;
+  }
   /** Every place in the running code that comes from this line, the first on each of its lines. */
   running(file: string, line: number): Place[] {
     return this.linesOf(file)?.get(line) ?? [];
@@ -172,7 +180,11 @@ export class ScriptMap {
 }
 
 /** Reads the map of a script. Null when there is none, or it makes no sense. */
-export async function readMap(address: string, script: string | null, root: string): Promise<ScriptMap | null> {
+export async function readMap(
+  address: string,
+  script: string | null,
+  root: string,
+): Promise<ScriptMap | null> {
   try {
     const found = await textOfMap(address, script ? path.dirname(script) : root);
     if (!found) return null;

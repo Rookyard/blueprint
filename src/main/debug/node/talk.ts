@@ -44,7 +44,13 @@ export class Talk {
   }
 
   heard(text: string) {
-    let message: { id?: number; method?: string; params?: unknown; result?: unknown; error?: { message?: string } };
+    let message: {
+      id?: number;
+      method?: string;
+      params?: unknown;
+      result?: unknown;
+      error?: { message?: string };
+    };
     try {
       message = JSON.parse(text);
     } catch {

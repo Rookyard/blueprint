@@ -3,7 +3,13 @@
  * is a thread, and so is each of its workers. Nothing here ever connects to another computer.
  */
 import path from 'node:path';
-import { AppError, type DebugSession, type DebugValue, type StepKind, type StopOnErrors } from '../../../shared';
+import {
+  AppError,
+  type DebugSession,
+  type DebugValue,
+  type StepKind,
+  type StopOnErrors,
+} from '../../../shared';
 import { findProgram, readEnv, thisComputer } from '../../agents/find';
 import { launch, programEnv, type Running, runOnce } from '../../agents/launch';
 import { endAll, familyOf } from '../../family';
@@ -47,11 +53,15 @@ const versions = new Map<string, Promise<[number, number]>>();
 function versionOf(node: string, env: Record<string, string>): Promise<[number, number]> {
   const known = versions.get(node);
   if (known) return known;
-  const asked = runOnce({ file: node, args: ['--version'], cwd: path.dirname(node), env }).then(({ output }) => {
-    const found = /v(\d+)\.(\d+)/.exec(output);
-    if (!found) versions.delete(node);
-    return found ? ([Number(found[1]), Number(found[2])] as [number, number]) : ([0, 0] as [number, number]);
-  });
+  const asked = runOnce({ file: node, args: ['--version'], cwd: path.dirname(node), env }).then(
+    ({ output }) => {
+      const found = /v(\d+)\.(\d+)/.exec(output);
+      if (!found) versions.delete(node);
+      return found
+        ? ([Number(found[1]), Number(found[2])] as [number, number])
+        : ([0, 0] as [number, number]);
+    },
+  );
   versions.set(node, asked);
   // Someone may update Node while the app is open.
   setTimeout(() => versions.delete(node), 60_000).unref();
@@ -91,7 +101,9 @@ class NodeSession implements DriverSession {
     this.points = new Map([...start.breakpoints].map(([file, list]) => [fileKey(file), { file, list }]));
     this.errors = start.stopOnErrors;
     this.beginning = input.stopAtStart === true;
-    this.output = new Output(events.line, this.opened, input.port !== undefined, (on) => this.program?.hold(on));
+    this.output = new Output(events.line, this.opened, input.port !== undefined, (on) =>
+      this.program?.hold(on),
+    );
   }
 
   // Beginning and ending
@@ -148,7 +160,10 @@ class NodeSession implements DriverSession {
     void this.program.ended.then(async ({ code, signal }) => {
       await this.output.flush(true);
       if (signal && !this.stopped) {
-        this.events.line({ kind: 'problem', text: `The program was ended from outside, or it crashed (${signal}).` });
+        this.events.line({
+          kind: 'problem',
+          text: `The program was ended from outside, or it crashed (${signal}).`,
+        });
       }
       this.end(code ?? 1);
     });
@@ -161,12 +176,20 @@ class NodeSession implements DriverSession {
     const found = await askPort(port);
     const [first] = found;
     if (!first) {
-      throw new AppError('no-debugger', `No program is waiting for a debugger on port ${port}.`, 'Start it with node --inspect.');
+      throw new AppError(
+        'no-debugger',
+        `No program is waiting for a debugger on port ${port}.`,
+        'Start it with node --inspect.',
+      );
     }
     const name = first.title ? nameOf(first.title.replaceAll('\\', '/'), this.start.root) : `port ${port}`;
     this.title = `${name} on port ${port}`;
     if (!(await this.meet(port, first.id, name))) {
-      throw new AppError('no-debugger', `The program on port ${port} didn't let the debugger in.`, 'Another one may be connected to it.');
+      throw new AppError(
+        'no-debugger',
+        `The program on port ${port} didn't let the debugger in.`,
+        'Another one may be connected to it.',
+      );
     }
     this.events.running();
   }
@@ -186,7 +209,10 @@ class NodeSession implements DriverSession {
       line?.close();
       // It waits for us. Without a debugger it would do so forever.
       if (pid !== undefined && !this.over) {
-        this.events.line({ kind: 'problem', text: `${name} started, but the debugger couldn't get into it.` });
+        this.events.line({
+          kind: 'problem',
+          text: `${name} started, but the debugger couldn't get into it.`,
+        });
         endAll([pid]);
       }
       return false;
@@ -240,7 +266,8 @@ class NodeSession implements DriverSession {
     this.tellThreads();
     if (!this.program && this.threads.size === 0) {
       void this.output.flush(true).then(() => {
-        if (!this.stopped) this.events.line({ kind: 'app', text: 'The program ended, or closed its debugger.' });
+        if (!this.stopped)
+          this.events.line({ kind: 'app', text: 'The program ended, or closed its debugger.' });
         this.end(0);
       });
     }
@@ -301,16 +328,23 @@ class NodeSession implements DriverSession {
         this.states.set(point, states);
         this.tellPoint(point);
       },
-      hit: (point, times) => events.breakpoint(point, { state: 'set', ...(times ? { hits: times } : { hit: true }) }),
+      hit: (point, times) =>
+        events.breakpoint(point, { state: 'set', ...(times ? { hits: times } : { hit: true }) }),
       log: (point, text) => events.line({ kind: 'log', text, ...this.placeOf(point) }),
       problem: (point, text) =>
-        events.line({ kind: 'problem', text: `The condition of this breakpoint failed. ${text}`, ...this.placeOf(point) }),
+        events.line({
+          kind: 'problem',
+          text: `The condition of this breakpoint failed. ${text}`,
+          ...this.placeOf(point),
+        }),
       console: (call) => {
         const one = thread();
         if (one) this.output.called(one, call);
       },
       worker: ({ title, url, talk }) => {
-        const name = title && !/^worker$/i.test(title) ? title : `Worker ${path.posix.basename(url.replaceAll('\\', '/')) || ''}`;
+        // Node calls them "[worker 1]", and puts a name behind it when the program gave one.
+        const given = title.replace(/^\[?worker( \d+)?\]?\s*/i, '');
+        const name = given || `Worker ${path.posix.basename(url.replaceAll('\\', '/'))}`;
         const worker = this.thread(`t${++this.lastThread}`, name.trim(), talk);
         this.add(worker);
         void worker.begin().catch(() => {});
@@ -387,14 +421,18 @@ class NodeSession implements DriverSession {
     const theirs = all.filter((thread) => thread.hasTheirs());
     const asked = theirs.length > 0 ? theirs : all;
     if (asked.length === 0) {
-      throw new AppError('not-ready', "There's nothing running that can be paused.", 'Wait until the program begins.');
+      throw new AppError(
+        'not-ready',
+        "There's nothing running that can be paused.",
+        'Wait until the program begins.',
+      );
     }
     await Promise.all(asked.map((thread) => thread.pause()));
     setTimeout(() => {
       if (this.over || [...this.threads.values()].some((thread) => thread.paused)) return;
       this.events.line({
         kind: 'app',
-        text: "The program is waiting for something to happen. It stops at the next line that runs.",
+        text: 'The program is waiting for something to happen. It stops at the next line that runs.',
       });
     }, WAITS).unref();
   }
@@ -458,7 +496,9 @@ class NodeSession implements DriverSession {
   setValue(ref: string, name: string, value: string): Promise<DebugValue> {
     const frame = this.current?.paused?.frames[0]?.callFrameId;
     return this.opened.set(ref, name, value, frame).catch((error) => {
-      throw error instanceof Thrown ? new AppError('not-set', `${name} couldn't be changed.`, error.message) : error;
+      throw error instanceof Thrown
+        ? new AppError('not-set', `${name} couldn't be changed.`, error.message)
+        : error;
     });
   }
   async evaluate(text: string, options: { frameId?: string; look?: boolean }): Promise<DebugValue> {
@@ -473,13 +513,17 @@ class NodeSession implements DriverSession {
     } catch (error) {
       if (!(error instanceof Thrown)) throw error;
       if (options.look && error.refused) {
-        throw new AppError('may-change', 'Looking at this could change something in the program, so it was left alone.');
+        throw new AppError(
+          'may-change',
+          'Looking at this could change something in the program, so it was left alone.',
+        );
       }
       throw new AppError('threw', error.message);
     }
   }
   async type(text: string) {
-    if (!this.program) throw new AppError('no-input', "A program that was already running reads from where it was started.");
+    if (!this.program)
+      throw new AppError('no-input', 'A program that was already running reads from where it was started.');
     await this.program.write(text.endsWith('\n') ? text : `${text}\n`);
   }
 }
@@ -490,8 +534,12 @@ const isUnder = (root: string, file: string) => {
 };
 /** What a person calls a program: the file they wrote, or the tool from a package. */
 function nameOf(script: string, root: string): string {
-  const tool = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(script.slice(script.lastIndexOf('/node_modules/')))?.[1];
+  const tool = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(
+    script.slice(script.lastIndexOf('/node_modules/')),
+  )?.[1];
   if (tool) return tool;
   if (!script) return 'node';
-  return isUnder(root, script) ? path.relative(root, script).replaceAll('\\', '/') : path.posix.basename(script);
+  return isUnder(root, script)
+    ? path.relative(root, script).replaceAll('\\', '/')
+    : path.posix.basename(script);
 }

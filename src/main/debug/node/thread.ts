@@ -106,13 +106,7 @@ export class Thread {
     talk.on('Debugger.paused', (event) => {
       this.stopped(event).catch(() => void talk.tell('Debugger.resume', {}));
     });
-    talk.on('Debugger.resumed', () => {
-      if (!this.paused) return;
-      const { group } = this.paused;
-      this.paused = null;
-      void talk.tell('Runtime.releaseObjectGroup', { objectGroup: group });
-      this.events.resumed();
-    });
+    talk.on('Debugger.resumed', () => this.goes());
     talk.on('Runtime.bindingCalled', ({ name, payload }) => {
       const told = name === TELL ? readTold(payload) : null;
       if (!told) return;
@@ -124,7 +118,9 @@ export class Thread {
     talk.on('NodeRuntime.waitingForDisconnect', () => this.events.finished());
     talk.on('NodeWorker.attachedToWorker', (event) => {
       const { sessionId, workerInfo, waitingForDebugger } = event;
-      const worker = new Talk((message) => void talk.tell('NodeWorker.sendMessageToWorker', { sessionId, message }));
+      const worker = new Talk(
+        (message) => void talk.tell('NodeWorker.sendMessageToWorker', { sessionId, message }),
+      );
       const { title, url } = workerInfo;
       const gone = this.events.worker({ title, url, talk: worker, waiting: waitingForDebugger });
       this.workers.set(sessionId, { talk: worker, gone });
@@ -173,9 +169,9 @@ export class Thread {
 
   private parsed(event: Protocol.ScriptParsed) {
     if (event.url === '' && !event.sourceMapURL) return;
-    if (event.url.startsWith('node:')) return;
     const file = fileOf(event.url);
     const script: Script = { id: event.scriptId, url: event.url, file };
+    if (event.url.startsWith('node:')) return void this.scripts.set(script.id, script);
     if (event.sourceMapURL) script.address = event.sourceMapURL;
     this.scripts.set(script.id, script);
     if (file && !script.address) this.checkPlain(file);
@@ -231,7 +227,9 @@ export class Thread {
     old.push(...(this.byAddress.get(key) ?? []));
     this.byAddress.delete(key);
     for (const id of old) this.placed.delete(id);
-    const removed = [...new Set(old)].map((breakpointId) => this.talk.tell('Debugger.removeBreakpoint', { breakpointId }));
+    const removed = [...new Set(old)].map((breakpointId) =>
+      this.talk.tell('Debugger.removeBreakpoint', { breakpointId }),
+    );
     for (const point of list) this.states.set(point.id, { state: 'waiting' });
     const good = await this.readable(list);
     await Promise.all(removed);
@@ -309,7 +307,8 @@ export class Thread {
       );
       // Hearing about the script and stopping before it both lead here. Whoever is second waits.
       const here = `${script.id} ${key}`;
-      const going = this.placing.get(here) ?? this.readable(list).then((l) => this.placeIn(script, map, file, l));
+      const going =
+        this.placing.get(here) ?? this.readable(list).then((l) => this.placeIn(script, map, file, l));
       this.placing.set(here, going);
       await going;
     }
@@ -375,6 +374,25 @@ export class Thread {
     });
     this.starting = answer?.breakpointId ?? null;
   }
+  /** The first thing a file does. Null for one that only has functions for others. */
+  private async firstIn(script: Script, map: ScriptMap | null): Promise<Protocol.Location | null> {
+    const from = async (line: number, column: number) => {
+      const answer = await this.talk.tell('Debugger.getPossibleBreakpoints', {
+        start: { scriptId: script.id, lineNumber: line, columnNumber: column },
+        restrictToFunction: true,
+      });
+      return answer?.locations.find(
+        (at) =>
+          at.type !== 'return' &&
+          (!map || map.original({ line: at.lineNumber, column: at.columnNumber ?? 0 })),
+      );
+    };
+    const found = await from(0, 0);
+    if (found || !map) return found ?? null;
+    // Tools put a function around it. The code that was written begins further in.
+    const first = map.first();
+    return (first && (await from(first.line, first.column))) ?? null;
+  }
   private async stopped(event: Protocol.Paused) {
     const reasons =
       event.reason === 'ambiguous'
@@ -387,15 +405,16 @@ export class Thread {
       const map = script ? await this.mapOf(script) : null;
       if (script && map) await this.place(script, map);
       if (script && this.starting && this.options.stopAtStart() && this.isTheirs(script, map)) {
+        const location = await this.firstIn(script, map);
         const breakpointId = this.starting;
-        this.starting = null;
-        this.options.started();
-        await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
-        this.asked = 'start';
-        this.stepKind = 'into';
-        this.tries = 0;
-        await this.talk.tell('Debugger.stepInto', {});
-        return;
+        const answer = location ? await this.talk.tell('Debugger.setBreakpoint', { location }) : null;
+        if (answer) {
+          this.starting = null;
+          this.options.started();
+          this.once.push(answer.breakpointId);
+          this.asked = 'start';
+          await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
+        }
       }
       await this.talk.tell('Debugger.resume', {});
       return;
@@ -412,10 +431,20 @@ export class Thread {
       await this.talk.tell('Debugger.resume', {});
       return;
     }
-    if (this.asked && this.asked !== 'pause' && this.asked !== 'run' && points.length === 0 && !error && !ran) {
+    if (
+      this.asked &&
+      this.asked !== 'pause' &&
+      this.asked !== 'run' &&
+      points.length === 0 &&
+      !error &&
+      !ran
+    ) {
       const lost = where?.unmapped && fileKey(where.spot?.file ?? '') === fileKey(where.script?.file ?? '');
-      if ((lost || top?.url === '') && this.tries++ < 40) {
-        await this.move(this.stepKind);
+      const url = where?.script?.url ?? '';
+      // Back in what called the code of the project. From there it goes on to wherever that comes again.
+      const around = this.options.around.some((pattern) => new RegExp(pattern).test(url));
+      if ((lost || around || url === '') && this.tries++ < 40) {
+        await this.move(around ? 'out' : this.stepKind);
         return;
       }
     }
@@ -466,15 +495,27 @@ export class Thread {
     this.asked = 'pause';
     await this.talk.ask('Debugger.pause');
   }
+  /** It moves again. Known the moment it's asked to, so nobody takes the old place for the new one. */
+  private goes() {
+    if (!this.paused) return;
+    const { group } = this.paused;
+    this.paused = null;
+    void this.talk.tell('Runtime.releaseObjectGroup', { objectGroup: group });
+    this.events.resumed();
+  }
   async goOn() {
     this.asked = null;
-    await this.talk.tell('Debugger.resume', {});
+    const going = this.talk.tell('Debugger.resume', {});
+    this.goes();
+    await going;
   }
   async step(kind: StepKind) {
     this.asked = 'step';
     this.stepKind = kind;
     this.tries = 0;
-    await this.move(kind);
+    const going = this.move(kind);
+    this.goes();
+    await going;
   }
   private async move(kind: StepKind) {
     if (kind === 'over') await this.talk.tell('Debugger.stepOver');
@@ -517,13 +558,14 @@ export class Thread {
     if (!paused) return [];
     const frames: Frame[] = await Promise.all(
       paused.frames.map(async (callFrame) => {
-        const { spot } = await this.spot(callFrame.location);
+        const { spot, script } = await this.spot(callFrame.location);
         const at = callFrame.location;
         return {
           callFrame,
           name: callFrame.functionName || (isTop(callFrame) ? '(top level)' : '(anonymous)'),
           spot,
-          url: callFrame.url,
+          // Newer versions leave the frame's own address empty.
+          url: script?.url ?? callFrame.url,
           line: at.lineNumber + 1,
           column: at.columnNumber ?? 0,
           isAsync: false,
@@ -564,7 +606,8 @@ export class Thread {
           ...(options.look ? {} : { replMode: true }),
           ...rest,
         });
-    if (answer.exceptionDetails) throw new Thrown(problemOf(answer.exceptionDetails), answer.exceptionDetails);
+    if (answer.exceptionDetails)
+      throw new Thrown(problemOf(answer.exceptionDetails), answer.exceptionDetails);
     return answer.result;
   }
   async setVariable(frame: string, scope: number, name: string, value: Remote) {
@@ -586,7 +629,7 @@ export class Thrown extends Error {
   }
 }
 
-const NOWHERE: PointState = { state: 'never', why: "Nothing runs on this line, or below it." };
+const NOWHERE: PointState = { state: 'never', why: 'Nothing runs on this line, or below it.' };
 const isTop = (frame: Protocol.CallFrame) =>
   frame.scopeChain[0]?.type === 'module' ||
   (frame.functionLocation?.lineNumber === 0 && frame.functionLocation.columnNumber === 0);

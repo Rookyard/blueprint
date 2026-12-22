@@ -103,7 +103,10 @@ function lineOf(preview: Preview, limit = LONG_LINE): string {
     );
     return items.length === 0 ? `${name}{}` : `${name}{ ${fit(items, overflow, limit)} }`;
   }
-  const items = properties.map((p) => `${key(p.name)}: ${inPreview(p)}`);
+  // Private fields are there when it's opened. Up here they'd take the place of the ones people know it by.
+  const items = properties
+    .filter((p) => !p.name.startsWith('#'))
+    .map((p) => `${key(p.name)}: ${inPreview(p)}`);
   return items.length === 0 && !overflow ? `${name}{}` : `${name}{ ${fit(items, overflow, limit)} }`;
 }
 
@@ -131,7 +134,7 @@ export function describe(value: Remote): Pick<DebugValue, 'value' | 'type' | 'si
       };
     }
     default:
-      return { value: value.unserializableValue ?? description ?? String(value.value), type };
+      return { value: value.unserializableValue ?? value.description ?? String(value.value), type };
   }
 }
 const bare = (value: Remote): Preview => ({
@@ -144,7 +147,9 @@ const bare = (value: Remote): Preview => ({
 
 /** Whether there's something to open. */
 export const hasInside = (value: Remote): boolean =>
-  value.objectId !== undefined && (value.type === 'object' || value.type === 'function') && value.subtype !== 'null';
+  value.objectId !== undefined &&
+  (value.type === 'object' || value.type === 'function') &&
+  value.subtype !== 'null';
 
 /** The same value again, to hand back to the program. */
 export function asArgument(value: Remote): Protocol.CallArgument {

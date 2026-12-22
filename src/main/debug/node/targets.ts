@@ -33,7 +33,8 @@ const TEST = /(\.|-|_)(test|spec)\.\w+$|(^|\/)__tests__\/|(^|\/)test\/[^/]+$/i;
 /** Scripts a person would want to follow. Building, checking and publishing aren't among them. */
 const WORTH = /^(start|dev|develop|serve|server|test|debug|watch|preview|cli|run)([:.-].+)?$/i;
 /** Programs of another kind. Nothing in there would ever stop. */
-const OTHER = /^\s*(?:[A-Z_]+=\S+\s+)*(bunx?|deno|python3?|go|cargo|docker(-compose)?|php|ruby|electron|electron-vite|tauri|expo|react-native|echo)\b/;
+const OTHER =
+  /^\s*(?:[A-Z_]+=\S+\s+)*(bunx?|deno|python3?|go|cargo|docker(-compose)?|php|ruby|electron|electron-vite|tauri|expo|react-native|echo)\b/;
 const FIRST = ['start', 'dev', 'develop', 'serve', 'server', 'debug', 'test'];
 const LOCKS = [
   ['pnpm-lock.yaml', 'pnpm'],
@@ -111,7 +112,10 @@ export async function findTargets(project: DebugProject): Promise<DebugTarget[]>
   const folders = files
     .filter((file) => /(^|\/)package\.json$/.test(file))
     .map(folderOf)
-    .sort((a, b) => a.split('/').length - b.split('/').length || (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
+    .sort(
+      (a, b) =>
+        a.split('/').length - b.split('/').length || (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)),
+    )
     .slice(0, MOST_PACKAGES);
   const found: DebugTarget[] = [];
   const begun = new Set<string>();
@@ -138,7 +142,7 @@ export async function findTargets(project: DebugProject): Promise<DebugTarget[]>
     }
     const bins = typeof pack.bin === 'string' ? [pack.bin] : Object.values(pack.bin ?? {});
     for (const one of [...bins, pack.main ?? 'index.js']) {
-      const file = fileNamed(known, joinPath(folder, one));
+      const file = await fileNamed(project, joinPath(folder, one));
       if (!file || begun.has(file)) continue;
       begun.add(file);
       const target = await targetForFile(project, file);
@@ -147,7 +151,11 @@ export async function findTargets(project: DebugProject): Promise<DebugTarget[]>
   }
   // Without anything of that kind, the names people give to the first file.
   if (found.length === 0) {
-    const names = ['index', 'main', 'app', 'server', 'cli'].flatMap((name) => [`${name}.ts`, `${name}.js`, `${name}.mjs`]);
+    const names = ['index', 'main', 'app', 'server', 'cli'].flatMap((name) => [
+      `${name}.ts`,
+      `${name}.js`,
+      `${name}.mjs`,
+    ]);
     for (const file of [...names, ...names.map((name) => `src/${name}`)]) {
       if (!known.has(file)) continue;
       const target = await targetForFile(project, file);
@@ -162,8 +170,13 @@ const rankOf = (name: string) => {
   return (at === -1 ? FIRST.length : at) + (/[:.-]/.test(name) ? 0.5 : 0);
 };
 /** `main` may leave out the ending, or name a folder. */
-const fileNamed = (known: Set<string>, name: string) =>
-  [name, `${name}.js`, `${name}/index.js`].find((file) => known.has(file) && CODE.test(file));
+async function fileNamed(project: Readable, name: string): Promise<string | null> {
+  for (const file of [name, `${name}.js`, `${name}/index.js`]) {
+    // Compiled code is often hidden from the list of files, and it's still what the package begins with.
+    if (CODE.test(file) && (await project.read(file)) !== null) return file;
+  }
+  return null;
+}
 
 type Runner = 'vitest' | 'jest' | 'mocha' | 'node';
 async function runnerOf(project: Readable, file: string, text: string): Promise<Runner | null> {
@@ -191,7 +204,9 @@ export async function targetForFile(project: Readable, file: string): Promise<De
   const lacks = home ? await missing(project.root, home.folder, home.pack, manager) : {};
   const runner = await runnerOf(project, file, text);
   if (runner) {
-    const shown = { vitest: 'vitest run', jest: 'jest --runInBand', mocha: 'mocha', node: 'node --test' }[runner];
+    const shown = { vitest: 'vitest run', jest: 'jest --runInBand', mocha: 'mocha', node: 'node --test' }[
+      runner
+    ];
     return {
       id: `node:test:${runner}:${file}`,
       language: 'javascript',
@@ -238,7 +253,11 @@ const needsTsx = (manager: Manager) =>
 
 /** What to start for a target. `version` is the one of the person's Node, like [22, 18]. */
 export async function planFor(root: string, id: string, version: [number, number]): Promise<Plan> {
-  const gone = new AppError('target-gone', "That's not in the project anymore.", 'Pick something else to start.');
+  const gone = new AppError(
+    'target-gone',
+    "That's not in the project anymore.",
+    'Pick something else to start.',
+  );
   const project = onDisk(root);
   const script = /^node:script:([^:]*):(.+)$/.exec(id);
   if (script) {
@@ -259,14 +278,26 @@ export async function planFor(root: string, id: string, version: [number, number
 
   const runner = test?.[1] as Runner | undefined;
   if (runner && runner !== 'node') {
-    const inside = { vitest: 'vitest/vitest.mjs', jest: 'jest/bin/jest.js', mocha: 'mocha/bin/mocha.js' }[runner];
+    const inside = { vitest: 'vitest/vitest.mjs', jest: 'jest/bin/jest.js', mocha: 'mocha/bin/mocha.js' }[
+      runner
+    ];
     const program = await installed(root, home?.folder ?? '', inside);
     if (!program) {
-      throw new AppError('needs-something', `${runner} isn't installed in this project.`, `Run "${manager} install" first.`);
+      throw new AppError(
+        'needs-something',
+        `${runner} isn't installed in this project.`,
+        `Run "${manager} install" first.`,
+      );
     }
     // Nobody likes a test that fails because they were looking at it for too long.
     const args = {
-      vitest: ['run', '--testTimeout=0', '--hookTimeout=0', '--teardownTimeout=100000000', posix(path.relative(cwd, full))],
+      vitest: [
+        'run',
+        '--testTimeout=0',
+        '--hookTimeout=0',
+        '--teardownTimeout=100000000',
+        posix(path.relative(cwd, full)),
+      ],
       jest: ['--runInBand', '--testTimeout=100000000', '--runTestsByPath', full],
       mocha: ['--timeout', '0', full],
     }[runner];
@@ -278,7 +309,11 @@ export async function planFor(root: string, id: string, version: [number, number
     if (version[0] > 20 || (version[0] === 20 && version[1] >= 6)) flags.push('--import', 'tsx');
     else flags.push((await installed(root, folderOf(file), 'tsx/dist/cli.mjs')) as string);
   } else if (tool === 'ts-node') {
-    flags.push(...(home?.pack.type === 'module' || /\.mts$/i.test(file) ? ['--loader', 'ts-node/esm'] : ['-r', 'ts-node/register']));
+    flags.push(
+      ...(home?.pack.type === 'module' || /\.mts$/i.test(file)
+        ? ['--loader', 'ts-node/esm']
+        : ['-r', 'ts-node/register']),
+    );
   } else if (tool === 'strip') {
     const [major, minor] = version;
     if (/\.[jt]sx$/i.test(file) || major < 22 || (major === 22 && minor < 6)) throw needsTsx(manager);
