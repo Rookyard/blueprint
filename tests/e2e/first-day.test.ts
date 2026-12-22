@@ -95,13 +95,8 @@ test('the timeline shows the edit, and going back takes it out again', async () 
   const timeline = screens.timeline(app.page);
   await expect(timeline.stop(/clock\.ts/)).toBeVisible();
   await app.shot('08-timeline');
-  // The oldest moment is the project as it was opened.
-  const { items } = await app.call<{ items: Array<{ id: string; kind: string }> }>('history', 'list');
-  const first = items.at(-1);
-  if (!first) throw new Error('The timeline is empty.');
-  await app.page.evaluate((id) => {
-    document.querySelector<HTMLElement>(`[data-moment="${CSS.escape(id)}"]`)?.click();
-  }, first.id);
+  // The oldest stop is the project as it was opened.
+  await timeline.stop(/^opened/i).click();
   await timeline.goBack.click();
   await timeline.confirm.click();
   await expect.poll(() => read(FILE)).toBe(original);
