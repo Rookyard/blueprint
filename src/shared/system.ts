@@ -9,12 +9,14 @@ export interface SystemWords {
   trash: string;
   /** The program that shows folders: "File Explorer", "Finder". */
   folders: string;
-  /** "Show in File Explorer", "Show in Finder" */
+  /** "Show in Explorer", "Show in Finder" */
   showInFolders: string;
   /** Who keeps API keys locked: "Windows", "your Mac's keychain". */
   keeper: string;
   /** What closes the app: "Exit" or "Quit". */
   quit: string;
+  /** The program to type commands in: "PowerShell", "Terminal". */
+  terminal: string;
 }
 
 const WORDS: Record<SystemName, SystemWords> = {
@@ -23,9 +25,10 @@ const WORDS: Record<SystemName, SystemWords> = {
     name: 'Windows',
     trash: 'Recycle Bin',
     folders: 'File Explorer',
-    showInFolders: 'Show in File Explorer',
+    showInFolders: 'Show in Explorer',
     keeper: 'Windows',
     quit: 'Exit',
+    terminal: 'PowerShell',
   },
   mac: {
     system: 'mac',
@@ -35,6 +38,7 @@ const WORDS: Record<SystemName, SystemWords> = {
     showInFolders: 'Show in Finder',
     keeper: "your Mac's keychain",
     quit: 'Quit',
+    terminal: 'Terminal',
   },
   linux: {
     system: 'linux',
@@ -44,18 +48,28 @@ const WORDS: Record<SystemName, SystemWords> = {
     showInFolders: 'Show in its folder',
     keeper: "your computer's keyring",
     quit: 'Quit',
+    terminal: 'a terminal',
   },
 };
 
-/** In the window that's the browser's own word for it, everywhere else Node's. */
+/**
+ * In the window that's the browser's own word for it, everywhere else Node's. `BLUEPRINT_SYSTEM` goes
+ * first, so tests and pictures can be of another system than the one they're made on.
+ */
 function here(): SystemName {
+  const node = (globalThis as { process?: { platform?: string; env?: Record<string, string | undefined> } })
+    .process;
+  const asked = node?.env?.BLUEPRINT_SYSTEM;
+  if (asked === 'windows' || asked === 'mac' || asked === 'linux') return asked;
   const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   if (/Mac OS/.test(agent)) return 'mac';
   if (/Windows/.test(agent)) return 'windows';
-  const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
+  const platform = node?.platform;
   if (platform === 'darwin') return 'mac';
   // The browser preview shows what most people get.
   return platform === 'linux' && !agent ? 'linux' : 'windows';
 }
 export const wordsFor = (system: SystemName): SystemWords => WORDS[system];
 export const system: SystemWords = WORDS[here()];
+/** For keys and layout. Words come from `system`. */
+export const isMac = system.system === 'mac';

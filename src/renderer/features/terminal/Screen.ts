@@ -6,8 +6,9 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { type ILink, type ITheme, Terminal } from '@xterm/xterm';
 import type { ProjectPath, TerminalEvents } from '../../../shared';
 import '@xterm/xterm/css/xterm.css';
+import { isMac } from '../../../shared';
 import { api } from '../../api';
-import { toast, toastError } from '../../ui';
+import { CTRL_CLICK, keysInWords, toast, toastError } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { cleanPaste } from './paste';
 import { placesIn } from './places';
@@ -67,11 +68,13 @@ export class Screen {
       minimumContrastRatio: 4.5,
       scrollback: 8000,
       altClickMovesCursor: true,
+      // Elsewhere Shift selects while a program listens to the mouse. On a Mac that's Option.
+      macOptionClickForcesSelection: true,
       // Our own console engine comes with the app, so its newest behavior can be relied on.
       ...(options.windows ? { windowsPty: { backend: 'conpty', buildNumber: 26100 } } : {}),
       linkHandler: {
         activate: (event, address) => this.follow(event, address),
-        hover: (event, address) => this.hint(event, `Ctrl+click opens ${address}`),
+        hover: (event, address) => this.hint(event, `${CTRL_CLICK} opens ${address}`),
         leave: () => options.onHint(null),
       },
     });
@@ -79,7 +82,7 @@ export class Screen {
     this.term.loadAddon(this.search);
     this.term.loadAddon(
       new WebLinksAddon((event, address) => this.follow(event, address), {
-        hover: (event) => this.hint(event, 'Ctrl+click opens it in your browser'),
+        hover: (event) => this.hint(event, `${CTRL_CLICK} opens it in your browser`),
         leave: () => options.onHint(null),
       }),
     );
@@ -199,7 +202,7 @@ export class Screen {
     if (this.ended) return;
     this.ended = true;
     this.term.write(
-      `\r\n\x1b[90mThis shell ended${code ? ` with code ${code}` : ''}. Press Enter to start it again, or Ctrl+D to close it.\x1b[0m\r\n`,
+      `\r\n\x1b[90mThis shell ended${code ? ` with code ${code}` : ''}. Press Enter to start it again, or ${keysInWords(isMac ? 'Control+D' : 'Ctrl+D')} to close it.\x1b[0m\r\n`,
     );
   }
   showStart() {
@@ -222,6 +225,7 @@ export class Screen {
 
   /** False means "not for the terminal": the browser or the rest of the app gets the key. */
   private key(event: KeyboardEvent): boolean {
+    if (isMac) return this.macKey(event);
     const { key, shiftKey: shift } = event;
     // Together, Ctrl and Alt are AltGr, which writes characters.
     const ctrl = event.ctrlKey && !event.altKey && !event.metaKey;
@@ -244,6 +248,24 @@ export class Screen {
     return true;
   }
 
+  /** Command is for the app and Control is for the shell, so nothing has to be shared between them. */
+  private macKey(event: KeyboardEvent): boolean {
+    if (event.ctrlKey && !event.metaKey) return event.key !== 'Tab' && event.code !== 'Backquote';
+    if (!event.metaKey) return true;
+    const work = {
+      // Without a selection there's nothing to copy, and interrupting is Control+C.
+      c: () => this.copy(),
+      a: () => this.term.selectAll(),
+      f: () => this.options.onFind(),
+      k: () => this.term.clear(),
+    }[event.key.toLowerCase()];
+    if (work && !event.shiftKey && !event.altKey && !event.ctrlKey) {
+      event.preventDefault();
+      if (event.type === 'keydown') work();
+    }
+    return false;
+  }
+
   copy() {
     const text = this.term.getSelection();
     if (!text) return;
@@ -253,7 +275,7 @@ export class Screen {
     try {
       await this.paste(await navigator.clipboard.readText());
     } catch {
-      toast("The clipboard couldn't be read.", { hint: 'Ctrl+V works too.' });
+      toast("The clipboard couldn't be read.", { hint: `${keysInWords('Ctrl+V')} works too.` });
     }
     this.focus();
   }
@@ -329,7 +351,7 @@ export class Screen {
         const start = { line: place.line ?? 1, column: Math.max(0, (place.column ?? 1) - 1) };
         goTo({ path: place.path, ...(place.line ? { range: { start, end: start } } : {}) });
       },
-      hover: (event) => this.hint(event, `Ctrl+click opens ${place.path}`),
+      hover: (event) => this.hint(event, `${CTRL_CLICK} opens ${place.path}`),
       leave: () => this.options.onHint(null),
     }));
   }

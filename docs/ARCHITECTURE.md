@@ -28,6 +28,10 @@ desktop can do, and one in `renderer/features` for its screens:
 | Kinds of agents       | `core/agents/catalog` | `main/agents`, `src/bridge` | `features/agents`                                      |
 | Our own agents        | `core/agents/drivers` |                             |                                                        |
 | Terminal              |                       | `main/terminal`             | `features/terminal`                                    |
+| Git                   | `core/git`            | `main/git`                  | `features/git`                                         |
+| Debugger              | `core/debug`          | `main/debug`                | `features/debug`                                       |
+| New versions          |                       | `main/updates`              | `features/updates`                                     |
+| The first walk        |                       |                             | `features/walkthrough`                                 |
 | Projects, settings    | `core/project.ts`     | `main/services`             | `features/home`, `features/settings`                   |
 | Opening, setup, sky   |                       |                             | `features/opening`, `features/setup`, `renderer/field` |
 
