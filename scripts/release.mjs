@@ -94,13 +94,14 @@ function add() {
 function checkFeed(feed) {
   const text = readFileSync(path.join(folder, feed), 'utf8');
   if (!text.includes(`version: ${version}\n`)) return `${feed} is for another version.`;
-  const listed = [...text.matchAll(/- url: (\S+)\n\s+sha512: (\S+)\n\s+size: (\d+)/g)];
+  const listed = [...text.matchAll(/- url: (\S+)\n\s+sha512: (\S+)(?:\n\s+size: (\d+))?/g)];
   if (listed.length === 0) return `${feed} lists nothing.`;
   for (const [, url, sum, size] of listed) {
     const file = path.join(folder, decodeURIComponent(url));
     if (!existsSync(file)) return `${feed} names ${url}, which isn't there.`;
     const bytes = readFileSync(file);
-    if (bytes.length !== Number(size) || createHash('sha512').update(bytes).digest('base64') !== sum)
+    const same = size === undefined || bytes.length === Number(size);
+    if (!same || createHash('sha512').update(bytes).digest('base64') !== sum)
       return `${url} isn't what ${feed} says it is.`;
   }
   return null;

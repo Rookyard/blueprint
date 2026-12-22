@@ -108,6 +108,16 @@ const source = existsSync(feed) ? readFileSync(feed, 'utf8') : '';
 need(/^provider: github$/m.test(source), "It doesn't know where new versions come from.");
 need(!/token|private|secret/i.test(source), 'app-update.yml holds something secret.');
 
+const latest = path.join(release, 'latest.yml');
+if (existsSync(latest)) {
+  const text = readFileSync(latest, 'utf8');
+  need(text.includes(`version: ${own.version}\n`), 'latest.yml names another version.');
+  need(
+    /^ {2}- url: \S+-Setup-\S+\n {4}sha512: \S+\n {4}size: \d+$/m.test(text),
+    "latest.yml doesn't describe the installer.",
+  );
+}
+
 // 6. How big it is.
 const sizeOf = (target) =>
   statSync(target).isDirectory()

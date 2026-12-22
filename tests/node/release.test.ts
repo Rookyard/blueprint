@@ -60,7 +60,7 @@ async function built(feed: string, names: string[], listed = names) {
   const files = listed.map((name) => {
     const bytes = Buffer.from(`bytes of ${name}`);
     const sum = createHash('sha512').update(bytes).digest('base64');
-    return `  - url: ${name}\n    sha512: ${sum}\n    size: ${bytes.length}\n`;
+    return `  - url: ${name}\n    sha512: ${sum}\n`;
   });
   await writeFile(path.join(folder, 'release', feed), `version: ${version}\nfiles:\n${files.join('')}`);
 }
