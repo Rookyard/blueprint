@@ -42,15 +42,19 @@
   ${EndWhile}
 !macroend
 
-!define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} installs just for you, so it doesn't need an administrator. Pick another folder if you'd rather keep it somewhere else."
-!define MUI_FINISHPAGE_TITLE "${PRODUCT_NAME} is ready"
-!define MUI_FINISHPAGE_TEXT "You'll find it on your desktop and in the Start menu."
-!define MUI_FINISHPAGE_RUN_TEXT "Open ${PRODUCT_NAME}"
-
-!define UNINSTALL_SECTION_NAME "${PRODUCT_NAME} itself"
-!define MUI_UNCOMPONENTSPAGE_TEXT_TOP "Your projects stay where they are, whatever you choose here."
-!define MUI_UNFINISHPAGE_TITLE "${PRODUCT_NAME} is gone"
-!define MUI_UNFINISHPAGE_TEXT "Your projects weren't touched."
+; The same names hold the words for the installer and, in a second pass, for the uninstaller.
+!ifndef BUILD_UNINSTALLER
+  !define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} installs just for you, so it doesn't need an administrator. Pick another folder if you'd rather keep it somewhere else."
+  !define MUI_FINISHPAGE_TITLE "${PRODUCT_NAME} is ready"
+  !define MUI_FINISHPAGE_TEXT "You'll find it on your desktop and in the Start menu."
+  !define MUI_FINISHPAGE_RUN_TEXT "Open ${PRODUCT_NAME}"
+!else
+  !define UNINSTALL_SECTION_NAME "${PRODUCT_NAME} itself"
+  !define MUI_COMPONENTSPAGE_TEXT_TOP "Your projects stay where they are, whatever you choose here."
+  !define MUI_COMPONENTSPAGE_TEXT_COMPLIST "Take away:"
+  !define MUI_FINISHPAGE_TITLE "${PRODUCT_NAME} is gone"
+  !define MUI_FINISHPAGE_TEXT "Your projects weren't touched."
+!endif
 
 ; Takes away exactly the files the installer put there, and the folder only when nothing else is in it.
 ; The default would delete the whole folder, which could be one the person keeps other things in.
