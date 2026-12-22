@@ -38,18 +38,19 @@ function stringEnd(code: string, start: number): number | undefined {
   while (code[start + marks] === '#') marks++;
   let i = start + marks;
   if (code[i] !== '"') return undefined;
-  const isLong = code.startsWith('"""', i);
+  // Long text starts on a line of its own, so `#"""#` is only a quote.
+  const isLong = code.startsWith('"""', i) && /^\s*(\n|$)/.test(code.slice(i + 3, i + 40));
   const close = (isLong ? '"""' : '"') + '#'.repeat(marks);
-  const escape = `\\${'#'.repeat(marks)}`;
+  const special = `\\${'#'.repeat(marks)}`;
   i += isLong ? 3 : 1;
   while (i < code.length) {
     if (code.startsWith(close, i)) return i + close.length;
     if (code[i] === '\n' && !isLong) return i;
-    if (!code.startsWith(escape, i)) {
+    if (!code.startsWith(special, i)) {
       i++;
       continue;
     }
-    i += escape.length;
+    i += special.length;
     if (code[i] !== '(') {
       i++;
       continue;
@@ -148,7 +149,8 @@ function withoutMarks(code: string, texts: ReturnType<typeof textIn>, onlyFirst:
             continue;
           }
         }
-        if (!isLeftOut && open.every((from) => from === undefined)) put(start, end, spaces(code.slice(start, end)));
+        if (!isLeftOut && open.every((from) => from === undefined))
+          put(start, end, spaces(code.slice(start, end)));
       } else if (open.some((from) => from !== undefined)) continue;
       else if (/^(un)?available$/.test(name)) {
         const end = code.indexOf(')', start);

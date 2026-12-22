@@ -1,5 +1,5 @@
 /** Reads Swift into the same steps as `script.ts`, and what a SwiftUI view shows into the same tags. */
-import { type CodeNode, field, fields } from '../tree';
+import { type CodeNode, field } from '../tree';
 import type { Say, Step, Tag } from './model';
 import { TreeSteps } from './tree';
 import { thing } from './words';
@@ -40,7 +40,8 @@ const BLOCKS: Record<string, string> = {
 };
 const KINDS: Record<string, string> = { Toggle: 'checkbox', Slider: 'range' };
 /** They change how something looks or when something runs, and show nothing themselves. */
-const SHOWS_MORE = /^(overlay|background|sheet|popover|fullScreenCover|toolbar|safeAreaInset|alert|contextMenu|swipeActions|confirmationDialog|searchSuggestions)$/;
+const SHOWS_MORE =
+  /^(overlay|background|sheet|popover|fullScreenCover|toolbar|safeAreaInset|alert|contextMenu|swipeActions|confirmationDialog|searchSuggestions)$/;
 
 export class SwiftSteps extends TreeSteps {
   /** Views of the project, by the words that stand for them in the code. */
@@ -49,7 +50,9 @@ export class SwiftSteps extends TreeSteps {
   params(fn: CodeNode): string[] {
     return fn.children
       .filter((child) => child.type === 'parameter')
-      .map((child) => this.text(child.children.find((c) => c.field === 'name' && c.type === 'simple_identifier')))
+      .map((child) =>
+        this.text(child.children.find((c) => c.field === 'name' && c.type === 'simple_identifier')),
+      )
       .filter((name) => name !== '_');
   }
   /** What stands between the brackets, whatever kind of body it is. */
@@ -90,7 +93,9 @@ export class SwiftSteps extends TreeSteps {
         }));
       case 'function_declaration': {
         const name = this.text(field(node, 'name'));
-        return [{ ...base, s: 'function', name, params: this.params(node), body: this.body(field(node, 'body')) }];
+        return [
+          { ...base, s: 'function', name, params: this.params(node), body: this.body(field(node, 'body')) },
+        ];
       }
       case 'if_statement':
         return [this.choice(node)];
@@ -113,10 +118,14 @@ export class SwiftSteps extends TreeSteps {
         const list = field(node, 'collection');
         const body = this.body(node);
         const own = item?.children.find((child) => child.field === 'bound_identifier');
-        const names = own ? [this.text(own)] : (item?.children ?? []).map((c) => this.text(c)).filter((n) => n !== '_');
+        const names = own
+          ? [this.text(own)]
+          : (item?.children ?? []).map((c) => this.text(c)).filter((n) => n !== '_');
         const [from, to] = [field(list, 'start'), field(list, 'end')];
         if (list?.type === 'range_expression' && from && to)
-          return [{ ...base, s: 'count', name: names[0] ?? '', from: this.say(from), to: this.say(to), body }];
+          return [
+            { ...base, s: 'count', name: names[0] ?? '', from: this.say(from), to: this.say(to), body },
+          ];
         return [{ ...base, s: 'each', names, of: list ? this.say(list) : EMPTY, body }];
       }
       case 'while_statement':
@@ -200,7 +209,9 @@ export class SwiftSteps extends TreeSteps {
         continue;
       }
       if (/\bcase\b[^=]*$/.test(this.tree.text.slice(parts[i - 1]?.end ?? node.start, part.start))) {
-        const at = parts.findIndex((other, j) => j > i && other.field === 'condition' && other.type !== 'pattern');
+        const at = parts.findIndex(
+          (other, j) => j > i && other.field === 'condition' && other.type !== 'pattern',
+        );
         const on = parts[at];
         if (!on) break;
         all.push({ t: 'pair', op: '==', a: this.say(on), b: { t: 'name', name: this.text(part) } });
@@ -223,7 +234,12 @@ export class SwiftSteps extends TreeSteps {
       gap: false,
       cond: this.asked(node).cond,
       yes: yes ? this.steps(yes) : [],
-      no: !hasElse || !other ? [] : other.type === 'if_statement' ? [{ ...this.choice(other), inline: true }] : this.steps(other),
+      no:
+        !hasElse || !other
+          ? []
+          : other.type === 'if_statement'
+            ? [{ ...this.choice(other), inline: true }]
+            : this.steps(other),
       yesRange: this.range(yes ?? node),
       noRange: hasElse && other ? this.range(other) : undefined,
     };
@@ -234,7 +250,9 @@ export class SwiftSteps extends TreeSteps {
       .filter((child) => child.type === 'switch_entry')
       .map((entry) => ({
         range: this.range(entry),
-        values: entry.children.filter((child) => child.type === 'switch_pattern').map((child) => this.pattern(child)),
+        values: entry.children
+          .filter((child) => child.type === 'switch_pattern')
+          .map((child) => this.pattern(child)),
         body: this.body(entry).filter((step) => step.s !== 'stop'),
       }));
     return { range: this.range(node), gap: false, s: 'switch', on: on ? this.say(on) : EMPTY, cases };
@@ -286,7 +304,10 @@ export class SwiftSteps extends TreeSteps {
       return { t: 'index', of: this.say(fn), at: given[0] ? this.say(given[0].value) : EMPTY };
     if (fn.type === 'array_literal') return { t: 'list', items: [] };
     if (fn.type === 'dictionary_literal') return { t: 'object', keys: [] };
-    const args = [...given.map((one) => this.say(one.value)), ...this.closures(node).map((one) => this.say(one.node))];
+    const args = [
+      ...given.map((one) => this.say(one.value)),
+      ...this.closures(node).map((one) => this.say(one.node)),
+    ];
     if (fn.type === 'navigation_expression') {
       const target = field(fn, 'target');
       const name = this.text(field(field(fn, 'suffix'), 'suffix'));
@@ -316,7 +337,8 @@ export class SwiftSteps extends TreeSteps {
     const of = this.text(target);
     if (LOGS.test(of.split('.').pop() ?? '')) {
       if (/^(error|critical|fault)$/.test(name)) return said('Log an error');
-      if (/^(debug|info|notice|trace|log|warning)$/.test(name)) return said(`Log a ${name === 'warning' ? 'warning' : 'message'}`);
+      if (/^(debug|info|notice|trace|log|warning)$/.test(name))
+        return said(`Log a ${name === 'warning' ? 'warning' : 'message'}`);
     }
     if (of === 'Task' && name === 'sleep') return said('Wait a moment');
     if (name === 'toggle' && target) return said(`Switch ${thing(this.say(target)) || 'it'} on or off`);
@@ -324,7 +346,11 @@ export class SwiftSteps extends TreeSteps {
       return said(name === 'lock' ? 'Wait for its turn' : 'Let others have their turn');
     // `teas.append(contentsOf: more)`, `teas.insert(tea, at: 0)`
     if (/^(append|insert)$/.test(name) && target && given[0]) {
-      return { t: 'call', fn: { t: 'member', of: this.say(target), name: 'add' }, args: [this.say(given[0].value)] };
+      return {
+        t: 'call',
+        fn: { t: 'member', of: this.say(target), name: 'add' },
+        args: [this.say(given[0].value)],
+      };
     }
     if (/^super$/.test(of)) return { t: 'call', fn: { t: 'name', name: 'super' }, args: [] };
     return undefined;
@@ -380,7 +406,10 @@ export class SwiftSteps extends TreeSteps {
       case 'as_expression':
       case 'optional_chaining_expression':
       case 'postfix_expression': {
-        const inner = field(node, 'expr') ?? field(node, 'target') ?? node.children.find((c) => c.type !== 'try_operator');
+        const inner =
+          field(node, 'expr') ??
+          field(node, 'target') ??
+          node.children.find((c) => c.type !== 'try_operator');
         return inner ? this.say(inner) : this.other(node);
       }
       case 'tuple_expression': {
@@ -391,7 +420,11 @@ export class SwiftSteps extends TreeSteps {
         const text = this.text(node);
         if (text.startsWith('!')) return { t: 'not', of: at('target') };
         if (text.startsWith('.')) return { t: 'name', name: text.slice(1) };
-        return /^-[\d._]+$/.test(text) ? { t: 'number', value: text } : text.startsWith('&') ? at('target') : this.other(node);
+        return /^-[\d._]+$/.test(text)
+          ? { t: 'number', value: text }
+          : text.startsWith('&')
+            ? at('target')
+            : this.other(node);
       }
       case 'ternary_expression':
         return { t: 'choice', when: at('condition'), yes: at('if_true'), no: at('if_false') };
@@ -479,7 +512,8 @@ export class SwiftSteps extends TreeSteps {
       case 'navigation_expression': {
         // `header`, a part of the view that has a box of its own.
         const say = this.say(node);
-        const isPart = say.t === 'name' || (say.t === 'member' && say.of.t === 'name' && say.of.name === 'this');
+        const isPart =
+          say.t === 'name' || (say.t === 'member' && say.of.t === 'name' && say.of.name === 'this');
         return isPart ? [this.wrap(node, [], { name: say.name, isOwn: true })] : [];
       }
       default:
@@ -490,7 +524,8 @@ export class SwiftSteps extends TreeSteps {
     const [fn] = node.children;
     if (!fn) return [];
     const closures = this.closures(node);
-    const listOf = (block: CodeNode | undefined) => block?.children.find((child) => child.type === 'statements');
+    const listOf = (block: CodeNode | undefined) =>
+      block?.children.find((child) => child.type === 'statements');
     if (fn.type === 'navigation_expression') {
       const target = field(fn, 'target');
       const name = this.text(field(field(fn, 'suffix'), 'suffix'));
@@ -507,11 +542,19 @@ export class SwiftSteps extends TreeSteps {
     const name = this.text(fn);
     const given = this.given(node);
     if (/^[a-z]/.test(name)) return [this.wrap(node, [], { name, isOwn: true })];
-    if (this.screens.has(name)) return [this.wrap(node, closures.flatMap((c) => this.tags(listOf(c.node))), { name, isOwn: true })];
+    if (this.screens.has(name))
+      return [
+        this.wrap(
+          node,
+          closures.flatMap((c) => this.tags(listOf(c.node))),
+          { name, isOwn: true },
+        ),
+      ];
     const [first] = given;
     const isAction = /^(Button|Toggle)$/.test(name) && first !== undefined && !first.label;
     const shown = closures.filter((block, i) => {
-      if (block.label) return /^(label|content|header|footer|detail|sidebar|destination|placeholder)$/.test(block.label);
+      if (block.label)
+        return /^(label|content|header|footer|detail|sidebar|destination|placeholder)$/.test(block.label);
       // `Button("Add") { add() }` does something, `Button(action: add) { Text("Add") }` shows something.
       return i === 0 && !isAction && !(name === 'Button' && closures.length > 1);
     });
@@ -527,7 +570,12 @@ export class SwiftSteps extends TreeSteps {
     const more: Partial<Tag> = { name: known, type: KINDS[name] };
     if (known !== 'div' && known !== 'img') {
       if (text?.t === 'text') more.text = text.value;
-      else if (text && text.t !== 'function' && text.t !== 'template' && (known === 'span' || known === 'button'))
+      else if (
+        text &&
+        text.t !== 'function' &&
+        text.t !== 'template' &&
+        (known === 'span' || known === 'button')
+      )
         children.unshift(this.wrap(node, [], { name: '{}', shows: text }));
     }
     // What only puts things in a row or on top of each other isn't a part.

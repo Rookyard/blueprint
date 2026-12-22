@@ -125,19 +125,21 @@ describe('Swift', () => {
     const { service } = readProject(files);
     const graph = await service.get();
     const boxes = Object.values(graph.symbols).map((s) => short(`${s.kind} ${s.id}`));
-    expect(boxes.filter((box) => /ShopApp|ShelfView|More/.test(box))).toEqual([
-      'class More.swift#Shelf',
-      'class More.swift#String',
-      'class More.swift#View',
-      'component ShelfView.swift#AddView',
-      'component ShelfView.swift#ShelfView',
-      'component ShelfView.swift#TeaRow',
-      'component ShopApp.swift#ShopApp',
-      'method More.swift#Shelf.clear',
-      'method More.swift#String.shouted',
-      'method More.swift#View.card',
-      'method ShelfView.swift#ShelfView.header',
-    ].sort((a, b) => boxes.indexOf(a) - boxes.indexOf(b)));
+    expect(boxes.filter((box) => /ShopApp|ShelfView|More/.test(box))).toEqual(
+      [
+        'class More.swift#Shelf',
+        'class More.swift#String',
+        'class More.swift#View',
+        'component ShelfView.swift#AddView',
+        'component ShelfView.swift#ShelfView',
+        'component ShelfView.swift#TeaRow',
+        'component ShopApp.swift#ShopApp',
+        'method More.swift#Shelf.clear',
+        'method More.swift#String.shouted',
+        'method More.swift#View.card',
+        'method ShelfView.swift#ShelfView.header',
+      ].sort((a, b) => boxes.indexOf(a) - boxes.indexOf(b)),
+    );
     expect(graph.symbols['App/ShelfView.swift#ShelfView']).toMatchObject({
       signature: 'struct ShelfView: View',
       params: [
@@ -203,20 +205,29 @@ describe('Swift', () => {
       'state: Remember shelf',
       'state: Remember is adding',
       'state: Remember title',
-      'markup: Show the header, the tea row for each tea, "No tea left" and the add view',
+      'markup: Show the header, a tea row for each tea, "No tea left" and the add view',
       'member: Header',
     ]);
     expect(await labels('App/Shelf.swift#Shelf')).toEqual([
       'state: Remember teas',
       'state: Remember store',
-      'member: Check if empty',
+      'member: Is it empty?',
       'member: Load',
-      'member: Add tea',
-      'member: Add name',
+      'member: Add',
+      'member: Add',
       'member: Keep',
     ]);
-    expect(await labels('App/Shelf.swift#Shelf.load')).toEqual([]);
-    expect(await labels('Packages/Teas/Sources/Teas/Tea.swift#Tea.Kind')).toEqual([]);
+    expect(await labels('App/Shelf.swift#Shelf.load')).toEqual([
+      'step: Set teas',
+      'check: Stop if teas has no first',
+      'step: Run pour',
+      'step: Keep the first',
+    ]);
+    expect(await labels('Packages/Teas/Sources/Teas/Tea.swift#Tea.Kind')).toEqual([
+      'choice: Mild and strong',
+      'member: Word',
+    ]);
+    expect(await labels('Packages/Teas/Sources/Teas/Tea.swift#Tea')).toContain('member: Set it up');
   });
   it('finds what a change touched, without a parser', () => {
     const text = files['App/ShelfView.swift'];
@@ -238,7 +249,8 @@ describe('Swift', () => {
   var watched = 0 { didSet { go() } }
   var plain: Int?
   var worked: Int { get { 3 } set { go(newValue) } }
-  enum Size: Int { case small = 1, big; indirect case other(Size); var next: Size { .big }; static func of() -> Size { .big } }
+  enum Size: Int { case small = 1, big; indirect case other(Size); var next: Size { .big }
+    static func of() -> Size { .big } }
   override init() { super.init() }
   convenience init?(x: Int) { self.init() } /* { /* nested */ */
   class func shared() -> Shelf { Shelf() }
@@ -285,7 +297,7 @@ func last() -> [Int]
     expect(problem).toBeUndefined();
     const lines = new Lines(text);
     const mine = symbols.map((s) => `${s.id} ${lines.offset(s.range.start)} ${lines.offset(s.range.end)}`);
-    expect(symbols).toHaveLength(43);
+    expect(symbols).toHaveLength(35);
     expect(
       scanSwift(text)
         .map((b) => `A.swift#${b.own} ${b.start} ${b.end}`)
@@ -314,7 +326,20 @@ func last() -> [Int]
     const halves = `func a() {\n  b()\n#if A\n    .c {\n#else\n    .d {\n#endif\n      e()\n    }\n}\nfunc f() {}`;
     expect(parse(halves).problem).toBeUndefined();
     expect(await boxesOf({ 'A.swift': halves })).toEqual(['function A.swift#a', 'function A.swift#f']);
-    expect(parse('struct A {\n  func a() { let = }\n}').problem).toMatch(/^Line 2: this doesn't read as Swift/);
+    expect(parse('struct A {\n  func a() { let = }\n}').problem).toMatch(
+      /^Line 2: this doesn't read as Swift/,
+    );
+  });
+  it('reads the same whatever it read before', async () => {
+    const parse = await loadTree('swift', builtInAssets);
+    const code = 'let a = #"""#\nlet b = #"x"#\nfunc c() {}\n';
+    const types = (text: string) => parse(text).root.children.map((node) => node.type);
+    const before = types(code);
+    // Text that never ends, like while someone is typing it.
+    parse('let a = ###"b \\###(c');
+    parse('let a = #"b \\#(c');
+    expect(types(code)).toEqual(before);
+    expect(before).toEqual(['property_declaration', 'property_declaration', 'function_declaration']);
   });
   it('keeps wires right while files change', async () => {
     const { write, wires } = readProject(files);

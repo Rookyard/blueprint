@@ -1,7 +1,17 @@
 /** Follows Swift names across files, by the types that Swift code writes down or makes. */
 import type { ProjectPath, SymbolId } from '../../../shared';
 import type { FileLinks } from '../links';
-import type { Arg, Ex, SwiftFunction, SwiftModule, SwiftTaken, SwiftType, SwiftUse, SwiftValue, Ty } from './read';
+import type {
+  Arg,
+  Ex,
+  SwiftFunction,
+  SwiftModule,
+  SwiftTaken,
+  SwiftType,
+  SwiftUse,
+  SwiftValue,
+  Ty,
+} from './read';
 
 /** Where something was written, because that decides what its names mean. */
 interface Place {
@@ -36,9 +46,11 @@ interface Found {
 
 const DEEPEST = 12;
 const LONGEST_CHAIN = 300;
-const LISTS = /^(Array|Set|ArraySlice|ContiguousArray|AnyCollection|AnySequence|IdentifiedArrayOf|FetchedResults|AsyncStream|AsyncThrowingStream)$/;
+const LISTS =
+  /^(Array|Set|ArraySlice|ContiguousArray|AnyCollection|AnySequence|IdentifiedArrayOf|FetchedResults|AsyncStream|AsyncThrowingStream)$/;
 /** Wrappers that are as good as what's in them. */
-const COATS = /^(Optional|Binding|State|Published|ObservedObject|StateObject|Bindable|Result|Task|Query|Observable)$/;
+const COATS =
+  /^(Optional|Binding|State|Published|ObservedObject|StateObject|Bindable|Result|Task|Query|Observable)$/;
 const HANDS_OUT =
   /^(first|last|randomElement|min|max|popLast|popFirst|removeFirst|removeLast|remove|next|element)$/;
 const STAYS =
@@ -128,7 +140,11 @@ export class SwiftProject {
     return types;
   }
   /** Of things with the same name: the one in this module, then one it imports, then the closest. */
-  private closest<T>(all: T[] | undefined, from: ProjectPath, placeOf: (one: T) => ProjectPath): T | undefined {
+  private closest<T>(
+    all: T[] | undefined,
+    from: ProjectPath,
+    placeOf: (one: T) => ProjectPath,
+  ): T | undefined {
     if (!all || all.length < 2) return all?.[0];
     const imports = this.modules.get(from)?.imports ?? [];
     const own = moduleOf(from);
@@ -170,9 +186,14 @@ export class SwiftProject {
   private look(name: string, place: Place): Whole | undefined {
     const parts = name.split('.');
     // `Models.Tea` says which module it's from.
-    if (parts.length > 1 && this.names.has(parts[0] ?? '') && !this.exact(parts[0] ?? '', place.file)) parts.shift();
+    if (parts.length > 1 && this.names.has(parts[0] ?? '') && !this.exact(parts[0] ?? '', place.file))
+      parts.shift();
     const full = parts.join('.');
-    for (let at = this.typeAt(place); at; at = at.outer === undefined ? undefined : this.typeAt({ ...place, type: at.outer })) {
+    for (
+      let at = this.typeAt(place);
+      at;
+      at = at.outer === undefined ? undefined : this.typeAt({ ...place, type: at.outer })
+    ) {
       const around = at.name.split('.');
       for (let i = around.length; i > 0; i--) {
         const found = this.exact([...around.slice(0, i), full].join('.'), place.file);
@@ -182,7 +203,11 @@ export class SwiftProject {
     return this.exact(full, place.file);
   }
   private aliasOf(name: string, place: Place) {
-    for (let at = this.typeAt(place); at; at = at.outer === undefined ? undefined : this.typeAt({ ...place, type: at.outer })) {
+    for (
+      let at = this.typeAt(place);
+      at;
+      at = at.outer === undefined ? undefined : this.typeAt({ ...place, type: at.outer })
+    ) {
       const found = this.closest(this.aliases.get(`${at.name}.${name}`), place.file, (one) => one.place.file);
       if (found) return found;
     }
@@ -218,7 +243,9 @@ export class SwiftProject {
     if (name === 'Self' && around) return this.self(place);
     if (around && Object.hasOwn(around.params, name)) {
       const limit = around.params[name];
-      return limit?.k === 'named' && limit.name === name ? undefined : this.valueOf(limit, place, given, depth + 1);
+      return limit?.k === 'named' && limit.name === name
+        ? undefined
+        : this.valueOf(limit, place, given, depth + 1);
     }
     const next = (one: Ty | undefined) => this.valueOf(one, place, given, depth + 1);
     const whole = this.look(name, place);
@@ -285,7 +312,8 @@ export class SwiftProject {
     if (seen.has(whole) || depth > DEEPEST) return undefined;
     seen.add(whole);
     for (const { type, place } of whole.pieces) {
-      if (Object.hasOwn(type.values, name) && type.values[name]) return { value: type.values[name], place, given };
+      if (Object.hasOwn(type.values, name) && type.values[name])
+        return { value: type.values[name], place, given };
     }
     for (const above of this.above(whole, given, depth)) {
       const found = this.valueIn(above.whole, name, above.given, seen, depth + 1);
@@ -309,7 +337,10 @@ export class SwiftProject {
         }
         continue;
       }
-      if (arg?.isTrailing && (arg.label ? arg.label === taken.label : !taken.isOptional || taken.type.k === 'fn')) {
+      if (
+        arg?.isTrailing &&
+        (arg.label ? arg.label === taken.label : !taken.isOptional || taken.type.k === 'fn')
+      ) {
         spots.push(index);
         at++;
         continue;
@@ -504,7 +535,8 @@ export class SwiftProject {
     if (of?.k === 'type') {
       if (fn.name === 'init') return { found: [], makes: of };
       const inner = this.look(`${of.whole.name}.${fn.name}`, place);
-      if (inner?.name === `${of.whole.name}.${fn.name}`) return { found: [], makes: { k: 'type', whole: inner } };
+      if (inner?.name === `${of.whole.name}.${fn.name}`)
+        return { found: [], makes: { k: 'type', whole: inner } };
     }
     if (of?.k === 'type' || of?.k === 'is') {
       const all = this.functionsOf(of.whole, fn.name, of.k === 'is' ? of.given : undefined);
@@ -520,11 +552,19 @@ export class SwiftProject {
       if (whole) return { found: [], makes: { k: 'type', whole } };
     }
     // What the project adds to a type from outside: `"tea".shouted()`, `Text("Tea").card()`.
-    const name = of?.k === 'elsewhere' ? of.name : of?.k === 'list' ? 'Array' : of?.k === 'map' ? 'Dictionary' : undefined;
+    const name =
+      of?.k === 'elsewhere'
+        ? of.name
+        : of?.k === 'list'
+          ? 'Array'
+          : of?.k === 'map'
+            ? 'Dictionary'
+            : undefined;
     const added = name ? this.outside.get(name) : undefined;
     const right = added ? this.pick(this.functionsOf(added, fn.name, undefined), args, place, chain) : [];
     if (right.length > 0) return { found: right };
-    const isKnown = of?.k === 'is' && of.whole.main?.type.isScreen === false && of.whole.main.type.kind !== 'protocol';
+    const isKnown =
+      of?.k === 'is' && of.whole.main?.type.isScreen === false && of.whole.main.type.kind !== 'protocol';
     const likely = isKnown ? undefined : this.guess(fn.name, args, of);
     return likely ? { found: [likely], of, isGuess: true } : { found: [], of };
   }
@@ -605,12 +645,19 @@ export class SwiftProject {
   private handed(ex: Extract<Ex, { k: 'given' }>, place: Place, chain: number): Value | undefined {
     const { call, arg, at } = ex;
     const { found, of, makes } = this.called(call, place, chain);
-    const maker = makes?.k === 'type' ? this.pick(this.functionsOf(makes.whole, 'init', undefined), call.args, place, chain) : [];
+    const maker =
+      makes?.k === 'type'
+        ? this.pick(this.functionsOf(makes.whole, 'init', undefined), call.args, place, chain)
+        : [];
     const [only] = found.length > 0 ? found : maker;
     if (only) {
       const spots = this.match(only.fn.takes, call.args) ?? [];
       const type = only.fn.takes[spots[arg] ?? arg]?.type;
-      const wanted = this.valueOf(type, only.place, this.givenBy(only, call.args.slice(0, arg), place, chain));
+      const wanted = this.valueOf(
+        type,
+        only.place,
+        this.givenBy(only, call.args.slice(0, arg), place, chain),
+      );
       return wanted?.k === 'fn' ? wanted.takes?.[at] : undefined;
     }
     if (call.fn.k === 'select') {
@@ -619,8 +666,13 @@ export class SwiftProject {
       return undefined;
     }
     // `ForEach(teas) { tea in }`, `List(teas) { tea in }`
-    if (of?.k === 'elsewhere' && /^(ForEach|List|Table|Picker|Chart|OutlineGroup|sheet)$/.test(of.name ?? '') && at === 0) {
-      const first = call.args[0] && !call.args[0].isTrailing && this.evaluate(call.args[0].ex, place, chain + 1);
+    if (
+      of?.k === 'elsewhere' &&
+      /^(ForEach|List|Table|Picker|Chart|OutlineGroup|sheet)$/.test(of.name ?? '') &&
+      at === 0
+    ) {
+      const first =
+        call.args[0] && !call.args[0].isTrailing && this.evaluate(call.args[0].ex, place, chain + 1);
       return first && first.k === 'list' ? first.of : undefined;
     }
     return undefined;
@@ -635,11 +687,13 @@ export class SwiftProject {
     const links: FileLinks = { wires: [], through: [], gives: [] };
     let linked = false;
     for (const use of module?.uses ?? []) {
-      if (use.isHead && linked) {
+      const place: Place = { file: path, type: use.type };
+      // `Tea.make()` leads to `make`. That it goes through `Tea` says nothing new.
+      if (use.isHead && linked && this.evaluate(use.ex, place)?.k === 'type') {
         linked = false;
         continue;
       }
-      linked = this.link(use, { file: path, type: use.type }, links);
+      linked = this.link(use, place, links);
     }
     for (const type of module?.types ?? []) this.describe(type, links);
     return links;
@@ -684,7 +738,7 @@ export class SwiftProject {
         ? (this.around(place, (whole) => {
             const all = this.functionsOf(whole, ex.name, undefined);
             return all.length > 0 ? all : undefined;
-          }) ?? this.functions.get(ex.name)?.filter((_, i, all) => all.length === 1))
+          }) ?? this.functions.get(ex.name))
         : this.membersOf(ex, place);
     const [only, ...others] = found ?? [];
     return only && others.length === 0 ? to(only, 'uses', true) : false;
@@ -703,7 +757,12 @@ export class SwiftProject {
     }
     if (ex.k !== 'select') return false;
     const of = this.evaluate(ex.of, place);
-    const whole = of?.k === 'is' || of?.k === 'type' ? of.whole : of?.k === 'elsewhere' ? this.outside.get(of.name ?? '') : undefined;
+    const whole =
+      of?.k === 'is' || of?.k === 'type'
+        ? of.whole
+        : of?.k === 'elsewhere'
+          ? this.outside.get(of.name ?? '')
+          : undefined;
     return wire(whole && this.valueIn(whole, ex.name, undefined)?.value.id, 'uses');
   }
   /** Which of its functions make real what a protocol describes. */
@@ -716,8 +775,8 @@ export class SwiftProject {
       seen.add(at);
       if (at.main?.type.kind === 'protocol') {
         for (const fn of at.main.type.functions) {
-          const own = !fn.id && type.functions.find((one) => one.id && isSame(one, fn));
-          if (own && own.id) links.gives.push({ member: memberOf(at, fn), box: own.id });
+          const own = fn.id ? undefined : type.functions.find((one) => one.id && isSame(one, fn));
+          if (own?.id) links.gives.push({ member: memberOf(at, fn), box: own.id });
         }
       }
       for (const above of this.above(at, undefined, 0)) visit(above.whole, depth + 1);

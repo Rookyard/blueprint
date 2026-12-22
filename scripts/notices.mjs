@@ -149,7 +149,10 @@ for (const part of INSIDE) {
   add(text, `${part.name} (${part.license}), ${part.source}`);
 }
 for (const part of KEPT) {
-  add(readFileSync(path.join(root, part.file), 'utf8').trim(), `${part.name} (${part.license}), ${part.source}`);
+  add(
+    readFileSync(path.join(root, part.file), 'utf8').trim(),
+    `${part.name} (${part.license}), ${part.source}`,
+  );
 }
 const line = '-'.repeat(78);
 const content = `${[

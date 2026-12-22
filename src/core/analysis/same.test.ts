@@ -3,7 +3,7 @@ import type { ProjectGraph } from '../../shared';
 import { applyDelta, emptyGraph } from './store';
 import { readProject } from './testing';
 
-/** A small project in four languages, where everything leans on something else. */
+/** A small project in five languages, where everything leans on something else. */
 const files: Record<string, string> = {
   'package.json': '{"name":"shop"}',
   'web/teas.ts':
@@ -28,6 +28,12 @@ const files: Record<string, string> = {
   'java/shop/tea/Shelf.java':
     'package shop.tea;\npublic class Shelf implements Keeper {\n  public void keep(String tea) { note(tea); }\n  void note(String tea) {}\n}',
   'java/shop/tea/Keeper.java': 'package shop.tea;\npublic interface Keeper {\n  void keep(String tea);\n}',
+  'ios/Main.swift':
+    'struct Main: View {\n  let shelf = Shelf()\n  var body: some View { Row().onTap { start(shelf) } }\n}\nstruct Row: View { var body: some View { Text("") } }\nfunc start(_ keeper: Keeper) { keeper.keep("mint") }',
+  'ios/Shelf.swift':
+    'class Shelf: Keeper {\n  func keep(_ tea: String) { note(tea) }\n}\nextension Shelf { func note(_ tea: String) {} }',
+  'ios/Keeper.swift':
+    'protocol Keeper { func keep(_ tea: String) }\nextension Keeper { func fill() { keep("rose") } }',
 };
 const settled = ({ files, symbols, wires, areas }: ProjectGraph) => ({ files, symbols, wires, areas });
 
