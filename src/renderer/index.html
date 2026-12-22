@@ -7,9 +7,83 @@
       content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"
     />
     <title>Blueprint</title>
+    <!--
+      What shows until the app is ready, so the window is never blank. The ink is the window's own
+      background in main/window.ts, and the cursor waits where the opening picks it up (START in
+      features/opening/score.ts). If starting takes long, it draws a wire of characters meanwhile.
+      React clears it with the rest of #root.
+    -->
+    <style>
+      .start {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: #0e1628;
+        color: #d6e0f5;
+        font: 20px/1 Consolas, 'Cascadia Mono', monospace;
+      }
+      .start i {
+        position: absolute;
+        top: 47%;
+        left: 7.5%;
+        width: 21px;
+        height: 45px;
+        margin: -22px 0 0 -10px;
+        background: currentColor;
+        animation: start-blink 1.06s steps(1) infinite;
+      }
+      .start b {
+        position: absolute;
+        top: 47%;
+        left: calc(7.5% + 22px);
+        margin-top: -10px;
+        font-weight: 400;
+        white-space: pre;
+      }
+      .start b::after {
+        content: '';
+        animation: start-wire 3.2s steps(1) 1.6s infinite;
+      }
+      @keyframes start-blink {
+        50% {
+          visibility: hidden;
+        }
+      }
+      @keyframes start-wire {
+        0% {
+          content: '─';
+        }
+        12% {
+          content: '───';
+        }
+        24% {
+          content: '───□';
+        }
+        36% {
+          content: '───□──';
+        }
+        48% {
+          content: '───□────□';
+        }
+        60% {
+          content: '───□────□──';
+        }
+        72% {
+          content: '───□────□────■';
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .start i,
+        .start b::after {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="start" role="status" aria-label="Starting"><i></i><b aria-hidden="true"></b></div>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

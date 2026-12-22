@@ -8,6 +8,15 @@ export function ink(hex: string): Ink {
   return (0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
 }
 
+/** A flat ink between two others. `share` is how much of the second one goes in. */
+export function mix(a: Ink, b: Ink, share: number): Ink {
+  const part = (shift: number) => {
+    const from = (a >>> shift) & 0xff;
+    return Math.round(from + (((b >>> shift) & 0xff) - from) * share) << shift;
+  };
+  return (0xff000000 | part(16) | part(8) | part(0)) >>> 0;
+}
+
 /** 8x8 ordered dither pattern, 0 to 1. The same trick old printers and handhelds used. */
 export const BAYER = (() => {
   const base = [0, 2, 3, 1];
@@ -40,6 +49,15 @@ export function seeded(seed: string): () => number {
     h ^= h >>> 16;
     return (h >>> 0) / 4294967296;
   };
+}
+
+/** A middle, half a width, half a height, and how round it is. In dots. */
+export interface Shape {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  round: number;
 }
 
 export class Dots {
@@ -76,15 +94,74 @@ export class Dots {
       }
     }
   }
+  /** A round disc whose middle sits on a dot, so it never gets flat sides. */
   disc(cx: number, cy: number, r: number, color: Ink) {
-    for (let dy = -r; dy <= r; dy++) {
-      const half = Math.sqrt(Math.max(0, r * r - dy * dy));
-      this.rect(cx - half, cy + dy, half * 2, 1, color);
+    const x = Math.round(cx);
+    const y = Math.round(cy);
+    const reach = Math.floor(r);
+    for (let dy = -reach; dy <= reach; dy++) {
+      const half = Math.floor(Math.sqrt(Math.max(0, (r + 0.35) ** 2 - dy * dy)));
+      this.rect(x - half, y + dy, half * 2 + 1, 1, color);
+    }
+  }
+  /**
+   * A block that can turn into a disc: `round` goes from 0 to 1. Sizes are from the middle outwards.
+   * `may` decides dot by dot.
+   */
+  block(
+    { x, y, w, h, round }: Shape,
+    color: Ink,
+    may: (x: number, y: number, index: number) => boolean = () => true,
+  ) {
+    const corner = Math.min(w, h) * round;
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    for (let dy = -Math.floor(h); dy <= h; dy++) {
+      const over = Math.max(0, Math.abs(dy) - (h - corner));
+      const half = Math.floor(w - corner + Math.sqrt(Math.max(0, (corner + 0.35) ** 2 - over * over)));
+      const row = cy + dy;
+      if (row < 0 || row >= this.height) continue;
+      for (let col = Math.max(0, cx - half); col <= Math.min(this.width - 1, cx + half); col++) {
+        const index = row * this.width + col;
+        if (may(col, row, index)) this.data[index] = color;
+      }
     }
   }
   line(x0: number, y0: number, x1: number, y1: number, color: Ink) {
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let i = 0; i <= steps; i++)
       this.set(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, color);
+  }
+}
+
+/** A small drawing made once and stamped many times. Dots left at 0 are see-through. */
+export class Stamp {
+  readonly data: Uint32Array;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    this.data = new Uint32Array(width * height);
+  }
+  set(x: number, y: number, color: Ink) {
+    if (x >= 0 && y >= 0 && x < this.width && y < this.height) this.data[y * this.width + x] = color;
+  }
+  /**
+   * Stamps it with its top left corner on a dot. It goes behind the dots marked in `front`.
+   * `share` prints only some of its dots.
+   */
+  draw(dots: Dots, left: number, top: number, front?: Uint8Array, share = 1) {
+    const x0 = Math.round(left);
+    const y0 = Math.round(top);
+    const from = Math.max(0, -x0);
+    const to = Math.min(this.width, dots.width - x0);
+    for (let y = Math.max(0, -y0); y < this.height && y + y0 < dots.height; y++) {
+      const row = y * this.width;
+      const out = (y + y0) * dots.width + x0;
+      for (let x = from; x < to; x++) {
+        const color = this.data[row + x];
+        if (color && !front?.[out + x] && threshold(x, y) < share) dots.data[out + x] = color;
+      }
+    }
   }
 }
