@@ -29,6 +29,8 @@ export interface Scene {
   before?: string | null;
   /** The edit is in, so nothing more gets typed here. */
   finished: boolean;
+  /** It came in one go: this agent doesn't show its typing. */
+  whole?: boolean;
 }
 
 interface WatchState {
@@ -90,6 +92,8 @@ class Eye {
   private waiting: Sight | null = null;
   private busy = false;
   private last: Spot<Scene> | null = null;
+  /** The file this agent was seen typing in. */
+  private typing: ProjectPath | null = null;
 
   constructor(private sessionId: string) {}
 
@@ -155,17 +159,20 @@ class Eye {
     const place = sight.finished ? locateFinished(input) : locate(input);
     // The next edit in this file starts from here.
     this.before = sight.finished ? { path, text: draft, boxes: afterBoxes } : before;
-    return { ...base, place, text: draft, before: before.text };
+    const whole = Boolean(sight.finished) && this.typing !== path;
+    this.typing = sight.finished ? null : path;
+    return { ...base, place, text: draft, before: before.text, whole };
   }
 
   private keyFor(scene: Scene): string {
     const { place } = scene;
     if (!place) return `${this.sessionId}|${scene.doing}|${scene.title}`;
     const was = this.last?.value.place;
-    if (this.last && was && was.path === place.path && was.symbolId !== place.symbolId && was.changed) {
+    if (this.last && was && was.path === place.path) {
+      if (was.symbolId === place.symbolId) return this.last.key;
       // First only "somewhere in this file", now the function got its name. Same place, better known.
       const { start, end } = place.range;
-      const inside = was.changed.start.line <= end.line && was.changed.end.line >= start.line;
+      const inside = was.changed && was.changed.start.line <= end.line && was.changed.end.line >= start.line;
       if (!was.symbolId && place.symbolId && inside) return this.last.key;
     }
     return `${this.sessionId}|${place.symbolId ?? place.path}`;

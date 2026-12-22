@@ -1,5 +1,5 @@
 /** After a turn: what was built, the notes that came with it, and ways to look closer. */
-import { ClockCounterClockwise, Play } from '@phosphor-icons/react';
+import { ArrowsOutLineVertical, ClockCounterClockwise, Play } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import type { AgentSession, Note, SymbolKind } from '../../../shared';
 import { baseName } from '../../../shared';
@@ -8,11 +8,12 @@ import { useGraph } from '../../state/graph';
 import { useHistory } from '../../state/history';
 import { useNotes } from '../../state/notes';
 import { useSettings } from '../../state/settings';
-import { Button, When } from '../../ui';
+import { Button, IconButton, When } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
 import { showSession } from '../chat/public';
 import { About } from '../notes/public';
+import { takeApart, worthTakingApart } from '../parts/public';
 import { replay } from './engine';
 import { touchedBoxes } from './locate';
 import { boxColor, useAgent } from './scenes';
@@ -104,6 +105,10 @@ export function Summary({ session, turn }: { session: AgentSession; turn: Turn }
     [allNotes, session.id, started, turn.end],
   );
 
+  const worth = (id: string) => {
+    const symbol = symbols[id];
+    return symbol !== undefined && worthTakingApart(symbol);
+  };
   const reason = turn.end?.reason ?? 'done';
   const files = new Set(moment ? moment.files.map((f) => f.path) : boxes.map((b) => b.path)).size;
   // "added 1 box and changed 2"
@@ -169,6 +174,14 @@ export function Summary({ session, turn }: { session: AgentSession; turn: Turn }
                     {box.kind && <span className={css.boxFile}>{baseName(box.path)}</span>}
                   </button>
                 </About>
+                {box.change !== 'removed' && worth(box.id) && (
+                  <IconButton
+                    icon={ArrowsOutLineVertical}
+                    label={`Take ${box.name} apart`}
+                    size="s"
+                    onClick={() => takeApart(box.id)}
+                  />
+                )}
               </li>
             ))}
           </ul>

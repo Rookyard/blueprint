@@ -6,8 +6,8 @@ import { useMotion } from '../../app/motion';
 import { useSettings } from '../../state/settings';
 import { IconButton, Working } from '../../ui';
 import { replay as setReplaying } from './engine';
-import { lineRange, type Place } from './locate';
-import { type Clip, frameAt, makeReplay, type Typed, textAt } from './replay';
+import type { Place } from './locate';
+import { frameAt, makeReplay, placeWhile, textAt } from './replay';
 import { Around, Code, Headline, type Pan, Slide } from './Stage';
 import { placeOf } from './scenes';
 import type { Turn } from './steps';
@@ -182,19 +182,3 @@ export function ReplayView({
     </div>
   );
 }
-
-/** The lines to show partway through: the function's own, or all the changes when there are several. */
-function placeWhile(clip: Clip, final: Place, typed: Typed): Place {
-  const all = textAt(clip, 1);
-  const total = lineCount(all.text);
-  const missing = total - lineCount(typed.text);
-  let from = final.range.start.line;
-  let to = final.range.end.line;
-  for (const { range } of all.marks) {
-    if (range.start.line < from) from = Math.max(1, range.start.line - 2);
-    if (range.end.line > to + 1) to = Math.min(total, range.end.line + 2);
-  }
-  const end = Math.max(from, typed.line, to - missing);
-  return { ...final, range: lineRange(from, Math.min(end, lineCount(typed.text))) };
-}
-const lineCount = (text: string) => text.split('\n').length;

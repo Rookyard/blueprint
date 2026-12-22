@@ -538,10 +538,16 @@
 .boxes {
   margin: 0 -8px;
 }
-.boxes button {
+.boxes li {
   display: flex;
   align-items: center;
-  width: 100%;
+  gap: 2px;
+}
+.boxes li > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
   height: var(--row);
   padding: 0 8px;
   border: 0;
@@ -549,7 +555,7 @@
   background: transparent;
   text-align: left;
 }
-.boxes button:hover:not(:disabled) {
+.boxes li > button:first-child:hover:not(:disabled) {
   background: var(--panel-2);
 }
 .change {
