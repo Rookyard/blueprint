@@ -1,0 +1,49 @@
+.conversation {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.scroller {
+  height: 100%;
+  /* The scrollbar's own 11px make up the rest of the right side. */
+  padding: 0 1px var(--space-3) var(--space-3);
+  overflow: hidden auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+.scroller:focus-visible {
+  outline-offset: -3px;
+}
+.inner {
+  position: relative;
+  width: 100%;
+}
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.row[data-marked] {
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+}
+.name {
+  font-weight: 620;
+}
+.now {
+  --accent-text: var(--who);
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.newest {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  translate: -50% 0;
+}
+.newest button {
+  box-shadow: var(--lift);
+}

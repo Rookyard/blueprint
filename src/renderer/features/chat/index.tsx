@@ -1,7 +1,17 @@
-/** v0. Owned by the `chat` area. */
-import { ChatCircle } from '@phosphor-icons/react';
-import { Empty } from '../../ui';
-import { registerPanel } from '../../workspace/registry';
+/** Chat with your agents. Owned by the `chat` area. */
+import { ChatCircle, ListBullets, Stop, UsersThree } from '@phosphor-icons/react';
+import { api } from '../../api';
+import { beforeClosing } from '../../app/closing';
+import { useAgents } from '../../state/agents';
+import { askPerson, toast, toastError } from '../../ui';
+import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
+import { openView, togglePanel, useWorkspace } from '../../workspace/store';
+import { ChatPanel } from './ChatPanel';
+import { agentName } from './Rows';
+import { newConversation, openSession, useChat } from './store';
+import { startPlanning } from './swarm/plan';
+import { SwarmView } from './swarm/SwarmView';
+import { count, isBusy } from './words';
 
 registerPanel({
   id: 'chat',
@@ -9,5 +19,112 @@ registerPanel({
   title: 'Chat with your agents',
   icon: ChatCircle,
   order: 1,
-  component: () => <Empty title="Chat with your agents" text="This is being built." />,
+  component: ChatPanel,
+  useBadge: () => useAgents((s) => Object.values(s.sessions).filter((x) => x.status === 'asking').length),
+});
+
+registerView<unknown>({
+  type: 'swarm',
+  icon: UsersThree,
+  title: () => 'Agents',
+  key: () => 'swarm',
+  component: SwarmView,
+  tile: { order: 5, params: {}, label: 'Agents' },
+});
+
+const working = () => Object.values(useAgents.getState().sessions).filter(isBusy);
+registerCommands(
+  {
+    id: 'chat.new',
+    title: 'New conversation with an agent',
+    group: 'Agents',
+    keys: 'Ctrl+Shift+N',
+    icon: ChatCircle,
+    run: () => {
+      newConversation();
+      togglePanel('right', 'chat', true);
+    },
+  },
+  {
+    id: 'chat.list',
+    title: 'Show all conversations',
+    group: 'Agents',
+    icon: ListBullets,
+    run: () => {
+      useChat.setState({ listing: true });
+      togglePanel('right', 'chat', true);
+    },
+  },
+  {
+    id: 'chat.agents',
+    title: 'See all agents at work',
+    group: 'Agents',
+    icon: UsersThree,
+    run: () => void openView('swarm', {}),
+  },
+  {
+    id: 'chat.swarm',
+    title: 'Start a swarm',
+    group: 'Agents',
+    icon: UsersThree,
+    when: () => useAgents.getState().connected.length > 0,
+    run: () => {
+      startPlanning(useAgents.getState().connected.map((a) => a.id));
+      openView('swarm', {});
+    },
+  },
+  {
+    id: 'chat.stop',
+    title: 'Stop every agent',
+    group: 'Agents',
+    icon: Stop,
+    when: () => working().length > 0,
+    run: () => stopAll().catch(toastError),
+  },
+);
+async function stopAll() {
+  const { swarms } = useAgents.getState();
+  // Swarms first, so nobody who was waiting starts in the meantime.
+  await Promise.all(
+    Object.values(swarms)
+      .filter((s) => s.status === 'working')
+      .map((s) => api.agents.stopSwarm(s.id)),
+  );
+  await Promise.all(working().map((s) => api.agents.stop(s.id)));
+}
+
+/** An agent that waits for an answer shouldn't wait unseen. */
+useAgents.subscribe((now, before) => {
+  if (now.sessions === before.sessions) return;
+  for (const session of Object.values(now.sessions)) {
+    if (session.status !== 'asking' || before.sessions[session.id]?.status === 'asking') continue;
+    const { right } = useWorkspace.getState();
+    const { open, listing } = useChat.getState();
+    if (right.open && right.panel === 'chat' && open === session.id && !listing) continue;
+    toast(`${agentName(now.connected.find((a) => a.id === session.agentId))} needs your answer.`, {
+      hint: session.title,
+      action: {
+        label: 'Answer',
+        run: () => {
+          openSession(session.id);
+          togglePanel('right', 'chat', true);
+        },
+      },
+    });
+  }
+});
+
+beforeClosing(async () => {
+  const busy = working();
+  if (busy.length === 0) return true;
+  const answer = await askPerson({
+    title:
+      busy.length === 1 ? 'An agent is still working' : `${count(busy.length, 'agent')} are still working`,
+    text: 'What they changed so far stays in the project and on the timeline. You can go on with them later.',
+    yes: busy.length === 1 ? 'Stop it and close' : 'Stop them and close',
+    no: 'Keep working',
+  });
+  if (answer !== 'yes') return false;
+  await stopAll().catch(toastError);
+  return true;
 });

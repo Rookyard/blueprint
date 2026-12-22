@@ -1,0 +1,18 @@
+.list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.list div {
+  flex: 1;
+  min-width: 0;
+}
+.list p {
+  overflow-wrap: anywhere;
+}
+.list small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}

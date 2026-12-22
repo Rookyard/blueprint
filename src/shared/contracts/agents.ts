@@ -89,10 +89,24 @@ export interface AgentSession {
   modes?: Array<{ id: string; name: string; description?: string }>;
   mode?: string;
   problem?: { message: string; hint?: string };
+  /** It can look at pictures sent along with a message. Known once its program runs. */
+  pictures?: boolean;
+  /** Messages written while it was busy. The next one goes out when the turn ends well. */
+  queue?: Array<{ id: string; input: PromptInput }>;
 }
 
+/** A picture that goes along with a message, for agents that can look at one. */
+export interface Picture {
+  name: string;
+  /** `image/png`, `image/jpeg`, `image/gif` or `image/webp`. */
+  type: string;
+  /** The bytes as base64. */
+  data: string;
+}
 export interface PromptInput {
   text: string;
+  /** Only given to agents whose session says `pictures`. */
+  pictures?: Picture[];
   attach?: Array<
     | { kind: 'file'; path: ProjectPath }
     | { kind: 'symbol'; symbolId: SymbolId }
@@ -106,7 +120,16 @@ export type ToolKind =
 
 /** One entry in a conversation. Updates replace the entry with the same id. */
 export type ChatItem =
-  | { id: string; at: IsoTime; type: 'you'; input: PromptInput }
+  | {
+      id: string;
+      at: IsoTime;
+      type: 'you';
+      input: PromptInput;
+      /** `app`: Blueprint wrote this one, for example to tell an agent about an overlap. */
+      from?: 'you' | 'app';
+      /** Everything the agent was given, when that was more than the message itself. */
+      told?: string;
+    }
   | { id: string; at: IsoTime; type: 'agent'; text: string; streaming: boolean }
   | { id: string; at: IsoTime; type: 'thought'; text: string; streaming: boolean }
   | {
@@ -119,6 +142,8 @@ export type ChatItem =
       places: Array<{ path: ProjectPath; line?: number }>;
       edits: Array<{ path: ProjectPath; before: string | null; after: string }>;
       output?: string;
+      /** Set when `output` was shortened: how long all of it is. Ask `agents.output` for the rest. */
+      outputLength?: number;
       endedAt?: IsoTime;
     }
   | {
@@ -137,6 +162,12 @@ export type ChatItem =
       risk: 'low' | 'high';
       options: Array<{ id: string; label: string; meaning: 'allow' | 'always' | 'deny' }>;
       answer?: string;
+      /** What "always" would cover, in words: "Run npm test in this project". */
+      always?: string;
+      /** It leaves the project's folder. */
+      outside?: boolean;
+      /** The turn was stopped before the person answered. */
+      dropped?: boolean;
     }
   | {
       id: string;
@@ -169,6 +200,47 @@ export interface SwarmMember {
   brief: string;
   /** Folders or files it should stay in. Empty means anywhere. */
   area: ProjectPath[];
+  /** Where this member is. Missing in what you send to `startSwarm`. */
+  state?: 'waiting' | 'working' | 'done' | 'limit' | 'failed' | 'stopped';
+  /** What went wrong, in words. */
+  problem?: string;
+  /** Files it changed so far. */
+  changed?: ProjectPath[];
+  /** For own copies: what already came into the project, and what couldn't. */
+  merged?: ProjectPath[];
+  conflicts?: ProjectPath[];
+  momentId?: string;
+}
+/** A place in a conversation where some words were said. */
+export interface ChatHit {
+  sessionId: string;
+  itemId: string;
+  at: IsoTime;
+  /** The words around the match, on one line. `from` and `to` mark the match in it. */
+  line: string;
+  from: number;
+  to: number;
+}
+/** A yes the person gave for good: one agent, one exact kind of thing, in one project. */
+export interface Allowance {
+  id: string;
+  agentId: string;
+  label: string;
+  at: IsoTime;
+}
+/** What copying the project for each agent would mean, worked out before anything is copied. */
+export interface CopyPlan {
+  files: number;
+  bytes: number;
+  /** Ignored by git and probably private, such as `.env`. Only copied when the person says so. */
+  leftOut: ProjectPath[];
+}
+/** One file two sides changed in ways that don't fit together. */
+export interface Conflict {
+  path: ProjectPath;
+  /** Null means the file was removed, or isn't text. */
+  project: string | null;
+  agent: string | null;
 }
 export interface Swarm {
   id: string;
@@ -177,6 +249,8 @@ export interface Swarm {
   workspace: 'shared' | 'own-copy';
   status: 'planning' | 'working' | 'merging' | 'done' | 'stopped';
   startedAt: IsoTime;
+  /** The named point on the timeline from right before it started. */
+  momentId?: string;
   /** Places where two members changed the same thing. */
   overlaps: Array<{
     path: ProjectPath;
@@ -223,19 +297,60 @@ export interface AgentsApi {
   signIn(agentId: string): Promise<{ terminalId: string }>;
 
   sessions(): Promise<AgentSession[]>;
-  start(input: { agentId: string; title?: string }): Promise<AgentSession>;
+  start(input: { agentId: string; title?: string; model?: string; mode?: string }): Promise<AgentSession>;
   transcript(sessionId: string): Promise<ChatItem[]>;
   send(sessionId: string, input: PromptInput): Promise<void>;
   stop(sessionId: string): Promise<void>;
+  /** Asks for the last request again, for example after a network problem. */
+  retry(sessionId: string): Promise<void>;
+  /** Takes a waiting message back before it's sent. */
+  unqueue(sessionId: string, queuedId: string): Promise<void>;
+  /** Sends what's waiting, after a stop held it back. */
+  sendQueued(sessionId: string): Promise<void>;
+  /** Finds words in every conversation of this project, newest conversations first. */
+  find(text: string): Promise<ChatHit[]>;
+  /** All of a step's output, when the conversation only shows part of it. */
+  output(sessionId: string, itemId: string): Promise<string>;
+  /** Things the person said yes to for good in this project. */
+  allowances(): Promise<Allowance[]>;
+  takeBack(allowanceId: string): Promise<void>;
   answer(sessionId: string, askId: string, optionId: string): Promise<void>;
   setMode(sessionId: string, mode: string): Promise<void>;
   setModel(sessionId: string, model: string): Promise<void>;
   rename(sessionId: string, title: string): Promise<void>;
+  /** Closes the program and takes the conversation off the list for good. Its changes stay. */
   end(sessionId: string): Promise<void>;
 
   swarms(): Promise<Swarm[]>;
-  startSwarm(input: { goal: string; members: SwarmMember[]; workspace: Swarm['workspace'] }): Promise<Swarm>;
+  startSwarm(input: {
+    goal: string;
+    members: SwarmMember[];
+    workspace: Swarm['workspace'];
+    /** Files from `CopyPlan.leftOut` the person wants in the copies too. */
+    alsoCopy?: ProjectPath[];
+  }): Promise<Swarm>;
   stopSwarm(id: string): Promise<void>;
+  /** Takes a finished swarm off the screen and clears its copies. */
+  clearSwarm(id: string): Promise<void>;
+  /** One agent proposes who does what. Nothing starts and no file changes. */
+  suggestSplit(input: {
+    agentId: string;
+    goal: string;
+    parts: number;
+  }): Promise<Array<{ brief: string; area: ProjectPath[] }>>;
+  planCopy(): Promise<CopyPlan>;
+  settleOverlap(swarmId: string, path: ProjectPath, symbolId?: SymbolId): Promise<void>;
+  conflict(swarmId: string, sessionId: string, path: ProjectPath): Promise<Conflict>;
+  /**
+   * Keeps the project's version, puts the agent's in its place (the timeline keeps both), or
+   * gives the agent both versions to put together.
+   */
+  settleConflict(
+    swarmId: string,
+    sessionId: string,
+    path: ProjectPath,
+    keep: 'project' | 'agent' | 'ask',
+  ): Promise<void>;
   /** For own copies: brings one member's work into the project as one moment. */
   mergeMember(
     swarmId: string,
@@ -253,4 +368,5 @@ export interface AgentsEvents {
   'agents:items': { sessionId: string; items: ChatItem[] };
   'agents:focus': Focus | { sessionId: string; agentId: string; idle: true };
   'agents:swarm': Swarm;
+  'agents:swarm-cleared': { id: string };
 }

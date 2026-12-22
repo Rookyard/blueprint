@@ -1,0 +1,82 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tag {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  font-size: var(--text-s);
+}
+.main,
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+}
+.main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.main svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.remove {
+  width: 24px;
+  justify-content: center;
+  padding: 0;
+  color: var(--ink-3);
+}
+.main:hover,
+.remove:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.main:focus-visible,
+.remove:focus-visible {
+  outline-offset: -2px;
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pictures li {
+  position: relative;
+}
+.pictures img {
+  display: block;
+  max-width: 160px;
+  height: 64px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  object-fit: cover;
+}
+.pictures button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+}
+.pictures button:hover {
+  background: var(--panel-3);
+}

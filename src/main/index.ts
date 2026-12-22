@@ -8,6 +8,7 @@ import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
 import { CrashLog } from './crash-log';
 import { closeLocks, prepareLocks } from './locks';
+import { diskCopies } from './copies';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -90,6 +91,7 @@ async function start() {
     emitter,
     () => settings.now(),
     () => projects.active(),
+    diskCopies,
   );
 
   /** Calls whichever project is open at that moment. */
