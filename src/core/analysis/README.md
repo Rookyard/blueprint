@@ -22,7 +22,6 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 - Ids: `path#Outer.inner`, `~2` for a repeat, `path#default` for a default export without a name.
 - A file's own id is a box only when code at its top is connected to something.
 - Wires to types exist only for `extends` and `implements`. Annotations make no wires.
-- Go and Java files say `language: 'other'` in the graph, because the contract has no word for them.
 - `likely`: Python by name, or a member of an interface that at most three things implement.
 - `single.ts` reads Vue and Svelte files: one component per file, its functions inside, `renders` for the
   tags it shows. Everything but the script becomes spaces, and what the markup uses is put behind the end.
