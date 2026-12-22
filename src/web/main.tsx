@@ -5,17 +5,20 @@
  *   &agent=practice                          with the practice agent connected
  *   &projects=6                              with that many made-up projects in the recent list
  *   &programs=some                           as if a few agent programs were installed
+ *   &git=clash                               git in another state: see `GitStory` in pretend-git.ts
  */
 import './storage';
 import { mount } from '../renderer/app/mount';
 import type { ThemeId } from '../shared';
 import { createMemoryApi } from './memory-api';
+import type { GitStory } from './pretend-git';
 import { madeUpProjects } from './projects';
 
 const query = new URLSearchParams(location.search);
 const at = query.get('at');
 const settled = at === 'home' || at === 'workspace';
 const api = createMemoryApi({
+  git: (query.get('git') as GitStory | null) ?? undefined,
   recent: madeUpProjects(Number(query.get('projects') ?? 0)),
   settings: {
     name: query.get('name') ?? (settled ? 'Sam' : ''),
