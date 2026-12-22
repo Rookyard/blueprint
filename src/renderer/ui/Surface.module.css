@@ -38,8 +38,8 @@
 .item[data-disabled] {
   color: var(--ink-3);
 }
-.item > :last-child:not(:first-child) {
-  margin-left: auto;
+.item > span:first-of-type {
+  flex: 1;
 }
 .item svg {
   flex: none;

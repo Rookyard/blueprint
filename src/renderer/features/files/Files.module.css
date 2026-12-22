@@ -1,20 +1,456 @@
+/* The organizer sits on the window's frame, so every ink here is a frame ink. */
 .files {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  color: var(--frame-ink);
 }
-.files button {
-  display: block;
-  width: 100%;
-  height: var(--row);
-  overflow: hidden;
+
+/* What it shows, and what can be done */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin-bottom: 2px;
+  padding-right: 2px;
+}
+.arrange {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
   border: 0;
   border-radius: var(--radius-s);
-  background: none;
-  text-align: left;
+  background: transparent;
+  color: var(--frame-ink);
+  font-weight: 600;
+}
+.arrange span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.files button:hover {
+.arrange svg {
+  flex: none;
+  color: var(--frame-ink-2);
+}
+.arrange:hover,
+.arrange[data-state='open'],
+.more:hover,
+.more[data-state='open'] {
   background: var(--frame-hover);
+}
+.tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+.tools button {
+  width: 24px;
+  height: 24px;
+}
+.more {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--frame-ink-2);
+}
+.more:hover {
+  color: var(--frame-ink);
+}
+.find {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--frame-line);
+  border-radius: var(--radius-s);
+  background: var(--frame-active);
+}
+.find:focus-within {
+  border-color: var(--frame-ink-2);
+}
+.find svg {
+  flex: none;
+  color: var(--frame-ink-2);
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.find input::placeholder {
+  color: var(--frame-ink-2);
+}
+.find output {
+  color: var(--frame-ink-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The list */
+.scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-right: -3px;
+  overflow: auto;
+  outline-offset: -2px;
+  scrollbar-gutter: stable;
+}
+.scroll::-webkit-scrollbar {
+  width: 9px;
+}
+.scroll::-webkit-scrollbar-thumb {
+  background: transparent content-box;
+}
+.files:hover .scroll::-webkit-scrollbar-thumb {
+  background: var(--frame-line) content-box;
+}
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--frame-ink-2) content-box;
+}
+.sizer {
+  position: relative;
+  width: 100%;
+}
+.line {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  border-radius: var(--radius-s);
+}
+.line:hover {
+  background: var(--frame-hover);
+}
+.line[data-selected='true'] {
+  background: var(--frame-hover);
+}
+.line[data-current='true'] {
+  background: var(--frame-active);
+}
+.files:focus-within .line[data-selected='true'] {
+  background: var(--frame-active);
+}
+.item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  outline: none;
+}
+.line:has(> .item:focus-visible),
+.line:has(:global([role='treeitem']):focus-visible) {
+  outline: 2px solid var(--frame-ink);
+  outline-offset: -2px;
+}
+.guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--frame-line);
+}
+.caret,
+.glyph {
+  flex: none;
+  width: 15px;
+}
+.caret {
+  color: var(--frame-ink-2);
+  transition: transform var(--fast) var(--ease-out);
+}
+.caret[data-open='true'] {
+  transform: rotate(90deg);
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 720;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.slash {
+  padding: 0 3px;
+  color: var(--frame-ink-2);
+}
+.line[data-kind='folder'] .name {
+  font-weight: 540;
+}
+.line[data-kind='group'] {
+  font-weight: 600;
+}
+.line[data-has-current='true'] .name {
+  text-decoration: underline;
+  text-decoration-color: var(--frame-ink-2);
+  text-underline-offset: 4px;
+}
+.line[data-ignored='true'],
+.line[data-removed='true'] {
+  color: var(--frame-ink-2);
+}
+.line[data-removed='true'] .name {
+  text-decoration: line-through;
+}
+.line[data-cut='true'] .item {
+  opacity: 0.55;
+}
+.hint,
+.count {
+  flex: 1 2 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--frame-ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.files[data-finding='true'] .line {
+  padding-left: 6px;
+}
+
+/* On a stronger ground, quiet words need the stronger ink */
+.line[data-current='true'] :is(.hint, .count, .time, .notes, .caret),
+.files:focus-within .line[data-selected='true'] :is(.hint, .count, .time, .notes, .caret) {
+  color: var(--frame-ink);
+}
+
+/* A row that was just asked for says "here" once */
+.shown {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--frame-ink);
+  opacity: 0;
+  pointer-events: none;
+  animation: here 1400ms var(--ease-in);
+}
+:global(:root[data-motion='calm']) .shown {
+  animation-timing-function: step-end;
+}
+@keyframes here {
+  0%,
+  60% {
+    opacity: 1;
+  }
+}
+
+/* What's going on in a file */
+.marks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  margin-left: 6px;
+  padding-right: 6px;
+}
+.notes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--frame-ink-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.change {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 100%;
+}
+.change::before {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  content: '';
+}
+.change[data-who='you']::before {
+  border-radius: 50%;
+}
+.change[data-new='true']::before {
+  background: currentColor;
+}
+.live {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 100%;
+  color: var(--frame-ink);
+  font-size: var(--text-s);
+}
+.live span {
+  color: inherit;
+}
+.time {
+  min-width: 22px;
+  color: var(--frame-ink-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Naming */
+.naming {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 4px;
+}
+.line[data-naming] {
+  z-index: 2;
+}
+.line[data-naming]:hover {
+  background: transparent;
+}
+.naming input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  margin-left: -5px;
+  padding: 0 4px;
+  border: 1px solid var(--frame-ink-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--ink);
+  outline: none;
+  user-select: text;
+}
+.naming input:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.naming input[aria-invalid='true'] {
+  border-color: var(--removed);
+  outline-color: var(--removed);
+}
+.problem {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 5px);
+  right: 4px;
+  left: 16px;
+  padding: 5px 8px;
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--removed);
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+.lifted {
+  box-shadow: var(--lift);
+}
+
+/* Dragging */
+.line[data-drop='inside'] {
+  border-radius: 0;
+  background: var(--frame-hover);
+}
+.line[data-drop='target'] {
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  outline: 2px solid var(--frame-ink);
+  outline-offset: -2px;
+  background: var(--frame-active);
+}
+.dropHint {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 6px 9px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--frame-ink);
+  color: var(--frame);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  padding: 4px 9px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--panel);
+  font-size: var(--text-s);
+}
+
+/* Nothing here, and why */
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  color: var(--frame-ink-2);
+  font-size: var(--text-s);
+  line-height: 1.5;
+}
+.quiet strong,
+.quiet p {
+  width: 100%;
+}
+.quiet strong {
+  color: var(--frame-ink);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.frameButton {
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--frame-line);
+  border-radius: var(--radius-m);
+  background: var(--frame-active);
+  color: var(--frame-ink);
+  font-size: var(--text-m);
+  font-weight: 520;
+}
+.frameButton:hover {
+  border-color: var(--frame-ink-2);
+}
+@container (width < 215px) {
+  .tools > :nth-child(3) {
+    display: none;
+  }
 }
