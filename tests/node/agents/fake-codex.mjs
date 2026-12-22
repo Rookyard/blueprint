@@ -107,6 +107,22 @@ const scripts = {
       networkApprovalContext: { host: 'example.com', protocol: 'https' },
     });
   },
+  async more() {
+    const read = {
+      type: 'read',
+      command: 'cat',
+      name: 'cart.ts',
+      path: path.join(thread.cwd, 'src/cart.ts'),
+    };
+    const item = { type: 'commandExecution', id: 'c4', command: 'cat src/cart.ts', commandActions: [read] };
+    tell('item/started', { item: { ...item, status: 'inProgress' } });
+    const ask = { threadId, turnId, itemId: 'c4' };
+    const permissions = { network: { enabled: true }, fileSystem: { write: ['/'] } };
+    await call('item/permissions/requestApproval', { ...ask, permissions });
+    await call('item/commandExecution/requestApproval', { ...ask, cwd: thread.cwd });
+    const cwd = path.join(thread.cwd, 'src');
+    await call('item/commandExecution/requestApproval', { ...ask, command: 'npm test', cwd });
+  },
   async read() {
     const file = path.join(thread.cwd, 'src', 'cart.ts');
     const item = {

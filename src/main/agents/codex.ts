@@ -612,16 +612,20 @@ class CodexSession implements DriverSession {
     const { talk } = this;
     const id = String(params.itemId ?? '');
     const reason = typeof params.reason === 'string' && params.reason ? params.reason : undefined;
-    const decide = async (question: Omit<AskInput, 'options'>): Promise<string> => {
+    const decide = async (question: Omit<AskInput, 'options'>, once = false): Promise<string> => {
       const step = talk.tool(id);
       if (step) talk.step(id, { status: 'waiting' });
       const choice = await talk.ask(
         {
           ...question,
-          toolId: step?.id,
+          // Only together with what it's about. Without that, the rules would judge the step instead:
+          // a step that reads would get anything it asks for.
+          ...(question.about ? { toolId: step?.id } : {}),
           options: [
             { id: 'accept', label: 'Allow', meaning: 'allow' },
-            { id: 'acceptForSession', label: 'Always allow this', meaning: 'always' },
+            ...(once
+              ? []
+              : [{ id: 'acceptForSession', label: 'Always allow this', meaning: 'always' as const }]),
             { id: 'decline', label: "Don't allow", meaning: 'deny' },
           ],
         },
@@ -640,18 +644,21 @@ class CodexSession implements DriverSession {
           : command
             ? `Run ${short(command)}`
             : 'Run a command';
-        const decision = await decide({
-          title,
-          detail: [command, reason].filter(Boolean).join('\n\n') || undefined,
-          risk: 'high',
-          about: network?.host
-            ? { kind: 'fetch', address: network.host }
-            : {
-                kind: 'run',
-                command: command || 'a command',
-                paths: talk.reach([String(params.cwd ?? '.')]),
-              },
-        });
+        const folder = network?.host ? [] : talk.reach([String(params.cwd ?? '.')]);
+        const where = folder.length > 0 ? `In ${folder.join(' ')}` : undefined;
+        const unsaid = command ? undefined : "It didn't say which command.";
+        const decision = await decide(
+          {
+            title,
+            detail: [command, unsaid, where, reason].filter(Boolean).join('\n\n') || undefined,
+            risk: 'high',
+            about: network?.host
+              ? { kind: 'fetch', address: network.host }
+              : { kind: 'run', command: command || 'a command', paths: folder },
+          },
+          // A standing yes to "a command" would be one to every command.
+          !command && !network?.host,
+        );
         return { decision };
       }
       case 'item/fileChange/requestApproval': {
@@ -711,14 +718,16 @@ const short = (value: string, most = 60) => {
   const line = value.trim().split('\n')[0] ?? '';
   return line.length > most ? `${line.slice(0, most - 3)}...` : line;
 };
+const WRAPPED = /^(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"']+))\s+(?:-(?:NoProfile|lc|c|l|Command)\s+)+([\s\S]+)$/i;
+/** The shells of the system itself. One from anywhere else, such as the project, could be anything. */
+const USUAL_SHELL =
+  /^(?:\/(?:usr\/)?(?:local\/)?bin\/|\/opt\/homebrew\/bin\/|[a-z]:\\(?:Windows\\System32|Program Files(?: \(x86\))?)\\(?:[\w .-]+\\)*)?(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?$/i;
 /** It wraps commands in a shell: `bash -lc "npm test"`. The person only wants the last part. */
 export function plainCommand(command: string): string {
-  const found =
-    /^\S*(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?["']?\s+(?:-(?:NoProfile|lc|c|l|Command)\s+)+([\s\S]+)$/i.exec(
-      command.trim(),
-    );
-  const inner = found?.[1]?.trim();
-  if (!inner) return command;
+  const found = WRAPPED.exec(command.trim());
+  const shell = found?.[1] ?? found?.[2] ?? found?.[3] ?? '';
+  const inner = found?.[4]?.trim();
+  if (!inner || !USUAL_SHELL.test(shell) || shell.includes('..')) return command;
   const quoted = /^(["'])([\s\S]*)\1$/.exec(inner);
   if (!quoted) return inner;
   const text = quoted[2] ?? '';

@@ -116,6 +116,18 @@ describe('Codex', () => {
       { risk: 'high', about: { kind: 'fetch', address: 'example.com' } },
     ]);
   });
+  test('wanting more than it may is always a question of its own, whatever step it comes from', async () => {
+    const { b, say } = await begin();
+    await say('more');
+    const [more, unnamed, elsewhere] = b.asked;
+    // Without `toolId` and `about` the rules can't answer it for the person.
+    expect(more).toMatchObject({ title: 'Do more than it normally may', risk: 'high' });
+    expect(more).not.toHaveProperty('toolId');
+    expect(more).not.toHaveProperty('about');
+    expect(unnamed?.detail).toContain("didn't say which command");
+    expect(unnamed?.options.map((o) => o.meaning)).toEqual(['allow', 'deny']);
+    expect(elsewhere).toMatchObject({ detail: 'npm test\n\nIn src', about: { paths: ['src'] } });
+  });
   test('questions we do not know are refused instead of left hanging', async () => {
     const { b, say } = await begin();
     await say('strange');
@@ -204,6 +216,11 @@ test.each([
     'Get-ChildItem',
   ],
   ['npm run build', 'npm run build'],
+  ['"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command npm test', 'npm test'],
+  // Not the system's shell, so the person sees all of it.
+  ['./bash -lc "npm test"', './bash -lc "npm test"'],
+  ['C:\\work\\kettle\\pwsh.exe -Command npm test', 'C:\\work\\kettle\\pwsh.exe -Command npm test'],
+  ['/bin/../tmp/sh -c "npm test"', '/bin/../tmp/sh -c "npm test"'],
 ])('plain command: %s', (given, wanted) => expect(plainCommand(given)).toBe(wanted));
 
 describe('diffs', () => {
