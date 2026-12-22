@@ -20,6 +20,8 @@
   position: absolute;
   inset: 0;
   font-size: 0;
+  /* It's a picture, so Windows contrast themes leave its inks alone. The heading is real text. */
+  forced-color-adjust: none;
 }
 .stage span {
   position: absolute;

@@ -300,6 +300,9 @@ export function play(options: Options): Playing {
       over = true;
       field.setLayer(null);
       field.borrowSun(null);
+      // Another room may need this sky right now, so never leave it blank or empty.
+      if (!passed.sky) field.setSky(theme.sky);
+      if (!passed.town) field.growTown(0);
       stage.replaceChildren();
     },
   };

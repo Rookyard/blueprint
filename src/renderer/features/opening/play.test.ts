@@ -80,8 +80,8 @@ describe('the opening', () => {
       expect(stage.childElementCount).toBe(0);
     }
   });
-  it('says nothing more once it is stopped', async () => {
-    const { field, stage, calls, playing } = await start();
+  it('says nothing more once it is stopped, and leaves a finished sky behind', async () => {
+    const { field, last, stage, calls, playing } = await start();
     field.step(900);
     playing.stop();
     field.step(4000);
@@ -89,6 +89,8 @@ describe('the opening', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(calls).toEqual([]);
     expect(stage.childElementCount).toBe(0);
+    expect(last()).toContain(ink(themes.day.sky.town));
+    expect(last()).toContain(ink(themes.day.sky.sun));
   });
   it('has a calm version that shows the finished picture, and can be skipped too', async () => {
     const animate = vi.fn();
