@@ -22,6 +22,12 @@ import { type CopyHost, planCopy } from './swarm/copies';
 import { suggestSplit } from './swarm/split';
 import { Conversations } from './talk/conversations';
 
+/**
+ * The order agents get their colors in. Coral comes last: next to added and removed lines, the only
+ * agent someone has would look like a mistake.
+ */
+export const AGENT_COLORS = [5, 6, 7, 4, 3, 2, 1, 0] as const;
+
 /** The desktop part: programs on this computer, keys and saved agents. */
 export interface AgentHost {
   drivers: AgentDriver[];
@@ -107,7 +113,7 @@ export class AgentsService implements AgentsApi {
       id,
       kind: input.kind,
       name: input.name?.trim() || info.name,
-      color: [0, 1, 2, 3, 4, 5, 6, 7].find((c) => !used.has(c)) ?? agents.length % 8,
+      color: AGENT_COLORS.find((c) => !used.has(c)) ?? agents.length % 8,
       auth: input.auth,
       profileFolder: input.separateProfile ? await this.host.makeProfile(id, input.kind) : undefined,
       provider: input.provider,

@@ -29,6 +29,12 @@ export function agentColor(agents: ConnectedAgent[], id: string): string {
   return agent ? `var(--agent-${agent.color})` : 'var(--ink-3)';
 }
 
+/** For words on that color. */
+export function agentInk(agents: ConnectedAgent[], id: string): string {
+  const agent = agents.find((a) => a.id === id);
+  return agent ? `var(--agent-${agent.color}-ink)` : 'var(--panel)';
+}
+
 export async function startAgents(): Promise<void> {
   api.on('agents:connected-changed', (connected) => useAgents.setState({ connected }));
   api.on('agents:session', (session) =>

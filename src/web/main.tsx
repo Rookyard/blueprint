@@ -40,7 +40,7 @@ const api = createMemoryApi({
             id: 'agent_practice',
             kind: 'practice',
             name: 'Practice agent',
-            color: 0,
+            color: 5,
             auth: 'none',
             hasKey: false,
             addedAt: new Date().toISOString(),
