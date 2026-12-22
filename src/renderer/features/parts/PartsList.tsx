@@ -1,10 +1,12 @@
 import type { Part, SymbolId } from '../../../shared';
+import { useGraph } from '../../state/graph';
 import { cx } from '../../ui';
 import { goTo } from '../../workspace/store';
-import { looks } from './kinds';
+import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { linesOf, wholeLines } from './slices';
+import { linesOf, ownBox, type Subject, wholeLines, wordsFor } from './slices';
 import { useParts } from './use-parts';
+import { Words } from './Words';
 
 export interface PartsListProps {
   symbolId: SymbolId;
@@ -23,7 +25,7 @@ export function PartsList({ symbolId, onPick, compact }: PartsListProps) {
   const shown = compact && parts.length > MOST ? parts.slice(0, MOST - 1) : parts;
   return (
     <div className={cx(css.list, compact && css.compact)}>
-      <Rows parts={shown} compact={compact} depth={0} pick={pick} />
+      <Rows parts={shown} subject={subject} compact={compact} depth={0} pick={pick} />
       {shown.length < parts.length && <p className={css.moreParts}>and {parts.length - shown.length} more</p>}
     </div>
   );
@@ -31,19 +33,25 @@ export function PartsList({ symbolId, onPick, compact }: PartsListProps) {
 
 function Rows({
   parts,
+  subject,
   compact,
   depth,
   pick,
 }: {
   parts: Part[];
+  subject: Subject;
   compact?: boolean;
   depth: number;
   pick: (part: Part) => void;
 }) {
+  const symbols = useGraph((s) => s.graph.symbols);
+  const isMember = depth === 0 && (subject.kind === 'file' || subject.kind === 'class');
   return (
     <ol>
       {parts.map((part) => {
-        const look = looks[part.kind];
+        const own = ownBox(part, symbols, subject.path);
+        const look = lookOf(part.kind, own?.kind, isMember);
+        const words = wordsFor(part, own, isMember);
         return (
           <li key={part.id}>
             <button
@@ -59,11 +67,13 @@ function Rows({
             >
               <look.icon size={compact ? 12 : 15} color={look.color} aria-hidden="true" />
               <span className="visually-hidden">{look.word}: </span>
-              <span className={css.listLabel}>{part.label}</span>
+              <span className={css.listLabel}>
+                <Words {...(compact && words.nameFirst ? { ...words, label: undefined } : words)} />
+              </span>
               {!compact && <span className={css.listLines}>{part.range.start.line}</span>}
             </button>
             {!compact && part.children.length > 0 && depth < 2 && (
-              <Rows parts={part.children} depth={depth + 1} pick={pick} />
+              <Rows parts={part.children} subject={subject} depth={depth + 1} pick={pick} />
             )}
           </li>
         );

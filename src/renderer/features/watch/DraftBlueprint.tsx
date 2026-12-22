@@ -1,6 +1,7 @@
 /** The blueprint around a function that isn't saved yet: a new box, wired as soon as it mentions others. */
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
+import type { SymbolNode } from '../../../shared';
 import { useMotion } from '../../app/motion';
 import { goTo } from '../../workspace/store';
 import { About } from '../notes/public';
@@ -11,9 +12,20 @@ import css from './Watch.module.css';
 const ROW = 34;
 const SHOWN = 4;
 
-export function DraftBlueprint({ place, text, color }: { place: Place; text: string; color: string }) {
+export function DraftBlueprint({
+  place,
+  text,
+  boxes: drafted,
+  color,
+}: {
+  place: Place;
+  text: string;
+  /** Everything in the draft, so new things can point at each other. */
+  boxes?: SymbolNode[];
+  color: string;
+}) {
   const { calm } = useMotion();
-  const all = useMemo(() => mentioned(text, place), [text, place]);
+  const all = useMemo(() => mentioned(text, place, drafted), [text, place, drafted]);
   const boxes = all.slice(0, SHOWN);
   const height = Math.max(1, boxes.length) * ROW;
   const middle = height / 2;

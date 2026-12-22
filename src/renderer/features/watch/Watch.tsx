@@ -19,6 +19,7 @@ import { Summary } from './Summary';
 import {
   direction,
   isBusy,
+  sayScene,
   useAgent,
   useDoing,
   useItems,
@@ -79,6 +80,8 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   const past = useMemo(() => steps.filter((s) => s.status === 'done' || s.status === 'failed'), [steps]);
   if (!turn) return null;
 
+  // On screen the trail and the headline agree, also in the moment before the view moves on.
+  const here = live && focus && !held && !looking && session.status !== 'asking';
   const ended = Boolean(turn.end) && !isBusy(session);
   const isReplaying = replaying === turn.id && ended;
   let body = null;
@@ -128,7 +131,7 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
         steps={ended ? steps : past}
         places={places}
         current={isReplaying ? playingStep : (looking?.id ?? null)}
-        live={ended ? undefined : nowLine}
+        live={ended ? undefined : here ? sentence(sayScene(live)) : nowLine}
         color={agent.color}
         onPick={lookBack}
         onLive={backToNow}
@@ -212,7 +215,13 @@ function Live({
           )}
         </Slide>
       </div>
-      <Around place={place} from={from?.place} text={liveTyping ? scene?.text : undefined} color={color} />
+      <Around
+        place={place}
+        from={from?.place}
+        text={liveTyping ? scene?.text : undefined}
+        boxes={scene?.boxes}
+        color={color}
+      />
     </div>
   );
 }

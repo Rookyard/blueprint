@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { parseTypeScript } from '../../../core/analysis/typescript';
 import type { AgentSession, ApiClient, ChatItem, Focus, Project } from '../../../shared';
 import { connectApi } from '../../api';
 import { useAgents } from '../../state/agents';
@@ -10,6 +9,7 @@ import { useSettings } from '../../state/settings';
 import { registerPanel } from '../../workspace/registry';
 import { resetWorkspace, togglePanel, useWorkspace } from '../../workspace/store';
 import { followAgain, followWho, startWatching, useWatch } from './engine';
+import { readBoxes } from './testing';
 
 const steep = 'src/steep.ts';
 const app = 'src/App.ts';
@@ -60,18 +60,15 @@ const pass = async (ms = 0) => {
 const place = () => useWatch.getState().scene?.place;
 
 let stop = () => {};
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   connectApi({
     on: () => () => {},
     files: { read: async (path: string) => ({ text: disk[path] ?? null }) },
-    graph: { parseText: async (path: string, text: string) => parseTypeScript(path, text).symbols },
+    graph: { parseText: readBoxes },
   } as unknown as ApiClient);
-  const symbols = Object.fromEntries(
-    Object.entries(disk).flatMap(([path, text]) =>
-      parseTypeScript(path, text).symbols.map((s) => [s.id, s] as const),
-    ),
-  );
+  const read = await Promise.all(Object.entries(disk).map(([path, text]) => readBoxes(path, text)));
+  const symbols = Object.fromEntries(read.flat().map((s) => [s.id, s]));
   const files = Object.fromEntries(
     Object.keys(disk).map((path) => [
       path,

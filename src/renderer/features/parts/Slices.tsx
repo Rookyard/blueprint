@@ -9,7 +9,8 @@ import { useGraph } from '../../state/graph';
 import { CodeBox } from '../editor/public';
 import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { ownBox, type Slice, type Subject, slicesOf, wholeLines } from './slices';
+import { ownBox, type Slice, type Subject, slicesOf, wholeLines, wordsFor } from './slices';
+import { Words } from './Words';
 
 const BOTH = 'cubic-bezier(0.65, 0, 0.25, 1)';
 /** Where every piece's name is on screen, by part. */
@@ -118,7 +119,9 @@ export function Slices({
 function Strip({ slice, subject, text }: { slice: Slice; subject: Subject; text: string }) {
   const { part, from, to } = slice;
   const symbols = useGraph((s) => s.graph.symbols);
-  const look = part && lookOf(part.kind, ownBox(part, symbols, subject.path)?.kind);
+  const own = part && ownBox(part, symbols, subject.path);
+  const isMember = subject.kind === 'file' || subject.kind === 'class';
+  const look = part && lookOf(part.kind, own?.kind, isMember);
   const range = wholeLines({ start: { line: from, column: 0 }, end: { line: to, column: 0 } });
   return (
     <div className={css.strip} data-strip data-piece={part?.id}>
@@ -127,7 +130,7 @@ function Strip({ slice, subject, text }: { slice: Slice; subject: Subject; text:
           <span className={css.tab} style={{ background: look.color }}>
             <look.icon size={15} />
           </span>
-          <span className={css.label}>{part.label}</span>
+          <Words {...wordsFor(part, own, isMember)} />
         </div>
       )}
       <div data-code>

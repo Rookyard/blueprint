@@ -80,16 +80,19 @@ export function slicesOf(range: Range, parts: Part[]): Slice[] {
   return slices;
 }
 
-/** A box that is declared inside a part, such as a handler inside a component. */
+const holds = (range: Range, box: SymbolNode): boolean =>
+  box.range.start.line >= range.start.line && box.range.end.line <= range.end.line;
+
+/** The box a part *is*, such as a handler inside a component or a function in a file. */
 export function ownBox(part: Part, symbols: Record<SymbolId, SymbolNode>, path: string): SymbolNode | null {
-  let best: SymbolNode | null = null;
   for (const id of [part.id, ...part.uses]) {
     const box = symbols[id];
-    if (!box || box.path !== path) continue;
-    const inside = box.range.start.line >= part.range.start.line && box.range.end.line <= part.range.end.line;
-    if (inside && (!best || box.lines > best.lines)) best = box;
+    if (!box || box.path !== path || !holds(part.range, box)) continue;
+    // Something small inside it doesn't make the part that thing.
+    const before = box.range.start.line - part.range.start.line;
+    if (before <= 2 && part.range.end.line - box.range.end.line <= 1) return box;
   }
-  return best;
+  return null;
 }
 
 /** The boxes a part connects to outside itself, each once. */
@@ -101,14 +104,40 @@ export function usesOf(
   /** The parts inside are showing and name their own, so only what's left is said here. */
   open = false,
 ): SymbolNode[] {
-  const own = ownBox(part, symbols, path);
   const uses = new Set(part.uses);
   if (open) for (const id of deepUses(part.children)) uses.delete(id);
   return [...uses]
-    .filter((id) => id !== self && id !== own?.id && id !== part.id)
+    .filter((id) => id !== self && id !== part.id)
     .map((id) => symbols[id])
-    .filter((box) => box !== undefined);
+    .filter((box) => box !== undefined)
+    .filter((box) => box.path !== path || !holds(part.range, box));
 }
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/**
+ * What to write on a piece. In a file or a class people look for the name, so it comes first and the
+ * sentence after it. Elsewhere the sentence leads. Nothing is said twice.
+ */
+export function wordsFor(
+  part: Part,
+  own: SymbolNode | null,
+  isMember: boolean,
+): { name?: string; label?: string; nameFirst: boolean } {
+  if (!own) return { label: part.label, nameFirst: false };
+  const same = plain(part.label) === plain(own.name) || part.label.startsWith(own.name);
+  if (isMember) return { name: own.name, label: same ? undefined : part.label, nameFirst: true };
+  return { name: same ? undefined : own.name, label: part.label, nameFirst: false };
+}
+
+/**
+ * True when what's inside a choice are the ways it can go. One `if` on its own has its steps right
+ * inside: it either does them or goes straight on.
+ */
+export const hasBranches = (part: Part, isBranch = false): boolean =>
+  part.kind === 'choice' &&
+  !isBranch &&
+  part.children.length > 1 &&
+  part.children.every((c) => c.kind === 'choice') &&
+  !/^(if|when|otherwise)\b/i.test(part.label);
 
 const deepUses = (parts: Part[]): SymbolId[] => parts.flatMap((p) => [...p.uses, ...deepUses(p.children)]);
 

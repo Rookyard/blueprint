@@ -39,6 +39,10 @@ export function useAgent(agentId: string | undefined): { name: string; color: st
   return { name: agent?.name ?? 'An agent', color: agentColor(connected, agentId ?? '') };
 }
 
+/** The place on screen, in words. */
+export const sayScene = ({ doing, title, place }: Scene) =>
+  sayNow({ doing, title, path: place?.path, name: place?.name, isNew: place?.isNew });
+
 /** "Writing cupTimes in steep.ts", for the place an agent is at right now, on screen or not. */
 export function useDoing(session: AgentSession): string {
   const focus = useAgents((s) => s.focus[session.id]);
@@ -134,7 +138,7 @@ export function useStepPlaces(steps: Step[]): Record<string, Place | null> {
  * Boxes a draft already mentions, before it's saved and the project's own blueprint knows about it.
  * Matched by name among the same file, the files it imports, then the whole project.
  */
-export function mentioned(text: string, place: Place): SymbolNode[] {
+export function mentioned(text: string, place: Place, drafted: SymbolNode[] = []): SymbolNode[] {
   const { graph } = useGraph.getState();
   const code = text
     .split('\n')
@@ -147,7 +151,7 @@ export function mentioned(text: string, place: Place): SymbolNode[] {
   names.delete(place.name);
   const near = new Set([place.path, ...(graph.files[place.path]?.imports ?? [])]);
   const found = new Map<string, SymbolNode>();
-  for (const box of Object.values(graph.symbols)) {
+  for (const box of [...drafted, ...Object.values(graph.symbols)]) {
     if (box.parentId || box.kind === 'type' || box.kind === 'file' || !names.has(box.name)) continue;
     const other = found.get(box.name);
     if (!other || (near.has(box.path) && !near.has(other.path))) found.set(box.name, box);
