@@ -85,7 +85,8 @@ function plan(project: TownProject | null, shape: Shape, seed: string, scale: nu
   // The one sign that asks for something is bigger than the rest.
   const small = project?.lot === 'free' ? 1.3 : project || shape === 'trees' ? 1 : 0.8;
   const width = Math.round(scale * small * (wide + random() * varies));
-  const height = Math.round(scale * small * (base + size * grows + random() * 3));
+  const tall = project?.lot === 'free' ? 21 : base;
+  const height = Math.round(scale * small * (tall + size * grows + random() * 3));
   const pane = scale >= 2.2 ? 4 : scale >= 1.45 ? 3 : 2;
   const building: Building = {
     project,
@@ -611,21 +612,24 @@ const paints: Record<Shape, Paint> = {
     }
     drawWindows(pen, b, inks, light);
   },
-  lot(pen, b, inks) {
+  lot(pen, b, inks, light) {
     const { width: w } = b;
+    const free = b.project?.lot === 'free';
+    // Under the pointer the house on the board is standing there.
+    if (free && light.hovered) return firstHouse(pen, b, inks);
     const post = u(b, 5);
-    const board = { w: u(b, 13), h: u(b, 9) };
+    const board = free ? { w: u(b, 16), h: u(b, 13) } : { w: u(b, 13), h: u(b, 9) };
     const at = Math.round((w - board.w) / 2);
     pen.rect(at + 1, 0, u(b, 1), post, inks.town);
     pen.rect(at + board.w - 1 - u(b, 1), 0, u(b, 1), post, inks.town);
     pen.rect(at, post, board.w, board.h, inks.town);
-    // A plus on a free lot, a question mark where a folder used to be.
-    const glyph =
-      b.project?.lot === 'moved'
-        ? ['.##.', '#..#', '..#.', '....', '..#.']
-        : ['..#..', '..#..', '#####', '..#..', '..#..'];
-    const dot = Math.max(1, Math.floor((board.h - 2) / glyph.length));
-    const wide = (glyph[0]?.length ?? 0) * dot;
+    const glyph = free ? HOUSE_PLAN : ASKING;
+    const wideGlyph = glyph[0]?.length ?? 0;
+    const dot = Math.max(
+      1,
+      Math.min(Math.floor((board.h - 2) / glyph.length), Math.floor((board.w - 2) / wideGlyph)),
+    );
+    const wide = wideGlyph * dot;
     for (const [row, marks] of glyph.entries()) {
       for (const [column, mark] of [...marks].entries()) {
         if (mark !== '#') continue;
@@ -655,6 +659,43 @@ const paints: Record<Shape, Paint> = {
     }
   },
 };
+
+/** A free lot has the plan of a house on its board. A question mark hangs where a folder used to be. */
+const HOUSE_PLAN = [
+  '.....#.....',
+  '...##.##...',
+  '.##.....##.',
+  '#.........#',
+  '.#.......#.',
+  '.#.###...#.',
+  '.#.#.#...#.',
+  '.#.#.#...#.',
+  '.#########.',
+];
+const ASKING = ['.##.', '#..#', '..#.', '....', '..#.'];
+
+/** What's drawn on the board of the free lot, built. */
+function firstHouse(pen: Pen, b: Building, inks: TownInks) {
+  const wide = u(b, 17);
+  const left = Math.round((b.width - wide) / 2);
+  const wall = Math.round(b.height * 0.52);
+  const eaves = u(b, 1.6);
+  const half = (wide - 1) / 2;
+  pen.rect(left, 0, wide, wall, inks.town);
+  for (let x = -eaves; x < wide + eaves; x++) {
+    const share = Math.max(0, 1 - Math.abs(x - half) / (half + eaves));
+    pen.rect(left + x, wall - 1, 1, 2 + Math.round((b.height - wall - 1) * share), inks.town);
+  }
+  pen.rect(left + wide * 0.72, wall, u(b, 2), Math.round((b.height - wall) * 0.85), inks.town);
+  const door = u(b, 3.4);
+  pen.rect(left + wide * 0.2, 0, door, u(b, 5.6), inks.window);
+  const pane = u(b, 4.2) | 1;
+  const x = left + Math.round(wide * 0.56);
+  const up = Math.round(wall * 0.36);
+  pen.rect(x, up, pane, pane, inks.window);
+  pen.rect(x + (pane >> 1), up, 1, pane, inks.town);
+  pen.rect(x, up + (pane >> 1), pane, 1, inks.town);
+}
 
 function tree(pen: Pen, b: Building, x: number, size: number, inks: TownInks) {
   const r = Math.max(2, Math.round(u(b, 3.6) * size));
