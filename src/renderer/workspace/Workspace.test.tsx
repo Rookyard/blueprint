@@ -321,6 +321,8 @@ describe('the command box', () => {
     act(() => useCommandBox.getState().show(''));
     await userEvent.type(box(), 'zzqq');
     await waitFor(() => expect(screen.getByText(/Nothing here is called/)).toBeTruthy());
+    // Enter has nothing to do, so nothing says it does.
+    expect(screen.queryByText('run')).toBeNull();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('combobox')).toBeNull();
   });

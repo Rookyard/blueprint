@@ -8,7 +8,7 @@
   flex: none;
   align-items: center;
   gap: 2px;
-  height: 40px;
+  height: var(--view-bar);
   padding: 0 6px 0 7px;
   border-bottom: 1px solid var(--line);
 }

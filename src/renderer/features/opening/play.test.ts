@@ -55,6 +55,17 @@ describe('the opening', () => {
     expect(calls).toEqual(['sky', 'done', 'gone']);
     expect(stage.childElementCount).toBe(0);
   });
+  it('lets the next room in when its word is on the way out, not before', async () => {
+    const { field, stage, calls } = await start();
+    const leaving = () => stage.querySelector<HTMLElement>('span')?.style.maskImage ?? '';
+    field.step(BEATS.leave - 230);
+    expect(leaving()).toBe('');
+    field.step(130);
+    expect(leaving()).not.toBe('');
+    expect(calls).toEqual(['sky']);
+    field.step(200);
+    expect(calls).toEqual(['sky', 'done']);
+  });
   it('starts and ends on the right inks, in every theme', async () => {
     for (const theme of Object.values(themes)) {
       const { field, last, stage } = await start({ theme });

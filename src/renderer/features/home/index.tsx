@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
-import { useBackdrop } from '../../app/Backdrop';
+import { useBackdrop, useClearSky } from '../../app/Backdrop';
 import { useMotion } from '../../app/motion';
 import type { Field } from '../../field';
 import { agentColor, useAgents } from '../../state/agents';
@@ -93,11 +93,12 @@ function Welcome() {
   const greetings = useSettings((s) => s.home.greetings);
   const opening = useProjects((s) => s.opening);
   const last = useProject((s) => lastProject(s.recent));
+  const split = useRef<HTMLDivElement>(null);
   return (
     <section className={cx(css.welcome, 'on-frame')}>
       {greetings ? <Greeting /> : <Still text="What are we working on?" />}
       <div className={css.ways}>
-        <div className={css.split}>
+        <div ref={split} className={css.split}>
           <Button
             look="primary"
             size="l"
@@ -113,6 +114,7 @@ function Welcome() {
               { label: 'Practice project', icon: Toolbox, run: () => void openPractice() },
             ]}
             align="end"
+            under={split}
           >
             <button
               type="button"
@@ -157,6 +159,8 @@ function Greeting() {
   const [asked, setAsked] = useState(false);
   const [size, setSize] = useState<WordsSize>({ width: 1, height: 1 });
   const { greeting, first, another } = useGreeting(held.pointer || held.focus || opening !== null);
+  const words = useRef<HTMLButtonElement>(null);
+  useClearSky(words);
   return (
     <div className={css.greeting}>
       <h1 className="visually-hidden">{first}</h1>
@@ -169,6 +173,7 @@ function Greeting() {
         />
         <Tooltip text={greeting.about ?? 'Click for another one'} side="top">
           <button
+            ref={words}
             type="button"
             className={css.another}
             style={{ width: `${size.width * 100}%`, height: `${size.height * 100}%` }}
@@ -214,34 +219,38 @@ function useOpeningWords(): string | null {
 function Corner() {
   const agents = useAgents((s) => s.connected);
   const names = agents.map((a) => a.name).join(', ');
+  const words = useRef<HTMLDivElement>(null);
+  useClearSky(words);
   return (
     <header className={cx(css.bar, 'on-frame')}>
-      <Tooltip text={agents.length > 0 ? names : 'Agents you connect work in your projects'}>
-        <button type="button" className={css.agents} onClick={connectAgent}>
-          {agents.length > 0 ? (
-            <>
-              <span className={css.dots} aria-hidden="true">
-                {agents.slice(0, 5).map((agent) => (
-                  <i key={agent.id} style={{ background: agentColor(agents, agent.id) }} />
-                ))}
-              </span>
-              <span className={css.names}>{agents.length === 1 ? names : `${agents.length} agents`}</span>
-            </>
-          ) : (
-            <>
-              <Plugs size={16} aria-hidden="true" />
-              Connect an agent
-            </>
-          )}
-        </button>
-      </Tooltip>
-      <IconButton
-        icon={GearSix}
-        label="Settings"
-        onFrame
-        className={css.gear}
-        onClick={() => openSettings()}
-      />
+      <div ref={words} className={css.corner}>
+        <Tooltip text={agents.length > 0 ? names : 'Agents you connect work in your projects'}>
+          <button type="button" className={css.agents} onClick={connectAgent}>
+            {agents.length > 0 ? (
+              <>
+                <span className={css.dots} aria-hidden="true">
+                  {agents.slice(0, 5).map((agent) => (
+                    <i key={agent.id} style={{ background: agentColor(agents, agent.id) }} />
+                  ))}
+                </span>
+                <span className={css.names}>{agents.length === 1 ? names : `${agents.length} agents`}</span>
+              </>
+            ) : (
+              <>
+                <Plugs size={16} aria-hidden="true" />
+                Connect an agent
+              </>
+            )}
+          </button>
+        </Tooltip>
+        <IconButton
+          icon={GearSix}
+          label="Settings"
+          onFrame
+          className={css.gear}
+          onClick={() => openSettings()}
+        />
+      </div>
     </header>
   );
 }

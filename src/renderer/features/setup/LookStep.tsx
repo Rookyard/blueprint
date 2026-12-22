@@ -1,4 +1,5 @@
-import type { KeyboardEvent } from 'react';
+import { type KeyboardEvent, useRef } from 'react';
+import { useClearSky } from '../../app/Backdrop';
 import { useMotion } from '../../app/motion';
 import { changeSettings } from '../../state/settings';
 import { Button, Switch, toastError } from '../../ui';
@@ -10,6 +11,8 @@ const systemWantsCalm = () =>
 
 export function LookStep({ onContinue }: { onContinue: () => void }) {
   const { calm } = useMotion();
+  const picker = useRef<HTMLDivElement>(null);
+  useClearSky(picker);
   const setCalm = (next: boolean) =>
     changeSettings({
       appearance: { motion: next ? 'calm' : systemWantsCalm() ? 'full' : 'system' },
@@ -22,7 +25,7 @@ export function LookStep({ onContinue }: { onContinue: () => void }) {
   return (
     <div className={css.body}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut on top of the Continue button */}
-      <div className={css.picker} onKeyDown={onKeyDown}>
+      <div ref={picker} className={css.picker} onKeyDown={onKeyDown}>
         <ThemePicker size="large" />
       </div>
       <div className={css.actions}>

@@ -25,3 +25,8 @@ export function openedWhen(at: IsoTime, now = new Date()): string {
   if (days < 7) return `on ${weekday.format(date)}`;
   return `on ${(date.getFullYear() === now.getFullYear() ? day : dayAndYear).format(date)}`;
 }
+/** The same on its own, for a list where every line would start with "Opened". */
+export function lastOpened(at: IsoTime, now = new Date()): string {
+  const words = openedWhen(at, now).replace(/^on /, '');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

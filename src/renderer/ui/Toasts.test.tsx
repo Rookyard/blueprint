@@ -34,10 +34,10 @@ it('a message waits for whoever is on it, and gives the keyboard back', () => {
 it('a message waits under the pointer, and goes by itself after that', () => {
   act(() => toast('Saved'));
   const text = screen.getByText('Saved');
-  fireEvent.pointerEnter(text.closest('[data-tone]') as Element);
+  fireEvent.pointerEnter(text.closest('div') as Element);
   pass(60_000);
   expect(screen.queryByText('Saved')).toBeTruthy();
-  fireEvent.pointerLeave(text.closest('[data-tone]') as Element);
+  fireEvent.pointerLeave(text.closest('div') as Element);
   pass(4100);
   expect(screen.queryByText('Saved')).toBeNull();
 });

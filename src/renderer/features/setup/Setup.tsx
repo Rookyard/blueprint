@@ -1,17 +1,17 @@
 /** The first run: three questions on the same sky as the opening, then straight on to home. */
 import { usePresence } from 'motion/react';
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useBackdrop } from '../../app/Backdrop';
+import { useBackdrop, useClearSky } from '../../app/Backdrop';
 import { beforeClosing } from '../../app/closing';
 import { useMotion } from '../../app/motion';
 import type { Field } from '../../field';
+import { pictureInks } from '../../field/inks';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { changeSettings, settingsNow, useSettings } from '../../state/settings';
 import { useTheme } from '../../styles/ThemeProvider';
 import { toastError } from '../../ui';
 import { AgentStep } from './AgentStep';
-import { pictureInks } from './inks';
 import { LookStep } from './LookStep';
 import { NameStep } from './NameStep';
 import { tidyName } from './name';
@@ -114,6 +114,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
   }, [place]);
 
   const { field } = useBackdrop();
+  const asked = useRef<HTMLSpanElement>(null);
+  useClearSky(asked, place);
   const answerName = (next: string, to: Place) => {
     if (next) ring(field, input.current);
     saveName(next).catch(toastError);
@@ -249,7 +251,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
                 {`Step ${STEPS.indexOf(place) + 1} of ${STEPS.length}. `}
               </span>
             )}
-            <SetWords text={words} leaving={away} />
+            <span ref={asked} className={css.asked}>
+              <SetWords text={words} leaving={away} />
+            </span>
           </h1>
           {place === 'name' && (
             <NameStep

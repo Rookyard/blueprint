@@ -52,8 +52,16 @@ Color is never the only sign: added, changed and removed also differ by mark or 
 - Radius 4 for small things, 7 for controls, 11 for panels. Boxes in the blueprint use 7.
 - Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
 - Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
+- Every view and panel has one strip at the top, `--view-bar` high, so their lines meet across the gaps.
 - Things that float (menus, dialogs) use `--lift`: a hard edge, never a soft shadow.
 - Icons: Phosphor, regular weight, 14 to 20px. Filled when pressed. Every icon button has a label.
+
+## Words on the sky
+
+- Tell the sky where words stand with `useClearSky(ref)`. Stars and birds stay away, clouds dissolve.
+- Never put a tinted box behind small words: it looks like a highlighter. Cut them out of the sky with
+  its own ink instead (`--print-high`, `--print-middle` from `field/inks.ts`), like a map maker does.
+- Labels in the town are street signs: a framed board on two legs, with a dot missing at each corner.
 
 ## Motion
 

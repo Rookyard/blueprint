@@ -1,6 +1,6 @@
 import { Check, type Icon } from '@phosphor-icons/react';
 import { ContextMenu, DropdownMenu } from 'radix-ui';
-import type { ReactElement } from 'react';
+import type { ReactElement, RefObject } from 'react';
 import { cx } from './cx';
 import { Keys } from './Keys';
 import css from './Surface.module.css';
@@ -20,6 +20,8 @@ export type MenuItem =
 
 type Kit = typeof DropdownMenu | typeof ContextMenu;
 function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
+  // One item with an icon moves its words to the right, so the others keep the same room free.
+  const icons = items.some((item) => item !== 'divider' && 'icon' in item && item.icon);
   return items.map((item, index) => {
     // biome-ignore lint/suspicious/noArrayIndexKey: menus don't reorder while open
     if (item === 'divider') return <kit.Separator key={index} className={css.divider} />;
@@ -33,7 +35,7 @@ function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
     const Glyph = item.icon;
     const inside = (
       <>
-        {Glyph && <Glyph size={15} aria-hidden="true" />}
+        {Glyph ? <Glyph size={15} aria-hidden="true" /> : icons && <i className={css.noIcon} />}
         <span>{item.label}</span>
         {item.keys && <Keys keys={item.keys} />}
         {item.checked && <Check size={13} aria-hidden="true" />}
@@ -58,17 +60,25 @@ function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
   });
 }
 
-export function Menu({
-  items,
-  children,
-  align = 'start',
-  side,
-}: {
+/** Drawn when the menu opens and not before, so what's in it and how wide it is are always of now. */
+function Fresh({ kit, items, under }: { kit: Kit; items: MenuProps['items']; under?: MenuProps['under'] }) {
+  const now = typeof items === 'function' ? items() : items;
+  const inside = <Items kit={kit} items={now} />;
+  const wide = under?.current?.offsetWidth;
+  return wide ? <div style={{ minWidth: wide - PADDING * 2 }}>{inside}</div> : inside;
+}
+/** Around the items, in Surface.module.css. */
+const PADDING = 5;
+
+interface MenuProps {
   items: MenuItem[] | (() => MenuItem[]);
   children: ReactElement;
   align?: 'start' | 'center' | 'end';
   side?: 'top' | 'bottom' | 'left' | 'right';
-}) {
+  /** The menu is at least as wide as this. For a small button at the end of a bigger one. */
+  under?: RefObject<HTMLElement | null>;
+}
+export function Menu({ items, children, align = 'start', side, under }: MenuProps) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
@@ -80,7 +90,7 @@ export function Menu({
           sideOffset={5}
           collisionPadding={8}
         >
-          <Items kit={DropdownMenu} items={typeof items === 'function' ? items() : items} />
+          <Fresh kit={DropdownMenu} items={items} under={under} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -99,7 +109,7 @@ export function RightClickMenu({
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className={css.menu} collisionPadding={8}>
-          <Items kit={ContextMenu} items={typeof items === 'function' ? items() : items} />
+          <Fresh kit={ContextMenu} items={items} />
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
