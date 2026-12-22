@@ -24,8 +24,18 @@ import { DiskFolder } from '../../../src/main/platform/disk';
 import type { ChatItem, ConnectedAgent, Settings } from '../../../src/shared';
 import { defaultSettings } from '../../../src/shared';
 import { until } from './bench';
+import { installFake } from './shim';
 
 const KINDS = ['claude', 'codex', 'acp'] as const;
+/** Windows itself can't start programs without a few of these. */
+const bare =
+  process.platform === 'win32'
+    ? Object.fromEntries(
+        ['SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP'].flatMap((name) =>
+          process.env[name] ? [[name, process.env[name]]] : [],
+        ),
+      )
+    : { PATH: '/usr/bin:/bin' };
 const here = (name: string) => path.resolve('tests/node/agents', name);
 let built = '';
 let home = '';
@@ -81,15 +91,12 @@ async function app(ask: Settings['agents']['ask'], mode = '') {
     extras,
     prepare: async (): Promise<Ready> => {
       // A program of its own, the way it's found on a computer.
-      const file = path.join(home, kind);
-      await writeFile(file, `#!/bin/sh\nexec "${process.execPath}" "${here(`fake-${kind}.mjs`)}" "$@"\n`, {
-        mode: 0o755,
-      });
+      const file = await installFake(home, kind, here(`fake-${kind}.mjs`));
       return {
         file,
         args: [],
         // Nothing of whoever runs this, so no real program and no real sign-in is anywhere near.
-        env: { PATH: '/usr/bin:/bin', HOME: home, FAKE_MODE: mode },
+        env: { ...bare, HOME: home, FAKE_MODE: mode },
         program: { names: [], speaks: kind, args: [], signIn: [], overrides: [] },
         secrets: [],
       };
@@ -156,89 +163,85 @@ async function app(ask: Settings['agents']['ask'], mode = '') {
 const last = <T extends ChatItem['type']>(items: ChatItem[], type: T) =>
   items.findLast((i): i is Extract<ChatItem, { type: T }> => i.type === type);
 
-describe.skipIf(process.platform === 'win32').each(KINDS)(
-  'from message to screen: %s',
-  { timeout: 30_000 },
-  (kind) => {
-    const begin = async () => {
-      home = await mkdtemp(path.join(os.tmpdir(), 'together '));
-      await mkdir(path.join(home, 'shop/src'), { recursive: true });
-      await mkdir(path.join(home, 'data'));
-      await writeFile(path.join(home, 'shop/src/cart.ts'), 'export function total() {\n  return 1;\n}\n');
-    };
+describe.each(KINDS)('from message to screen: %s', { timeout: 30_000 }, (kind) => {
+  const begin = async () => {
+    home = await mkdtemp(path.join(os.tmpdir(), 'together '));
+    await mkdir(path.join(home, 'shop/src'), { recursive: true });
+    await mkdir(path.join(home, 'data'));
+    await writeFile(path.join(home, 'shop/src/cart.ts'), 'export function total() {\n  return 1;\n}\n');
+  };
 
-    test('its note lands on the function it just wrote, in the turn that made it', async () => {
-      await begin();
-      const { service, project, say } = await app('nothing');
-      const { id } = await service.start({ agentId: kind });
-      const before = new Date().toISOString();
-      const items = await say(id, 'note');
-      const [note] = await project.notes.list();
-      expect(note).toMatchObject({
-        symbolId: 'src/discount.ts#discount',
-        title: 'Ten percent, on purpose',
-        author: { kind: 'agent', name: kind.toUpperCase(), sessionId: id },
-        momentId: last(items, 'turn-end')?.momentId,
-        state: 'fresh',
-      });
-      expect((note?.createdAt ?? '') >= before).toBe(true);
-      const steps = items.filter((i) => i.type === 'tool');
-      expect(steps).toMatchObject([
-        { kind: 'edit', status: 'done', edits: [{ path: 'src/discount.ts', before: null }] },
-        { kind: 'note', status: 'done', places: [{ path: 'src/discount.ts' }] },
-      ]);
-      // What the tool answered is for the agent.
-      expect(steps[1]?.output).toBeUndefined();
+  test('its note lands on the function it just wrote, in the turn that made it', async () => {
+    await begin();
+    const { service, project, say } = await app('nothing');
+    const { id } = await service.start({ agentId: kind });
+    const before = new Date().toISOString();
+    const items = await say(id, 'note');
+    const [note] = await project.notes.list();
+    expect(note).toMatchObject({
+      symbolId: 'src/discount.ts#discount',
+      title: 'Ten percent, on purpose',
+      author: { kind: 'agent', name: kind.toUpperCase(), sessionId: id },
+      momentId: last(items, 'turn-end')?.momentId,
+      state: 'fresh',
     });
+    expect((note?.createdAt ?? '') >= before).toBe(true);
+    const steps = items.filter((i) => i.type === 'tool');
+    expect(steps).toMatchObject([
+      { kind: 'edit', status: 'done', edits: [{ path: 'src/discount.ts', before: null }] },
+      { kind: 'note', status: 'done', places: [{ path: 'src/discount.ts' }] },
+    ]);
+    // What the tool answered is for the agent.
+    expect(steps[1]?.output).toBeUndefined();
+  });
 
-    test('the rules on asking hold', async () => {
-      await begin();
-      const { service, settings, say, until, root } = await app('risky');
-      const { id } = await service.start({ agentId: kind });
-      const text = () => readFile(path.join(root, 'src/cart.ts'), 'utf8');
-      // Changing a project file isn't risky, because the timeline has it.
-      expect(last(await say(id, 'edit'), 'ask')).toBeUndefined();
-      expect(await text()).not.toContain('return 1;');
+  test('the rules on asking hold', async () => {
+    await begin();
+    const { service, settings, say, until, root } = await app('risky');
+    const { id } = await service.start({ agentId: kind });
+    const text = () => readFile(path.join(root, 'src/cart.ts'), 'utf8');
+    // Changing a project file isn't risky, because the timeline has it.
+    expect(last(await say(id, 'edit'), 'ask')).toBeUndefined();
+    expect(await text()).not.toContain('return 1;');
 
-      await writeFile(path.join(root, 'src/cart.ts'), 'export function total() {\n  return 1;\n}\n');
-      settings.agents.ask = 'everything';
-      await say(id, 'edit');
-      await until(id, 'asking');
-      const ask = last(await service.transcript(id), 'ask');
-      const no = ask?.options.find((o) => o.meaning === 'deny');
-      await service.answer(id, ask?.id ?? '', no?.id ?? '');
-      await until(id, 'ready');
-      expect(await text()).toContain('return 1;');
+    await writeFile(path.join(root, 'src/cart.ts'), 'export function total() {\n  return 1;\n}\n');
+    settings.agents.ask = 'everything';
+    await say(id, 'edit');
+    await until(id, 'asking');
+    const ask = last(await service.transcript(id), 'ask');
+    const no = ask?.options.find((o) => o.meaning === 'deny');
+    await service.answer(id, ask?.id ?? '', no?.id ?? '');
+    await until(id, 'ready');
+    expect(await text()).toContain('return 1;');
 
-      settings.agents.ask = 'risky';
-      await say(id, 'run');
-      await until(id, 'asking');
-      const run = last(await service.transcript(id), 'ask');
-      expect(run?.always).toMatch(/^Run /);
-      const always = run?.options.find((o) => o.meaning === 'always');
-      await service.answer(id, run?.id ?? '', always?.id ?? '');
-      await until(id, 'ready');
-      // The same command again goes ahead now.
-      const asks = (await say(id, 'run')).filter((i) => i.type === 'ask');
-      expect(asks).toHaveLength(2);
-      expect(await service.allowances()).toMatchObject([{ agentId: kind, label: run?.always }]);
-    });
+    settings.agents.ask = 'risky';
+    await say(id, 'run');
+    await until(id, 'asking');
+    const run = last(await service.transcript(id), 'ask');
+    expect(run?.always).toMatch(/^Run /);
+    const always = run?.options.find((o) => o.meaning === 'always');
+    await service.answer(id, run?.id ?? '', always?.id ?? '');
+    await until(id, 'ready');
+    // The same command again goes ahead now.
+    const asks = (await say(id, 'run')).filter((i) => i.type === 'ask');
+    expect(asks).toHaveLength(2);
+    expect(await service.allowances()).toMatchObject([{ agentId: kind, label: run?.always }]);
+  });
 
-    test('a conversation goes on after the app was closed', async () => {
-      await begin();
-      const mode = kind === 'acp' ? 'loads' : '';
-      const first = await app('nothing', mode);
-      const { id } = await first.service.start({ agentId: kind });
-      await first.say(id, 'hello');
-      await first.close();
+  test('a conversation goes on after the app was closed', async () => {
+    await begin();
+    const mode = kind === 'acp' ? 'loads' : '';
+    const first = await app('nothing', mode);
+    const { id } = await first.service.start({ agentId: kind });
+    await first.say(id, 'hello');
+    await first.close();
 
-      const second = await app('nothing', mode);
-      expect(await second.service.sessions()).toMatchObject([{ id, status: 'ready' }]);
-      const items = await second.say(id, 'edit');
-      expect(last(items, 'turn-end')).toMatchObject({ reason: 'done' });
-      // The program still knew, so it wasn't told everything again.
-      expect(items.filter((i) => i.type === 'you').every((i) => i.told === undefined)).toBe(true);
-      expect(existsSync(path.join(second.root, 'src/cart.ts'))).toBe(true);
-    });
-  },
-);
+    const second = await app('nothing', mode);
+    expect(await second.service.sessions()).toMatchObject([{ id, status: 'ready' }]);
+    const items = await second.say(id, 'edit');
+    expect(last(items, 'turn-end')).toMatchObject({ reason: 'done' });
+    // The program still knew, so it wasn't told everything again.
+    expect(items.filter((i) => i.type === 'you').every((i) => i.told === undefined)).toBe(true);
+    expect(existsSync(path.join(second.root, 'src/cart.ts'))).toBe(true);
+  });
+});

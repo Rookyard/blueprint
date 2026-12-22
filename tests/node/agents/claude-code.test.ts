@@ -9,6 +9,7 @@ import { sayHello } from '../../../src/main/agents/hello';
 import { programEnv } from '../../../src/main/agents/launch';
 import type { ConnectedAgent } from '../../../src/shared';
 import { type Bench, bench, until } from './bench';
+import { installFake } from './shim';
 
 const script = path.join(import.meta.dirname, 'fake-claude.mjs');
 let open: Array<DriverSession | Bench> = [];
@@ -31,11 +32,7 @@ const parts = (mode = '', more: Partial<ClaudeParts> = {}): ClaudeParts => ({
   ...more,
 });
 /** `claude` as a program of its own, the way it is found on a computer. */
-async function program(folder: string): Promise<string> {
-  const file = path.join(folder, 'claude');
-  await writeFile(file, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
-  return file;
-}
+const program = (folder: string) => installFake(folder, 'claude', script);
 async function begin(
   options: {
     mode?: string;
@@ -70,7 +67,7 @@ const flags = async ({ b, say }: Awaited<ReturnType<typeof begin>>) => {
   return JSON.parse(b.said()) as { args: string[]; guide?: string; servers: string[] };
 };
 
-describe.skipIf(process.platform === 'win32')('Claude Code', () => {
+describe('Claude Code', () => {
   test('says which model and mode it uses, and when it stops planning by itself', async () => {
     const uses: unknown[] = [];
     const { session, say } = await begin({ extra: { uses: (now) => void uses.push(now) } });

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -9,12 +9,17 @@ import type { Vault } from '../../../src/main/agents/keys';
 import { DiskFolder } from '../../../src/main/platform/disk';
 import type { ConnectedAgent } from '../../../src/shared';
 import { until } from './bench';
+import { installCode } from './shim';
+
+const windows = process.platform === 'win32';
 
 const vault: Vault = {
   isEncryptionAvailable: () => true,
   encryptString: (text) => Buffer.from(text).reverse(),
   decryptString: (bytes) => Buffer.from(bytes).reverse().toString(),
 };
+/** What Windows needs to start anything, without where this computer's own programs are. */
+const own = Object.entries(thisComputer.env).filter(([name]) => !/^path$/i.test(name));
 let home = '';
 let bin = '';
 let computer: Computer;
@@ -26,17 +31,19 @@ beforeEach(async () => {
   computer = {
     ...thisComputer,
     home,
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: home, ANTHROPIC_API_KEY: 'from-the-computer' },
+    env: {
+      ...(windows ? Object.fromEntries(own) : {}),
+      PATH: windows ? `${bin};${path.dirname(process.execPath)}` : `${bin}:/usr/bin:/bin`,
+      HOME: home,
+      ANTHROPIC_API_KEY: 'from-the-computer',
+    },
   };
 });
 afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
 
-/** A program that answers the way the given shell lines say. */
-async function install(name: string, lines: string) {
-  const file = path.join(bin, name);
-  await writeFile(file, `#!/bin/sh\n${lines}\n`);
-  await chmod(file, 0o755);
-}
+/** A program that answers the way these lines say. `$1` is the first thing it was asked. */
+const install = (name: string, lines: string) =>
+  installCode(bin, name, `const [$1, ...rest] = process.argv.slice(2);\n${lines}\n`);
 const host = (parts: HostParts = {}) =>
   createAgentHost(new DiskFolder(path.join(home, 'data')), { computer, vault: () => vault, ...parts });
 const agent = (more: Partial<ConnectedAgent> = {}): ConnectedAgent => ({
@@ -50,20 +57,22 @@ const agent = (more: Partial<ConnectedAgent> = {}): ConnectedAgent => ({
   ...more,
 });
 
-describe.skipIf(process.platform === 'win32')('the desktop side of agents', () => {
+describe('the desktop side of agents', () => {
   test('finds programs, their version and whether they say they are signed in', async () => {
     await install(
       'claude',
-      `case "$1" in --version) echo "2.1.355 (Claude Code)";; auth) echo '{"loggedIn": true, "authMethod": "claude.ai"}';; esac`,
+      `if ($1 === '--version') console.log('2.1.355 (Claude Code)');
+       if ($1 === 'auth') console.log('{"loggedIn": true, "authMethod": "claude.ai"}');`,
     );
     await install(
       'codex',
-      `case "$1" in --version) echo "codex-cli 0.150.0";; login) echo "Not logged in" >&2; exit 1;; esac`,
+      `if ($1 === '--version') console.log('codex-cli 0.150.0');
+       if ($1 === 'login') { console.error('Not logged in'); process.exitCode = 1; }`,
     );
-    await install('gemini', 'echo 0.71.1');
-    await install('goose', 'echo "goose version:v3.24.1"');
-    await install('copilot', 'echo "copilot version: v1.34.1"');
-    await install('opencode', 'exit 3');
+    await install('gemini', "console.log('0.71.1')");
+    await install('goose', "console.log('goose version:v3.24.1')");
+    await install('copilot', "console.log('copilot version: v1.34.1')");
+    await install('opencode', 'process.exit(3)');
     const found = Object.fromEntries((await host().detect()).map((d) => [d.kind, d]));
     expect(found).toMatchObject({
       'claude-code': { found: true, version: '2.1.355', signedIn: 'yes', signedInWith: 'plan' },
@@ -88,7 +97,13 @@ describe.skipIf(process.platform === 'win32')('the desktop side of agents', () =
 
   describe('a second account', () => {
     test('has its own folder, is signed out and removed with the agent, and leaves others alone', async () => {
-      await install('claude', `echo "$CLAUDE_CONFIG_DIR $* key=$ANTHROPIC_API_KEY" >> "${home}/log"`);
+      await install(
+        'claude',
+        `import { appendFileSync } from 'node:fs';
+         const { CLAUDE_CONFIG_DIR, ANTHROPIC_API_KEY = '' } = process.env;
+         const line = [CLAUDE_CONFIG_DIR, $1, ...rest, 'key=' + ANTHROPIC_API_KEY].join(' ');
+         appendFileSync(${JSON.stringify(path.join(home, 'log'))}, line + '\\n');`,
+      );
       const h = host();
       const folder = (await h.makeProfile('agent_2', 'claude-code')) as string;
       await writeFile(path.join(folder, 'token'), 'x');
@@ -124,7 +139,8 @@ describe.skipIf(process.platform === 'win32')('the desktop side of agents', () =
     });
     expect(opened).toEqual([
       {
-        command: `"${path.join(bin, 'codex')}" login`,
+        // Windows finds it by name. Elsewhere a login shell could find another one.
+        command: windows ? 'codex login' : `"${path.join(bin, 'codex')}" login`,
         title: 'Sign in: Codex, work',
         env: { CODEX_HOME: '/p' },
         cwd: home,
