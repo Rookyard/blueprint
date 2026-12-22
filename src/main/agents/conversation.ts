@@ -71,6 +71,26 @@ export function trimOutput(text: string): string {
 
 /** An absolute path, or a `file:` address, as a project path. Null when it's outside the project. */
 export function insideProject(root: string, given: string): ProjectPath | null {
+  const inside = under(root, given);
+  if (inside !== null) return inside;
+  // Some programs say where the folder really is, when it was opened through a link or a short name.
+  const real = realRoot(root);
+  return real === root ? null : under(real, given);
+}
+const realRoots = new Map<string, string>();
+function realRoot(root: string): string {
+  let real = realRoots.get(root);
+  if (real === undefined) {
+    try {
+      real = realpathSync.native(root);
+    } catch {
+      return root;
+    }
+    realRoots.set(root, real);
+  }
+  return real;
+}
+function under(root: string, given: string): ProjectPath | null {
   const flat = (text: string) =>
     text
       .replace(/^\\\\\?\\/, '')

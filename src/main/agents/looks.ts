@@ -8,6 +8,30 @@ export function onlyLooks(command: string, isInside: (path: string) => boolean):
   return steps !== null && steps.length > 0 && steps.every((words) => looks(words, isInside));
 }
 
+export type Look = { type: 'read'; path: string } | { type: 'search'; query: string } | { type: 'listFiles' };
+/** What such a command looks at, for showing it. Null when that isn't certain. */
+export function whatItLooksAt(command: string): Look[] | null {
+  const steps = split(command);
+  const found: Look[] = [];
+  for (const [i, [name = '', ...rest]] of (steps ?? []).entries()) {
+    const at = rest.findIndex((word) => /^-(literal)?path$/i.test(word));
+    // Numbers and what comes after `-Encoding` aren't names of files.
+    const named = rest.filter(
+      (w, n) => !/^(-|\d+$)/.test(w) && !/^-(encoding|e|g|glob)$/i.test(rest[n - 1] ?? ''),
+    );
+    const [first, ...more] = at >= 0 ? [rest[at + 1] ?? ''] : named;
+    if (/^(cat|head|tail|nl|get-content)$/i.test(name) && first !== undefined)
+      found.push(...[first, ...more].map((path): Look => ({ type: 'read', path })));
+    else if (name === 'sed' && more.length > 0)
+      found.push(...more.map((path): Look => ({ type: 'read', path })));
+    else if (/^(rg|grep)$/.test(name) && first !== undefined) found.push({ type: 'search', query: first });
+    else if (/^(ls|find|get-childitem)$/i.test(name)) found.push({ type: 'listFiles' });
+    // After a pipe these only cut the answer short.
+    else if (i === 0 || !/^(head|tail|wc|cut|sed|select-object|measure-object)$/i.test(name)) return null;
+  }
+  return found.length > 0 ? found : null;
+}
+
 /** What each command may not be told: options that write, run something else, or lead out of the project. */
 const LOOKS: Record<string, RegExp | null> = {
   cat: null,
