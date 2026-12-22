@@ -18,7 +18,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 /** Theme choice with live samples. Used in setup and in settings. */
 export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) {
   const theme = useSettings((s) => s.appearance.theme);
-  const mouse = useRef({ x: -1, y: -1 });
+  const mouse = useRef<{ x: number; y: number } | null>(null);
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const later = (ms: number, then: () => void) => {
     clearTimeout(waiting.current);
@@ -40,9 +40,14 @@ export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) 
     clearTimeout(waiting.current);
     changeSettings({ appearance: { theme: next } }).then(() => tryTheme(null), toastError);
   };
-  /** Resting the mouse on a theme shows it on the whole app. Passing over it doesn't. */
+  /**
+   * Resting the mouse on a theme shows it on the whole app. Passing over it doesn't, and neither
+   * does a mouse that was already lying there when the picker showed up.
+   */
   const rest = (e: PointerEvent, id: ThemeId) => {
-    if (e.pointerType === 'mouse') later(500, () => tryTheme(id));
+    const before = mouse.current;
+    const moved = before !== null && (before.x !== e.clientX || before.y !== e.clientY);
+    if (e.pointerType === 'mouse' && moved) later(420, () => tryTheme(id));
   };
   const leave = () => {
     // While the window fades, the browser says the mouse left everything. So look again afterwards.
@@ -50,8 +55,8 @@ export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) 
       later(80, leave);
       return;
     }
-    const under = document.elementFromPoint(mouse.current.x, mouse.current.y);
-    if (!under?.closest('[data-theme-choice]')) tryTheme(null);
+    const { x, y } = mouse.current ?? { x: -1, y: -1 };
+    if (!document.elementFromPoint(x, y)?.closest('[data-theme-choice]')) tryTheme(null);
   };
 
   return (
@@ -68,7 +73,7 @@ export function ThemePicker({ size = 'normal' }: { size?: 'large' | 'normal' }) 
             key={id}
             theme={themes[id]}
             chosen={theme === id}
-            onPointerEnter={(e) => rest(e, id)}
+            onPointerMove={(e) => rest(e, id)}
             onPointerLeave={() => later(120, leave)}
           />
         ))}
@@ -98,7 +103,7 @@ function OneTheme({
 }: {
   theme: Theme;
   chosen: boolean;
-  onPointerEnter: (e: PointerEvent) => void;
+  onPointerMove: (e: PointerEvent) => void;
   onPointerLeave: () => void;
 }) {
   const id = useId();
