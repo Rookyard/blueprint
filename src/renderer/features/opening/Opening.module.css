@@ -1,0 +1,42 @@
+.opening {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+/* The flat ink the window starts on, for the moment before the picture exists. */
+.paper {
+  position: absolute;
+  inset: 0;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  font-size: 0;
+}
+.stage span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Room for tails and tops, because the dots that take a letter away stop at its edge. */
+  padding: 0.3em 0.2em;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: pre;
+  will-change: transform;
+}
+.curtain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+}
+.curtain::backdrop {
+  background: transparent;
+}
