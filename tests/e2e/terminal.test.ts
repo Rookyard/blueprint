@@ -1,6 +1,7 @@
 /** The terminal, with a real shell: the part that differs most between Windows and everything else. */
 import { spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { App, dropHome, type Home, makeHome } from './app';
 import { mod, terminal } from './screens';
@@ -45,7 +46,7 @@ test('finds the shells of this computer', async () => {
 });
 
 test('opens with the keyboard, in the project folder, and runs what is typed', async () => {
-  await app.page.getByRole('button', { name: 'Terminal' }).first().click();
+  await terminal(app.page).toggle.click();
   await expect(terminal(app.page).tabs).toHaveCount(1);
   await expect.poll(text, { timeout: 30_000 }).toContain('Kettle');
   await terminal(app.page).screen.click();
@@ -82,6 +83,14 @@ test('copies what is selected and pastes it back', async () => {
   await expect.poll(text).toMatch(/\npasted/);
 });
 
+test('has no accessibility problems a checker can find', async () => {
+  const { violations } = await new AxeBuilder({ page: app.page })
+    .include('[role="tablist"][aria-label="Terminals"]')
+    .include('#terminal-screen')
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
+});
+
 test('ends every program inside when a tab closes', async () => {
   await terminal(app.page).new.click();
   await expect(terminal(app.page).tabs).toHaveCount(2);
@@ -104,7 +113,7 @@ test('ends every program inside when a tab closes', async () => {
     return Number(list.stdout.trim() || 0);
   };
   await expect.poll(running, { timeout: 20_000 }).toBeGreaterThan(0);
-  await app.page.getByRole('tab').last().click({ button: 'middle' });
+  await terminal(app.page).tabs.last().click({ button: 'middle' });
   await expect(terminal(app.page).tabs).toHaveCount(1);
   await expect.poll(running, { timeout: 15_000 }).toBe(0);
 });
