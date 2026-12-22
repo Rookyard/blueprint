@@ -18,7 +18,7 @@ export const agentCatalog: AgentKindInfo[] = [
     connect: 'installed',
     needs: 'A paid Claude plan, or an API key from the Claude Console.',
     install: {
-      command: 'winget install Anthropic.ClaudeCode',
+      command: 'irm https://claude.ai/install.ps1 | iex',
       docs: 'https://code.claude.com/docs/en/setup',
     },
     signIn: { command: 'claude auth login', docs: 'https://code.claude.com/docs/en/authentication' },
