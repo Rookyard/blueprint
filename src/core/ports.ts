@@ -14,6 +14,7 @@ import type {
   ProjectGraph,
   ProjectPath,
   PromptInput,
+  ToolKind,
 } from '../shared';
 import type { Folder } from './platform';
 
@@ -53,6 +54,19 @@ export interface AskInput {
   toolId?: string;
   risk: 'low' | 'high';
   options: Extract<ChatItem, { type: 'ask' }>['options'];
+  /**
+   * What it wants to do, so the person's rules can be applied. Without this and without a
+   * `toolId`, or with two or more "allow" options, it counts as a question and is always shown.
+   */
+  about?: {
+    kind: ToolKind;
+    /** Project paths, or absolute ones when it wants to leave the project. */
+    paths?: string[];
+    /** The exact command line. */
+    command?: string;
+    /** For the network: the address or host. */
+    address?: string;
+  };
 }
 
 /** What a driver may do while it runs one conversation. */
