@@ -83,6 +83,7 @@ export function createAgentHost(data: DiskFolder, parts: HostParts = {}): AgentH
     const kinds = agentCatalog
       .filter((a) => a.connect === 'installed' && a.kind !== CUSTOM_KIND && (!kind || a.kind === kind))
       .map((a) => a.kind);
+    await computer.refresh?.();
     const folders = await searchFolders(computer);
     const found: Detected[] = [];
     const waiting = [...kinds];
