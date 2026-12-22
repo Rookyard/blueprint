@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from '../../shared';
 import { ALL_EYES, contrast, difference } from './color';
-import { type Theme, themes, themeVariables } from './themes';
+import { type Theme, themes, themeVariables, windowsContrast } from './themes';
 
 type Pair = [name: string, text: string, background: string];
 
@@ -68,6 +68,24 @@ describe.each(THEME_IDS)('%s', (id) => {
     });
     expect(close).toEqual([]);
   });
+  it('has marks that are clear on the frame too', () => {
+    const { colors: c } = theme;
+    const vars = Object.entries(themeVariables(theme)).filter(([name]) => name.endsWith('-frame'));
+    expect(vars).toHaveLength(18);
+    for (const [name, value] of vars) {
+      const needed = /box|agent/.test(name) ? 3 : 4.5;
+      for (const frame of [c.frame, c.frameHover, c.frameActive]) {
+        expect(contrast(value, frame), `${name} on ${frame}`).toBeGreaterThanOrEqual(needed);
+      }
+    }
+  });
+  it('has kinds of box that can be read as text', () => {
+    const vars = themeVariables(theme);
+    for (const kind of ['function', 'component', 'hook', 'class', 'value', 'file']) {
+      const color = vars[`--box-${kind}-text`] ?? '';
+      expect(contrast(color, theme.colors.panel)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it('keeps the six kinds of box apart', () => {
     const c = theme.colors;
     const boxes = [c.boxFunction, c.boxComponent, c.boxHook, c.boxClass, c.boxValue, c.boxFile];
@@ -75,4 +93,9 @@ describe.each(THEME_IDS)('%s', (id) => {
       for (const b of boxes.slice(i + 1)) expect(difference(a, b), `${a} and ${b}`).toBeGreaterThan(5);
     }
   });
+});
+
+it('covers every variable when Windows brings its own colors', () => {
+  const names = Object.keys(themeVariables(themes.day)).sort();
+  expect(Object.keys(windowsContrast()).sort()).toEqual(names);
 });

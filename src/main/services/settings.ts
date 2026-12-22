@@ -177,9 +177,12 @@ export function followScale(contents: WebContents, emitter: Emitter, settings: (
     applied = uiScale;
     contents.setZoomFactor(uiScale);
   };
-  contents.on('did-finish-load', () => {
+  // A new page starts at 100% again. The first of these keeps the window from jumping in size.
+  const again = () => {
     applied = 0;
     apply();
-  });
+  };
+  contents.on('dom-ready', again);
+  contents.on('did-finish-load', again);
   emitter.on('settings:changed', apply);
 }
