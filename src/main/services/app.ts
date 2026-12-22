@@ -4,7 +4,7 @@ import path from 'node:path';
 import { app, type BrowserWindow, shell } from 'electron';
 import type { AppApi, MenuBarInput, Project } from '../../shared';
 import { AppError, toProjectPath } from '../../shared';
-import { TITLE_BAR_HEIGHT } from '../window';
+import { TITLE_BAR_HEIGHT, trafficLights } from '../window';
 import { hours24 } from './date-habits';
 
 export function appService(
@@ -19,9 +19,9 @@ export function appService(
     const w = window();
     if (!w) return;
     w.setBackgroundColor(bar.background);
-    if (process.platform === 'darwin') return;
     // The buttons don't grow with zoom, but the bar they sit in does.
     const height = Math.round(bar.height * w.webContents.getZoomFactor());
+    if (process.platform === 'darwin') return w.setWindowButtonPosition(trafficLights(height));
     w.setTitleBarOverlay({
       color: bar.seeThrough ? '#00000000' : bar.background,
       symbolColor: bar.symbols,
