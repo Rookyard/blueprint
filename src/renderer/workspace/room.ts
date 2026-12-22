@@ -64,18 +64,33 @@ export function useRoom(body: RefObject<HTMLElement | null>): Room {
   const right = useWorkspace((s) => s.right);
   const room = fits(width, { panes, sidebar, right });
 
-  const putAway = useRef({ sidebar: false, right: false });
-  const { sidebarFloats, tight } = room;
+  /** The right panel remembers what it made way for, so it comes back when that is over. */
+  const putAway = useRef<{ sidebar: boolean; right: 'tight' | 'floats' | null }>({
+    sidebar: false,
+    right: null,
+  });
+  const { sidebarFloats, rightFloats, tight } = room;
   useLayoutEffect(() => {
     const s = useWorkspace.getState();
     if (tight && s.right.open) {
-      putAway.current.right = true;
+      putAway.current.right = 'tight';
       useWorkspace.setState({ right: { ...s.right, open: false } });
     } else if (!tight && putAway.current.right) {
-      putAway.current.right = false;
+      putAway.current.right = null;
       useWorkspace.setState({ right: { ...s.right, open: true } });
     }
   }, [tight]);
+  // Someone asked for the panel in a tight window, and now it wouldn't even fit beside the work.
+  useLayoutEffect(() => {
+    const s = useWorkspace.getState();
+    if (rightFloats && s.right.open) {
+      putAway.current.right = 'floats';
+      useWorkspace.setState({ right: { ...s.right, open: false } });
+    } else if (!rightFloats && putAway.current.right === 'floats') {
+      putAway.current.right = null;
+      useWorkspace.setState({ right: { ...s.right, open: true } });
+    }
+  }, [rightFloats]);
   useLayoutEffect(() => {
     const s = useWorkspace.getState();
     if (sidebarFloats && s.sidebar.open) {
