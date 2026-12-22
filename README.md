@@ -27,7 +27,7 @@ when it asks. It follows a script in a small practice project and needs no accou
 
 - **The blueprint.** Functions, components and classes as boxes, for TypeScript, JavaScript, Python, Go and
   Java, and for the scripts in Vue and Svelte files. Walk from the whole project down to one function,
-  click a box to be in its code, or take a long function apart into named steps.
+  open a box to be in its code, or take a long function apart into named steps.
 - **Notes.** Agents write down why they built something, on the function it's about. Hover a box to read
   them, with who and when.
 - **The timeline.** Every change by you, an agent or another program. Go back with the whole project, a
