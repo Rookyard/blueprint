@@ -2,6 +2,7 @@
 import ignore, { type Ignore } from 'ignore';
 import type { Actor, Conflict, CopyPlan, NoteDraft, ProjectPath } from '../../../shared';
 import { AppError, baseName, joinPath, newId } from '../../../shared';
+import { rewrite, textOf } from '../../files/text';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../../platform';
 import type { OpenProject } from '../../project';
 import { merge3 } from './merge';
@@ -255,7 +256,7 @@ export class OwnCopy {
       const base =
         mine && theirs && !looksBinary(mine) && !looksBinary(theirs) ? await this.baseText(path) : null;
       const both = base !== null && mine && theirs ? merge3(base, toText(mine), toText(theirs)) : null;
-      if (both?.ok) ready.push({ path, from: theirHash, bytes: toBytes(both.text) });
+      if (both?.ok) ready.push({ path, from: theirHash, bytes: rewrite(both.text, theirs) });
       else conflicts.push(path);
     }
 
@@ -323,7 +324,7 @@ export class OwnCopy {
   async conflict(path: ProjectPath): Promise<Conflict> {
     const text = async (folder: Folder) => {
       const bytes = await folder.read(path);
-      return bytes && !looksBinary(bytes) ? toText(bytes) : null;
+      return bytes && textOf(bytes);
     };
     return { path, project: await text(this.project.folder), agent: await text(this.folder) };
   }
@@ -361,8 +362,11 @@ export class OwnCopy {
       );
     }
     const base = (await this.baseText(path)) ?? '';
-    const both = merge3(base, toText(mine), toText(theirs), { mine: agentName, theirs: 'project' });
-    await folder.write(path, toBytes(both.ok ? both.text : both.marked));
+    const both = merge3(base, textOf(mine) ?? '', textOf(theirs) ?? '', {
+      mine: agentName,
+      theirs: 'project',
+    });
+    await folder.write(path, rewrite(both.ok ? both.text : both.marked, theirs));
     const kept = this.manifest.files[path];
     this.manifest.files[path] = {
       hash: await sha256(theirs),

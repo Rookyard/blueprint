@@ -11,7 +11,8 @@ import type {
 } from '../../../shared';
 import { AppError, baseName, newId, toProjectPath } from '../../../shared';
 import type { Emitter } from '../../emitter';
-import { type Folder, toBytes, toText } from '../../platform';
+import { rewrite, textOf } from '../../files/text';
+import { type Folder, toText } from '../../platform';
 import type { AgentDriver, AskInput, DriverContext, DriverSession, TurnResult } from '../../ports';
 import type { OpenProject } from '../../project';
 import { merge3 } from '../swarm/merge';
@@ -605,7 +606,7 @@ export class Talk {
     const read = async (...args: Parameters<Folder['read']>) => {
       const [path] = args;
       const bytes = await folder.read(...args);
-      if (bytes && bytes.length < 1_000_000) this.seen.set(path, toText(bytes));
+      if (bytes && bytes.length < 1_000_000) this.seen.set(path, textOf(bytes) ?? toText(bytes));
       return bytes;
     };
     return new Proxy(folder, {
@@ -621,16 +622,19 @@ export class Talk {
     const { project } = this.home;
     const { folder } = this;
     if (!this.shared) {
-      await folder.write(path, toBytes(text));
+      await folder.write(path, rewrite(text, await folder.read(path)));
       return;
     }
     const bytes = await folder.read(path);
-    const current = bytes ? toText(bytes) : null;
+    const current = bytes ? (textOf(bytes) ?? toText(bytes)) : null;
     const seen = this.seen.get(path);
-    let next = text;
+    // The invisible mark some Windows programs put at the start isn't part of the text.
+    const mark = text.startsWith('\ufeff') ? '\ufeff' : '';
+    const mine = text.slice(mark.length);
+    let next = mine;
     if (current !== null && seen !== undefined && current !== seen) {
       // Someone changed this file since the agent read it. Keep both changes, or neither.
-      const merged = merge3(seen, text, current);
+      const merged = merge3(seen, mine, current);
       if (!merged.ok) {
         this.seen.delete(path);
         throw new AppError(
@@ -642,8 +646,8 @@ export class Talk {
       next = merged.text;
     }
     project.attribution.expect(path, this.actor);
-    await folder.write(path, toBytes(next));
-    this.seen.set(path, text);
+    await folder.write(path, rewrite(mark + next, bytes));
+    this.seen.set(path, mine);
     this.wrote.add(path);
     this.announced.delete(path);
     await project.changed([

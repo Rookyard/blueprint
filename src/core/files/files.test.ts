@@ -6,7 +6,7 @@ import { MemoryFolder } from '../platform/memory';
 import { openMemoryProject } from '../testing/project';
 import { copyName, problemWithName, splitName } from './names';
 import { FilesService } from './service';
-import { decode, encode, eolOf, withEndings, withPlainEndings } from './text';
+import { decode, encode, eolOf, rewrite, withEndings, withPlainEndings } from './text';
 
 /** Files on their own, with everything they tell the project. */
 function open(start: Record<string, string> = {}, hide = ['.git', 'node_modules']) {
@@ -373,5 +373,24 @@ describe('what is left out', () => {
     expect(await files.list('')).toEqual([]);
     folder.stat = async () => null;
     expect(await code(files.list(''))).toBe('no-folder');
+  });
+});
+
+describe('a file rewritten by a program that only knows text', () => {
+  const old = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+  it('keeps the encoding, the mark and the line endings it had', () => {
+    const cafe = old('café\r\nthé\r\n');
+    expect(rewrite('café\nthé vert\n', cafe)).toEqual(old('café\r\nthé vert\r\n'));
+    const marked = toBytes('\ufeffa\r\nb\r\n');
+    expect(rewrite('a\nB\n', marked)).toEqual(toBytes('\ufeffa\r\nB\r\n'));
+    expect(rewrite('\ufeffa\r\nB\r\n', marked)).toEqual(toBytes('\ufeffa\r\nB\r\n'));
+  });
+  it('changes only the line endings when that was the point', () => {
+    expect(rewrite('a\nb\n', toBytes('a\r\nb\r\n'))).toEqual(toBytes('a\nb\n'));
+    expect(rewrite('a\r\nb\r\n', toBytes('a\nb\n'))).toEqual(toBytes('a\r\nb\r\n'));
+  });
+  it('writes new and binary files as they come', () => {
+    expect(rewrite('\ufeffa\r\n', null)).toEqual(toBytes('\ufeffa\r\n'));
+    expect(rewrite('a\n', Uint8Array.of(0, 1, 2))).toEqual(toBytes('a\n'));
   });
 });

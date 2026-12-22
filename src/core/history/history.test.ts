@@ -549,6 +549,27 @@ describe('taking out one change', () => {
     expect(await t.read('b.txt')).toBe('1\n');
     expect((await t.history.undoOnly(change.id, ['b.txt'])).ok).toBe(false);
   });
+  test('keeps every letter of a file in an old encoding, and the invisible mark', async () => {
+    const latin = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+    const marked = (text: string) => toBytes(`\ufeff${text}`);
+    const t = await open({});
+    for (const [path, write] of [
+      ['latin.txt', latin],
+      ['marked.txt', marked],
+    ] as const) {
+      const change = async (text: string) => {
+        t.clock.now += 200_000;
+        await t.folder.write(path, write(text));
+        return (await t.history.record([path], you)) as Moment;
+      };
+      await change(`caf\u00e9\r\n${base}`);
+      const middle = await change(`caf\u00e9\r\n${base.replace('b\n', 'B\n')}`);
+      await change(`caf\u00e9\r\n${base.replace('b\n', 'B\n')}na\u00efve\r\n`);
+      expect((await t.history.fileAt(middle.id, path, 'after')).text).toContain('caf\u00e9');
+      expect((await t.history.undoOnly(middle.id)).ok).toBe(true);
+      expect(await t.folder.read(path)).toEqual(write(`caf\u00e9\r\n${base}na\u00efve\r\n`));
+    }
+  });
   test('added, removed and moved files', async () => {
     const t = await open({ 'a.txt': 'a\nb\nc\nd\n' });
     const added = await edit(t, 'n.txt', 'n\n');
