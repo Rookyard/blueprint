@@ -119,6 +119,22 @@ describe('walking through the blueprint', () => {
     view.goTo(null);
     await waitFor(() => expect(boxes()).toContain('area:src/lib'));
   });
+  it('works nothing out while its tab is hidden, and catches up when it shows', async () => {
+    const view = (visible: boolean) => (
+      <UiProvider>
+        <Blueprint params={{ focus: null }} tabId="t" visible={visible} />
+      </UiProvider>
+    );
+    const { rerender } = render(view(false));
+    expect(boxes()).toEqual([]);
+    rerender(view(true));
+    expect(boxes()).toHaveLength(3);
+    rerender(view(false));
+    act(() => put(makeGraph({ 'src/new/a.ts': 'one', 'src/other/b.ts': 'two' })));
+    expect(boxes()).toContain('area:src/hooks');
+    rerender(view(true));
+    await waitFor(() => expect(boxes().sort()).toEqual(['area:src/new', 'area:src/other']));
+  });
   it('moves between connected boxes with the arrow keys and opens the code with Enter', async () => {
     show('src/lib/brews.ts#addBrew');
     fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: 'ArrowLeft' });
