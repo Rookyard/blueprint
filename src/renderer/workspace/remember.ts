@@ -44,7 +44,12 @@ const SIZES = 'workspace:sizes';
 export function pack(s: WorkspaceState): Saved {
   return {
     version: 1,
-    tabs: Object.values(s.tabs).map(({ id, type, params, preview }) => ({ id, type, params, preview })),
+    tabs: Object.values(s.tabs).map(({ id, type, params, preview }) => ({
+      id,
+      type,
+      params: viewType(type)?.comesBackWith ?? params,
+      preview,
+    })),
     panes: s.panes,
     activePane: s.activePane,
     recent: s.recent,
