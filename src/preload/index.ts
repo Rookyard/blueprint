@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Bridge } from '../shared/api';
 
 const listeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -16,5 +16,6 @@ const bridge: Bridge = {
       set.delete(listener);
     };
   },
+  pathOf: (file) => webUtils.getPathForFile(file),
 };
 contextBridge.exposeInMainWorld('bridge', bridge);

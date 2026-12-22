@@ -186,3 +186,27 @@ test('a new project says what is wrong with its name right where it is typed', a
   await waitFor(() => expect(create).toHaveBeenLastCalledWith({ parent: expect.any(String), name: 'what' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
+
+test('a dropped folder opens, and a dropped file is explained', async () => {
+  window.bridge = { pathOf: (file: File) => `C:\\code\\${file.name}` } as unknown as Window['bridge'];
+  try {
+    await atHome();
+    const open = vi.spyOn(api.projects, 'open');
+    const item = (name: string, isDirectory: boolean) => ({
+      kind: 'file',
+      webkitGetAsEntry: () => ({ isDirectory }),
+      getAsFile: () => new File([], name),
+    });
+    const drop = (...items: unknown[]) => ({ dataTransfer: { types: ['Files'], items } });
+    const room = screen.getByRole('main');
+    fireEvent.dragEnter(room, drop());
+    expect(words()).toBe('Drop it, and it opens');
+    fireEvent.drop(room, drop(item('notes.txt', false)));
+    expect(words()).not.toBe('Drop it, and it opens');
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.drop(room, drop(item('notes.txt', false), item('kettle', true)));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('C:\\code\\kettle'));
+  } finally {
+    delete window.bridge;
+  }
+});

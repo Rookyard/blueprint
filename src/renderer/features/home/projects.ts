@@ -20,8 +20,10 @@ interface ProjectsState {
   /** On its way: the folder is being read. */
   opening: { id: string | null; name: string } | null;
   dialog: null | { show: 'list' | 'new' | 'where'; arrival: Arrival };
+  /** Someone is holding a file or folder over the window. */
+  over: boolean;
 }
-export const useProjects = create<ProjectsState>(() => ({ opening: null, dialog: null }));
+export const useProjects = create<ProjectsState>(() => ({ opening: null, dialog: null, over: false }));
 export const showDialog = (show: 'list' | 'new' | 'where', arrival: Arrival = {}) =>
   useProjects.setState({ dialog: { show, arrival } });
 export const closeDialog = () => useProjects.setState({ dialog: null });

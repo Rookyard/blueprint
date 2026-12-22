@@ -143,3 +143,14 @@
   background: var(--panel-2);
   color: var(--ink-3);
 }
+
+/* Someone holds a folder over the window. */
+.home[data-over]::after {
+  position: absolute;
+  z-index: 4;
+  inset: 10px;
+  border: 3px dashed var(--frame-ink);
+  border-radius: var(--radius-l);
+  content: '';
+  pointer-events: none;
+}

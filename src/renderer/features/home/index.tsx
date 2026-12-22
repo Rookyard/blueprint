@@ -26,6 +26,7 @@ import './host';
 import { chatWithAgents, lastProject, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
 import { ShuffleText, sizeFor, type WordsSize } from './ShuffleText';
 import { Town } from './Town';
+import { useDrop } from './useDrop';
 import { useGreeting } from './useGreeting';
 
 registerCommands(
@@ -67,6 +68,7 @@ export function Home() {
       event.clientY - box.y,
     );
   };
+  const { over, handlers } = useDrop();
   return (
     <motion.main
       ref={room}
@@ -76,6 +78,8 @@ export function Home() {
       animate={{ opacity: 1, transition: { duration: 0.24 } }}
       exit={{ opacity: 0, transition: { duration: 0.14 } }}
       onClick={ripple}
+      data-over={over || undefined}
+      {...handlers}
     >
       <Welcome />
       <Town />
@@ -188,13 +192,14 @@ function Greeting() {
 /** "Opening Kettle", but only when it takes long enough to wonder. */
 function useOpeningWords(): string | null {
   const name = useProjects((s) => s.opening?.name ?? null);
+  const over = useProjects((s) => s.over);
   const [words, setWords] = useState<string | null>(null);
   useEffect(() => {
     if (!name) return setWords(null);
     const timer = setTimeout(() => setWords(`Opening ${name}`), 350);
     return () => clearTimeout(timer);
   }, [name]);
-  return words;
+  return words ?? (over ? 'Drop it, and it opens' : null);
 }
 
 /** Agents and settings, up in the title bar beside the window's own buttons. */
