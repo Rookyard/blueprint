@@ -6,7 +6,13 @@
  * numbers for threads, frames and values, so everything handed out here gets a name of its own.
  */
 import type { DebugProtocol } from '@vscode/debugprotocol';
-import { AppError, type DebugSession, type DebugValue, type StepKind, type StopOnErrors } from '../../../shared';
+import {
+  AppError,
+  type DebugSession,
+  type DebugValue,
+  type StepKind,
+  type StopOnErrors,
+} from '../../../shared';
 import type {
   DriverBreakpoint,
   DriverEvents,
@@ -21,7 +27,7 @@ import type { DapClient } from './client';
 export type Variable = DebugProtocol.Variable;
 export type Frame = DebugProtocol.StackFrame;
 export type Stopped = DebugProtocol.StoppedEvent['body'];
-type Told = { state: 'set' | 'never' | 'waiting'; why?: string };
+type Told = { state: 'set' | 'never' | 'waiting'; why?: string; line?: number };
 
 /** One program under one debugger. */
 export interface Peer {
@@ -39,6 +45,10 @@ export interface Peer {
   /** The debugger's number of a breakpoint to ours. */
   numbers: Map<number, string>;
   pause: DriverPause | null;
+  /** It knows about breakpoints now. */
+  ready: boolean;
+  /** The system's number of the program. */
+  pid?: number;
 }
 export interface HeldFrame {
   id: string;
@@ -57,13 +67,18 @@ export interface Held {
   /** What to type to get it again. */
   text?: string;
   type?: string;
-  scope?: boolean;
+  /** Its place among the scopes of its frame. */
+  scope?: number;
+  /** How many there are, when the debugger can give a part of them. */
+  indexed?: number;
   /** The debugger's name for a thing inside, where ours differs. */
   names?: Map<string, string>;
   /** Computed only when somebody opens it. */
   lazy?: boolean;
 }
 export type Shown = Omit<DebugValue, 'ref'>;
+/** Around the name of a breakpoint, in front of what it writes down. Nobody prints this. */
+const MARK = '\u0001';
 
 export const TOO_LATE = () =>
   new AppError('moved-on', 'The program went on since then.', 'Look at it again at the next stop.');
@@ -120,7 +135,8 @@ export abstract class DapSession implements DriverSession {
   /** What to stop at for "stop on errors". */
   protected abstract errorStops(when: StopOnErrors): { filters: string[]; functions?: string[] };
   protected abstract showFrame(frame: Frame): Pick<DriverFrame, 'name' | 'file' | 'system'>;
-  protected abstract show(variable: Variable, parent: Held | null): Shown;
+  /** Null for lines that are only there for the debugger. */
+  protected abstract show(variable: Variable, parent: Held): Shown | null;
   /** Ends the programs themselves. */
   protected abstract endPrograms(): Promise<void>;
   abstract evaluate(text: string, options: { frameId?: string; look?: boolean }): Promise<DebugValue>;
@@ -146,6 +162,8 @@ export abstract class DapSession implements DriverSession {
   protected async errorText(stopped: Stopped, _peer: Peer): Promise<string | undefined> {
     return stopped.description ?? stopped.text;
   }
+  /** What the debugger prints, apart from what breakpoints write down. */
+  protected said(_body: DebugProtocol.OutputEvent['body']): void {}
   /** True when this stop is nobody's business, and it already goes on. */
   protected async passBy(_peer: Peer, _stopped: Stopped): Promise<boolean> {
     return false;
@@ -170,17 +188,36 @@ export abstract class DapSession implements DriverSession {
       thread: 0,
       numbers: new Map(),
       pause: null,
+      ready: false,
     };
     this.peers.push(peer);
     this.listen(peer);
     await client.request('initialize', { ...INITIALIZE, adapterID: how.adapter }, QUICK * 2);
     const ready = new Promise<void>((resolve) => client.on('initialized', () => resolve()));
     const started = client.request(how.command, how.args);
+    started.catch(() => {});
     await Promise.race([ready, started.then(() => ready)]);
+    peer.ready = true;
     await this.configure(peer);
+    if (peer.key === 0) this.events.running();
     await client.request('configurationDone', {}, QUICK);
     await started;
     return peer;
+  }
+  /** Building and starting can take minutes. It goes on by itself, so the person can stop it. */
+  begin(join: () => Promise<unknown>): void {
+    void join().catch(async (error: unknown) => {
+      // When the debugger is gone, `left` already tells the end.
+      if (this.isOver || this.stopping || (error instanceof AppError && error.code === 'debugger-gone'))
+        return;
+      const text = this.whyNotStarted(error instanceof Error ? error.message : String(error));
+      if (text) this.events.line({ kind: 'problem', text });
+      this.peers = [];
+      await this.finish((await this.whenOver(undefined)) || 1);
+    });
+  }
+  protected whyNotStarted(message: string): string {
+    return message;
   }
   protected async configure(peer: Peer): Promise<void> {
     await Promise.all([...this.files.keys()].map((file) => this.sendBreakpoints(peer, file)));
@@ -200,17 +237,40 @@ export abstract class DapSession implements DriverSession {
     });
     client.on<DebugProtocol.BreakpointEvent['body']>('breakpoint', ({ breakpoint }) => {
       const id = breakpoint.id === undefined ? undefined : peer.numbers.get(breakpoint.id);
-      const asked = id && [...this.files.values()].flat().find((b) => b.id === id);
-      if (asked) this.tell(peer, asked, breakpoint);
+      const from = id && this.ours(id);
+      if (from) this.tell(peer, from.asked, breakpoint);
     });
     client.on<DebugProtocol.ExitedEvent['body']>('exited', (body) => {
       if (peer === this.peers[0]) this.exitCode = body.exitCode;
+    });
+    client.on<DebugProtocol.ProcessEvent['body']>('process', (body) => {
+      peer.pid ??= body.systemProcessId;
+    });
+    client.on<DebugProtocol.OutputEvent['body']>('output', (body) => {
+      const [, id, text] = body.output.split(MARK);
+      const from = id && this.ours(id);
+      if (!from || text === undefined) return this.said(body);
+      this.events.line({
+        kind: 'log',
+        text: this.logged(text.trimEnd()),
+        file: from.file,
+        line: from.asked.line,
+      });
+      this.hit(id);
     });
     client.on('terminated', () => this.left(peer));
     client.onClose(() => this.left(peer));
   }
 
   // Breakpoints.
+
+  private ours(id: string) {
+    for (const [file, list] of this.files) {
+      const asked = list.find((b) => b.id === id);
+      if (asked) return { file, asked };
+    }
+    return null;
+  }
 
   async setBreakpoints(file: string, list: DriverBreakpoint[]): Promise<void> {
     for (const old of this.files.get(file) ?? []) {
@@ -221,7 +281,7 @@ export abstract class DapSession implements DriverSession {
     await Promise.all(this.peers.map((peer) => this.sendBreakpoints(peer, file)));
   }
   private async sendBreakpoints(peer: Peer, file: string): Promise<void> {
-    if (peer.client.closed) return;
+    if (peer.client.closed || !peer.ready) return;
     const key = `${peer.key} ${file}`;
     const round = (this.rounds.get(key) ?? 0) + 1;
     this.rounds.set(key, round);
@@ -232,7 +292,7 @@ export abstract class DapSession implements DriverSession {
       line: b.line,
       condition: b.when?.trim() || undefined,
       hitCondition: b.after && b.after > 1 ? `>= ${b.after}` : undefined,
-      logMessage: b.log ? this.logMessage(b, file) : undefined,
+      logMessage: b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
     }));
     if (to !== null) breakpoints.push({ line: to });
     const body = await peer.client.request<DebugProtocol.SetBreakpointsResponse['body']>(
@@ -249,13 +309,22 @@ export abstract class DapSession implements DriverSession {
       this.tell(peer, asked, got);
     });
   }
-  protected logMessage(breakpoint: DriverBreakpoint, _file: string): string {
-    return breakpoint.log ?? '';
+  /** Both debuggers put values in with `%s`, so a `%` of the person's own can need another. */
+  protected logText(text: string): string {
+    return text.replaceAll('%', '%%');
+  }
+  protected logged(text: string): string {
+    return text;
   }
   private tell(peer: Peer, asked: DriverBreakpoint, got: DebugProtocol.Breakpoint) {
-    const moved = got.verified && got.line !== undefined && got.line !== asked.line;
+    const line = got.line ?? asked.line;
     const told: Told = got.verified
-      ? { state: 'set', why: moved ? `It stops at line ${got.line}.` : undefined }
+      ? // Further down, the breakpoint goes along. Further up there was no code left to go to.
+        {
+          state: 'set',
+          ...(line > asked.line && { line }),
+          ...(line < asked.line && { why: `It stops at line ${line}.` }),
+        }
       : { state: 'never', why: this.whyNever(got.message ?? 'The program never gets here.') };
     const all = this.told.get(asked.id) ?? new Map<Peer, Told>();
     all.set(peer, told);
@@ -273,13 +342,17 @@ export abstract class DapSession implements DriverSession {
     await Promise.all(this.peers.map((peer) => this.sendErrorStops(peer)));
   }
   private async sendErrorStops(peer: Peer): Promise<void> {
-    if (peer.client.closed) return;
+    if (peer.client.closed || !peer.ready) return;
     const { filters, functions } = this.errorStops(this.errors);
     await peer.client.request('setExceptionBreakpoints', { filters }, QUICK);
     if (functions) await this.sendFunctions(peer, functions);
   }
   protected async sendFunctions(peer: Peer, names: string[]): Promise<void> {
-    await peer.client.request('setFunctionBreakpoints', { breakpoints: names.map((name) => ({ name })) }, QUICK);
+    await peer.client.request(
+      'setFunctionBreakpoints',
+      { breakpoints: names.map((name) => ({ name })) },
+      QUICK,
+    );
   }
 
   // Stopping and going on.
@@ -424,7 +497,9 @@ export abstract class DapSession implements DriverSession {
     if (this.isOver) return;
     const list: DebugSession['threads'] = [];
     for (const peer of this.peers) {
-      const all = [...peer.threads].sort((a, b) => Number(b[0] === peer.thread) - Number(a[0] === peer.thread));
+      const all = [...peer.threads].sort(
+        (a, b) => Number(b[0] === peer.thread) - Number(a[0] === peer.thread),
+      );
       // A program can have thousands. Nobody reads them all.
       for (const [id, name] of (peer.paused ? all : [...peer.threads]).slice(0, 200)) {
         list.push({
@@ -483,19 +558,20 @@ export abstract class DapSession implements DriverSession {
   async scopes(frameId: string): Promise<DriverScope[]> {
     const frame = await this.frameFor(frameId);
     const { peer } = frame;
-    const body = await peer.client.request<DebugProtocol.ScopesResponse['body']>(
-      'scopes',
-      { frameId: await this.rawFrame(frame) },
-      QUICK,
-    );
-    return (body.scopes ?? []).map((scope) => ({
+    return (await this.rawScopes(frame)).map((scope, index) => ({
       ...this.showScope(scope),
       value: '',
       size: scope.namedVariables,
-      ref: this.hold({ peer, frame, ref: scope.variablesReference, fresh: peer.fresh, scope: true }),
+      ref: this.hold({ peer, frame, ref: scope.variablesReference, fresh: peer.fresh, scope: index }),
     }));
   }
 
+  private async rawScopes(frame: HeldFrame): Promise<DebugProtocol.Scope[]> {
+    const frameId = await this.rawFrame(frame);
+    const { client } = frame.peer;
+    const body = await client.request<DebugProtocol.ScopesResponse['body']>('scopes', { frameId }, QUICK);
+    return body.scopes ?? [];
+  }
   protected hold(held: Held): string {
     const id = `v${++this.count}`;
     this.held.set(id, held);
@@ -509,9 +585,11 @@ export abstract class DapSession implements DriverSession {
   /** The debugger's number for a value, asked for again when it forgot. */
   protected async rawRef(held: Held): Promise<number> {
     if (held.fresh !== held.peer.fresh) {
-      if (!held.frame || !held.text) throw TOO_LATE();
-      const again = await this.ask(held.text, held.frame, 'watch');
-      held.ref = again.variablesReference;
+      if (!held.frame) throw TOO_LATE();
+      if (held.scope !== undefined)
+        held.ref = (await this.rawScopes(held.frame))[held.scope]?.variablesReference ?? 0;
+      else held.ref = held.text ? (await this.ask(held.text, held.frame, 'watch')).variablesReference : 0;
+      if (!held.ref) throw TOO_LATE();
       held.fresh = held.peer.fresh;
     }
     return held.ref;
@@ -532,8 +610,9 @@ export abstract class DapSession implements DriverSession {
     });
     return body.variables ?? [];
   }
-  protected toValue(variable: Variable, parent: Held): DebugValue {
+  protected toValue(variable: Variable, parent: Held): DebugValue | null {
     const shown = this.show(variable, parent);
+    if (!shown) return null;
     if (shown.name !== variable.name) {
       parent.names ??= new Map();
       parent.names.set(shown.name, variable.name);
@@ -546,31 +625,55 @@ export abstract class DapSession implements DriverSession {
           fresh: parent.peer.fresh,
           text: variable.evaluateName,
           type: variable.type,
+          indexed: variable.indexedVariables,
         })
       : null;
-    return { ref, ...shown };
+    return { ref, ...(variable.indexedVariables ? { size: variable.indexedVariables } : {}), ...shown };
   }
   /** An answer to a question, as a value. */
-  protected answer(text: string, frame: HeldFrame, body: DebugProtocol.EvaluateResponse['body'], more?: object) {
+  protected answer(text: string, frame: HeldFrame, body: DebugProtocol.EvaluateResponse['body']): DebugValue {
     const { peer } = frame;
     const variable: Variable = { ...body, name: text, value: body.result, evaluateName: text };
-    const parent: Held = { peer, frame, ref: 0, fresh: peer.fresh };
-    return { ...this.toValue(variable, parent), name: text, canSet: undefined, ...more } as DebugValue;
+    const { canSet: _, ...value } = this.toValue(variable, { peer, frame, ref: 0, fresh: peer.fresh }) ?? {
+      ref: null,
+      value: body.result,
+    };
+    return { ...value, name: text } as DebugValue;
   }
   async inside(ref: string, from: number, count: number): Promise<{ values: DebugValue[]; more: boolean }> {
     const held = this.holding(ref);
-    const all = await this.variables(held, { start: from, count: count + 1 });
-    return { values: all.slice(0, count).map((v) => this.toValue(v, held)), more: all.length > count };
+    // One more than asked for, to know whether there is more.
+    const part = held.indexed ? { filter: 'indexed', start: from, count: count + 1 } : undefined;
+    const got = await this.variables(held, part);
+    const page = part ? got : got.slice(from, from + count + 1);
+    return { values: this.toValues(page.slice(0, count), held), more: page.length > count };
+  }
+  protected toValues(variables: Variable[], parent: Held): DebugValue[] {
+    return variables.flatMap((variable) => this.toValue(variable, parent) ?? []);
   }
   async setValue(ref: string, name: string, value: string): Promise<DebugValue> {
     const held = this.holding(ref);
-    const body = await held.peer.client.request<DebugProtocol.SetVariableResponse['body']>(
-      'setVariable',
-      { variablesReference: await this.rawRef(held), name: held.names?.get(name) ?? name, value },
-      QUICK,
-    );
+    const variablesReference = await this.rawRef(held);
+    const body = await held.peer.client
+      .request<DebugProtocol.SetVariableResponse['body']>(
+        'setVariable',
+        { variablesReference, name: held.names?.get(name) ?? name, value },
+        QUICK,
+      )
+      .catch(async (error: Error) => {
+        throw new AppError(
+          'not-set',
+          `${name} couldn't be changed.`,
+          await this.whyNotSet(error, held, value),
+        );
+      });
     const variable: Variable = { ...body, name, variablesReference: body.variablesReference ?? 0 };
-    return { ...this.toValue(variable, held), name, canSet: true };
+    const shown = this.toValue(variable, { ...held, names: undefined });
+    return { ...(shown ?? { ref: null, value: body.value }), name, canSet: true };
+  }
+
+  protected async whyNotSet(error: Error, _held: Held, _value: string): Promise<string | undefined> {
+    return error.message;
   }
 
   // The end.
@@ -578,7 +681,7 @@ export abstract class DapSession implements DriverSession {
   async stop(): Promise<void> {
     if (this.isOver) return;
     this.stopping = true;
-    await this.endPrograms();
+    await this.endPrograms().catch(() => {});
     await this.finish(null);
   }
   private left(peer: Peer) {
@@ -586,9 +689,7 @@ export abstract class DapSession implements DriverSession {
     if (index < 0) return;
     if (index > 0 || this.peers.length > 1) {
       // One of several. The others go on.
-      const first = index === 0;
       this.peers.splice(index, 1);
-      if (first) this.rootLeft = true;
       peer.client.close();
       this.forget(peer);
       this.tellThreads();
@@ -596,10 +697,17 @@ export abstract class DapSession implements DriverSession {
       return;
     }
     this.peers = [];
-    this.rootLeft = true;
+    if (this.exitCode === undefined && !this.stopping && peer.client.closed && !this.quit())
+      this.events.line({
+        kind: 'problem',
+        text: 'The debugger stopped working, and the program ended with it.',
+      });
     void this.whenOver(this.exitCode).then((code) => this.finish(code));
   }
-  protected rootLeft = false;
+  /** The program itself is known to have ended. */
+  protected quit(): boolean {
+    return false;
+  }
   /** The debugger is gone. Waits for the last words of the program, and says how it ended. */
   protected async whenOver(exitCode: number | undefined): Promise<number | null> {
     return exitCode ?? 1;
@@ -614,8 +722,8 @@ export abstract class DapSession implements DriverSession {
     this.frames.clear();
     this.events.ended(this.stopping ? null : code);
   }
-  protected get over() {
-    return this.isOver;
+  protected get followed(): readonly Peer[] {
+    return this.peers;
   }
 }
 

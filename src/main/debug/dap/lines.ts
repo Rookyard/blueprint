@@ -26,7 +26,8 @@ export function cutLines(take: (line: string) => void): LineCutter {
       rest = lines.pop() ?? '';
       for (const line of lines) {
         const whole = line.endsWith('\r') ? line.slice(0, -1) : line;
-        for (let at = 0; at === 0 || at < whole.length; at += LONGEST_LINE) take(whole.slice(at, at + LONGEST_LINE));
+        for (let at = 0; at === 0 || at < whole.length; at += LONGEST_LINE)
+          take(whole.slice(at, at + LONGEST_LINE));
       }
       if (rest.length > LONGEST_LINE) flush();
       else if (rest) timer = setTimeout(flush, PATIENCE);
