@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useMotion } from '../app/motion';
 import { useTheme } from '../styles/ThemeProvider';
 import { Field, type FieldOptions, type Wipe } from './Field';
@@ -36,7 +36,8 @@ export function FieldView({
   latest.current = { theme, projects, calm, onReady };
   const shown = useRef(theme);
 
-  useEffect(() => {
+  // Before the browser paints, so a room is never seen without its sky.
+  useLayoutEffect(() => {
     if (!canvas.current || !box.current) return;
     const now = latest.current;
     const made = new Field(canvas.current, { dot, horizon, town, calm: now.calm, frame: box.current });

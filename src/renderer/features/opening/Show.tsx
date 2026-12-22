@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { PRODUCT } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -29,7 +29,8 @@ export function Show({ field, first, from, onDone, onGone }: Props) {
   // The show keeps the theme and the callbacks it started with.
   const start = useRef({ theme, calm, first, from, onDone, onGone });
 
-  useEffect(() => {
+  // Before the browser paints: a moment later, the finished sky would flash up before the empty page.
+  useLayoutEffect(() => {
     if (!field || !stage.current) return;
     const { theme, calm, first, from, onDone, onGone } = start.current;
     let gone = false;
