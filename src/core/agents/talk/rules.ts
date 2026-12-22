@@ -1,6 +1,6 @@
 /** Decides whether something an agent wants to do needs a yes from the person first. */
 import { baseName, type ChatItem, type Settings, type ToolKind, toProjectPath } from '../../../shared';
-import { isGuarded } from '../../files/guarded';
+import { isGuarded, looksPrivate } from '../../files/guarded';
 import type { AskInput } from '../../ports';
 
 type Tool = Extract<ChatItem, { type: 'tool' }>;
@@ -10,6 +10,8 @@ export interface Verdict {
   question: boolean;
   /** Would reach something outside the project's folder. */
   outside: boolean;
+  /** Reads something that looks like keys or passwords. An agent sends what it reads to its provider. */
+  secret: boolean;
   risky: boolean;
   /** Two asks with the same key are the same exact kind of thing. */
   key: string;
@@ -40,7 +42,13 @@ export function leaves(path: string, root: string | null): boolean {
   if (!root) return true;
   // Windows doesn't care about letter case, so neither does this.
   const windows = isWindows(root);
-  const fold = (p: string) => (windows ? slashes(p).toLowerCase() : slashes(p));
+  // Git Bash writes C:\work as /c/work.
+  const fold = (p: string) =>
+    windows
+      ? slashes(p)
+          .toLowerCase()
+          .replace(/^\/([a-z])(?=\/|$)/, '$1:')
+      : slashes(p);
   const parts: string[] = [];
   for (const part of fold(path).split('/')) {
     if (part === '..') parts.pop();
@@ -70,6 +78,7 @@ export function commandLeaves(command: string, root: string | null): boolean {
     // `/c`, `/q`: switches for Windows programs, not folders.
     if (/^\/[a-zA-Z?]{1,2}$/.test(value)) return false;
     if (/^~/.test(value)) return true;
+    if (/^\/dev\/(null|stdin|stdout|stderr)$/.test(value)) return false;
     if (windows && isOnDrive(value)) return value.toLowerCase() !== root.slice(0, 2).toLowerCase();
     if (isAbsolute(value)) return leaves(value, root);
     return value.split(/[\\/]/).includes('..') && leaves(value, root);
@@ -111,6 +120,7 @@ export function judge(
 
   let key: string;
   let covers: string;
+  const secrets = kind === 'read' ? [...new Set(paths.filter(looksPrivate))].sort() : [];
   const guarded = looks ? [] : [...new Set(paths.filter(isGuarded))].sort();
   if (command !== null) {
     // The same words do something else in another folder.
@@ -121,6 +131,9 @@ export function judge(
     const all = [...new Set(away.map((p) => (kind === 'delete' ? slashes(p) : folderAbove(p))))].sort();
     key = `${kind} outside ${all.join(' ')}`;
     covers = `${kind === 'delete' ? 'Delete' : looks ? 'Read files in' : 'Change files in'} ${all.join(' and ')}`;
+  } else if (secrets.length > 0) {
+    key = `read exactly ${secrets.join(' ')}`;
+    covers = `Read ${secrets.join(' and ')}`;
   } else if (guarded.length > 0 && (kind === 'edit' || kind === 'delete' || kind === 'move')) {
     key = `${kind} exactly ${guarded.join(' ')}`;
     covers = `${{ edit: 'Change', delete: 'Delete', move: 'Move' }[kind]} ${guarded.join(' and ')}`;
@@ -148,14 +161,15 @@ export function judge(
     key = `${kind} ${input.title}${exact === undefined ? '' : `\n${exact}`}`;
     covers = exact === undefined ? input.title : `${input.title}, exactly like this time`;
   }
-  const risky = input.risk === 'high' || outside || guarded.length > 0 || RISKY.includes(kind);
-  return { question, outside, risky, key, covers };
+  const secret = secrets.length > 0;
+  const risky = input.risk === 'high' || outside || secret || guarded.length > 0 || RISKY.includes(kind);
+  return { question, outside, secret, risky, key, covers };
 }
 
 export function mustAsk(verdict: Verdict, mode: Settings['agents']['ask'], alreadyAllowed: boolean): boolean {
   if (verdict.question) return true;
   if (alreadyAllowed) return false;
-  if (verdict.outside) return true;
+  if (verdict.outside || verdict.secret) return true;
   if (mode === 'everything') return true;
   return mode === 'risky' && verdict.risky;
 }
