@@ -135,7 +135,6 @@ export function History({
                     className={css.place}
                     style={{
                       height: row.height,
-                      paddingLeft: gutter,
                       transform: `translateY(${item.start}px)`,
                     }}
                   >

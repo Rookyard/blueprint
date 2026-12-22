@@ -317,10 +317,15 @@ function FileCells({ row: { side, file } }: { row: Extract<ChangeRow, { type: 'f
           {word}
         </span>
       )}
-      <span className={css.counts}>
-        {file.plus ? <ins>+{file.plus}</ins> : null}
-        {file.minus ? <del>−{file.minus}</del> : null}
-      </span>
+      {/* The numbers are for the whole file, so they'd be wrong on both halves. */}
+      {file.chosen && file.open ? (
+        <span className={css.word}>part of it</span>
+      ) : (
+        <span className={css.counts}>
+          {file.plus ? <ins>+{file.plus}</ins> : null}
+          {file.minus ? <del>−{file.minus}</del> : null}
+        </span>
+      )}
     </>
   );
 }
@@ -350,7 +355,10 @@ function spoken(row: Extract<ChangeRow, { type: 'file' | 'touch' }>): string {
     baseName(file.path),
     folderOf(file.path) && `in ${folderOf(file.path)}`,
     file.clash ? CLASH_WORDS[file.clash] : (mark && MARK_WORDS[mark]) || 'changed',
-    file.plus !== undefined && `${file.plus} lines added, ${file.minus ?? 0} removed`,
+    file.chosen && file.open && 'part of it',
+    !(file.chosen && file.open) &&
+      file.plus !== undefined &&
+      `${file.plus} lines added, ${file.minus ?? 0} removed`,
     !file.clash && where,
   ]
     .filter(Boolean)

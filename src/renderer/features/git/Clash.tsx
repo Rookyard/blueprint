@@ -193,8 +193,10 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
 }
 
 function Same({ lines, first, last }: { lines: string[]; first: boolean; last: boolean }) {
-  const top = first ? [] : lines.slice(0, AROUND);
-  const bottom = last ? [] : lines.slice(Math.max(top.length, lines.length - AROUND));
+  // A line or two isn't worth hiding.
+  const short = lines.length <= AROUND * (first || last ? 1 : 2) + 2;
+  const top = short ? lines : first ? [] : lines.slice(0, AROUND);
+  const bottom = short || last ? [] : lines.slice(-AROUND);
   const hidden = lines.length - top.length - bottom.length;
   return (
     <pre className={css.same}>

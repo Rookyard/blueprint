@@ -18,7 +18,7 @@ import { keysNow } from '../../workspace/keys';
 import { addServer, fetchNow, openPage, pullNow, pushNow, replaceThere, shelve, stop } from './actions';
 import { openSwitcher } from './BranchSwitcher';
 import css from './Git.module.css';
-import { MIDDLE_WORDS, many, shortId } from './words';
+import { MIDDLE_WORDS, shortId } from './words';
 
 /** What to do next with the server, or null when both have the same. */
 function nextStep(git: GitReady): { label: string; run: () => void } | null {
@@ -36,8 +36,8 @@ export function sayServer(git: GitReady): string {
   if (git.remotes.length === 0) return 'Only on this computer';
   if (!git.upstream) return 'Not on the server yet';
   const parts = [
-    git.behind > 0 && `${many(git.behind, 'commit')} to get`,
-    git.ahead > 0 && `${git.behind > 0 ? git.ahead.toLocaleString() : many(git.ahead, 'commit')} to send`,
+    git.behind > 0 && `${git.behind.toLocaleString()} to get`,
+    git.ahead > 0 && `${git.ahead.toLocaleString()} to send`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : 'Same as the server';
 }

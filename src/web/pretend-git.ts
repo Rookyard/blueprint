@@ -468,7 +468,8 @@ export function pretendGit(
   let soon: ReturnType<typeof setTimeout> | undefined;
   emitter.on('files:changed', () => {
     clearTimeout(soon);
-    soon = setTimeout(() => void (project() && of ? changed() : undefined), 60);
+    // The project can be closed before the answer is there.
+    soon = setTimeout(() => void (project() && of ? changed().catch(() => {}) : undefined), 60);
   });
   const changed = async () => {
     version++;
