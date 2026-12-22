@@ -1,5 +1,6 @@
 /** Turns a conversation's entries into the rows on screen. */
 import type { ChatItem } from '../../../shared';
+import { heldBack } from '../../state/agents';
 
 export type You = Extract<ChatItem, { type: 'you' }>;
 export type Said = Extract<ChatItem, { type: 'agent' }>;
@@ -27,18 +28,6 @@ const looking = (item: ChatItem): item is Tool =>
   (item.kind === 'read' || item.kind === 'search') &&
   item.status === 'done' &&
   item.edits.length === 0;
-
-/** Steps that wait for a yes or got a no. The question says it all, and "Running" would be untrue. */
-function heldBack(items: ChatItem[]): Set<string> {
-  const held = new Set<string>();
-  for (const item of items) {
-    if (item.type !== 'ask' || !item.toolId) continue;
-    const answer = item.options.find((o) => o.id === item.answer);
-    if (item.answer === undefined || item.dropped || answer?.meaning === 'deny') held.add(item.toolId);
-    else held.delete(item.toolId);
-  }
-  return held;
-}
 
 export function toRows(items: ChatItem[]): Row[] {
   const rows: Row[] = [];
