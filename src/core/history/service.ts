@@ -70,6 +70,9 @@ const SAME_BURST = 5_000;
 /** Deleting or adding several files arrives as one change each. */
 const SAME_ACTION = 1_500;
 
+/** How often to try again when the disk doesn't take the timeline. */
+const TRY_AGAIN = 15_000;
+
 const you: Actor = { kind: 'you' };
 const app: Actor = { kind: 'app' };
 
@@ -99,6 +102,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private now: () => number;
   private read = (key: string) => this.contents.read(key);
   private cleanings = 0;
+  /** The disk refused something, and the person was told. */
+  private held = false;
+  private trying: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private folder: Folder,
@@ -202,6 +208,32 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.contents.settle().catch(() => {});
       await this.looker.save().catch(() => {});
       await this.log.close();
+      if (this.trying) clearTimeout(this.trying);
+      this.trying = null;
+    });
+  }
+
+  /** Says so when the disk doesn't take the timeline, and when it does again. */
+  private checkHeld(): void {
+    const held = this.log.isWaiting || this.contents.isHolding;
+    if (held !== this.held) {
+      this.held = held;
+      this.emitter.emit('history:held', held);
+    }
+    if (!held || this.trying) return;
+    this.trying = setTimeout(() => {
+      this.trying = null;
+      void this.writeHeld();
+    }, TRY_AGAIN);
+    (this.trying as { unref?: () => void }).unref?.();
+  }
+  writeHeld(): Promise<boolean> {
+    return this.queue.run(async () => {
+      // Contents first: a point on the timeline without them would lead nowhere.
+      await this.contents.settle().catch(() => {});
+      if (!this.contents.isHolding) await this.log.settle().catch(() => {});
+      this.checkHeld();
+      return !this.held;
     });
   }
 
@@ -368,6 +400,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private announce(id: string, event: 'history:added' | 'history:updated'): Moment {
     const { moment } = this.need(id);
     this.emitter.emit(event, moment);
+    this.checkHeld();
     if (event === 'history:added' && ++this.cleanings % 400 === 0) {
       void this.queue.run(() => this.clean()).catch((error) => console.warn('[timeline] cleaning', error));
     }

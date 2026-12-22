@@ -6,8 +6,10 @@ interface HistoryState {
   /** Newest first. The latest few hundred: ask the api for older ones. */
   moments: Moment[];
   more: boolean;
+  /** The disk doesn't take the timeline right now. Its newest part is only in memory. */
+  held: boolean;
 }
-export const useHistory = create<HistoryState>(() => ({ moments: [], more: false }));
+export const useHistory = create<HistoryState>(() => ({ moments: [], more: false, held: false }));
 
 const PAGE = 200;
 async function reload() {
@@ -32,7 +34,8 @@ export function startHistory(): void {
   api.on('history:updated', (moment) => {
     useHistory.setState((s) => ({ moments: s.moments.map((m) => (m.id === moment.id ? moment : m)) }));
   });
+  api.on('history:held', (held) => useHistory.setState({ held }));
   api.on('projects:opened', () => void reload());
-  api.on('projects:closed', () => useHistory.setState({ moments: [], more: false }));
+  api.on('projects:closed', () => useHistory.setState({ moments: [], more: false, held: false }));
   void api.projects.current().then((project) => (project ? reload() : undefined));
 }
