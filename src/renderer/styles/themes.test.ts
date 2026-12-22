@@ -70,7 +70,7 @@ describe.each(THEME_IDS)('%s', (id) => {
   });
   it('has marks that are clear on the frame too', () => {
     const { colors: c } = theme;
-    const vars = Object.entries(themeVariables(theme)).filter(([name]) => name.endsWith('-frame'));
+    const vars = Object.entries(themeVariables(theme)).filter(([name]) => /[a-z0-9]-frame$/.test(name));
     expect(vars).toHaveLength(18);
     for (const [name, value] of vars) {
       const needed = /box|agent/.test(name) ? 3 : 4.5;
