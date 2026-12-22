@@ -19,6 +19,7 @@ import { useGraph } from '../../state/graph';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, Who, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
+import { About } from '../notes/public';
 import { goBackTo, openBeside, setPinned, takeOut, undoGoingBack } from './actions';
 import { Change, type ReadSide } from './Change';
 import css from './Detail.module.css';
@@ -350,9 +351,11 @@ function Nothing({ moment }: { moment: Moment }) {
           <ul>
             {files.slice(0, 300).map((path) => (
               <li key={path}>
-                <button type="button" onClick={() => openBeside(moment.id, path, 'after', false)}>
-                  {path}
-                </button>
+                <About target={{ path }}>
+                  <button type="button" onClick={() => openBeside(moment.id, path, 'after', false)}>
+                    {path}
+                  </button>
+                </About>
               </li>
             ))}
             {files.length > 300 && <li>and {files.length - 300} more</li>}

@@ -9,13 +9,14 @@ import { startGraph, useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { startNotes, useNotes } from '../../state/notes';
 import { commandById } from '../../workspace/registry';
-import { goTo, resetWorkspace, useWorkspace } from '../../workspace/store';
+import { goTo, openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../../app/features';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { resetHover } from './hover/controller';
 import { About, AboutCard, writeNote } from './public';
 import { Markdown } from './sheet/Markdown';
+import { frontPath } from './view/front';
 import { NotesPanel } from './view/NotesPanel';
 import { NotesView } from './view/NotesView';
 
@@ -154,6 +155,16 @@ test('the side panel follows the file in front', async () => {
   act(() => goTo({ path: 'src/App.tsx' }));
   expect(screen.queryByText('Rounded on purpose')).toBeNull();
   expect(screen.getByText(/No notes on this file yet/)).toBeTruthy();
+});
+
+test('the side panel follows boxes and code that is taken apart too', () => {
+  const open = (type: string, params: unknown) => act(() => void openView(type, params));
+  open('blueprint', { focus: steep });
+  expect(frontPath()).toBe('src/lib/steep.ts');
+  open('parts', { symbolId: 'src/App.tsx' });
+  expect(frontPath()).toBe('src/App.tsx');
+  open('blueprint', { focus: 'area:src/lib' });
+  expect(frontPath()).toBeNull();
 });
 
 test('words typed into the form are still there after closing it by accident', async () => {
