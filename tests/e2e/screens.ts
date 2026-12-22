@@ -9,7 +9,7 @@ export const PRACTICE = 'Kettle';
 export const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 export const setup = (page: Page) => ({
-  name: page.getByRole('textbox', { name: /name/i }),
+  name: page.getByRole('textbox', { name: /call you|name/i }),
   next: page.getByRole('button', { name: 'Continue', exact: true }),
   /** The theme picker offers each theme by name. */
   theme: (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`, 'i') }).first(),
@@ -71,11 +71,17 @@ export const timeline = (page: Page) => {
 };
 
 export const chat = (page: Page) => ({
-  message: page.getByRole('combobox', { name: /^message/i }),
+  message: page
+    .getByRole('textbox', { name: /^message/i })
+    .or(page.getByRole('combobox', { name: /^message/i })),
   /** Things the practice agent offers to do. */
   suggestions: page.getByRole('button', { name: /second cup|favou?rite|rings twice/i }),
   question: page.getByRole('region', { name: /asks$/ }),
-  whatChanged: page.getByRole('region', { name: 'What changed' }),
+  /** The end of a turn: on the watch panel when it follows the agent, otherwise in the conversation. */
+  done: page
+    .getByRole('heading', { name: /is done$/ })
+    .or(page.getByRole('region', { name: 'What changed' }))
+    .first(),
 });
 
 export const terminal = (page: Page) => ({

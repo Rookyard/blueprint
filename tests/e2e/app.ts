@@ -109,9 +109,11 @@ export class App {
     return violations.map((v) => `${v.help}: ${v.nodes.map((n) => n.html).join(' ')}`);
   }
 
-  /** The close button of the window. */
+  /** The close button of the window, or the nearest thing where there's no window manager. */
   async pressClose() {
-    await this.page.evaluate(() => window.close()).catch(() => {});
+    // `window.close()` in the page would skip the question, and nobody can press that.
+    if (windows) spawnSync('taskkill', ['/pid', String(this.process.pid)]);
+    else await this.call('app', 'quit').catch(() => {});
   }
   async shot(name: string) {
     await this.page.screenshot({ path: path.join(root, 'shots/e2e', `${name}.png`) });

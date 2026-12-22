@@ -34,6 +34,8 @@ test('the opening can be skipped, and setup asks for a name first', async () => 
   await app.page.waitForTimeout(600);
   await app.shot('01-opening');
   await app.page.keyboard.press('Space');
+  // For a moment the old and the new screen are both there.
+  await expect(screens.setup(app.page).name).toHaveCount(1);
   await expect(screens.setup(app.page).name).toBeVisible();
   await app.shot('02-setup-name');
 });
@@ -82,7 +84,8 @@ test('a file opens, takes an edit, and saves', async () => {
   }
   const { code } = screens.editor(app.page);
   await expect(code).toContainText('export');
-  await code.click();
+  // Not a click: the card about the file under the pointer may be in the way.
+  await code.focus();
   await app.page.keyboard.press(`${screens.mod}+End`);
   await app.page.keyboard.type(`\n${MARK}`);
   await app.page.keyboard.press(`${screens.mod}+S`);
@@ -103,7 +106,7 @@ test('the timeline shows the edit, and going back takes it out again', async () 
 });
 
 test('the practice agent does a turn, asks first, and changes real files', async () => {
-  const before = await app.call<{ items: unknown[] }>('history', 'list');
+  const before = await app.call<{ items: unknown[] }>('history', 'list', {});
   const chat = screens.chat(app.page);
   if (!(await chat.message.isVisible())) await screens.workspace(app.page).panel(/^chat/i).click();
   await chat.suggestions.first().click();
@@ -112,9 +115,9 @@ test('the practice agent does a turn, asks first, and changes real files', async
   await expect(chat.question).toBeVisible({ timeout: 40_000 });
   await app.shot('09-agent-asks');
   await chat.question.getByRole('button').first().click();
-  await expect(chat.whatChanged).toBeVisible({ timeout: 40_000 });
+  await expect(chat.done).toBeVisible({ timeout: 40_000 });
   await app.shot('10-agent-done');
-  const after = await app.call<{ items: unknown[] }>('history', 'list');
+  const after = await app.call<{ items: unknown[] }>('history', 'list', {});
   expect(after.items.length).toBeGreaterThan(before.items.length);
 });
 
