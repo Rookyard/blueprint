@@ -45,7 +45,7 @@ export function Connected() {
   );
 }
 
-type Open = 'change' | 'account' | 'about' | null;
+type Open = 'change' | 'key' | 'account' | 'about' | null;
 
 /** `brief` is for setup and the dialog, where it only has to say that it's in. */
 export function AgentRow({ agent, brief = false }: { agent: ConnectedAgent; brief?: boolean }) {
@@ -160,8 +160,10 @@ export function AgentRow({ agent, brief = false }: { agent: ConnectedAgent; brie
           </button>
         </Menu>
       </div>
-      <HelloLine agent={agent} onKey={() => setOpen('change')} again={brief} />
-      {open === 'change' && <Change agent={agent} info={info} onClose={close} />}
+      <HelloLine agent={agent} onKey={() => setOpen('key')} again={brief} />
+      {(open === 'change' || open === 'key') && (
+        <Change agent={agent} info={info} toKey={open === 'key'} onClose={close} />
+      )}
       {open === 'account' && info && <OtherAccount info={info} onClose={close} />}
       {open === 'about' && info && (
         <div ref={intoView} className={css.about}>
@@ -177,16 +179,19 @@ export function AgentRow({ agent, brief = false }: { agent: ConnectedAgent; brie
   );
 }
 
-/** These forms open from a menu, which hands the keyboard back to its button first. */
-function useFirstField() {
+/** These forms open from a menu, which first hands the keyboard back to its button. */
+function useFirstField(which = 'input') {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
-      form.current?.querySelector('input')?.focus();
+      // Someone quick may be typing already.
+      if (!form.current?.contains(document.activeElement)) {
+        form.current?.querySelector<HTMLInputElement>(which)?.focus();
+      }
       intoView(form.current);
     }, 40);
     return () => clearTimeout(timer);
-  }, []);
+  }, [which]);
   return form;
 }
 
@@ -194,13 +199,16 @@ function useFirstField() {
 function Change({
   agent,
   info,
+  toKey,
   onClose,
 }: {
   agent: ConnectedAgent;
   info: AgentKindInfo | undefined;
+  /** Opened because the key was refused, so that's where to start. */
+  toKey: boolean;
   onClose: () => void;
 }) {
-  const form = useFirstField();
+  const form = useFirstField(toKey ? 'input[type="password"]' : 'input');
   const [name, setName] = useState(agent.name);
   const [color, setColor] = useState(agent.color);
   const [model, setModel] = useState(agent.model ?? '');
