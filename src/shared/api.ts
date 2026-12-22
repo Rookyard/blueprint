@@ -43,7 +43,13 @@ export interface Bridge {
   /** The address of a file or folder the person dropped on the window. Empty for anything else. */
   pathOf(file: File): string;
 }
-export type RpcReply = { ok: true; value: unknown } | { ok: false; error: AppErrorShape };
+export type RpcReply = { ok: true; value: unknown; text?: string } | { ok: false; error: AppErrorShape };
+
+/**
+ * Answers and news so big that the window would stutter while the browser copies them piece by piece.
+ * They cross as one text, which takes a fifth of the time. Only for plain JSON.
+ */
+export const crossesAsText: ReadonlySet<string> = new Set(['graph.get', 'files.all', 'graph:changed']);
 
 export type ApiClient = Api & {
   on<E extends EventName>(event: E, listener: (payload: ApiEvents[E]) => void): Unsubscribe;
