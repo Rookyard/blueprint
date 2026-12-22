@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { themes } from '../styles/themes';
 import { Dots, ink, mix, Stamp } from './dots';
+import type { Field } from './Field';
 import { type FakeScreen, fakeScreen } from './fake-screen';
 import { moonPhase, moonStamp, skyInks } from './sky';
 
@@ -192,6 +193,43 @@ describe('time', () => {
       expect(screen.frames.length).toBeLessThanOrEqual(1);
     }
     field.destroy();
+  });
+  /** Runs a layer on a screen whose frames come at these moments. Answers how far each one went. */
+  const stepsAt = (moments: number[], move = (_field: Field) => {}) => {
+    const { field } = make();
+    field.setSky(night);
+    const steps: number[] = [];
+    field.setLayer({
+      move: (delta) => {
+        steps.push(delta);
+        move(field);
+      },
+      draw: () => {},
+    });
+    field.start();
+    for (const now of moments) for (const run of screen.frames.splice(0)) run(now);
+    field.destroy();
+    return steps.slice(1);
+  };
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  it('shows fewer pictures on a slow computer, but takes no longer', () => {
+    const slow = Array.from({ length: 20 }, (_, i) => 1000 + i * 180);
+    expect(sum(stepsAt(slow))).toBeCloseTo(19 * 180, 0);
+  });
+  it('makes up for one long stall bit by bit, without a jump', () => {
+    const moments = [1000, 1500, ...Array.from({ length: 80 }, (_, i) => 1516 + i * 16)];
+    const steps = stepsAt(moments);
+    expect(sum(steps)).toBeCloseTo((moments.at(-1) ?? 0) - 1000, 0);
+    // The stall itself moves things a little further, and every frame after it hardly more than usual.
+    expect(steps[0]).toBeLessThanOrEqual(200);
+    expect(Math.max(...steps.slice(1))).toBeLessThanOrEqual(24);
+    expect(steps.at(-1)).toBe(16);
+  });
+  it('has nothing to make up for while the page is still empty', () => {
+    const moments = [1000, 1700, ...Array.from({ length: 10 }, (_, i) => 1716 + i * 16)];
+    let frames = 0;
+    const steps = stepsAt(moments, (field) => ++frames < 5 && field.setBlank('#123456'));
+    expect(Math.max(...steps.slice(4))).toBe(16);
   });
   it('rests between frames when nothing much happens, and stops when destroyed', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

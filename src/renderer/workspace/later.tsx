@@ -1,5 +1,5 @@
 /** Screens that aren't needed for the first picture. Their code is fetched a moment after it. */
-import { type ComponentType, lazy, useState } from 'react';
+import { type ComponentType, lazy, useEffect, useState } from 'react';
 
 const waiting = new Set<() => Promise<unknown>>();
 
@@ -43,4 +43,24 @@ export function fetchTheRest(): () => void {
   return () => {
     stopped = true;
   };
+}
+
+/** How long a room takes to come in. */
+const COMES_IN = 900;
+/**
+ * Fetches the rest once the opening is over and the room behind it stands. Taking in the code of a whole
+ * screen holds a slow computer up, and that would show in whatever is moving.
+ */
+export function useTheRest(may: boolean) {
+  useEffect(() => {
+    if (!may) return;
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop = fetchTheRest();
+    }, COMES_IN);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [may]);
 }

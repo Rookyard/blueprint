@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { fetchTheRest, later } from './later';
+import { fetchTheRest, later, useTheRest } from './later';
 import { Safe } from './Safe';
 
 afterEach(cleanup);
@@ -45,4 +45,27 @@ it('opened too early, it shows up by itself and never starts over', async () => 
   fireEvent.click(await screen.findByRole('button'));
   rerender(inSafe(Screen, 'Still'));
   expect(screen.getByRole('button').textContent).toBe('Still 1');
+});
+
+it('takes in no code of other screens while the opening plays, and does right after', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const load = vi.fn(async () => Counter);
+    later(load);
+    const App = ({ opening }: { opening: boolean }) => {
+      useTheRest(!opening);
+      return null;
+    };
+    const { rerender } = render(<App opening />);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(load).not.toHaveBeenCalled();
+    rerender(<App opening={false} />);
+    // The next room is still coming in.
+    await vi.advanceTimersByTimeAsync(400);
+    expect(load).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(load).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
