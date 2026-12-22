@@ -1,5 +1,6 @@
 /** The terminal, with a real shell: the part that differs most between Windows and everything else. */
 import { spawnSync } from 'node:child_process';
+import { stripVTControlCharacters } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { App, dropHome, type Home, makeHome } from './app';
 import { mod, terminal } from './screens';
@@ -9,9 +10,11 @@ const windows = process.platform === 'win32';
 
 let home: Home;
 let app: App;
+/** What the newest terminal printed, without colors and cursor moves. */
 const text = async () => {
   const [now] = (await app.call<Array<{ id: string }>>('terminal', 'list')).slice(-1);
-  return now ? app.call<string>('terminal', 'history', now.id) : '';
+  if (!now) return '';
+  return stripVTControlCharacters(await app.call<string>('terminal', 'history', now.id)).replaceAll('\r', '');
 };
 
 test.beforeAll(async () => {

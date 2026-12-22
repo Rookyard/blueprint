@@ -91,9 +91,10 @@ function changed(info: TerminalInfo) {
   const before = list.find((t) => t.id === info.id);
   addScreen(info);
   if (before?.running && !info.running) {
-    // Typing `exit` means "I'm done here".
-    if (info.exitCode === 0) return void closeTerminal(info.id);
-    screens.get(info.id)?.showEnd(info.exitCode);
+    // Typing `exit` means "I'm done here". Anything else is worth reading.
+    const screen = screens.get(info.id);
+    if (info.exitCode === 0 || screen?.wasAskedToEnd()) return void closeTerminal(info.id);
+    screen?.showEnd(info.exitCode);
   }
   if (before && !before.running && info.running) screens.get(info.id)?.showStart();
   set({
