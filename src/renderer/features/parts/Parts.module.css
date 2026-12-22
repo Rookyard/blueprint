@@ -672,6 +672,11 @@
 .strip {
   will-change: transform;
 }
+/* So that "2ch" is two letters of code. */
+.stripCode {
+  --mono: 1;
+  font-size: var(--code-size, 12px);
+}
 .stripName {
   display: flex;
   align-items: center;

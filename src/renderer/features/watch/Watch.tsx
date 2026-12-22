@@ -174,6 +174,8 @@ function Live({
     if (asking) return { verb: WAITING, what: '' };
     if (!about) return { verb: 'Getting started', what: '' };
     if (away) return sayDone(about);
+    // The trail says it's thinking. The headline still names the code on the stage.
+    if (doing === null && about.finished) return sayDone(about);
     if (doing === null) return { verb: 'Working out what’s next', what: '' };
     if (passing > 2) return { verb: 'Looking around quickly', what: '' };
     return sayNow(about);

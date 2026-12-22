@@ -230,8 +230,14 @@ const midSentence = () => {
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return el.value.trim() !== '';
   return el.isContentEditable && Boolean(el.textContent?.trim());
 };
+/** A panel would cover the code in a small window, and focus mode means no panels at all. */
+const noRoom = () => {
+  const { focusMode } = useWorkspace.getState() as { focusMode?: boolean };
+  return Boolean(focusMode) || (typeof innerWidth === 'number' && innerWidth < 900);
+};
 function openByItself(sessionId: string) {
   if (!settingsNow().watch.follow || useWatch.getState().held || !useProject.getState().current) return;
+  if (noRoom()) return;
   const request = useAgents.getState().items[sessionId]?.findLast((i) => i.type === 'you')?.id ?? sessionId;
   if (openedFor.get(sessionId) === request || midSentence()) return;
   openedFor.set(sessionId, request);

@@ -5,6 +5,7 @@ import {
   canGoDeeper,
   codeOf,
   hasBranches,
+  indentOf,
   inOrder,
   isWorthIt,
   opensAtFirst,
@@ -151,6 +152,8 @@ test('suggests taking apart only what is long or busy', () => {
 
 test('the code of a part comes without its indent, and the request names the place', () => {
   expect(codeOf('a\n    b {\n\n      c\n    }\nd', wholeLines(range(2, 5)))).toBe('b {\n\n  c\n}');
+  expect(indentOf('a\n    b {\n\n      c\n    }\nd', range(2, 5))).toBe(4);
+  expect(indentOf('\tb\n\t\tc', range(1, 2), 4)).toBe(4);
   const ask = askToSplit(part('Save the brew', 4, 9), {
     name: 'App',
     kind: 'component',
