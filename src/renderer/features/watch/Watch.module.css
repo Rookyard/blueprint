@@ -380,9 +380,10 @@
 }
 
 /* The trail: one wire, one pin per thing it did. */
+/* Always the same height, so a new line never moves the code above it. */
 .trail {
   flex: none;
-  max-height: 176px;
+  height: 143px;
   padding: 6px;
   overflow-y: auto;
   border-top: 1px solid var(--line);
@@ -811,6 +812,6 @@
     min-height: 84px;
   }
   .trail {
-    max-height: 98px;
+    height: 91px;
   }
 }

@@ -9,6 +9,7 @@ import { useSettings } from '../../state/settings';
 import { registerPanel } from '../../workspace/registry';
 import { resetWorkspace, togglePanel, useWorkspace } from '../../workspace/store';
 import { followAgain, followWho, startWatching, useWatch } from './engine';
+import { mentioned } from './scenes';
 import { readBoxes } from './testing';
 
 const steep = 'src/steep.ts';
@@ -244,4 +245,34 @@ test('closing the project forgets everything', async () => {
   useProject.setState({ current: null });
   expect(useWatch.getState().scene).toBeNull();
   expect(useWatch.getState().at).toEqual({});
+});
+
+test('a draft is wired to what it mentions, and only to that', async () => {
+  const draft = `${disk[steep]}
+export const MOST = 3;
+/** App is only a word here. */
+export function Cup() {
+  const at = { steep: 'App' };
+  return <b title="App">{MOST}{at.App}</b>;
+}
+export function next() {
+  return MOST > 1 ? steep : null;
+}
+`;
+  const boxes = await readBoxes('src/steep.tsx', draft);
+  const near = (name: string) => {
+    const box = boxes.find((b) => b.name === name)!;
+    const found = {
+      path: steep,
+      symbolId: box.id,
+      name,
+      kind: box.kind,
+      range: box.range,
+      changed: null,
+      isNew: true,
+    };
+    return mentioned(draft, found, boxes).map((b) => b.name);
+  };
+  expect(near('Cup')).toEqual(['MOST']);
+  expect(near('next')).toEqual(['MOST', 'steep']);
 });

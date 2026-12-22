@@ -118,9 +118,13 @@ export function Slices({
       await rest();
       done.current(spotsIn(box));
     };
-    // Cancelled when the view closes halfway.
-    run().catch(() => {});
+    let closed = false;
+    // Whatever stops it halfway, the person ends up where they wanted to go.
+    run().catch(() => {
+      if (!closed) done.current(new Map());
+    });
     return () => {
+      closed = true;
       for (const one of running) one.cancel();
     };
   }, []);
