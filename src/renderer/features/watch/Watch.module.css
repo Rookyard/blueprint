@@ -381,13 +381,14 @@
   border-radius: var(--radius-m);
   background: var(--panel);
 }
-.draftBox .code,
-.chip .code {
+.draftBox :global(.code),
+.chip :global(.code) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .draftBox small {
+  flex: none;
   margin-left: 8px;
   color: var(--ink-2);
   font-size: var(--text-xs);

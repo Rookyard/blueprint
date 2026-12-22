@@ -503,7 +503,7 @@
   background: transparent;
   font-size: var(--text-s);
 }
-.useName .code {
+.useName :global(.code) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
