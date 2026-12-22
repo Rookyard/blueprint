@@ -74,7 +74,10 @@ describe('Claude Code', () => {
     const picture = { name: 'cup.png', type: 'image/png', data: 'aGk=' };
     const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGk=' } };
     await session.send({ text: 'Like this', pictures: [picture] });
-    expect(JSON.parse(b.said().split('|').at(-1) as string)).toEqual([image, { type: 'text', text: 'Like this' }]);
+    expect(JSON.parse(b.said().split('|').at(-1) as string)).toEqual([
+      image,
+      { type: 'text', text: 'Like this' },
+    ]);
     await session.send({ text: '', pictures: [picture] });
     expect(JSON.parse(b.said().split('|').at(-1) as string)).toEqual([image]);
   });
