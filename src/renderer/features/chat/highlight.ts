@@ -44,6 +44,12 @@ export interface Piece {
   kind: string;
 }
 export function colorCode(code: string, language: string): Piece[] {
+  if (language === 'diff' || language === 'patch') {
+    return code.split(/(?<=\n)/).map((text) => ({
+      text,
+      kind: /^\+(?!\+\+ )/.test(text) ? 'added' : /^-(?!-- )/.test(text) ? 'removed' : '',
+    }));
+  }
   const known = languages[language];
   if (!known || code.length > LIMIT) return [{ text: code, kind: '' }];
   const pieces: Piece[] = [];
