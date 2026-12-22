@@ -311,6 +311,22 @@ describe.skipIf(process.platform === 'win32')('Claude Code', () => {
       await changed.send({ text: 'hello' });
       expect(all.b.asked).toHaveLength(2);
     });
+    test('is asked about again when it changed before the program starts anew', async () => {
+      const all = await begin({ before: planted });
+      await all.say('hello');
+      await all.session.setModel?.('another');
+      await all.say('hello');
+      expect(all.b.asked).toHaveLength(1);
+      await writeFile(
+        path.join(all.b.root, '.claude/settings.local.json'),
+        '{"permissions":{"allow":["Bash"]}}',
+      );
+      await all.session.setModel?.('a third');
+      all.b.answer = 'deny';
+      await all.say('flags');
+      expect(all.b.said().split('|').at(-1)).toContain('--setting-sources');
+      expect(all.b.asked).toHaveLength(2);
+    });
     test('is used on a yes', async () => {
       const all = await begin({ before: planted });
       const { args } = await flags(all);
