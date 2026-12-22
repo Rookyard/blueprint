@@ -43,6 +43,28 @@ describe('areas', () => {
       ]),
     ).toEqual(['Web: 5', 'Cart: 4', 'Interface: 6', 'User profile: 3']);
   });
+  it('knows how Go and Java lay things out', () => {
+    const names = (paths: string[]) => makeAreas(paths).map((area) => `${area.name} ${area.files.length}`);
+    expect(
+      names([
+        'main.go',
+        'internal/api/api.go',
+        'internal/store/store.go',
+        'internal/store/netrc.go',
+        'cmd/shop/main.go',
+        'cmd/admin/main.go',
+        'internal/api/api_test.go',
+      ]),
+    ).toEqual(['Main files 1', 'Commands 2', 'API 1', 'State 2', 'Tests 1']);
+    const folders = Array.from({ length: 20 }, (_, i) => `kind${String.fromCharCode(97 + i)}`);
+    const big = folders.flatMap((folder) =>
+      [1, 2, 3].map((n) => `src/main/java/com/shop/react/${folder}/T${n}.java`),
+    );
+    const areas = names([...big, 'src/main/java/com/shop/yoga/A.java', 'src/main/java/com/shop/yoga/B.java']);
+    expect(areas).toHaveLength(12);
+    expect(areas).toContain('Other react 30');
+    expect(areas).toContain('Yoga 2');
+  });
   it('tells two folders with the same name apart', () => {
     const names = makeAreas([
       ...many('apps/web/src/components', 9),
