@@ -13,6 +13,8 @@
   position: fixed;
   inset: 0;
   color: var(--frame-ink);
+  /* A new sky takes a moment to print over the old one, and the words change along with it. */
+  transition: color 500ms;
   container: setup / size;
 }
 .drag {
@@ -47,7 +49,6 @@
   letter-spacing: -0.015em;
   overflow-wrap: break-word;
   text-wrap: balance;
-  transition: color 500ms;
 }
 .question:focus-visible {
   outline: none;
