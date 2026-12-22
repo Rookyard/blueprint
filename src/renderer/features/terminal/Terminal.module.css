@@ -168,6 +168,14 @@
 .screen > div {
   height: 100%;
 }
+/* As slim and round as every other scrollbar here. */
+.screen :global(.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider) {
+  box-sizing: border-box;
+  border: solid transparent;
+  border-width: 3px 3px 3px 6px;
+  border-radius: 8px 6px 6px 8px;
+  background-clip: content-box;
+}
 /* Reversed text: xterm's plain renderer takes the wrong color as the one to keep readable. */
 .screen :global(.xterm-bg-257):not([class*='xterm-fg-']) {
   /* biome-ignore lint/complexity/noImportantStyles: xterm writes the wrong color inline */
