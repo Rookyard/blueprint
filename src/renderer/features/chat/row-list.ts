@@ -29,9 +29,20 @@ const looking = (item: ChatItem): item is Tool =>
   item.status === 'done' &&
   item.edits.length === 0;
 
+/** A yes to one step. The step itself shows that it went ahead. */
+const saidYes = (item: Ask) =>
+  !item.dropped && item.options.find((o) => o.id === item.answer)?.meaning === 'allow';
+
+/** A step of the current turn is still going on, so what the agent is doing is said there. */
+export function saysItself(rows: Row[]): boolean {
+  const turn = rows.slice(rows.findLastIndex((r) => r.type === 'you') + 1);
+  return turn.some((r) => r.type === 'step' && (r.item.status === 'running' || r.item.status === 'waiting'));
+}
+
 export function toRows(items: ChatItem[]): Row[] {
   const rows: Row[] = [];
   const held = heldBack(items);
+  const steps = new Set(items.flatMap((i) => (i.type === 'tool' ? [i.id] : [])));
   let named = false;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -50,6 +61,7 @@ export function toRows(items: ChatItem[]): Row[] {
     }
     if ((item.type === 'agent' || item.type === 'thought') && !item.text.trim()) continue;
     if (item.type === 'tool' && held.has(item.id)) continue;
+    if (item.type === 'ask' && steps.has(item.toolId ?? '') && saidYes(item)) continue;
     if (!named) {
       rows.push({ key: `${item.id}:who`, type: 'who', at: item.at });
       named = true;

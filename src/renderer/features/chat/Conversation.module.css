@@ -32,11 +32,14 @@
   font-weight: 620;
 }
 .now {
-  --accent-text: var(--who);
-  overflow: hidden;
+  display: flex;
+  gap: var(--space-2);
   color: var(--ink-2);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.now > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .newest {
   position: absolute;

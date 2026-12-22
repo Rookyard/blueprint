@@ -264,6 +264,21 @@ describe('the panel', () => {
     expect(useChat.getState().drafts).toEqual({});
   });
 
+  it('looks through what was said with Ctrl+F, and goes back with Escape', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice', title: 'Teapots' });
+    show();
+    await userEvent.click(writingBox());
+    await userEvent.keyboard('{Control>}f{/Control}');
+    const search = screen.getByRole('textbox', { name: /talked about/ });
+    expect(document.activeElement).toBe(search);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(writingBox()));
+    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard('teap{Enter}');
+    expect(useChat.getState()).toMatchObject({ open: session.id, listing: false });
+  });
+
   it('lists conversations and opens one', async () => {
     const client = await begin([agent('practice', 'Practice agent', 0)]);
     const one = await client.agents.start({ agentId: 'practice', title: 'About tea' });

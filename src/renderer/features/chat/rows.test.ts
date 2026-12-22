@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatItem, Focus } from '../../../shared';
-import { sameRow, type Tool, toRows } from './row-list';
-import { focusWords, lineCounts, readWords, stepWords } from './words';
+import { sameRow, saysItself, type Tool, toRows } from './row-list';
+import { focusWords, lasted, lineCounts, plainOutput, readWords, stepWords } from './words';
 
 const at = '2026-12-22T10:00:00.000Z';
 let n = 0;
@@ -71,7 +71,14 @@ describe('rows', () => {
         { ...step, status: 'running' },
         { ...ask, answer: 'y' },
       ]),
-    ).toEqual(['who', 'step', 'ask']);
+    ).toEqual(['who', 'step']);
+  });
+  it('says what runs only once, whatever came after it', () => {
+    const going = tool({ kind: 'run', title: 'npm test', status: 'running' });
+    expect(saysItself(toRows([you('Hi'), going, read('a')]))).toBe(true);
+    expect(saysItself(toRows([you('Hi'), read('a'), said('Hm')]))).toBe(false);
+    // One that never heard back, from a turn that's over.
+    expect(saysItself(toRows([going, you('Again'), said('Hm')]))).toBe(false);
   });
   it('knows which rows did not change', () => {
     const items = [you('Hi'), read('a'), read('b'), read('c'), said('x')];
@@ -94,6 +101,14 @@ describe('words', () => {
       'Added',
     );
     expect(stepWords(tool({ kind: 'search', title: 'Search for "tea"' })).what).toBe('Search for "tea"');
+  });
+  it('reads what a program printed without the codes for a terminal', () => {
+    expect(plainOutput('\u001b[32m✓\u001b[39m a [32m]\r\n\u001b]0;title\u0007b\n')).toBe('✓ a [32m]\nb');
+    expect(plainOutput('10%\r50%\r100%\ndone')).toBe('100%\ndone');
+    expect(plainOutput('as it is\n  indented')).toBe('as it is\n  indented');
+  });
+  it('says how long something takes', () => {
+    expect([7, 65, 4330].map(lasted)).toEqual(['7 s', '1 min 5 s', '1 h 12 min']);
   });
   it('counts reading', () => {
     expect(readWords([read('a'), read('b'), read('a'), tool({ kind: 'search' })])).toBe(

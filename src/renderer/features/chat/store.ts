@@ -29,6 +29,8 @@ interface ChatState {
   jump: { sessionId: string; itemId: string; count: number } | null;
   /** Goes up when the writing box should take the keyboard. */
   focus: number;
+  /** Goes up when the person says something, which brings them back to the newest entry. */
+  sent: number;
 }
 export const useChat = create<ChatState>(() => ({
   projectId: null,
@@ -39,6 +41,7 @@ export const useChat = create<ChatState>(() => ({
   choices: {},
   jump: null,
   focus: 0,
+  sent: 0,
 }));
 
 /**
