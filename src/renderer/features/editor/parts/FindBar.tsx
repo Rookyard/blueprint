@@ -147,7 +147,7 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
           aria-expanded={replacing}
           onClick={() => session.set({ bar: replacing ? 'find' : 'replace' })}
         >
-          {replacing ? 'Only find' : 'Replace'}
+          Replace
         </Button>
         <IconButton icon={X} label="Close" keys="Esc" size="s" onClick={close} />
       </div>

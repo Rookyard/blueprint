@@ -158,7 +158,12 @@ export const ctrlClick = [
           this.leave();
         },
         keydown(event) {
-          if (goes(event)) void this.look();
+          // Only Ctrl by itself: with another key it's a shortcut.
+          if ((event.key === 'Control' || event.key === 'Meta') && goes(event)) void this.look();
+          else this.clear();
+        },
+        blur() {
+          this.clear();
         },
         keyup(event) {
           if (!goes(event)) this.clear();

@@ -284,6 +284,10 @@
   padding: 0 9px;
   font-size: var(--text-s);
 }
+.barRow button[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 @container editor (max-width: 480px) {
   .count {
     min-width: 0;
@@ -627,7 +631,7 @@
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--line);
 }
-.compareHead > div {
+.compareHead > div:first-child {
   flex: 1 1 300px;
 }
 .compareHead h2 {
