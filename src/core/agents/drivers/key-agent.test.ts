@@ -19,7 +19,7 @@ const MODELS = {
       id: 'big-9',
       display_name: 'Big 9',
       lifecycle: 'active',
-      line: 'opus',
+      line: 'large',
       max_input_tokens: 1_000_000,
       max_tokens: 128_000,
     },
@@ -580,6 +580,22 @@ describe('long conversations', () => {
     expect(trimmed).toBeDefined();
     // Reasoning from before a cut is not valid after it.
     expect(JSON.stringify(trimmed?.body)).not.toContain('signed-on src/f0.ts');
+  });
+
+  it('cuts short what a small model asked for all at once', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [`f${i}.txt`, `file ${i} file ${i}\n`.repeat(900)]),
+    );
+    const t = await setUp('ollama', { files });
+    provider.compatible(
+      { calls: Object.keys(files).map((path) => ({ name: 'read_file', input: { path } })) },
+      { text: 'Too much for me.' },
+    );
+    expect((await t.session.send({ text: 'Read it all' })).reason).toBe('done');
+    const sent = JSON.stringify(provider.asked[1]?.body);
+    expect(sent.length * 0.3).toBeLessThan(24_000);
+    for (let i = 0; i < 10; i++) expect(sent).toContain(`file ${i} file ${i}`);
+    expect(sent).toContain('Ask for a smaller part');
   });
 
   it('believes the provider when it says the conversation is too long', async () => {
