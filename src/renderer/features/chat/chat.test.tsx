@@ -99,6 +99,35 @@ describe('the panel', () => {
     expect(writingBox().value).toBe('');
   });
 
+  it("says that work only in an agent's own copy goes along with its conversation", async () => {
+    await begin([agent('a', 'Ada', 0)]);
+    const session = {
+      id: 's1',
+      agentId: 'a',
+      title: 'Teapots',
+      status: 'ready' as const,
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'own-copy' as const,
+      swarmId: 'w1',
+    };
+    const member = { sessionId: 's1', agentId: 'a', part: '', state: 'done', changed: ['a.ts', 'b.ts'] };
+    act(() => {
+      useAgents.setState({
+        sessions: { s1: session },
+        swarms: { w1: { id: 'w1', members: [member] } } as never,
+      });
+      useChat.setState({ listing: true });
+    });
+    show();
+    const end = vi.spyOn(api.agents, 'end');
+    await userEvent.click(screen.getByRole('button', { name: /^Delete/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('what the agent changed in 2 files of its own copy');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(end).not.toHaveBeenCalled();
+  });
+
   it('attaches a file with "@"', async () => {
     await begin([agent('a', 'Ada', 0)]);
     show();
