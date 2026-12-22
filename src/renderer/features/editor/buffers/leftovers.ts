@@ -5,7 +5,7 @@
 import { baseName, type ProjectPath } from '../../../../shared';
 import { api } from '../../../api';
 import { useProject } from '../../../state/project';
-import { toast } from '../../../ui';
+import { takeToastAway, toast } from '../../../ui';
 import { goTo } from '../../../workspace/store';
 import { currentProjectId } from './buffer';
 import { drafts } from './drafts';
@@ -15,6 +15,7 @@ import { bufferAt } from './index';
 const AFTER_TABS = 2500;
 const MOST = 20;
 
+const said = '';
 export async function offerLeftovers(projectId: string): Promise<void> {
   const left: ProjectPath[] = [];
   for (const path of (await drafts.store.paths(projectId).catch(() => [])).slice(0, MOST)) {
@@ -29,15 +30,19 @@ export async function offerLeftovers(projectId: string): Promise<void> {
   const [first] = left;
   if (first === undefined) return;
   const one = left.length === 1;
-  toast(`${one ? `${baseName(first)} has` : `${left.length} files have`} changes you never saved.`, {
-    hint: 'They were kept from last time.',
-    action: {
-      label: one ? 'Open it' : 'Open them',
-      run: () => {
-        for (const path of left) goTo({ path }, { preview: false });
+  takeAway = toast(
+    `${one ? `${baseName(first)} has` : `${left.length} files have`} changes you never saved.`,
+    {
+      hint: 'They were kept from last time.',
+      stays: true,
+      action: {
+        label: one ? 'Open it' : 'Open them',
+        run: () => {
+          for (const path of left) goTo({ path }, { preview: false });
+        },
       },
     },
-  });
+  );
 }
 
 export function watchForLeftovers(): void {
@@ -46,7 +51,9 @@ export function watchForLeftovers(): void {
     if (id) setTimeout(() => currentProjectId() === id && void offerLeftovers(id), AFTER_TABS);
   };
   useProject.subscribe((now, before) => {
-    if (now.current?.id !== before.current?.id) look();
+    if (now.current?.id === before.current?.id) return;
+    takeToastAway(said);
+    look();
   });
   look();
 }
