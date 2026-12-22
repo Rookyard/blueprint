@@ -29,12 +29,14 @@ const LANGUAGES: Array<{ value: DebugLanguage; label: string }> = [
 /** The usual port each language waits on. */
 const PORTS: Record<DebugLanguage, string> = { javascript: '9229', python: '5678', go: '2345' };
 
-async function findTargets(path: ProjectPath | null): Promise<DebugTarget[]> {
+/** A file somebody pointed at comes first. The one that's only open comes after the project's own. */
+async function findTargets(path: ProjectPath | null, pointed: boolean): Promise<DebugTarget[]> {
   const [all, one] = await Promise.all([
     api.debug.targets(),
     path ? api.debug.targetFor(path).catch(() => null) : null,
   ]);
-  return one && !all.some((t) => t.id === one.id) ? [one, ...all] : all;
+  if (!one || all.some((t) => t.id === one.id)) return all;
+  return pointed ? [one, ...all] : [...all, one];
 }
 
 function Choose({ path }: { path?: ProjectPath }) {
@@ -53,7 +55,7 @@ function Choose({ path }: { path?: ProjectPath }) {
   useEffect(() => {
     let over = false;
     const front = path ?? pathOfTab(activeTab());
-    findTargets(front).then(
+    findTargets(front, path !== undefined).then(
       (found) => {
         if (over) return;
         setTargets(found);

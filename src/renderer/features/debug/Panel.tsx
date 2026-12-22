@@ -334,7 +334,7 @@ function Watches({ stands }: { stands: boolean }) {
 }
 
 const ERRORS: Array<{ value: StopOnErrors; label: string }> = [
-  { value: 'uncaught', label: 'Nobody catches' },
+  { value: 'uncaught', label: 'Uncaught' },
   { value: 'all', label: 'All' },
   { value: 'never', label: 'None' },
 ];
