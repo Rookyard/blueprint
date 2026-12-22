@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import type { Moment } from '../../../shared';
 import { baseName } from '../../../shared';
@@ -354,6 +355,7 @@ function Stop({
   const { moment, kind, above, height } = row;
   const { plus, minus } = totals(moment);
   const node = nodeTop(row);
+  const [isNew] = useState(() => Date.now() - Date.parse(moment.at) < 1500);
   const name = moment.label ?? moment.title;
   const isPoint = moment.pinned && kind !== 'point';
   const symbols = moment.files.flatMap((f) => f.symbols);
@@ -367,6 +369,7 @@ function Stop({
       aria-selected={picked}
       data-kind={kind}
       data-picked={picked}
+      data-new={isNew}
       aria-label={spoken(moment, name)}
       onClick={(e) => {
         if (e.shiftKey) compareWith(moment.id);

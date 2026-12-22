@@ -40,11 +40,8 @@ const steep = 'src/lib/steep.ts';
 
 beforeEach(async () => {
   // The page has no size here, and a list that thinks it's 0 tall draws nothing.
-  for (const [name, size] of [
-    ['offsetHeight', 900],
-    ['offsetWidth', 1200],
-  ] as const) {
-    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, value: size });
+  for (const name of ['offsetHeight', 'offsetWidth', 'clientHeight', 'clientWidth']) {
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, value: 900 });
   }
   globalThis.ResizeObserver = class {
     observe() {}

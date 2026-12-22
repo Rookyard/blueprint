@@ -74,12 +74,13 @@ export function Change({ id, file, read }: { id: string; file: FileEdit; read: R
     );
   }
   return (
-    <div className={css.parts}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
+    <section className={css.parts} aria-label="The changes, in order" tabIndex={0}>
       {say('Someone else changed this file in the middle. These are only the changes made here, in order.')}
       {parts.map((part, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: parts are only ever added at the end
         <DiffView key={i} path={of} before={part.before} after={part.after} fold fit />
       ))}
-    </div>
+    </section>
   );
 }
