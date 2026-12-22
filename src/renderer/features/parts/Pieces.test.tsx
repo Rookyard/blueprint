@@ -64,6 +64,7 @@ beforeEach(() => {
     graph: {
       parts: vi.fn(async (id: string) => byId[id] ?? []),
       parseText: async () => [],
+      diagnostics: async () => [],
       setDraft: async () => {},
     },
     files: { read: async (path: string) => ({ path, text, hash: '', size: 1, eol: 'lf', readonly: false }) },
