@@ -270,9 +270,11 @@ function insides(steps: ScriptSteps, syntax: BoxSyntax, own: SymbolNode[]) {
     const range = steps.range(node);
     if (!name || taken.has(`${range.start.line}:${range.start.column}`)) return;
     const doc = steps.docOf(node);
+    const said = doc && doc.length <= 80 ? capital(doc.replace(/\.$/, '')) : '';
     found.push({
       kind,
-      label: doc && doc.length <= 80 ? capital(doc.replace(/\.$/, '')) : capital(words(name)),
+      // A key like `'\n'` has no words in it.
+      label: said || capital(words(name)) || JSON.stringify(name),
       range,
     });
   };
