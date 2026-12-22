@@ -160,15 +160,16 @@ export class Screen {
       // No GPU here. The plain renderer does the same, a little slower.
       this.gpu = null;
     }
-    this.fitLetters();
   }
   /** The GPU renderer cuts letters to whole pixels. Rounds up instead when that's closer. */
   private fitLetters() {
     const width = this.options.fontSize * 0.6 * devicePixelRatio;
-    this.term.options.letterSpacing = this.gpu && width % 1 >= 0.45 ? 1 / devicePixelRatio : 0;
+    const spacing = this.gpu && width % 1 >= 0.45 ? 1 / devicePixelRatio : 0;
+    if (this.term.options.letterSpacing !== spacing) this.term.options.letterSpacing = spacing;
   }
   resize() {
     if (!this.opened || !this.element.isConnected || this.element.clientHeight < 20) return;
+    this.fitLetters();
     const size = this.fit.proposeDimensions();
     if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) return;
     const { cols, rows } = { cols: Math.max(20, size.cols), rows: Math.max(2, size.rows) };
@@ -181,7 +182,6 @@ export class Screen {
     if (fontSize !== this.options.fontSize) {
       this.options.fontSize = fontSize;
       this.term.options.fontSize = fontSize;
-      this.fitLetters();
       this.resize();
     }
   }
