@@ -17,36 +17,45 @@ export interface Live {
 export function useLive(scene: Scene, atlas: Atlas): Live {
   const focus = useAgents((s) => s.focus);
   const agents = useAgents((s) => s.connected);
+  const before = useRef<{ says: string; live: Live } | null>(null);
   return useMemo(() => {
-    const boxes = new Map<string, LiveMark[]>();
-    const rows = new Map<string, LiveMark>();
-    const elsewhere: Live['elsewhere'] = [];
-    const here = new Map(scene.boxes.map((b) => [b.id, b] as const));
-    for (const f of Object.values(focus)) {
-      const agent = agents.find((a) => a.id === f.agentId);
-      const mark: LiveMark = {
-        sessionId: f.sessionId,
-        agentId: f.agentId,
-        name: agent?.name ?? 'Agent',
-        color: agentColor(agents, f.agentId),
-        doing: f.doing,
-      };
-      const path = f.path ?? f.symbolId?.split('#')[0];
-      if (!path) continue;
-      const box = placesOf(f, path, atlas).find((id) => here.has(id));
-      if (!box) {
-        elsewhere.push({
-          ...mark,
-          target: f.symbolId && atlas.box(f.symbolId) ? f.symbolId : path,
-          what: path.split('/').pop() ?? path,
-        });
-        continue;
+    const live = work();
+    // An agent that keeps typing in the same place changes nothing here, so nothing draws again.
+    const says = JSON.stringify([[...live.boxes], [...live.rows], live.elsewhere]);
+    if (before.current?.says !== says) before.current = { says, live };
+    return before.current.live;
+
+    function work(): Live {
+      const boxes = new Map<string, LiveMark[]>();
+      const rows = new Map<string, LiveMark>();
+      const elsewhere: Live['elsewhere'] = [];
+      const here = new Map(scene.boxes.map((b) => [b.id, b] as const));
+      for (const f of Object.values(focus)) {
+        const agent = agents.find((a) => a.id === f.agentId);
+        const mark: LiveMark = {
+          sessionId: f.sessionId,
+          agentId: f.agentId,
+          name: agent?.name ?? 'Agent',
+          color: agentColor(agents, f.agentId),
+          doing: f.doing,
+        };
+        const path = f.path ?? f.symbolId?.split('#')[0];
+        if (!path) continue;
+        const box = placesOf(f, path, atlas).find((id) => here.has(id));
+        if (!box) {
+          elsewhere.push({
+            ...mark,
+            target: f.symbolId && atlas.box(f.symbolId) ? f.symbolId : path,
+            what: path.split('/').pop() ?? path,
+          });
+          continue;
+        }
+        boxes.set(box, [...(boxes.get(box) ?? []), mark]);
+        const row = here.get(box)?.rows.find((r) => r.id === f.symbolId || r.id === path);
+        if (row) rows.set(row.id, mark);
       }
-      boxes.set(box, [...(boxes.get(box) ?? []), mark]);
-      const row = here.get(box)?.rows.find((r) => r.id === f.symbolId || r.id === path);
-      if (row) rows.set(row.id, mark);
+      return { boxes, rows, elsewhere };
     }
-    return { boxes, rows, elsewhere };
   }, [focus, agents, scene, atlas]);
 }
 /** From the exact function outwards: the thing itself, what it's in, its file, folder and area. */
