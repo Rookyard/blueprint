@@ -244,6 +244,8 @@ export async function showEarlierChanges(view: EditorView): Promise<void> {
   if (!session) return;
   const moment = lastChangeTo(useHistory.getState().moments, session.path);
   if (moment?.actor.kind !== 'agent') return;
+  // Someone else wrote in the same file in the middle, so not every line would be the agent's.
+  if (moment.files.some((file) => file.path === session.path && file.runs)) return;
   const at = Date.parse(moment.at);
   if (Date.now() - at > BAR) return;
   const { doc } = view.state;

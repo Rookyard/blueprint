@@ -287,6 +287,14 @@ describe('back and forward', () => {
     retrace(1);
     expect(focus()).toBe('a#one');
   });
+  it('returns to the tab that was open when the project came back', () => {
+    file('a');
+    useWorkspace.setState({ trail: { places: [], at: -1 } });
+    goTo({ momentId: 'm' });
+    expect(canGoBack()).toBe(true);
+    retrace(-1);
+    expect(activeTab()?.params).toEqual({ path: 'a' });
+  });
   it('forgets the way forward after a new jump', () => {
     file('a');
     file('b');
