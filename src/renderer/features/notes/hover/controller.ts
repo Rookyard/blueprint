@@ -133,16 +133,31 @@ export function forget(element: Element): void {
   if (focused?.element === element) focused = null;
   if (now()?.anchor.element === element) closeCard();
 }
+/** Everything on the screen that has a card, by its element. */
+const anchors = new WeakMap<Element, () => Anchor>();
+export function registerAnchor(element: Element, read: () => Anchor): void {
+  anchors.set(element, read);
+}
 /** Focus bubbles: with one anchor inside another, the inner one hears it first and keeps it. */
 export function noteFocus(anchor: Anchor, event: Event): void {
   if (event === focusEvent) return;
   focusEvent = event;
   focused = anchor;
 }
-export const canOpenByKeyboard = (): boolean => Boolean(focused?.element.isConnected);
-export function openByKeyboard(anchor: Anchor | null = focused): boolean {
+/**
+ * What the keyboard is on: the anchor itself, the one around it, or the one inside it, as with a
+ * row or box that takes the focus for its contents. Otherwise the last one that had the focus.
+ */
+function underKeyboard(): Anchor | null {
+  const active = document.activeElement;
+  const element = active?.closest('[data-about]') ?? active?.querySelector('[data-about]');
+  const read = element && active !== document.body ? anchors.get(element) : undefined;
+  return read?.() ?? (focused?.element.isConnected ? focused : null);
+}
+export const canOpenByKeyboard = (): boolean => underKeyboard() !== null;
+export function openByKeyboard(anchor: Anchor | null = underKeyboard()): boolean {
+  if (inCard(document.activeElement)) return true;
   if (!anchor?.element.isConnected) return false;
-  if (now()?.by === 'keyboard' && now()?.anchor.element === anchor.element) return true;
   show(anchor, 'keyboard', Boolean(now()));
   return true;
 }

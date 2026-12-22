@@ -10,6 +10,7 @@ import {
   pointerEnter,
   pointerLeave,
   pointerPress,
+  registerAnchor,
 } from './controller';
 import type { Side } from './place';
 
@@ -42,11 +43,16 @@ export function About({ target, children, side }: AboutProps) {
     [id],
   );
   const handlers = useMemo(() => {
-    const anchor = (event: { currentTarget: Element }) => {
-      element.current = event.currentTarget;
-      return { element: event.currentTarget, ...latest.current };
-    };
+    const anchor = (event: { currentTarget: Element }) => ({
+      element: event.currentTarget,
+      ...latest.current,
+    });
     return {
+      'data-about': '',
+      ref: (node: HTMLElement | null) => {
+        element.current = node ?? element.current;
+        if (node) registerAnchor(node, () => ({ element: node, ...latest.current }));
+      },
       onPointerEnter: (e: React.PointerEvent) => pointerEnter(anchor(e), e),
       onPointerLeave: (e: React.PointerEvent) => pointerLeave(e.currentTarget, e),
       onPointerDown: pointerPress,

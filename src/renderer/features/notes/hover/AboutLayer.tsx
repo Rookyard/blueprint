@@ -75,8 +75,11 @@ export function AboutLayer() {
   }, [element, side]);
 
   const byKeyboard = open?.by === 'keyboard' ? open.count : 0;
+  const openedAt = useRef(0);
   useEffect(() => {
-    if (byKeyboard) card.current?.focus();
+    if (!byKeyboard) return;
+    openedAt.current = performance.now();
+    card.current?.focus();
   }, [byKeyboard]);
 
   if (!open) return null;
@@ -99,9 +102,12 @@ export function AboutLayer() {
       }}
       onKeyDown={(e) => walk(e)}
       onBlur={(e) => {
-        if (open.by === 'keyboard' && !e.currentTarget.contains(e.relatedTarget) && document.hasFocus()) {
-          closeCard();
+        if (open.by !== 'keyboard' || e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) {
+          return;
         }
+        // Opened from the command box, which gives the focus back to where it was as it closes.
+        if (performance.now() - openedAt.current < 350) e.currentTarget.focus();
+        else closeCard();
       }}
     >
       <AboutBody key={id} target={target} onLeave={() => closeCard()} />
