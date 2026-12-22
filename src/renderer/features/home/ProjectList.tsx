@@ -3,6 +3,7 @@ import { DotsThree, FolderOpen, MagnifyingGlass, Plus, PushPin } from '@phosphor
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { useProject } from '../../state/project';
 import { Button, Dialog, IconButton, Menu, TextField } from '../../ui';
+import { isDelete } from '../../workspace/keys';
 import css from './Dialogs.module.css';
 import {
   type Arrival,
@@ -92,7 +93,7 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
                 disabled={busy}
                 onClick={() => void openRecent(project, arrival)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'Delete') return;
+                  if (!isDelete(e)) return;
                   const all = rows();
                   const next = all[all.indexOf(e.currentTarget) + 1] ?? all.at(-2);
                   void takeOff(project).then(() => next?.focus());

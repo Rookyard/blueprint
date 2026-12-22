@@ -3,6 +3,7 @@ import { CaretRight, MagnifyingGlass, TextAa, X } from '@phosphor-icons/react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Button, cx, Empty, IconButton, Tooltip, Working } from '../../ui';
+import { withCtrl } from '../../workspace/keys';
 import { registerView, type ViewProps } from '../../workspace/registry';
 import { About } from '../notes/public';
 import { fileKind, iconForKind } from './icons';
@@ -84,7 +85,7 @@ function Search({ params, visible }: ViewProps<SearchParams | undefined>) {
       Home: () => go(0),
       End: () => go(rows.length - 1),
       Escape: () => field.current?.focus(),
-      Enter: () => row && jumpTo(row, event.ctrlKey ? 'beside' : 'stay'),
+      Enter: () => row && jumpTo(row, withCtrl(event) ? 'beside' : 'stay'),
       Delete: () => {
         if (!row) return;
         leaveOut(row.key);
@@ -313,7 +314,7 @@ function Result({
         if (isFile) {
           useSearch.setState({ focus: row.key });
           toggleFile(row.path);
-        } else jumpTo(row, event.ctrlKey ? 'beside' : 'glance');
+        } else jumpTo(row, withCtrl(event) ? 'beside' : 'glance');
       }}
       onDoubleClick={() => jumpTo(row, 'stay')}
       onMouseDown={(event) => event.button === 1 && event.preventDefault()}

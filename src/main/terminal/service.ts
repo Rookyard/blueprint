@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { IPty, spawn as spawnPty } from 'node-pty';
 import type { Emitter } from '../../core/emitter';
-import { AppError, newId, type TerminalApi, type TerminalInfo } from '../../shared';
+import { AppError, isMac, newId, system, type TerminalApi, type TerminalInfo } from '../../shared';
 import { cleanEnvironment, freshPath } from './environment';
 import { Flow, Output } from './output';
 import { type Computer, findShells, type Shell, thisComputer } from './shells';
@@ -143,7 +143,9 @@ export function createTerminalService(
       throw new AppError(
         'no-shell',
         'No shell was found on this computer.',
-        'Install PowerShell, then open a terminal again.',
+        isMac
+          ? 'Check in the Terminal app that your shell still starts.'
+          : 'Install PowerShell, then open a terminal again.',
       );
     }
     const title = cleanTitle(input.title);
@@ -272,7 +274,7 @@ async function loadPty(): Promise<typeof spawnPty> {
     console.error('[terminal] node-pty', error);
     throw new AppError(
       'terminal-broken',
-      "The terminal's Windows part didn't load.",
+      `The terminal's ${system.name} part didn't load.`,
       'Installing the app again usually fixes this.',
     );
   }

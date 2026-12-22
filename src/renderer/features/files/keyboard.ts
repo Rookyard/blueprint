@@ -1,5 +1,7 @@
 /** The organizer without a mouse. */
 import type { KeyboardEvent } from 'react';
+import { isMac } from '../../../shared';
+import { withCtrl } from '../../workspace/keys';
 import { duplicate, hold, paste, trash } from './actions';
 import { openRow } from './open';
 import type { Row } from './rows';
@@ -22,7 +24,7 @@ export function onTreeKey(
   { rows, focused, page }: { rows: readonly Row[]; focused: number; page: number },
 ): void {
   const { key, shiftKey, altKey } = event;
-  const ctrl = event.ctrlKey || event.metaKey;
+  const ctrl = withCtrl(event);
   const { selected, finding, held } = useTree.getState();
   const typing = event.target instanceof HTMLInputElement;
   const row = rows[focused];
@@ -56,8 +58,13 @@ export function onTreeKey(
         case 'a':
           useTree.setState({ selected: new Set(rows.filter((r) => r.kind !== 'group').map((r) => r.key)) });
           return true;
+        // The Finder's own keys for this. The one that says "delete" is Backspace.
+        case 'backspace':
+          if (isMac) void trash(paths);
+          return isMac;
       }
     }
+    if (isMac && event.ctrlKey) return false;
     if (ctrl && key !== 'Enter') return false;
     switch (key) {
       case 'ArrowDown':
