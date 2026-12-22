@@ -218,7 +218,7 @@ function menuFor(tab: Tab, paneId: string): MenuItem[] {
     tab.preview && { label: 'Keep open', run: () => patchTab(tab.id, { preview: false }) },
     {
       label: 'Open side by side',
-      keys: 'Ctrl+\\',
+      keys: keysNow('side.split'),
       run: () => {
         showTab(tab.id);
         openView(tab.type, tab.params, { beside: true });
