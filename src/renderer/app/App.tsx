@@ -16,11 +16,13 @@ import { registerFrameCommands } from '../workspace/commands';
 import { startFileList } from '../workspace/file-list';
 import { startKeys, worksAtHome } from '../workspace/keys';
 import { useTheRest } from '../workspace/later';
+import type { Command } from '../workspace/registry';
 import { startRemembering } from '../workspace/remember';
 import { Safe } from '../workspace/Safe';
 import { Workspace } from '../workspace/Workspace';
 import { Backdrop } from './Backdrop';
 import { closeSafely } from './closing';
+import { startMenuBar } from './menu-bar';
 import { useMotion } from './motion';
 import { enter, usePhase } from './phase';
 
@@ -34,10 +36,12 @@ if (typeof window !== 'undefined') Object.assign(window, { blueprintEnter: enter
 function useStartup() {
   useEffect(() => {
     registerFrameCommands();
+    const allowed = (command: Command) => usePhase.getState().phase === 'workspace' || worksAtHome(command);
     const stops = [
       startRemembering(),
       startFileList(),
-      startKeys((command) => usePhase.getState().phase === 'workspace' || worksAtHome(command)),
+      startKeys(allowed),
+      startMenuBar(allowed),
       api.on('app:before-close', () => void closeSafely()),
       api.on('projects:trouble', (e) => toastError(new AppError(e.code, e.message, e.hint))),
     ];

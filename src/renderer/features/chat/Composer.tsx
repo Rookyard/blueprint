@@ -213,6 +213,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is an extra way, "@" does the same */}
       <div
         className={cx(css.box, dropping && css.dropping)}
+        data-tour="composer"
         onDragOver={(e) => {
           e.preventDefault();
           setDropping(true);
@@ -277,7 +278,13 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           />
           {busy && session && <StopButton session={session} />}
           {(!busy || ready) && (
-            <Button look="primary" icon={PaperPlaneRight} disabled={!ready || sending} onClick={send}>
+            <Button
+              look="primary"
+              icon={PaperPlaneRight}
+              disabled={!ready || sending}
+              onClick={send}
+              data-tour="send"
+            >
               <span className={css.word}>{busy ? 'Queue' : 'Send'}</span>
             </Button>
           )}

@@ -108,3 +108,16 @@ export const question = (page: Page) => {
     cancel: box.getByRole('button', { name: 'Cancel' }),
   };
 };
+
+/** The note that shows people around, and the tag that's left while they do something else. */
+export const walkthrough = (page: Page) => {
+  const region = page.getByRole('region', { name: /^Show me around/ });
+  return {
+    all: page.locator('[data-walkthrough]'),
+    region,
+    title: region.getByRole('heading'),
+    /** The button that does it for them. */
+    go: region.locator('[data-first-focus]'),
+    putAway: page.locator('[data-walkthrough][data-folded]'),
+  };
+};

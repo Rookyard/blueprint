@@ -22,9 +22,10 @@ import {
   type SettingsPatch,
   settingsSchema,
   type UpdateState,
+  type UpdatesApi,
 } from '../shared';
 import { pretendDebug } from './pretend-debug';
-import { pretendGit } from './pretend-git';
+import { type GitStory, pretendGit } from './pretend-git';
 import { pretendUpdates } from './pretend-updates';
 
 /** Where the made-up person's things are on a Mac. */
@@ -68,6 +69,10 @@ export interface MemoryApiOptions {
   suggestedName?: string | null;
   /** What the update notice should show. */
   update?: UpdateState;
+  /** Where the made-up story of the project's git starts. */
+  git?: GitStory;
+  /** As if it opens for the first time after an update. */
+  news?: Awaited<ReturnType<UpdatesApi['whatsNew']>>;
 }
 
 export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
@@ -93,6 +98,12 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       signIn: async () => {
         throw new AppError('preview', "The preview can't open programs on your computer.");
       },
+      install: async () => {
+        throw new AppError('preview', "The preview can't install anything on your computer.");
+      },
+      pickProgram: async () => null,
+      forgetProgram: async (kind) =>
+        (options.detected ?? []).find((d) => d.kind === kind) ?? { kind, found: false, signedIn: 'unknown' },
     },
     emitter,
     () => settings,
@@ -186,7 +197,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         const fresh = defaultSettings();
         settings = section
           ? { ...settings, [section]: fresh[section] }
-          : { ...fresh, setupDone: true, name: settings.name };
+          : { ...fresh, setupDone: true, name: settings.name, walkthrough: settings.walkthrough };
         emitter.emit('settings:changed', settings);
         return settings;
       },
@@ -238,8 +249,8 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       restart: noTerminal,
       close: async () => {},
     },
-    git: pretendGit(emitter, () => open?.project ?? null),
+    git: pretendGit(emitter, () => open?.project ?? null, options.git),
     debug: pretendDebug(emitter, () => open?.project ?? null),
-    updates: pretendUpdates(options.update),
+    updates: pretendUpdates(emitter, options.update, options.news),
   };
 }
