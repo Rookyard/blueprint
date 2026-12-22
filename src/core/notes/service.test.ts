@@ -180,6 +180,12 @@ test('an agent may write a note before the blueprint knows the function', async 
   await bench.write({ 'cart.ts': total + round });
   await bench.write({ 'cart.ts': total + round.replace('100', '1000') });
   expect((await only(bench)).state).toBe('older');
+
+  const nearly = await NotesBench.open({ 'cart.ts': total });
+  await nearly.notes.add(about('Money.round'), claude);
+  await nearly.write({ 'cart.ts': total + round });
+  expect((await only(nearly)).symbolId).toBe('cart.ts#round');
+
   vi.useFakeTimers();
   const other = await NotesBench.open({ 'cart.ts': total });
   await other.notes.add(about('neverThere'), claude);
@@ -201,6 +207,20 @@ test('sloppy names from agents still land in the right place', async () => {
   await expect(bench.notes.add({ path: 'src/cart.ts', title: '  ' })).rejects.toMatchObject({
     code: 'note-empty',
   });
+});
+
+test('a note without a title takes its first words as one', async () => {
+  const bench = await NotesBench.open({ 'cart.ts': total });
+  const add = async (title: string, body?: string) => {
+    const note = await bench.notes.add({ path: 'cart.ts', title, body });
+    return [note.title, note.body];
+  };
+  expect(await add('', 'Prices are in cents.')).toEqual(['Prices are in cents.', '']);
+  expect(await add('', '## Prices\n\nThey are in cents.')).toEqual(['Prices', 'They are in cents.']);
+  const story = 'word '.repeat(60).trim();
+  const [title, body] = await add(story);
+  expect(title?.length).toBeLessThan(90);
+  expect(body).toBe(story);
 });
 
 test('an agent that says the same thing twice leaves one note', async () => {
@@ -331,6 +351,33 @@ test('a notes file that the team keeps in git is copied, not taken away', async 
   await bench.notes.list();
   expect(await bench.folder.stat(inProject)).not.toBeNull();
   expect(await bench.data.stat(inApp)).not.toBeNull();
+});
+
+test('changing the setting back and forth quickly ends where it was left', async () => {
+  const bench = await NotesBench.open({ 'cart.ts': total });
+  await bench.notes.add(about('total'));
+  for (const keepIn of ['project', 'app', 'project', 'app'] as const) {
+    bench.emitter.emit('settings:changed', settings(keepIn));
+  }
+  await bench.notes.list();
+  expect(await bench.data.stat(inApp)).not.toBeNull();
+  expect(await bench.folder.stat(inProject)).toBeNull();
+});
+
+test('a closed project says nothing more', async () => {
+  const bench = await NotesBench.open({ 'cart.ts': total });
+  await bench.notes.add(about('total'), claude);
+  const said = vi.fn();
+  bench.emitter.on('notes:changed', said);
+  const looking = bench.write({ 'cart.ts': round });
+  await bench.notes.stop();
+  await looking;
+  said.mockClear();
+  await bench.write({ 'cart.ts': total });
+  bench.emitter.emit('settings:changed', settings('project'));
+  await bench.notes.list();
+  expect(said).not.toHaveBeenCalled();
+  expect(await bench.folder.stat(inProject)).toBeNull();
 });
 
 test('when the project cannot be written to, the notes stay where they are', async () => {

@@ -102,6 +102,7 @@ export class NotesService implements NotesApi, NoteBook {
   private added = new Map<ProjectPath, number>();
   /** Only where a function was last seen changed: worth keeping, not worth a write of its own. */
   private smallChanges = false;
+  private stopped = false;
 
   constructor(private options: NotesOptions) {
     this.keepIn = options.keepIn?.() ?? 'app';
@@ -114,12 +115,13 @@ export class NotesService implements NotesApi, NoteBook {
       emitter.on('files:changed', (changes) => this.filesChanged(changes)),
       emitter.on('history:added', (moment) => this.momentClosed(moment)),
       emitter.on('history:updated', (moment) => this.momentClosed(moment)),
-      emitter.on('settings:changed', (settings) => {
-        if (settings.notes.keepIn !== this.keepIn) {
-          this.inTurn(() => this.moveTo(settings.notes.keepIn)).catch((error) =>
-            console.error("[notes] the notes couldn't be moved and stay where they were", error),
-          );
-        }
+      emitter.on('settings:changed', ({ notes }) => {
+        // Compared when it's this one's turn: an earlier move may still be going on.
+        this.inTurn(async () => {
+          if (notes.keepIn !== this.keepIn) await this.moveTo(notes.keepIn);
+        }).catch((error) =>
+          console.error("[notes] the notes couldn't be moved and stay where they were", error),
+        );
       }),
     ];
     await this.inTurn(() => this.load()).catch((error) =>
@@ -136,6 +138,7 @@ export class NotesService implements NotesApi, NoteBook {
     await this.inTurn(async () => {
       if (unsaved) await this.save();
     }).catch((error) => console.error('[notes] the last changes to notes were not saved', error));
+    this.stopped = true;
   }
 
   // What the screens and agents use.
@@ -154,7 +157,7 @@ export class NotesService implements NotesApi, NoteBook {
       const kind = KINDS.includes(draft.kind as NoteKind) ? (draft.kind as NoteKind) : 'why';
       const twin = author.kind === 'agent' ? this.sameNote(target, title, author.agentId) : undefined;
       const note: StoredNote = twin
-        ? { ...twin, title, body, kind, author, updatedAt: time, momentId, done: false }
+        ? { ...twin, title, body, kind, author, createdAt: time, updatedAt: time, momentId, done: false }
         : {
             id: newId('n'),
             path: target.path,
@@ -383,6 +386,8 @@ export class NotesService implements NotesApi, NoteBook {
     if (!this.timers.has('save')) this.after('save', ms, () => this.save());
   }
   private after(name: string, ms: number, work: () => Promise<void>) {
+    clearTimeout(this.timers.get(name));
+    if (this.stopped) return;
     const timer = setTimeout(() => {
       this.timers.delete(name);
       this.inTurn(work).catch((error) => console.error(`[notes] ${name}`, error));
@@ -455,6 +460,8 @@ export class NotesService implements NotesApi, NoteBook {
     return { ...rest, state: this.states.get(note.id) ?? 'fresh' };
   }
   private tell(changed: string[], removed: string[]) {
+    // The project was closed meanwhile, and another one may be open.
+    if (this.stopped) return;
     const upserted = [...new Set(changed)]
       .map((id) => this.book.notes.get(id))
       .filter((n) => n !== undefined)
@@ -575,7 +582,8 @@ export class NotesService implements NotesApi, NoteBook {
         (note) =>
           what.first ||
           (note.symbolId ? what.ids.has(note.symbolId) : what.files.has(note.path)) ||
-          (what.appeared && this.states.get(note.id) === 'lost'),
+          (what.appeared &&
+            (this.states.get(note.id) === 'lost' || (note.symbolId !== null && note.code === undefined))),
       );
       await this.look(
         notes.map((n) => n.id),
@@ -663,8 +671,8 @@ export class NotesService implements NotesApi, NoteBook {
     const found =
       gone.size > 0 ? await this.findAgain(gone, graph, texts, first) : new Map<string, Candidate>();
     for (const [id, group] of gone) {
-      const place = found.get(id);
       for (const note of group) {
+        const place = found.get(id) ?? (note.code ? undefined : await this.meant(note, graph, texts));
         if (!place) {
           const waiting = !note.code && Date.now() - Date.parse(note.updatedAt) < PATIENCE - 500;
           setState(note, waiting ? 'fresh' : 'lost');
@@ -683,6 +691,12 @@ export class NotesService implements NotesApi, NoteBook {
       }
     }
     if (tell) this.tell([...changed], []);
+  }
+  /** A note that came before its function: the name it was given may only be nearly right. */
+  private async meant(note: StoredNote, graph: ProjectGraph, texts: Map<string, string | null>) {
+    const { symbolId } = findTarget(graph, note);
+    const symbol = symbolId ? graph.symbols[symbolId] : undefined;
+    return symbol && { symbol, print: await this.printNow(symbol, texts) };
   }
   private async isFresh(note: StoredNote, symbol: SymbolNode, texts: Map<string, string | null>) {
     const print = await this.printNow(symbol, texts);
@@ -723,6 +737,11 @@ export class NotesService implements NotesApi, NoteBook {
     const now = await this.fileNow(graph, note.path);
     if (now) {
       if (!note.file) {
+        replace({ file: now });
+        return setState(note, 'fresh');
+      }
+      if (note.file.inside.length === 0 && now.inside.length > 0 && now.seen === note.file.written) {
+        // Written before the blueprint had read this file.
         replace({ file: now });
         return setState(note, 'fresh');
       }
@@ -767,8 +786,12 @@ function checkWords(title: string, body = ''): { title: string; body: string } {
   if (name.length <= TITLE && name) return { title: name, body: text };
   // Only a body, or a whole story in the title: use the first words as the title.
   const all = name ? `${name}${text ? `\n\n${text}` : ''}` : text;
-  const line = all.split('\n')[0]?.replace(/^[#>*\-\s]+/, '') ?? '';
-  if (line.length <= 90) return { title: line, body: all.slice(all.indexOf('\n') + 1).trim() };
+  const line =
+    all
+      .split('\n')[0]
+      ?.replace(/^[#>*\-\s]+/, '')
+      .trim() ?? '';
+  if (line.length <= 90) return { title: line, body: all.split('\n').slice(1).join('\n').trim() };
   return { title: `${line.slice(0, 80).replace(/\s+\S*$/, '')}…`, body: all };
 }
 const couldNotSave = (error: unknown) =>
