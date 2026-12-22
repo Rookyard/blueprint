@@ -8,7 +8,7 @@
  * Ambient motion runs at 12 frames a second on purpose, from a timer, so an idle window costs almost
  * nothing. Transitions run at full speed. Everything runs on one clock that stops with the window.
  */
-import { Dots, type Ink, ink, mix, type Stamp, seeded, threshold } from './dots';
+import { Dots, type Ink, ink, mix, type Shape, type Stamp, seeded, threshold } from './dots';
 import {
   type Cloud,
   drawBird,
@@ -77,6 +77,7 @@ const FRAME = 1000 / 12;
 const LONGEST_STEP = 100;
 const MOST_DOTS = 430_000;
 const RIPPLE = 950;
+const SUN_DRESSES = 500;
 const POLE = 22;
 const brightness = (color: Ink) => (color & 0xff) * 3 + ((color >>> 8) & 0xff) * 6 + ((color >>> 16) & 0xff);
 const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
@@ -97,7 +98,8 @@ export class Field {
   private clouds: Cloud[] = [];
   private haze: Array<{ x: number; y: number; stamp: Stamp }> = [];
   private disc: Stamp | null = null;
-  private sunHeld = false;
+  private sunShape: Shape | null = null;
+  private sunHomeAt = Number.NEGATIVE_INFINITY;
   private ripples: Ripple[] = [];
   private flock: { at: number; from: number; y: number; birds: Bird[] } | null = null;
   private nextFlock = 9_000;
@@ -213,7 +215,14 @@ export class Field {
     this.projects = projects;
     this.plan();
     // Buildings that came, went or grew are printed in, so the town never jumps.
-    if (old !== this.shape() && this.drawn && this.running && this.town.state === 'up' && !this.before)
+    if (
+      old !== this.shape() &&
+      this.drawn &&
+      this.running &&
+      this.town.state === 'up' &&
+      !this.before &&
+      this.blank === null
+    )
       this.beginWipe({ wipe: 'fade', ms: this.calm ? 260 : 420 });
     this.wake();
   }
@@ -268,9 +277,13 @@ export class Field {
     this.layer = layer;
     this.wake();
   }
-  /** Takes the sun or moon out of the picture, for as long as someone else is drawing it. */
-  holdSun(held: boolean) {
-    this.sunHeld = held;
+  /**
+   * Someone else moves the sun or moon for a while. It stays behind the hills and only shows where the
+   * sky is printed. Null puts it back in its place, where it gets its shadow or its phase.
+   */
+  borrowSun(shape: Shape | null) {
+    if (!shape && this.sunShape) this.sunHomeAt = this.time;
+    this.sunShape = shape;
     this.wake();
   }
   /** Where the sun or moon is, in dots. */
@@ -313,7 +326,11 @@ export class Field {
   /** Something changes on every frame. Otherwise a slow timer is enough. */
   private lively() {
     return (
-      this.layer !== null || this.before !== null || this.town.state === 'growing' || this.ripples.length > 0
+      this.layer !== null ||
+      this.before !== null ||
+      this.town.state === 'growing' ||
+      this.ripples.length > 0 ||
+      this.time - this.sunHomeAt < SUN_DRESSES
     );
   }
   private sleep() {
@@ -545,7 +562,6 @@ export class Field {
     const { dots, sky } = this;
     if (!sky) return;
     const ground = this.groundAt();
-    const sun = this.sunSpot();
     if (sky.star) {
       for (const star of this.stars) {
         const glint = Math.sin(time / 900 + star.phase);
@@ -560,10 +576,7 @@ export class Field {
       }
       if (!this.calm) this.drawFallingStar(inks, time, ground);
     }
-    if (this.disc && !this.sunHeld) {
-      this.disc.draw(dots, sun.x - sun.r, sun.y - sun.r, this.land);
-      for (const bar of this.haze) bar.stamp.draw(dots, sun.x + bar.x, sun.y + bar.y, this.land);
-    }
+    this.drawSun(inks);
     for (const cloud of this.clouds) {
       const span = dots.width + cloud.stamp.width * 2;
       const x = ((cloud.x * span + (time / 1000) * cloud.speed) % span) - cloud.stamp.width;
@@ -572,6 +585,23 @@ export class Field {
     if (!sky.star && !this.calm) this.drawFlock(inks, time, ground);
     for (const ripple of this.ripples) this.drawRipple(ripple, inks, ground);
     if (this.ripples.length) this.ripples = this.ripples.filter((r) => this.time - r.at < RIPPLE);
+  }
+  private drawSun(inks: SkyInks) {
+    const { dots, land } = this;
+    if (this.sunShape) {
+      dots.block(this.sunShape, inks.sun, (_x, _y, i) => !land[i]);
+      return;
+    }
+    if (!this.disc) return;
+    const { x, y, r } = this.sunSpot();
+    const dressed = (this.time - this.sunHomeAt) / SUN_DRESSES;
+    if (dressed < 1) {
+      dots.block({ x, y, w: r, h: r, round: 1 }, inks.sun, (_x, _y, i) => !land[i]);
+      this.disc.draw(dots, x - r, y - r, land, dressed);
+      return;
+    }
+    this.disc.draw(dots, x - r, y - r, land);
+    for (const bar of this.haze) bar.stamp.draw(dots, x + bar.x, y + bar.y, land);
   }
   private drawRipple({ x, y, at }: Ripple, inks: SkyInks, ground: number) {
     const { dots, sky } = this;
@@ -653,7 +683,7 @@ export class Field {
     if (state === 'up') return 1;
     const reach = Math.max(from, 1 - from) * this.dots.width;
     const wait = (Math.abs(x - from * this.dots.width) / Math.max(1, reach)) * ms * 0.5 + extra;
-    return settle((this.time - at - wait) / (ms * 0.5));
+    return settle((this.time - at - wait) / Math.max(1, ms * 0.5));
   }
   private drawTown(inks: SkyInks, time: number) {
     const { dots, sky } = this;

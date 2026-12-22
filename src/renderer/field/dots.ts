@@ -51,6 +51,15 @@ export function seeded(seed: string): () => number {
   };
 }
 
+/** A middle, half a width, half a height, and how round it is. In dots. */
+export interface Shape {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  round: number;
+}
+
 export class Dots {
   readonly data: Uint32Array<ArrayBuffer>;
   constructor(
@@ -95,6 +104,29 @@ export class Dots {
       this.rect(x - half, y + dy, half * 2 + 1, 1, color);
     }
   }
+  /**
+   * A block that can turn into a disc: `round` goes from 0 to 1. Sizes are from the middle outwards.
+   * `may` decides dot by dot.
+   */
+  block(
+    { x, y, w, h, round }: Shape,
+    color: Ink,
+    may: (x: number, y: number, index: number) => boolean = () => true,
+  ) {
+    const corner = Math.min(w, h) * round;
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    for (let dy = -Math.floor(h); dy <= h; dy++) {
+      const over = Math.max(0, Math.abs(dy) - (h - corner));
+      const half = Math.floor(w - corner + Math.sqrt(Math.max(0, (corner + 0.35) ** 2 - over * over)));
+      const row = cy + dy;
+      if (row < 0 || row >= this.height) continue;
+      for (let col = Math.max(0, cx - half); col <= Math.min(this.width - 1, cx + half); col++) {
+        const index = row * this.width + col;
+        if (may(col, row, index)) this.data[index] = color;
+      }
+    }
+  }
   line(x0: number, y0: number, x1: number, y1: number, color: Ink) {
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let i = 0; i <= steps; i++)
@@ -114,8 +146,11 @@ export class Stamp {
   set(x: number, y: number, color: Ink) {
     if (x >= 0 && y >= 0 && x < this.width && y < this.height) this.data[y * this.width + x] = color;
   }
-  /** Stamps it with its top left corner on a dot. It goes behind the dots marked in `front`. */
-  draw(dots: Dots, left: number, top: number, front?: Uint8Array) {
+  /**
+   * Stamps it with its top left corner on a dot. It goes behind the dots marked in `front`.
+   * `share` prints only some of its dots.
+   */
+  draw(dots: Dots, left: number, top: number, front?: Uint8Array, share = 1) {
     const x0 = Math.round(left);
     const y0 = Math.round(top);
     const from = Math.max(0, -x0);
@@ -125,7 +160,7 @@ export class Stamp {
       const out = (y + y0) * dots.width + x0;
       for (let x = from; x < to; x++) {
         const color = this.data[row + x];
-        if (color && !front?.[out + x]) dots.data[out + x] = color;
+        if (color && !front?.[out + x] && threshold(x, y) < share) dots.data[out + x] = color;
       }
     }
   }

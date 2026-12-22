@@ -3,6 +3,7 @@
  * Rooms get the live picture with `useBackdrop()` and tell it what to do.
  */
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
+import { Replay } from '../features/opening/Replay';
 import { type Field, FieldView, type TownProject } from '../field';
 import css from './Backdrop.module.css';
 
@@ -24,6 +25,7 @@ export function Backdrop({ showing, children }: { showing: boolean; children: Re
     <Context value={value}>
       {showing && <FieldView className={css.sky} projects={projects} wipe="spread" onReady={setField} />}
       {children}
+      <Replay />
     </Context>
   );
 }
