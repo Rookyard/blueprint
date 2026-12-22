@@ -136,6 +136,33 @@ export class Player {
       this.context.focus(null);
     }
   }
+  /** Somebody else changed the same function. It can't judge that, but it can see if its own part is there. */
+  async lookAgain(script: Script): Promise<TurnResult> {
+    try {
+      const { path, function: name } = script.reads.at(-1) ?? script.proof;
+      let whole = false;
+      try {
+        await this.read(path, name);
+        const answers = await Promise.all(
+          script.question.choices.map((c) => this.survey(script.files(c.id))),
+        );
+        whole = answers.some((files) => files.every((f) => f.state.kind === 'done'));
+      } catch (error) {
+        if (!(error instanceof Lost)) throw error;
+      }
+      await this.say(
+        whole
+          ? "I read it again. Everything I added is still there, next to the other change. I follow a script, so that's all I can tell."
+          : "I read it again, and not everything I added is there anymore. I follow a script, so I'm leaving it as it is. The timeline has both versions.",
+      );
+      return { reason: 'done' };
+    } catch (error) {
+      if (error instanceof Stopped || this.signal.aborted) return { reason: 'stopped' };
+      throw error;
+    } finally {
+      this.context.focus(null);
+    }
+  }
   private lostWords(path: ProjectPath) {
     return `You changed ${baseName(path)} since my script was written, and I can't find my place in it. I only know the original, so I'm leaving your version alone. If you want to see me do this one, go back to the start on the timeline first.`;
   }

@@ -6,6 +6,7 @@
 import type { PromptInput } from '../../../shared';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../ports';
 import { PRACTICE_KIND } from '../catalog';
+import { isOverlapMessage, ownPart } from '../swarm/brief';
 import { Player } from './practice/play';
 import { type Script, scripts } from './practice/scripts';
 
@@ -26,6 +27,7 @@ class PracticeSession implements DriverSession {
   private controller: AbortController | null = null;
   private running: Promise<unknown> | null = null;
   private introduced = false;
+  private last: Script | null = null;
   constructor(
     private context: DriverContext,
     private pace: number,
@@ -45,10 +47,13 @@ class PracticeSession implements DriverSession {
     }
   }
   private async answer(player: Player, text: string): Promise<TurnResult> {
-    const script = this.context.isSample ? pickScript(text) : null;
+    if (this.last && isOverlapMessage(text)) return player.lookAgain(this.last);
+    // In a swarm it hears about everyone's part, and only its own is for it to do.
+    const script = this.context.isSample ? pickScript(ownPart(text)) : null;
     if (script) {
       const { introduced } = this;
       this.introduced = true;
+      this.last = script;
       return player.play(script, introduced);
     }
     try {
