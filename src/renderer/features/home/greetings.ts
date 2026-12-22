@@ -61,22 +61,13 @@ const firstEver: Line[] = [line('Welcome, {name}')];
 const byTheClock: Line[] = [
   ...during([4, 6], 'Early start, {name}?', 'Is it late or early, {name}?'),
   ...during([5, 9], "The day's still blank, {name}", 'Before the inbox wakes up, {name}'),
-  ...during(
-    MORNING,
-    'Fresh page, {name}',
-    'Rise and refactor, {name}',
-    'Top of the morning, {name}!',
-    "Let's put something up today, {name}",
-    ['Morning, {name}. What are we building?', 'Morning. What are we building?'],
-    'Whole day ahead, {name}',
-  ),
+  ...during([5, 10], 'Whole day ahead, {name}'),
+  ...during(MORNING, 'Fresh page, {name}', 'Rise and refactor, {name}', [
+    'Morning, {name}. What are we building?',
+    'Morning. What are we building?',
+  ]),
   ...during([11.75, 12.5], 'High noon, {name}', 'Halfway through the day, {name}'),
-  ...during(
-    [13, 16],
-    'Plenty of day left, {name}',
-    "The afternoon's wide open, {name}",
-    'Good hour for a small fix, {name}',
-  ),
+  ...during([13, 16], 'Plenty of day left, {name}', 'Good hour for a small fix, {name}'),
   ...during([15, 18], 'Second wind, {name}?', 'Time for one good idea, {name}'),
   ...during(
     EVENING,
@@ -157,6 +148,7 @@ const returning: Line[] = [
     "And we're back, {name}",
     'Hello again, {name}',
   ),
+  line('We kept a light on, {name}', { when: ({ away }) => away !== null && away >= 120, hours: [18, 4] }),
   ...when(({ away, visitsToday }) => away !== null && away >= 20 && visitsToday === 2, 'Round two, {name}?'),
 ];
 
@@ -179,7 +171,7 @@ const anytime: Line[] = [
   line(['Undo exists, {name}. Be brave.', 'Undo exists. Be brave.']),
   line(['Tabs or spaces, {name}? Kidding.', 'Tabs or spaces? Kidding.']),
   line(['Hello, world. And hello, {name}.', 'Hello, world']),
-  line("Let's see what's inside, {name}"),
+  line('Works on my machine, {name}'),
   line('Follow the wires, {name}'),
   line([
     "Naming things is hard, {name}. You've got a good one.",
@@ -201,11 +193,10 @@ const anytime: Line[] = [
     "There's an empty lot out there, {name}",
     'What goes up first, {name}?',
   ),
-  ...when(
-    ({ projects }) => projects > 0,
-    'Where were we, {name}?',
-    "There's room for one more building, {name}",
-  ),
+  ...when(({ projects }) => projects <= 1, 'Every town starts with one house, {name}'),
+  ...when(({ projects }) => projects > 0, 'Where were we, {name}?'),
+  // The horizon holds nine.
+  ...when(({ projects }) => projects > 0 && projects < 9, "There's room for one more building, {name}"),
   ...when(
     ({ projects }) => projects >= 4,
     'The town is coming along, {name}',

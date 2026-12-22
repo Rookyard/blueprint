@@ -1,4 +1,4 @@
-import { X } from '@phosphor-icons/react';
+import { WarningCircle, X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { AppError, newId } from '../../shared';
@@ -61,7 +61,6 @@ function ToastCard({ toast: t }: { toast: Toast }) {
     // biome-ignore lint/a11y/noStaticElementInteractions: only waits while someone is on it
     <div
       className={css.toast}
-      data-tone={t.tone}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={(e) => {
@@ -74,6 +73,7 @@ function ToastCard({ toast: t }: { toast: Toast }) {
         back.current = null;
       }}
     >
+      {t.tone === 'problem' && <WarningCircle size={18} weight="fill" aria-hidden="true" />}
       <p>
         {t.text}
         {t.hint && <small>{t.hint}</small>}

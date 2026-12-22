@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../api';
+import { useClearSky } from '../../app/Backdrop';
 import { useAgents } from '../../state/agents';
 import { Button, toastError } from '../../ui';
 import { ConnectAgents } from '../agents/public';
@@ -9,6 +10,8 @@ import css from './Setup.module.css';
 export function AgentStep({ hidden, onFinish }: { hidden: boolean; onFinish: () => Promise<void> }) {
   const connected = useAgents((s) => s.connected);
   const [busy, setBusy] = useState(false);
+  const caption = useRef<HTMLSpanElement>(null);
+  useClearSky(caption, hidden);
   const go = async (first?: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
@@ -17,15 +20,17 @@ export function AgentStep({ hidden, onFinish }: { hidden: boolean; onFinish: () 
       await onFinish();
     } catch (error) {
       toastError(error);
-    } finally {
       setBusy(false);
     }
   };
-  const names = connected.map((a) => a.name);
+  // On the way out nothing changes any more, so the buttons don't jump under the pointer.
+  const before = useRef<string[]>([]);
+  if (!busy) before.current = connected.map((a) => a.name);
+  const names = before.current;
   return (
     <div className={css.body} hidden={hidden}>
       <p id="setup-practice" className={css.caption}>
-        <span>
+        <span ref={caption}>
           Connect a coding agent you already use. Or look around first with the practice agent, which follows
           a script and needs no account.
         </span>

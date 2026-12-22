@@ -6,7 +6,9 @@ import { useMedia, useMotion } from '../../app/motion';
 import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
-import { Select, TextField, When } from '../../ui';
+import { Button, Select, TextField, When } from '../../ui';
+import { runCommand } from '../../workspace/keys';
+import { commandById } from '../../workspace/registry';
 import { ConnectAgents } from '../agents/public';
 import { CodeSample } from './CodeSample';
 import { HoursBar } from './HoursBar';
@@ -14,7 +16,19 @@ import { NameList } from './NameList';
 import { ChoiceRow, NumberRow, Row, SliderRow, SwitchRow, save } from './Row';
 import css from './Settings.module.css';
 import { SCALES } from './scale';
+import { closeSettingsDialog } from './store';
 import { ThemePicker } from './ThemePicker';
+
+/** A button for something that is also a command. */
+function CommandButton({ id, label }: { id: string; label: string }) {
+  const command = commandById(id);
+  const run = () => {
+    if (!command) return;
+    closeSettingsDialog();
+    void runCommand(command);
+  };
+  return command && <Button onClick={run}>{label}</Button>;
+}
 
 export function You() {
   const saved = useSettings((s) => s.name);
@@ -37,6 +51,20 @@ export function You() {
           onBlur={keep}
           onKeyDown={(e) => e.key === 'Enter' && keep()}
         />
+      </Row>
+      <Row
+        label="Setup"
+        help="The three questions from the first day. Your answers are still in them."
+        keywords="start again onboarding first run"
+      >
+        <CommandButton id="setup.again" label="Go through it again" />
+      </Row>
+      <Row
+        label="The opening"
+        help={`How ${PRODUCT.name} starts. Appearance says how often it plays.`}
+        keywords="intro animation film replay"
+      >
+        <CommandButton id="opening.replay" label="Play it now" />
       </Row>
     </>
   );

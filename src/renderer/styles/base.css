@@ -38,7 +38,9 @@
   --text-l: 15px;
   --text-xl: 20px;
   --text-2xl: 28px;
-  --text-hero: clamp(40px, 5.4vw, 76px);
+  /* Greetings and big buttons grow with the window, so a large screen isn't mostly empty sky. */
+  --text-hero: clamp(40px, min(5.4vw, 9.6vh), 136px);
+  --text-big-button: clamp(15px, 1.6vmin, 21px);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -54,8 +56,11 @@
   --radius-l: 11px;
 
   --title-bar: 40px;
+  /* The strip at the top of every view and panel, so their lines meet across the gaps. */
+  --view-bar: 40px;
   --row: 26px;
   --control: 30px;
+  --big-control: clamp(42px, 4.4vmin, 60px);
 
   /* Leaving is faster than arriving. Nothing bounces. */
   --fast: 110ms;
@@ -229,10 +234,22 @@ textarea:focus-visible {
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(root),
+/*
+ * The new picture fades in over the old one, which stays. The browser's own way adds the light of
+ * both together, and flashes white when the two are a frame apart.
+ */
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 ::view-transition-new(root) {
-  animation-duration: var(--theme-fade, 240ms);
-  animation-timing-function: linear;
+  animation: theme-arrives var(--theme-fade, 240ms) linear both;
+  mix-blend-mode: normal;
+}
+@keyframes theme-arrives {
+  from {
+    opacity: 0;
+  }
 }
 :root[data-changing] *,
 :root[data-changing] *::before,

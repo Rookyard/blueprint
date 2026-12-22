@@ -65,6 +65,21 @@ test('with no projects there is one free lot, and quiet neighbours', () => {
   expect(town.length).toBeGreaterThan(5);
 });
 
+test('the free lot shows the plan of a house, and the house itself under the pointer', () => {
+  const dots = new Dots(480, 260);
+  const inks = { town: 1, window: 2, ground: 3 };
+  const free = planTown([], 480, 1.3).find((b) => b.project);
+  if (!free) throw new Error('No lot');
+  const draw = (hovered: boolean) => {
+    dots.data.fill(0);
+    drawBuilding(dots, free, 220, inks, 0, 1, hovered, 0.4);
+    // Along the ground: two posts and the stakes, or a wall.
+    return dots.data.slice(219 * 480, 220 * 480).filter((dot) => dot === inks.town).length;
+  };
+  expect(draw(true)).toBeGreaterThan(draw(false) + free.width / 4);
+  expect(topOf(free)).toBeLessThan(72 * 1.3);
+});
+
 test('drawing stays above the ground and inside the picture, also while rising', () => {
   const dots = new Dots(300, 120);
   const town = planTown(projects(9, { today: true, pinned: true, busy: true }), 300, 0.9);

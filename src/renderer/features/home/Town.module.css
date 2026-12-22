@@ -2,6 +2,9 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  --sign-size: clamp(12px, 1.4vmin, 17px);
+  --board: calc(var(--sign-size) * 1.5 + 10px);
+  --legs: 6px;
 }
 .plot {
   position: absolute;
@@ -14,27 +17,35 @@
   background: none;
   pointer-events: auto;
 }
+/*
+ * A street sign: a framed board on two legs, with a dot missing at every corner like everything else
+ * in the picture. Five flat rectangles, because a background is the one thing that needs no element.
+ */
 .sign,
 .all {
-  height: 26px;
+  --fill: var(--sign);
+  --flat: linear-gradient(var(--post) 0 0);
+  max-width: 100%;
+  height: calc(var(--board) + var(--legs));
+  padding: 0 11px;
   overflow: hidden;
-  background: var(--sign);
+  background:
+    linear-gradient(var(--fill) 0 0) 3px 3px / calc(100% - 6px) calc(var(--board) - 6px),
+    var(--flat) 0 3px / 100% calc(var(--board) - 6px),
+    var(--flat) 3px 0 / calc(100% - 6px) var(--board),
+    var(--flat) 12px 100% / 3px var(--legs),
+    var(--flat) calc(100% - 12px) 100% / 3px var(--legs);
+  background-repeat: no-repeat;
   color: var(--sign-ink);
-  font-size: var(--text-s);
+  font-size: var(--sign-size);
   font-weight: 560;
-  line-height: 26px;
+  line-height: var(--board);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A board in front of the building, like a street sign. */
-.sign {
-  max-width: 100%;
-  margin-bottom: 4px;
-  padding: 0 8px;
-}
-.plot[data-near] .sign {
-  background: var(--sign-ink);
-  box-shadow: inset 0 0 0 2px var(--sign);
+.plot[data-near] .sign,
+.all:hover {
+  --fill: var(--sign-ink);
   color: var(--sign);
 }
 .plot:active .sign {
@@ -73,14 +84,15 @@
   position: absolute;
   right: var(--space-4);
   bottom: clamp(7px, 1.6vh, 16px);
-  padding: 0 10px;
   border: 0;
   pointer-events: auto;
 }
-.all:hover {
-  background: var(--sign-ink);
-  box-shadow: inset 0 0 0 2px var(--sign);
-  color: var(--sign);
+/* In a low window there is only room for it flat on the ground, under the signs. */
+@media (height < 640px) {
+  .all {
+    --legs: 0px;
+    bottom: 5px;
+  }
 }
 @keyframes arrive {
   from {

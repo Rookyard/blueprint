@@ -51,6 +51,66 @@ describe('the picture', () => {
   });
 });
 
+describe('words on the sky', () => {
+  const inside = (data: Uint32Array, width: number, area: number[], color: number) => {
+    const [x0 = 0, y0 = 0, w = 0, h = 0] = area.map((n) => Math.round(n / 3));
+    let found = 0;
+    for (let y = y0; y < y0 + h; y++)
+      for (let x = x0; x < x0 + w; x++) if (data[y * width + x] === color) found++;
+    return found;
+  };
+  const star = ink(night.star ?? '');
+  const cloud = ink(night.cloud);
+  it('have no stars between them and no cloud behind them, until they leave', () => {
+    const { field, last } = make();
+    field.setSky(night);
+    field.hold();
+    field.step(16);
+    const { width } = field.measure();
+    const area = [0, 0, 600, 90];
+    expect(inside(last(), width, area, star)).toBeGreaterThan(3);
+    expect(inside(last(), width, area, cloud)).toBeGreaterThan(20);
+    field.keepClear([{ x: 0, y: 0, width: 600, height: 90 }]);
+    field.step(600);
+    expect(inside(last(), width, area, star)).toBe(0);
+    expect(inside(last(), width, area, cloud)).toBe(0);
+    field.keepClear([]);
+    field.step(600);
+    expect(inside(last(), width, area, cloud)).toBeGreaterThan(20);
+  });
+  it('are not crossed by birds', () => {
+    const { field, last } = make();
+    field.setSky(themes.day.sky);
+    field.hold();
+    const area = [60, 100, 300, 90];
+    field.keepClear([{ x: 60, y: 100, width: 300, height: 90 }]);
+    const { width } = field.measure();
+    const bird = ink(themes.day.sky.town);
+    let seen = 0;
+    // Two minutes, which is a few flocks.
+    for (let s = 0; s < 240; s++) {
+      field.step(500);
+      seen += inside(last(), width, area, bird);
+    }
+    expect(seen).toBe(0);
+  });
+  it('make a cloud dissolve instead of cutting it out, except in calm motion', () => {
+    for (const calm of [false, true]) {
+      const { field, last } = make(calm);
+      field.setSky(night);
+      field.hold();
+      field.step(16);
+      const { width } = field.measure();
+      const full = inside(last(), width, [0, 0, 600, 90], cloud);
+      field.keepClear([{ x: 0, y: 0, width: 600, height: 90 }]);
+      field.step(16);
+      const soon = inside(last(), width, [0, 0, 600, 90], cloud);
+      if (calm) expect(soon).toBe(0);
+      else expect(soon).toBeGreaterThan(full / 2);
+    }
+  });
+});
+
 describe('the town', () => {
   it('goes away and comes back, also in calm motion', () => {
     for (const calm of [false, true]) {

@@ -15,10 +15,15 @@ test('scripts whose letters join stay whole and in their own order', () => {
   expect(split('Hello, आरव')).toEqual([[...'Hello,'], ['आरव']]);
 });
 
-test('a double name can break after its dash, without a gap', () => {
-  expect(wordsOf('Anna-Maria K').map((w) => [w.letters.map((l) => l.text).join(''), w.space])).toEqual([
-    ['Anna-', false],
-    ['Maria', true],
+test('a double name stays whole, unless it is so long that it has to break after its dash', () => {
+  const parts = (text: string) => wordsOf(text).map((w) => [w.letters.map((l) => l.text).join(''), w.space]);
+  expect(parts('Anna-Maria K')).toEqual([
+    ['Anna-Maria', true],
+    ['K', true],
+  ]);
+  expect(parts('Maximiliane-Henriette K')).toEqual([
+    ['Maximiliane-', false],
+    ['Henriette', true],
     ['K', true],
   ]);
 });

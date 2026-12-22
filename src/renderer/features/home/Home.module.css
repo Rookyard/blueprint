@@ -15,10 +15,14 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
   height: var(--title-bar);
   padding-right: calc(100% - env(titlebar-area-width, 100%) + 8px);
   -webkit-app-region: drag;
+}
+.corner {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .bar button {
   -webkit-app-region: no-drag;
@@ -125,6 +129,10 @@
   gap: var(--space-2);
   padding-top: clamp(20px, 3.4vh, 34px);
 }
+/* On a light sky the edge of a white button would be the color of the sky, and it would look small. */
+.ways > button {
+  border-color: light-dark(var(--panel), var(--line-2));
+}
 .split {
   display: flex;
   gap: 1px;
@@ -136,7 +144,7 @@
 .more {
   display: grid;
   place-items: center;
-  width: 34px;
+  width: calc(var(--big-control) * 0.8);
   padding: 0;
   border: 0;
   border-radius: 0 var(--radius-m) var(--radius-m) 0;
