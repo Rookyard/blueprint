@@ -27,8 +27,8 @@ const withParents = (from: Element | null): HTMLElement[] => {
 export function rememberFocus(): () => void {
   const now = document.activeElement;
   const menu = now?.closest('[role="menu"]');
-  const opener = menu?.getAttribute('aria-labelledby');
-  const from = menu ? ((opener && document.getElementById(opener)) ?? outsideMenus) : now;
+  const opener = menu && document.getElementById(menu.getAttribute('aria-labelledby') ?? '');
+  const from = menu ? (opener ?? outsideMenus) : now;
   // The thing itself may be gone by then, like a file that was deleted. What it was in is next best.
   const places = [...withParents(from), ...withParents(onPage)];
   return () => {
