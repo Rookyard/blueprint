@@ -15,6 +15,15 @@ interface Found {
   inProject: boolean;
 }
 const nothing = (): Found => ({ boxes: [], members: [], inProject: false });
+/** All of these, in an order that doesn't depend on what was looked at first. */
+function joined(all: Found[]): Found {
+  const boxes = new Map(all.flatMap((found) => found.boxes.map((box) => [box.id, box])));
+  return {
+    boxes: [...boxes.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 4),
+    members: [...new Set(all.flatMap((found) => found.members))].sort(),
+    inProject: all.some((found) => found.inProject),
+  };
+}
 
 export function readLinks(project: ScriptProject, path: ProjectPath): FileLinks {
   const file = project.files.get(path);
@@ -364,7 +373,33 @@ class Linker {
   }
   /** What the types say is behind a call that no name leads to: `const { reset } = useTimer()`. */
   private bySignature(node: ts.CallExpression, from: SymbolId): Found {
-    const declaration = this.checker.getResolvedSignature(node)?.declaration;
+    const choices = this.choices(node.expression);
+    if (choices.length > 1) return joined(choices.map((choice) => this.follow(choice)));
+    const type = this.checker.getTypeAtLocation(node.expression);
+    if (!type.isUnion()) {
+      return this.byDeclaration(this.checker.getResolvedSignature(node)?.declaration, from);
+    }
+    // `readers[language](text)` can be any of them, and the compiler would only name one.
+    const all = type.types.map((one) => one.getCallSignatures()[0]?.declaration);
+    return joined(all.map((declaration) => this.byDeclaration(declaration, from)));
+  }
+  /** `a` and `b` in `(isOld ? a : b)()`, also when that was given a name first. */
+  private choices(input: ts.Expression, depth = 0): ts.Expression[] {
+    const node = bare(input);
+    if (depth > 4) return [node];
+    const go = (inner: ts.Expression) => this.choices(inner, depth + 1);
+    if (ts.isConditionalExpression(node)) return [...go(node.whenTrue), ...go(node.whenFalse)];
+    if (ts.isBinaryExpression(node) && /^(\|\||\?\?)$/.test(node.operatorToken.getText())) {
+      return [...go(node.left), ...go(node.right)];
+    }
+    if (ts.isIdentifier(node)) {
+      const declaration = this.checker.getSymbolAtLocation(node)?.valueDeclaration;
+      const isLocal = declaration && ts.isVariableDeclaration(declaration) && !this.boxOf(declaration);
+      if (isLocal && declaration.initializer) return go(declaration.initializer);
+    }
+    return [node];
+  }
+  private byDeclaration(declaration: ts.Signature['declaration'], from: SymbolId): Found {
     if (!declaration || ts.isJSDocSignature(declaration)) return nothing();
     if (this.project.toProject(declaration.getSourceFile().fileName) === undefined) return nothing();
     const direct = this.boxOf(declaration);

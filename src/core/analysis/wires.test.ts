@@ -233,6 +233,41 @@ describe('wires in TypeScript and JavaScript', () => {
       }),
     ).toEqual(['b.ts#go calls b.ts#map']);
   });
+  it('follows a call that can mean several functions to all of them', async () => {
+    expect(
+      await wiresOf({
+        'a.ts': `
+          export function py(text: string) { return text; }
+          export function go(text: string) { return text; }
+          export const readers = { py, go };
+        `,
+        'b.ts': `
+          import { go, py, readers } from './a';
+          export function one(kind: 'py' | 'go') { const read = { py, go }[kind]; read(''); }
+          export function two(kind: 'py' | 'go') { readers[kind](''); }
+          export function three(isOld: boolean) { const read = isOld ? py : go; return read(''); }
+          export function four(isOld: boolean) { return (isOld ? py : go)(''); }
+        `,
+      }),
+    ).toEqual([
+      'a.ts#readers uses a.ts#go',
+      'a.ts#readers uses a.ts#py',
+      'b.ts#four calls a.ts#go',
+      'b.ts#four calls a.ts#py',
+      'b.ts#four uses a.ts#go',
+      'b.ts#four uses a.ts#py',
+      'b.ts#one calls a.ts#go',
+      'b.ts#one calls a.ts#py',
+      'b.ts#one uses a.ts#go',
+      'b.ts#one uses a.ts#py',
+      'b.ts#three calls a.ts#go',
+      'b.ts#three calls a.ts#py',
+      'b.ts#three uses a.ts#go',
+      'b.ts#three uses a.ts#py',
+      'b.ts#two calls a.ts#go',
+      'b.ts#two calls a.ts#py',
+    ]);
+  });
   it('gives overloads, enums, namespaces and tagged templates their wires', async () => {
     expect(
       await wiresOf({
