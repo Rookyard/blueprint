@@ -7,7 +7,7 @@ import { closeTabsSafely } from '../app/closing';
 import { Splitter } from '../ui';
 import { useDrag } from './drag';
 import { EmptyPane } from './EmptyPane';
-import { focusIfLost } from './focus';
+import { focusFollows } from './focus';
 import { titleOf } from './names';
 import { viewType } from './registry';
 import { GAP } from './room';
@@ -28,7 +28,7 @@ export function Stage() {
   const two = panes.length > 1;
   const front = useWorkspace((s) => activeTab(s)?.id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another tab comes to the front
-  useEffect(focusIfLost, [front]);
+  useEffect(focusFollows, [front]);
 
   useLayoutEffect(() => {
     const element = stage.current;

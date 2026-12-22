@@ -184,7 +184,7 @@ function PanelButton({ panel }: { panel: PanelType }) {
     <span className={css.panelButton}>
       <IconButton
         icon={panel.icon}
-        label={count > 0 ? `${panel.title}, ${count} waiting` : panel.title}
+        label={count > 0 ? `${panel.title} (${count})` : panel.title}
         keys={keys}
         onFrame
         pressed={pressed}

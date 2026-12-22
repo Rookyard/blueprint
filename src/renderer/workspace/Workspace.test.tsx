@@ -167,6 +167,18 @@ describe('views', () => {
       'half a thought',
     );
   });
+  it('take the keyboard along when it was in a view, and leave it in the chat', async () => {
+    act(() => void open('a.ts'));
+    screen.getByRole('textbox', { name: 'text of a.ts' }).focus();
+    fireEvent.keyDown(document.activeElement as Element, { key: '\\', code: 'Backslash', ctrlKey: true });
+    const right = () => document.querySelector(`[data-view="${s().panes[1]?.active}"]`);
+    await waitFor(() => expect(right()?.contains(document.activeElement)).toBe(true));
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    act(() => void open('b.ts'));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(document.activeElement).toBe(message);
+  });
   it('are built only once someone looks at them', () => {
     act(() => {
       open('a.ts');
@@ -207,7 +219,7 @@ describe('panels', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'hello');
     act(() => togglePanel('right'));
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Chat with your agents, 2 waiting' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Chat with your agents (2)' }));
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Message' }).value).toBe('hello');
   });
 });
@@ -243,6 +255,16 @@ describe('the command box', () => {
     await waitFor(() => expect(rows()[0]).toContain('Go to line 40'));
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(Object.values(s().reveals)[0]?.range.start.line).toBe(40));
+  });
+  it('keeps up with someone who asks for the next file right away', async () => {
+    for (const path of ['src/steep.ts', 'lib/App.tsx']) {
+      await userEvent.keyboard('{Control>}p{/Control}');
+      await userEvent.type(box(), path);
+      await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+      await userEvent.keyboard('{Enter}');
+    }
+    await waitFor(() => expect(names()).toEqual(['steep.ts', 'App.tsx']));
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
   it('says so when nothing matches, and Escape closes it', async () => {
     act(() => useCommandBox.getState().show(''));

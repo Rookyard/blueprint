@@ -9,9 +9,13 @@ function focusView(view: HTMLElement) {
     view.querySelector<HTMLElement>('.cm-content') ?? view.querySelector<HTMLElement>('[data-first-focus]');
   (wanted ?? view).focus({ preventScroll: true });
 }
+/** A dialog that opened meanwhile, the command box included, keeps the keyboard. */
+const dialogOpen = () => document.querySelector('[role="dialog"][data-state="open"]') !== null;
+
 /** The view in front. A new one takes a moment to appear, and may take the keyboard by itself. */
 export function focusFront(tries = 12) {
   requestAnimationFrame(() => {
+    if (dialogOpen()) return;
     const id = activeTab()?.id;
     const view = id ? document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"]`) : null;
     if (view?.contains(document.activeElement) && document.activeElement !== view) return;
@@ -25,11 +29,16 @@ export function focusFront(tries = 12) {
     }
   });
 }
-/** After the thing with the keyboard went away, gives the keyboard to the view in front. */
-export function focusIfLost() {
+/**
+ * When another tab comes to the front, the keyboard goes with it, but only if it was in a view
+ * already or nowhere at all. Someone typing in the chat or walking through the file list stays there.
+ */
+export function focusFollows() {
   requestAnimationFrame(() => {
     const at = document.activeElement;
-    if (!at || at === document.body || at.closest('[data-view][hidden]')) focusFront();
+    const nowhere = !at || at === document.body;
+    const inOther = at?.closest<HTMLElement>('[data-view]')?.dataset.view !== activeTab()?.id;
+    if (nowhere || (at.closest('[data-view]') && inOther)) focusFront();
   });
 }
 export function focusSide(index: number) {
