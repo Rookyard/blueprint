@@ -89,7 +89,7 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   } else if (looking) {
     body = <LookBack step={looking} color={agent.color} tools={<Tools big={big} />} />;
   } else if (ended) {
-    body = <Summary session={session} turn={turn} />;
+    body = <Summary session={session} turn={turn} tools={<Tools big={big} />} />;
   } else {
     body = (
       <Live
