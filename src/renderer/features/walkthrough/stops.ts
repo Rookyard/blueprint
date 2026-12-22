@@ -211,7 +211,14 @@ export const STOPS: Record<StopId, Stop> = {
       return way && seen(way.element);
     },
     done: () => isInside() || functionsInFront().length > 0,
-    show: () => void openView('blueprint', { focus: null }),
+    show: ({ example }) => {
+      openView('blueprint', { focus: null });
+      // Moved or zoomed since, so that the box it's about isn't on the sheet anymore.
+      setTimeout(() => {
+        const fit = commandById('blueprint.fit');
+        if (fit && example && !wayTo(example, true)) void runCommand(fit);
+      }, 300);
+    },
   },
 
   code: {

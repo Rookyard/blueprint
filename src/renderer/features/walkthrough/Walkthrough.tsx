@@ -431,11 +431,23 @@ function Tag({ at }: { at: StopId }) {
     const timer = setInterval(check, 300);
     return () => clearInterval(timer);
   }, [at]);
-  const style = place ? { left: place.left + place.width / 2, top: bottom(place) - 42 } : { display: 'none' };
+  // In a narrow stage it goes above what the drawing keeps along its lower edge.
+  const lift = place && place.width < 620 ? 86 : 42;
+  const style = place
+    ? { left: place.left + place.width / 2, top: bottom(place) - lift }
+    : { display: 'none' };
   return (
     <div className={css.layer} data-walkthrough={at} data-folded="">
       <div ref={tag} className={css.tag} style={style} data-part="walkthrough">
-        <button type="button" onClick={unfold} data-first-focus>
+        <button
+          type="button"
+          data-first-focus
+          onClick={() => {
+            // The note takes over from its tag.
+            keyboard.onNote = true;
+            unfold();
+          }}
+        >
           <span className={css.little} aria-hidden="true">
             <i />
             <i />
@@ -470,15 +482,28 @@ function useKeyboard(note: React.RefObject<HTMLElement | null>, isPlaced: boolea
   useLayoutEffect(() => {
     // Until it has its place it's hidden, and what's hidden can't have the keyboard.
     if (!isPlaced) return;
-    const element = note.current;
-    const now = document.activeElement;
-    const nowhere = !now || now === document.body;
-    // Typing anywhere else has already taken it off the note.
-    if (nowhere || keyboard.onNote) {
+    const take = () => {
+      const element = note.current;
+      const now = document.activeElement;
+      if (element?.contains(now)) return;
+      // Pressing or typing anywhere else has already taken it off the note.
+      if (now && now !== document.body && !keyboard.onNote) return;
       const wanted = element?.querySelector<HTMLElement>('[data-first-focus]') ?? element;
       // Drawn where it belongs first, or the page would scroll.
       wanted?.focus({ preventScroll: true });
-    }
+    };
+    take();
+    // A view that opened for this stop takes the keyboard when it's ready, which can be after the note.
+    const timer = setTimeout(take, 450);
+    // Whoever does something meanwhile decides for themselves where the keyboard goes.
+    const stop = () => clearTimeout(timer);
+    addEventListener('pointerdown', stop, true);
+    addEventListener('keydown', stop, true);
+    return () => {
+      stop();
+      removeEventListener('pointerdown', stop, true);
+      removeEventListener('keydown', stop, true);
+    };
   }, [note, isPlaced]);
   useEffect(() => {
     const moved = (e: FocusEvent) => {
@@ -519,6 +544,8 @@ function useKeyboard(note: React.RefObject<HTMLElement | null>, isPlaced: boolea
   }, [note]);
   return (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // A card or a menu closes first.
+    if (e.key === 'Escape' && !isFree()) return;
     const run = {
       ArrowRight: () => step(1),
       ArrowLeft: () => step(-1),
