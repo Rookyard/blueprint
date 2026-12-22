@@ -3,7 +3,7 @@
  * because it needs the programs: `REAL_GEMINI=$(which gemini) REAL_OPENCODE=$(which opencode)
  * npm test -- tests/node/agents/acp-real`
  */
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -90,8 +90,9 @@ for (const program of PROGRAMS)
     beforeAll(async () => {
       home = await mkdtemp(path.join(os.tmpdir(), 'acp-home-'));
       b = await bench({ name: program.name, ...(program.key ? { auth: 'api-key', hasKey: true } : {}) });
-      api = await startFakeChat(b.root);
-      await program.prepare(home, api, b.root);
+      // Programs tell the model where the folder really is, without links and short names.
+      api = await startFakeChat(realpathSync.native(b.root));
+      await program.prepare(home, api, realpathSync.native(b.root));
       driver = acpDriver({
         handles: () => true,
         extras: {
@@ -130,8 +131,8 @@ for (const program of PROGRAMS)
       await session?.close();
       api?.close();
       await b?.clean();
-      await rm(home, { recursive: true, force: true, maxRetries: 5 });
-    });
+      await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+    }, 30_000);
 
     test('says hello, and has our tools', async () => {
       expect(await session.send({ text: 'hi' })).toMatchObject({ reason: 'done' });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { onlyLooks } from './looks';
+import { onlyLooks, whatItLooksAt } from './looks';
 
 /** Everything written from the project's folder is inside, but `out` in it is a link to somewhere else. */
 const inside = (path: string) =>
@@ -105,3 +105,25 @@ describe('commands to ask about', () => {
     `cat ${'a'.repeat(3000)}`,
   ])('%s', (command) => expect(looks(command)).toBe(false));
 });
+
+test.each([
+  ['cat src/a.ts', [{ type: 'read', path: 'src/a.ts' }]],
+  ['Get-Content -Raw src\\a.ts', [{ type: 'read', path: 'src\\a.ts' }]],
+  ['Get-Content -Path src\\a.ts -TotalCount 80', [{ type: 'read', path: 'src\\a.ts' }]],
+  ['Get-Content src\\a.ts -Encoding utf8 | Select-Object -First 80', [{ type: 'read', path: 'src\\a.ts' }]],
+  [
+    "sed -n '1,80p' a.ts b.ts",
+    [
+      { type: 'read', path: 'a.ts' },
+      { type: 'read', path: 'b.ts' },
+    ],
+  ],
+  ['head -n 20 a.ts', [{ type: 'read', path: 'a.ts' }]],
+  ['cat a.ts | head -n 20', [{ type: 'read', path: 'a.ts' }]],
+  [`rg -n "total" src`, [{ type: 'search', query: 'total' }]],
+  ['Get-ChildItem -Recurse src', [{ type: 'listFiles' }]],
+  ['npm test', null],
+  ['cat a.ts && npm test', null],
+  ['pwd', null],
+  ['', null],
+])('what it looks at: %s', (command, wanted) => expect(whatItLooksAt(command)).toEqual(wanted));

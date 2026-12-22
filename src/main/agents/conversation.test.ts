@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { applyReplacement, changedLines, insideProject, trimOutput } from './conversation';
 
@@ -24,6 +27,18 @@ describe('paths programs send', () => {
     expect(insideProject('/home/sam/p', 'file:///home/sam/p/a%20b.ts')).toBe('a b.ts');
     expect(insideProject('/home/sam/p', '/home/sam/P/a.ts')).toBeNull();
     expect(insideProject('/home/sam/p', '/etc/passwd')).toBeNull();
+  });
+  test.skipIf(process.platform === 'win32')('a folder that was opened through a link', async () => {
+    const home = await realpath(await mkdtemp(path.join(os.tmpdir(), 'linked-')));
+    await mkdir(path.join(home, 'real/src'), { recursive: true });
+    await symlink(path.join(home, 'real'), path.join(home, 'link'));
+    const root = path.join(home, 'link');
+    expect(insideProject(root, `${home}/link/src/a.ts`)).toBe('src/a.ts');
+    expect(insideProject(root, `${home}/real/src/a.ts`)).toBe('src/a.ts');
+    expect(insideProject(root, `${home}/real`)).toBe('');
+    expect(insideProject(root, `${home}/real/../secret.txt`)).toBeNull();
+    expect(insideProject(root, `${home}/secret.txt`)).toBeNull();
+    await rm(home, { recursive: true });
   });
 });
 

@@ -17,7 +17,7 @@ import {
 } from './conversation';
 import { listModels, sayHello } from './hello';
 import { hideSecrets, launch, type Running } from './launch';
-import { onlyLooks } from './looks';
+import { onlyLooks, whatItLooksAt } from './looks';
 import { fromProgram, notSignedIn, refusedKey, stoppedByItself, tooSlow } from './problems';
 import type { Ready } from './programs';
 
@@ -512,10 +512,14 @@ class CodexSession implements DriverSession {
         return;
       }
       case 'commandExecution': {
-        const actions = (item.commandActions as Json[] | undefined) ?? [];
+        const said = (item.commandActions as Json[] | undefined) ?? [];
         const output =
           typeof item.aggregatedOutput === 'string' ? this.masked(item.aggregatedOutput) : undefined;
-        const { kind, title, places } = this.commandStep(plainCommand(String(item.command ?? '')), actions);
+        const command = plainCommand(String(item.command ?? ''));
+        // It doesn't know its own commands on Windows.
+        const unsure = said.length === 0 || said.some((a) => a.type === 'unknown');
+        const actions = (unsure && whatItLooksAt(command)) || said;
+        const { kind, title, places } = this.commandStep(command, actions);
         talk.step(id, { kind, title, places, status, ...(output ? { output } : {}) });
         return;
       }
