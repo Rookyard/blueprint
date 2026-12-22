@@ -9,7 +9,7 @@ import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
 import { registerView } from '../../workspace/registry';
-import { resetWorkspace, useWorkspace } from '../../workspace/store';
+import { activeTab, openView, resetWorkspace, retrace, useWorkspace } from '../../workspace/store';
 import { forgetArrangements } from './arrangements';
 import { Blueprint } from './Blueprint';
 import { makeGraph } from './model/testing';
@@ -118,6 +118,33 @@ describe('walking through the blueprint', () => {
     await waitFor(() => expect(boxes()).toContain('src/hooks/timer.ts'));
     view.goTo(null);
     await waitFor(() => expect(boxes()).toContain('area:src/lib'));
+  });
+  it("goes back and forward with the app's own arrows, through boxes and code", async () => {
+    function InTab() {
+      const tab = useWorkspace((w) => Object.values(w.tabs).find((t) => t.type === 'blueprint'));
+      return tab && <Blueprint params={tab.params as { focus: string | null }} tabId={tab.id} visible />;
+    }
+    openView('blueprint', { focus: null });
+    render(
+      <UiProvider>
+        <InTab />
+      </UiProvider>,
+    );
+    fireEvent.keyDown(box('area:src/lib'), { key: 'Enter' });
+    await waitFor(() => expect(boxes()).toContain('src/lib/brews.ts'));
+    fireEvent.keyDown(box('src/lib/brews.ts'), { key: 'Enter' });
+    await waitFor(() => expect(boxes()).toContain('src/lib/brews.ts#addBrew'));
+    fireEvent.keyDown(box('src/lib/brews.ts#addBrew'), { key: 'Enter' });
+    expect(activeTab()?.type).toBe('editor');
+    act(() => retrace(-1));
+    expect(activeTab()?.type).toBe('blueprint');
+    expect(boxes()).toContain('src/lib/brews.ts#addBrew');
+    act(() => retrace(-1));
+    await waitFor(() => expect(boxes()).toContain('src/lib/store.ts'));
+    act(() => retrace(-1));
+    await waitFor(() => expect(boxes()).toContain('area:src/lib'));
+    act(() => retrace(1));
+    await waitFor(() => expect(boxes()).toContain('src/lib/store.ts'));
   });
   it('moves between connected boxes with the arrow keys and opens the code with Enter', async () => {
     show('src/lib/brews.ts#addBrew');

@@ -111,8 +111,13 @@ const cursors = new Map<string, Range>();
 /** Editors may call this as the cursor moves. It draws nothing and saves nothing. */
 export const noteCursor = (tabId: string, range: Range): void => void cursors.set(tabId, range);
 
+/** One tab can be about several places: the blueprint of one box or another, this moment or that one. */
+const sameParams = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 const samePlace = (a: Place | undefined, b: Place) =>
-  a !== undefined && a.key === b.key && (!b.range || a.range?.start.line === b.range.start.line);
+  a !== undefined &&
+  a.key === b.key &&
+  sameParams(a.params, b.params) &&
+  (!b.range || a.range?.start.line === b.range.start.line);
 
 /** Every change to tabs goes through here, so what follows from them is always right. */
 function commit(patch: Partial<WorkspaceState>, range?: Range) {
@@ -349,6 +354,13 @@ export const patchTab = (id: string, patch: Partial<Pick<Tab, 'dirty' | 'preview
     if ('params' in patch) next.key = `${tab.type}:${viewType(tab.type)?.key(next.params) ?? ''}`;
     return { tabs: { ...s.tabs, [id]: next } };
   });
+
+/** Someone walked on inside a tab, for example into a box of the blueprint: a stop like any other. */
+export function walkTo(tabId: string, params: unknown): void {
+  const { tabs } = get();
+  const tab = tabs[tabId];
+  if (tab) commit({ tabs: { ...tabs, [tabId]: { ...tab, params } } });
+}
 
 /** Next or previous in the list, going around at the ends. */
 export function stepTab(by: 1 | -1) {
