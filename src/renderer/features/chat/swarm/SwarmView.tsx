@@ -36,7 +36,13 @@ export function SwarmView(_props: ViewProps<unknown>) {
   const all = Object.values(swarms).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const [newest] = all;
   const shown = all.filter(
-    (s) => s.status === 'working' || s.status === 'merging' || s.id === opened || s === newest,
+    (s) =>
+      s.status === 'working' ||
+      s.status === 'merging' ||
+      // Stopped, but there's still work in the copies that nobody brought in.
+      isWaiting(s) ||
+      s.id === opened ||
+      s === newest,
   );
   const past = all.filter((s) => !shown.includes(s));
   const alone = Object.values(sessions).filter((s) => !s.swarmId && isBusy(s));
@@ -125,6 +131,10 @@ export function SwarmView(_props: ViewProps<unknown>) {
   );
 }
 
+/** There's work in the agents' own copies that isn't in the project yet. */
+const isWaiting = (swarm: Swarm) =>
+  swarm.workspace === 'own-copy' && swarm.members.some((m) => (m.changed?.length ?? 0) > 0);
+
 /** How it went or is going, with nobody left out: also who failed, was stopped or ran into a limit. */
 export const statusOf = (swarm: Swarm, asking: number): string => {
   const n = (state: string) => swarm.members.filter((m) => m.state === state).length;
@@ -137,9 +147,7 @@ export const statusOf = (swarm: Swarm, asking: number): string => {
     const over = [
       swarm.status === 'stopped' ? 'Stopped' : 'Finished',
       list([...trouble, swarm.status !== 'stopped' && n('stopped') > 0 && `${n('stopped')} stopped`]),
-      swarm.members.some((m) => m.changed?.length) &&
-        swarm.workspace === 'own-copy' &&
-        'Bring in what you want to keep',
+      isWaiting(swarm) && 'Bring in what you want to keep',
     ].filter(Boolean);
     return over.length > 1 ? `${over.join('. ')}.` : over[0] || '';
   }
@@ -170,7 +178,7 @@ function Board({ swarm }: { swarm: Swarm }) {
       m.sessionId &&
       (m.changed ?? []).some((path) => !m.conflicts?.includes(path)),
   );
-  const unmerged = swarm.workspace === 'own-copy' && swarm.members.some((m) => m.changed?.length);
+  const unmerged = isWaiting(swarm);
   const run = (work: Promise<unknown>) => {
     setBusy(true);
     work.catch(toastError).finally(() => setBusy(false));

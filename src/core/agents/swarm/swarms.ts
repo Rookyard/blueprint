@@ -120,7 +120,11 @@ export class Swarms {
       const cut = swarm.members.some((m) => !resting(m));
       const members: SwarmMember[] = [];
       for (const member of swarm.members) {
-        let next = resting(member) ? member : { ...member, state: 'stopped' as const };
+        let next = member;
+        if (!resting(member)) {
+          next = { ...member, state: 'stopped' };
+          if (member.sessionId) next.problem = 'The app was closed while this was going on.';
+        }
         if (swarm.workspace === 'own-copy' && member.sessionId) {
           const copy = this.copyOf(member.sessionId);
           if (await copy.load()) {

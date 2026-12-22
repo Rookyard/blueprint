@@ -299,8 +299,12 @@ describe('a swarm in one folder', () => {
       workspace: 'shared',
       members: [member('a')],
     });
-    await sleep(20);
+    // What's on the disk while it works is also what's there after a crash.
+    const file = 'chats/swarms.json';
+    await until(async () => (await world.data.read(file)) !== null, 'the first save');
+    const saved = await world.data.read(file);
     await world.close();
+    if (saved) await world.data.write(file, saved);
     const again = await agentWorld({
       folder: world.folder,
       data: world.data,
@@ -308,7 +312,10 @@ describe('a swarm in one folder', () => {
     });
     const swarm = await now(again, id);
     expect(swarm.status).toBe('stopped');
-    expect(swarm.members[0]?.state).toBe('stopped');
+    expect(swarm.members[0]).toMatchObject({
+      state: 'stopped',
+      problem: 'The app was closed while this was going on.',
+    });
   });
 });
 
