@@ -189,6 +189,13 @@ export class DiskFolder implements Folder {
       }
       await fs.mkdir(path.dirname(target), { recursive: true });
       await this.patiently(() => this.rename(source, target));
+      if (there === null || source === target) return;
+      // Some network drives say yes to a new mix of capitals and change nothing. A detour helps.
+      const names = await fs.readdir(path.dirname(target));
+      if (names.includes(path.basename(target))) return;
+      const detour = path.join(path.dirname(target), temporaryName(randomBytes(6).toString('hex')));
+      await this.patiently(() => this.rename(source, detour));
+      await this.patiently(() => this.rename(detour, target));
     } catch (error) {
       throw this.explain(error, from);
     }
