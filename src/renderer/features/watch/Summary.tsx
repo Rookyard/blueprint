@@ -1,6 +1,6 @@
 /** After a turn: what was built, the notes that came with it, and ways to look closer. */
 import { ArrowsOutLineVertical, ClockCounterClockwise, Play } from '@phosphor-icons/react';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AgentSession, Note, SymbolKind } from '../../../shared';
 import { baseName } from '../../../shared';
 import { api } from '../../api';
@@ -66,7 +66,16 @@ const TITLES = {
   failed: (name: string) => `${name} couldn’t finish`,
 };
 
-export function Summary({ session, turn }: { session: AgentSession; turn: Turn }) {
+export function Summary({
+  session,
+  turn,
+  tools,
+}: {
+  session: AgentSession;
+  turn: Turn;
+  /** The same buttons as while the agent worked, in the same place. */
+  tools?: ReactNode;
+}) {
   const agent = useAgent(session.agentId);
   const [touched, setTouched] = useState<Touched[]>([]);
   const moment = useHistory((s) => s.moments.find((m) => m.id === turn.end?.momentId));
@@ -129,6 +138,7 @@ export function Summary({ session, turn }: { session: AgentSession; turn: Turn }
             {TITLES[reason](agent.name)}
           </h2>
           {turn.end && <When at={turn.end.at} className={css.quietInline} />}
+          {tools && <div className={css.headTools}>{tools}</div>}
         </header>
         {turn.asked?.input.text && (
           <p className={`voice ${css.asked}`}>“{firstLine(turn.asked.input.text)}”</p>

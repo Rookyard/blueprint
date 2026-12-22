@@ -524,11 +524,10 @@
   top: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   height: var(--head);
   margin: 0 -14px 8px;
-  padding: 0 14px 0 12px;
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
@@ -536,6 +535,7 @@
   flex: none;
 }
 .summary h2 {
+  flex: 1;
   overflow: hidden;
   font-size: var(--text-m);
   font-weight: 600;
