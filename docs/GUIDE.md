@@ -62,12 +62,12 @@ Every box is something in your code, and its color says what kind: a function, a
 value or a file. A wire goes from the one that uses something to the one it uses. A lighter wire means "probably":
 the code doesn't say for sure.
 
-- **Go closer.** Double-click a box to go in, from a part of the project to its files and on to its functions.
-  `Escape` goes out again.
+- **Go closer.** Click a part of the project to go in, then a file, and you see its functions. `Escape` goes out
+  again.
 - **Point at a box** to see its wires, its notes, who uses it and when it last changed. By keyboard that's
   `Alt+Enter`.
-- **Click a function** and you're in its code. `Space` shows the code beside the drawing instead, and you can
-  change it there.
+- **Click a function** to pick it. Its wires stand out and a few buttons appear beside it. Double-click it, or press
+  `Enter`, to go to its code. `Space` shows the code beside the drawing instead, and you can change it there.
 - **Focus on this** (`F`) leaves only what's connected to a box, one to three steps around it.
 - **What changed** shows only the boxes that changed today, by you or by one agent, with what they're connected
   to.
@@ -165,15 +165,15 @@ An agent isn't in a cage. Read [SECURITY.md](SECURITY.md) once before you let on
 ### Watch it build
 
 `Alt+W` opens "Watch your agent build": the function that's being written, letter by letter, with the boxes around it
-and a list of what it did so far. Click or type somewhere else and it lets go. "Follow" goes on. Afterwards you can play the
-whole thing again, step by step.
+and a list of what it did so far. Click or type somewhere else and it lets go, until you press "Follow again". When the agent is
+done, "Play it again" shows every edit once more, at your pace.
 
 ## Several agents at once
 
 ![Several agents on one goal, each with its own part and its own color.](pictures/screens/swarm.png)
 
 "Start a swarm", in the Agents view, gives a few agents a part of the same goal. Write the parts yourself, or ask one agent
-to split up the work and change what you don't like. A part can wait for another one.
+to split up the work and change what you don't like.
 
 They work in one of two ways:
 
