@@ -1,8 +1,10 @@
 import { Note, NotePencil } from '@phosphor-icons/react';
-import { registerCommands, registerView } from '../../workspace/registry';
-import { openView, useWorkspace } from '../../workspace/store';
+import { registerCommands, registerPanel, registerView } from '../../workspace/registry';
+import { openView } from '../../workspace/store';
 import { ABOUT_COMMAND, ABOUT_KEYS } from './hover/About';
 import { canOpenByKeyboard, openByKeyboard } from './hover/controller';
+import { frontPath } from './view/front';
+import { NotesPanel, useNotesOnFront } from './view/NotesPanel';
 import { type NotesParams, NotesView } from './view/NotesView';
 import { writeNote } from './write/open';
 
@@ -15,14 +17,15 @@ registerView<NotesParams>({
   tile: { order: 3, params: {}, label: 'Notes' },
 });
 
-/** The file in front, when there is one. */
-function openPath(): string | null {
-  const { panes, activePane, tabs } = useWorkspace.getState();
-  const active = panes.find((p) => p.id === activePane)?.active;
-  const tab = active ? tabs[active] : undefined;
-  const path = tab?.type === 'editor' ? (tab.params as { path?: unknown }).path : null;
-  return typeof path === 'string' ? path : null;
-}
+registerPanel({
+  id: 'notes',
+  side: 'right',
+  title: 'Notes on this file',
+  icon: Note,
+  order: 3,
+  component: NotesPanel,
+  useBadge: useNotesOnFront,
+});
 
 registerCommands(
   {
@@ -36,10 +39,10 @@ registerCommands(
     id: 'notes.write',
     title: 'Write a note',
     group: 'Notes',
-    keys: 'Ctrl+Alt+N',
+    keys: 'Alt+N',
     icon: NotePencil,
     run: () => {
-      const path = openPath();
+      const path = frontPath();
       writeNote(path ? { path } : null);
     },
   },

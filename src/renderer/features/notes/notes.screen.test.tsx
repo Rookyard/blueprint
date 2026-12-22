@@ -9,13 +9,14 @@ import { startGraph, useGraph } from '../../state/graph';
 import { startHistory } from '../../state/history';
 import { startNotes, useNotes } from '../../state/notes';
 import { commandById } from '../../workspace/registry';
-import { useWorkspace } from '../../workspace/store';
+import { goTo, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../../app/features';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { resetHover } from './hover/controller';
 import { About, AboutCard, writeNote } from './public';
 import { Markdown } from './sheet/Markdown';
+import { NotesPanel } from './view/NotesPanel';
 import { NotesView } from './view/NotesView';
 
 const steep = 'src/lib/steep.ts#steepSeconds';
@@ -32,6 +33,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   act(() => resetHover());
+  act(() => resetWorkspace());
   cleanup();
   await act(() => api.projects.close());
   vi.restoreAllMocks();
@@ -137,6 +139,21 @@ test('asked to show one note, the view lets go of a search that hides it', async
   );
   const sheet = (await screen.findByText('Add a picture')).closest('[data-marked]');
   await waitFor(() => expect(sheet?.getAttribute('data-marked')).toBe('true'));
+});
+
+test('the side panel follows the file in front', async () => {
+  await act(() => api.notes.add({ path: 'src/lib/steep.ts', symbolId: steep, title: 'Rounded on purpose' }));
+  render(
+    <UiProvider>
+      <NotesPanel />
+    </UiProvider>,
+  );
+  act(() => goTo({ path: 'src/lib/steep.ts' }));
+  expect(screen.getByRole('heading', { name: 'Notes on steep.ts' })).toBeTruthy();
+  expect(screen.getByText('Rounded on purpose')).toBeTruthy();
+  act(() => goTo({ path: 'src/App.tsx' }));
+  expect(screen.queryByText('Rounded on purpose')).toBeNull();
+  expect(screen.getByText(/No notes on this file yet/)).toBeTruthy();
 });
 
 test('words typed into the form are still there after closing it by accident', async () => {
