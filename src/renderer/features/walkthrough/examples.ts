@@ -52,7 +52,8 @@ function score(symbol: SymbolNode, code: Code): number {
   // Further down in a long file it isn't in the short list on the file's box.
   if ((code.files[symbol.path]?.symbols.indexOf(symbol.id) ?? 0) > 5) points -= 3;
   if (DULL.test(symbol.name)) points -= 6;
-  if (isAside(symbol.path)) points -= 12;
+  // Only when there's nothing else, however well connected it is.
+  if (isAside(symbol.path)) points -= 40;
   return points;
 }
 
