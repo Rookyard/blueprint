@@ -28,6 +28,9 @@ const { values } = parseArgs({
 });
 const root = path.resolve(import.meta.dirname, '..');
 const env = { ...process.env };
+// Building never sends anything anywhere, whatever is set here. Only scripts/release.mjs does.
+delete env.GH_TOKEN;
+delete env.GITHUB_TOKEN;
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'blueprint-dist-'));
 try {
   if (process.platform === 'win32') await startCompilerDirectly();
@@ -43,8 +46,6 @@ try {
     ...['--win', ...(values.installer ? ['nsis'] : []), values.arm64 ? '--arm64' : '--x64'],
     ...['--config', 'electron-builder.config.ts', '--publish', 'never'],
     ...(values.folder ? ['--dir'] : []),
-    // On GitHub it would try to send them somewhere. That's up to release.yml.
-    ...['--publish', 'never'],
     ...(values.quick ? ['-c.compression=store'] : []),
   );
   run('scripts/check-package.mjs', values.arm64 ? 'arm64' : 'x64');
