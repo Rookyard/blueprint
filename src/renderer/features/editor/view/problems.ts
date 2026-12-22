@@ -12,7 +12,7 @@ export interface PlacedProblem {
   from: number;
   to: number;
 }
-export const setProblems = StateEffect.define<Diagnostic[]>();
+const setProblems = StateEffect.define<Diagnostic[]>();
 export const problemsField = StateField.define<PlacedProblem[]>({
   create: () => [],
   update(value, tr) {

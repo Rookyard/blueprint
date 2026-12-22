@@ -1,4 +1,4 @@
-/** Turns each area on. Areas register their views, panels, commands and settings when imported. */
+/** Turns each feature on. They register their views, panels, commands and settings when imported. */
 import '../features/agents';
 import '../features/blueprint';
 import '../features/chat';

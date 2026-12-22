@@ -94,13 +94,13 @@ export interface FilesApi {
   /** Copies next to the original with a free name. */
   duplicate(path: ProjectPath): Promise<FileEntry>;
   /** Copies a file or folder into another folder, with a free name. */
-  copy?(from: ProjectPath, into: ProjectPath): Promise<FileEntry>;
+  copy(from: ProjectPath, into: ProjectPath): Promise<FileEntry>;
   /** Moves to the Recycle Bin. The timeline keeps a copy too. */
   trash(paths: ProjectPath[]): Promise<void>;
   /** A newer search ends an older one, which then fails with the code `search-replaced`. */
   search(query: SearchQuery): Promise<{ hits: SearchHit[]; more: boolean }>;
   /** Changes many files as one moment on the timeline. */
-  replace?(input: ReplaceInput): Promise<ReplaceResult>;
+  replace(input: ReplaceInput): Promise<ReplaceResult>;
 }
 export interface FilesEvents {
   /** Batched: at most one event about every 50 ms. */

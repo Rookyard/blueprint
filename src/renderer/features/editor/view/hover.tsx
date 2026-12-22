@@ -16,7 +16,7 @@ const hasCard = (id: SymbolId | null | undefined): SymbolId | null => {
   return symbol && symbol.kind !== 'file' ? symbol.id : null;
 };
 
-export async function whatIsAt(
+async function whatIsAt(
   view: EditorView,
   offset: number,
 ): Promise<{

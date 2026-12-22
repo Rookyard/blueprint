@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Computer, thisComputer } from '../../../src/main/agents/find';
 import { createAgentHost, type HostParts } from '../../../src/main/agents/host';
 import type { Vault } from '../../../src/main/agents/keys';
@@ -10,6 +10,9 @@ import { DiskFolder } from '../../../src/main/platform/disk';
 import type { ConnectedAgent } from '../../../src/shared';
 import { until } from './bench';
 import { installCode } from './shim';
+
+// Every test brings its own vault. The real Electron is a download of 100 MB that nobody needs here.
+vi.mock('electron', () => ({}));
 
 const windows = process.platform === 'win32';
 

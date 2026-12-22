@@ -121,6 +121,7 @@ export async function startAgents(): Promise<void> {
   api.on('projects:opened', () => void loadSessions().catch(console.error));
   api.on('projects:closed', () => {
     flush();
+    asked++;
     whole.clear();
     useAgents.setState({ sessions: {}, items: {}, focus: {}, swarms: {} });
   });
@@ -130,9 +131,13 @@ export async function startAgents(): Promise<void> {
   await loadSessions();
 }
 
+/** Goes up with every project, so a late answer about the one before is dropped. */
+let asked = 0;
 /** Conversations belong to a project, so they change with it. */
 async function loadSessions() {
+  const mine = ++asked;
   const [sessions, swarms] = await Promise.all([api.agents.sessions(), api.agents.swarms()]);
+  if (mine !== asked) return;
   useAgents.setState((s) => ({
     sessions: { ...Object.fromEntries(sessions.map((x) => [x.id, x])), ...s.sessions },
     swarms: { ...Object.fromEntries(swarms.map((x) => [x.id, x])), ...s.swarms },

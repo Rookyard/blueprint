@@ -18,7 +18,7 @@ often, so check the source before changing a line in `src/core/agents/catalog` o
    when one reaches a limit.
 6. **Names in plain text only.** No logos, and nothing that suggests a maker built or endorses this.
 
-## For the owner to decide
+## Still to decide
 
 **Claude Code.** Anthropic's page says that "preinstalling or running Claude Code in your products or
 services (e.g. in hosted sandboxes or other agent infrastructure) requires agreeing to our Commercial
@@ -114,10 +114,11 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
   again with `REAL_CLAUDE=/path/to/claude npx vitest run tests/node/agents/claude-real.test.ts`.
 - Codex and every agent that speaks the Agent Client Protocol: checked against pretend programs written
   from the published types. **None of these were run for real yet.**
+- An account that's really signed in, with any of them: **not tried yet.**
 - **Never try a real sign-in command to test something.** To look at the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with pretend ones. Without it none are found.
-- Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked with a
-  pretend Windows computer on Linux. **Try them once on a real one.**
+- Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked on GitHub's
+  Windows computers with the same pretend programs, installed the way npm installs them.
 
 ## Sources
 
@@ -171,7 +172,7 @@ https://goose-docs.ai/docs/getting-started/installation
 **Agent Client Protocol**: https://agentclientprotocol.com and its registry,
 https://agentclientprotocol.com/get-started/registry
 
-## For whoever works on this
+## Where it is
 
 ```
 src/core/agents/catalog      who can be connected, with the words people read

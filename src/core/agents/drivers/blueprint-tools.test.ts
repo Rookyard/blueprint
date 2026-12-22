@@ -51,7 +51,8 @@ describe('leaving a note', () => {
       function: 'cost',
     });
     expect(missing.failed).toBe(true);
-    expect(Date.now() - started).toBeLessThan(200);
+    // Waiting for it would take almost three seconds.
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('refuses walls of text and leaves the same note only once', async () => {

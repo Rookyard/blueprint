@@ -15,7 +15,7 @@ interface Mark {
 }
 const MOST_MATCHES = 400;
 
-export function rulerMarks(state: EditorState): Mark[] {
+function rulerMarks(state: EditorState): Mark[] {
   const marks: Mark[] = [];
   for (const change of state.field(changesField, false)?.marks ?? []) {
     marks.push({ from: change.from, to: change.to, color: colorOf(change.actor), side: 'left' });

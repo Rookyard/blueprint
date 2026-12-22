@@ -22,7 +22,7 @@ export interface Computer {
 }
 
 /** Windows ignores case in names, a copied environment doesn't. */
-export function readEnv(env: Env, name: string): string | undefined {
+function readEnv(env: Env, name: string): string | undefined {
   if (env[name] !== undefined) return env[name];
   const lower = name.toLowerCase();
   const key = Object.keys(env).find((k) => k.toLowerCase() === lower);

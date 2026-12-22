@@ -131,11 +131,11 @@ export function keysOf(command: Pick<Command, 'id' | 'keys'>, own = settingsNow(
   return keys ? normalKeys(keys) : null;
 }
 /**
- * Views and panels get a command from the frame, so each has a shortcut even when its area didn't
- * think of one. An area's own command for the same thing goes first.
+ * Views and panels get a command from the frame, so each has a shortcut even when its feature
+ * didn't think of one. A feature's own command for the same thing goes first.
  */
 export const STAND_IN = 'frame.';
-/** The area's own command that opens a view or panel: `blueprint.show`, `terminal.toggle`. */
+/** The feature's own command that opens a view or panel: `blueprint.show`, `terminal.toggle`. */
 export const ownCommandFor = (name: string): Command | undefined =>
   ['show', 'open', 'toggle'].map((verb) => commandById(`${name}.${verb}`)).find((c) => c !== undefined);
 

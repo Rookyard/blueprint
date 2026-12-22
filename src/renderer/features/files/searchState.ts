@@ -83,7 +83,7 @@ export function ask(change: Partial<Asked>): void {
   set({ ...change, leftOut: nothing });
   searchSoon(PAUSE);
 }
-export function searchSoon(pause: number): void {
+function searchSoon(pause: number): void {
   clearTimeout(timer);
   timer = setTimeout(() => void searchNow(), pause);
 }
@@ -230,12 +230,10 @@ export async function replaceAll(): Promise<void> {
   set({ replacing: true });
   try {
     const before = useHistory.getState().moments[0]?.id;
-    const result = await api.files.replace?.({
+    const { replaced, files, skipped } = await api.files.replace({
       query: { ...query, replacement },
       places: [...places].map(([path, starts]) => ({ path, starts })),
     });
-    if (!result) return;
-    const { replaced, files, skipped } = result;
     if (replaced > 0) {
       const moment = useHistory.getState().moments[0];
       const made = moment && moment.id !== before ? moment.id : undefined;

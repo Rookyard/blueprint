@@ -102,7 +102,7 @@ const lastName = (name: string) => name.replace(/~\d+$/, '').split('.').at(-1) ?
  * How sure we are that a candidate is the thing a note was about. 0 means no.
  * The order matters more than the numbers: the same code, then the same name, then alike code.
  */
-export function score(seen: Seen, from: SymbolId, candidate: Candidate): number {
+function score(seen: Seen, from: SymbolId, candidate: Candidate): number {
   const { symbol, print, isNew } = candidate;
   if (family(seen.kind) !== family(symbol.kind)) return 0;
   const samePath = from.slice(0, from.indexOf('#')) === symbol.path;

@@ -25,9 +25,9 @@ import { editsBetween } from '../buffers/merge';
 import { sessionOf } from './session';
 
 /** The tint starts to fade after this. */
-export const TINT = 5000;
+const TINT = 5000;
 /** The bar goes away after this. */
-export const BAR = 10 * 60_000;
+const BAR = 10 * 60_000;
 
 export interface ChangeMark {
   /** Start of the first line, and somewhere in the last one. */

@@ -22,7 +22,7 @@ export interface Unsaved {
   /** Tabs that show it. It's safe to close one as long as another stays open. */
   tabs: string[];
 }
-/** An area that holds unsaved work and knows how to save it. */
+/** A feature that holds unsaved work and knows how to save it. */
 export interface WorkKeeper {
   unsaved(): Unsaved[];
   /** Answer false when something couldn't be saved, after telling the person why. */
@@ -35,7 +35,7 @@ type Guard = () => Promise<boolean>;
 const guards = new Set<Guard>();
 const keepers = new Set<WorkKeeper>();
 /**
- * Areas with unsaved work hand in a `WorkKeeper`, so the question can list all of it at once.
+ * Features with unsaved work hand in a `WorkKeeper`, so the question can list all of it at once.
  * A plain function works too: it's called after the list is settled and asks for itself.
  */
 export function beforeClosing(guard: Guard | WorkKeeper): () => void {

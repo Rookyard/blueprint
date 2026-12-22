@@ -106,11 +106,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => keepDrafts(useChat.getState()));
 }
 
-/** The person has this conversation on screen. */
+/** On screen: the conversation itself, or Watch or the Agents view, which name everyone who's waiting. */
 export function isInFront(sessionId: string): boolean {
-  const { right, focusMode } = useWorkspace.getState();
+  const { right, focusMode, panes, tabs } = useWorkspace.getState();
   const { open, listing } = useChat.getState();
-  return right.open && !focusMode && right.panel === 'chat' && open === sessionId && !listing;
+  const panel = right.open && !focusMode ? right.panel : null;
+  if (panel === 'watch' || (panel === 'chat' && open === sessionId && !listing)) return true;
+  return panes.some((p) => p.active && ['watch', 'swarm'].includes(tabs[p.active]?.type ?? ''));
 }
 
 export const draftOf = (state: ChatState, key: string): Draft => state.drafts[key] ?? blank;

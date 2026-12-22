@@ -29,8 +29,7 @@ export interface AboutProps {
   /** Waits longer before it opens, where the thing already says the main points. */
   patient?: boolean;
 }
-export const targetId = (target: AboutTarget): string =>
-  'symbolId' in target ? target.symbolId : target.path;
+const targetId = (target: AboutTarget): string => ('symbolId' in target ? target.symbolId : target.path);
 
 export function About({ target, children, side, notes, patient }: AboutProps) {
   const latest = useRef({ target, side, notes, patient });

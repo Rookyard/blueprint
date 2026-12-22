@@ -7,7 +7,7 @@ import type { ProjectPath } from '../../../../shared';
 import { codeHighlighter } from './highlight';
 import { languageNow, loadLanguage } from './languages';
 
-export interface Token {
+interface Token {
   text: string;
   /** Class names, or '' for plain text. */
   look: string;
@@ -105,7 +105,7 @@ export function toLines(text: string, tree: Tree | null, first = 0, last = Infin
   return lines;
 }
 
-export function useLanguage(path: ProjectPath): LanguageSupport | null {
+function useLanguage(path: ProjectPath): LanguageSupport | null {
   const [support, setSupport] = useState(() => ({ path, value: languageNow(path) }));
   useEffect(() => {
     let current = true;

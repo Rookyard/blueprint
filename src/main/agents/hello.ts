@@ -17,7 +17,7 @@ import { within } from './conversation';
 
 const nothing: ProjectGraph = { version: 0, status: 'ready', files: {}, symbols: {}, wires: {}, areas: [] };
 /** Conversations with an id that starts like this are never kept by a program that can be told so. */
-export const HELLO = 'hello';
+const HELLO = 'hello';
 
 export interface CheckResult {
   ok: boolean;
@@ -25,7 +25,7 @@ export interface CheckResult {
   hint?: string;
   fix?: AgentFix;
 }
-export function problem(error: unknown, name: string): CheckResult {
+function problem(error: unknown, name: string): CheckResult {
   if (!(error instanceof AppError)) {
     console.error(`[agents] ${name}`, error);
     return { ok: false, message: `${name} couldn't be started.` };

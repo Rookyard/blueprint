@@ -19,8 +19,8 @@ const looksLikeLimit =
 /** It doesn't know a way of starting that its maker documents today. */
 const looksTooOld =
   /(unknown|unrecogni[sz]ed|unexpected|invalid) (option|argument|command|subcommand|flag)|unknown arguments?:/i;
-export const isSignIn = (text: string) => looksLikeSignIn.test(text);
-export const isLimit = (text: string) => looksLikeLimit.test(text);
+const isSignIn = (text: string) => looksLikeSignIn.test(text);
+const isLimit = (text: string) => looksLikeLimit.test(text);
 
 /** The one line of a crash worth showing: the last one that isn't part of a stack trace. */
 function lastWords(program: Running | null): string | undefined {

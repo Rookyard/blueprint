@@ -31,7 +31,7 @@ export function closeDialog() {
   if (useProjects.getState().dialog) useProjects.setState({ dialog: null });
 }
 
-export const lastPartOf = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
+const lastPartOf = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
 
 /** Runs once the workspace is on screen and has put its panels back the way they were. */
 function onceInside(run: () => void) {
