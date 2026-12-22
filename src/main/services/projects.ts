@@ -94,7 +94,7 @@ export class ProjectsService implements ProjectsApi {
     private emitter: Emitter,
     private settings: () => Settings,
     private system: ProjectSystem = electronSystem(),
-    private timing = { countAfter: 1200, watchFor: 1500, reopenFor: 900 },
+    private timing = { countAfter: 1200, watchFor: 250, reopenFor: 900 },
   ) {
     this.file = new JsonFile(data, 'projects.json', (raw) => savedSchema.parse(raw));
   }
@@ -194,10 +194,7 @@ export class ProjectsService implements ProjectsApi {
   /** The folder's name the way it's written on disk, when only letter case is different. */
   private async asWritten(root: string): Promise<string> {
     if (this.system.platform !== 'win32') return root;
-    const real = await Promise.race([
-      fs.realpath(root).catch(() => root),
-      wait(this.timing.watchFor).then(() => root),
-    ]);
+    const real = await Promise.race([fs.realpath(root).catch(() => root), wait(PATIENCE).then(() => root)]);
     return this.key(real) === this.key(root) ? real : root;
   }
   private async checkFolder(root: string) {
@@ -292,15 +289,16 @@ export class ProjectsService implements ProjectsApi {
       this.emitter,
     );
     const watching = this.watch(project, root);
+    let caughtUp: Promise<void>;
     try {
-      await project.start();
+      ({ caughtUp } = await project.begin());
+      // Most projects are done in this time. A big one shows while it's still being read.
+      await Promise.race([Promise.all([caughtUp, watching]), wait(this.timing.watchFor)]);
     } catch (error) {
       void watching.then((stop) => stop());
       await project.stop().catch(() => {});
       throw error;
     }
-    // Watching a huge folder takes a moment to begin. The person doesn't wait for all of it.
-    await Promise.race([watching, wait(this.timing.watchFor)]);
 
     const now = new Date().toISOString();
     const old = this.saved.recent.find((entry) => entry.id === id);
@@ -326,8 +324,19 @@ export class ProjectsService implements ProjectsApi {
       ...this.saved.recent.filter((entry) => entry.id !== id),
     ]);
     this.emitter.emit('projects:opened', info);
+    caughtUp.catch((error) => this.giveUp(open, error));
     open.counting = setTimeout(() => void this.count(open), this.timing.countAfter);
     return info;
+  }
+  /** The timeline couldn't read the project after all. Going on without a way back isn't safe. */
+  private giveUp(open: Open, error: unknown) {
+    if (this.open_ !== open) return;
+    console.error('[projects] closed, because its timeline could not be read:', error);
+    const { code, message, hint } =
+      error instanceof AppError
+        ? error
+        : new AppError('no-timeline', `${PRODUCT.name} couldn't read all of ${open.info.name}.`);
+    void this.close().then(() => this.emitter.emit('projects:trouble', { code, message, hint }));
   }
   private async watch(project: OpenProject, root: string): Promise<() => Promise<void>> {
     try {

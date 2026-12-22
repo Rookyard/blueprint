@@ -13,6 +13,7 @@ import {
   type ProjectGraph,
   type SymbolId,
   type SymbolNode,
+  type TouchedSymbol,
 } from '../../shared';
 import type { FromReader, Line, ToReader } from './protocol';
 
@@ -137,6 +138,10 @@ export class GraphClient implements GraphReader {
     const { files, symbols, wires } = this.graph;
     return { ...this.graph, files: { ...files }, symbols: { ...symbols }, wires: { ...wires } };
   }
+  async version(): Promise<number> {
+    await this.call('get');
+    return this.graph.version;
+  }
   /** Doesn't wait: saving a file should never take longer because the project is big. */
   async filesChanged(paths: string[]) {
     if (!this.process) return;
@@ -155,6 +160,8 @@ export class GraphClient implements GraphReader {
   symbolAt = (path: string, line: number, column: number) =>
     this.call<SymbolId | null>('symbolAt', path, line, column);
   parseText = (path: string, text: string) => this.call<SymbolNode[]>('parseText', path, text);
+  touched = (path: string, before: string | null, after: string | null) =>
+    this.call<TouchedSymbol[]>('touched', path, before, after);
   setDraft = (path: string, text: string | null) => this.call<void>('setDraft', path, text);
   hover = (path: string, line: number, column: number) =>
     this.call<HoverInfo | null>('hover', path, line, column);

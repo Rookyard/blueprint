@@ -45,9 +45,10 @@ export class Looker {
 
   /**
    * Compares every file with what the timeline last knew. Size and time first: only files that may
-   * have changed are read. New contents are kept before anything is returned.
+   * have changed are read. New contents are kept before anything is returned. What a `halted` scan
+   * returns is only part of it, so nobody may use that.
    */
-  async scan(): Promise<Change[]> {
+  async scan(halted = () => false): Promise<Change[]> {
     const paths = (await this.options.files()).filter(allowed);
     if (paths.length === 0 && this.journal().tree.size > 0 && (await this.stat('')) === null) {
       // An unplugged drive isn't the same as deleting everything.
@@ -56,6 +57,7 @@ export class Looker {
     const packer = this.contents.packer();
     const found: Change[] = [];
     await each(paths, 24, async (path) => {
+      if (halted()) return;
       const change = await this.look(path, (key, bytes) => packer.add(key, bytes));
       if (change) found.push(change);
     });

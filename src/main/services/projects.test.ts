@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Emitter } from '../../core/emitter';
-import { defaultSettings, type Project, type RecentProject, type Settings } from '../../shared';
+import { OpenProject } from '../../core/project';
+import { AppError, defaultSettings, type Project, type RecentProject, type Settings } from '../../shared';
 import { DiskFolder } from '../platform/disk';
 import type { ProjectSystem } from './project-system';
 import { ProjectsService } from './projects';
@@ -11,6 +12,7 @@ import { ProjectsService } from './projects';
 vi.mock('electron', () => ({ app: {}, dialog: {}, shell: {}, BrowserWindow: {} }));
 
 let base: string;
+let emitter: Emitter;
 let settings: Settings;
 let events: string[];
 let shown: string[];
@@ -39,7 +41,7 @@ const system = (): ProjectSystem => ({
 /** What a fresh start of the app would know. */
 async function restart(patch: Partial<ProjectSystem> = {}) {
   await service?.close();
-  const emitter = new Emitter();
+  emitter = new Emitter();
   emitter.on('projects:opened', (p) => void events.push(`opened ${p.name}`));
   emitter.on('projects:closed', () => void events.push('closed'));
   emitter.on('projects:recent-changed', (list) => {
@@ -96,6 +98,30 @@ test('on Windows, letter case makes no second project', async () => {
   await expect(service.relink('abc', 'c:/code/KETTLE/')).rejects.toMatchObject({ code: 'offline' });
   const [only] = await service.recent();
   expect(only).toMatchObject({ exists: false, pinned: false, fileCount: 0 });
+});
+
+test('closes a project whose timeline turns out to be unreadable, and says why', async () => {
+  const root = await folder('kettle', { a: '1' });
+  let fail = (_error: Error) => {};
+  const caughtUp = new Promise<void>((_resolve, reject) => {
+    fail = reject;
+  });
+  const begin = vi.spyOn(OpenProject.prototype, 'begin').mockResolvedValueOnce({ caughtUp });
+  const trouble = vi.fn();
+  emitter.on('projects:trouble', trouble);
+  await service.open(root);
+  begin.mockRestore();
+  expect(service.active()).not.toBeNull();
+  fail(new AppError('no-folder', 'The folder is gone.', 'Plug it in.'));
+  await vi.waitFor(() =>
+    expect(trouble).toHaveBeenCalledWith({
+      code: 'no-folder',
+      message: 'The folder is gone.',
+      hint: 'Plug it in.',
+    }),
+  );
+  expect(service.active()).toBeNull();
+  expect(events).toEqual(['opened kettle', 'closed']);
 });
 
 test('counts files after opening, not before', async () => {

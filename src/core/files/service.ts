@@ -63,6 +63,11 @@ export class FilesService implements FilesApi {
     this.walker = new Walker(folder, options.hide);
   }
 
+  /** Changes asked for from now on wait for this, whether it ends well or not. */
+  holdUntil(done: Promise<unknown>): void {
+    void this.changes.run(() => done).catch(() => {});
+  }
+
   /** The project calls this with every change, whoever made it. */
   noticed(changes: ReadonlyArray<Pick<FileChange, 'path' | 'type'>>): void {
     if (changes.some((c) => c.type !== 'changed' || baseName(c.path) === RULES_FILE)) this.listed = null;

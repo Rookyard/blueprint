@@ -7,6 +7,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'tests/node/**/*.test.ts'],
     environment: 'node',
     // Screen tests start with: // @vitest-environment happy-dom
+    // The first test that needs types reads all of TypeScript's own, which takes seconds on a busy computer.
+    testTimeout: 20_000,
     maxWorkers: Number(process.env.TEST_WORKERS ?? 2),
   },
 });
