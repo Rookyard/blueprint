@@ -3,6 +3,7 @@ import { motion, type Variants } from 'motion/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { AgentsAloud } from '../features/chat/public';
+import { Walkthrough } from '../features/walkthrough/public';
 import { Splitter } from '../ui';
 import { focusSettles } from './focus';
 import { Panels } from './Panels';
@@ -183,6 +184,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
       <DragGhost />
       <AgentsAloud />
       <Switcher />
+      <Walkthrough />
     </motion.div>
   );
 }

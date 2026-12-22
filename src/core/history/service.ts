@@ -100,6 +100,26 @@ interface Turn {
   detail?: string;
   momentId?: string;
 }
+/** Something another program does to the project on the person's word. */
+export interface CarryInput<T> {
+  /** What the timeline calls it, like "Switched to branch menu". */
+  title: string | ((result: T) => string);
+  through: 'git';
+  /** For work that throws something away: a point of its own from right before, with this title. */
+  keep?: { title: string; detail?: string };
+  /** The only files it can change. Left out: any of them. */
+  paths?: ProjectPath[];
+  /** Files it's going to write over or remove for sure. */
+  atRisk?: ProjectPath[];
+  evenIfAgentsWork?: boolean;
+}
+export interface Carried<T> {
+  result: T;
+  /** What it did. Null when no file is different now. */
+  moment: Moment | null;
+  /** The point from right before, when `keep` asked for one. */
+  before: Moment | null;
+}
 interface Prepared {
   plan: GoBackPlan;
   ops: Op[];
@@ -414,7 +434,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
       if (!['edit', 'outside', 'agent-turn'].includes(moment.kind) || this.targets.has(moment.id))
         return null;
       if (moment.kind !== kind || !sameActor(moment.actor, actor) || moment.open) continue;
-      if (moment.pinned || moment.label) continue;
+      if (moment.pinned || moment.label || moment.through) continue;
       // Also when the clock was set back since: that was another time.
       const quiet = Math.abs(this.now() - (steps[entry.to - 1]?.at ?? 0));
       const joins =
@@ -576,6 +596,70 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.log.add(event);
       return this.announce(id, 'history:updated');
     });
+  }
+
+  /**
+   * Lets another program change the project on the person's word, such as git switching branches.
+   * Whatever is there now is on the timeline, and on the disk, before `work` starts. Saves and agents'
+   * writes wait until it's over, so what's different then is what it did, and becomes one point.
+   * `notKept` are files at risk that the timeline can't bring back, such as very big ones.
+   */
+  async carry<T>(
+    input: CarryInput<T>,
+    work: (given: { notKept: ProjectPath[] }) => Promise<T>,
+  ): Promise<Carried<T>> {
+    const { through, paths } = input;
+    const { carried, changes, problem } = await this.inTurn(async () => {
+      this.refuseWhileWorking({ evenIfAgentsWork: input.evenIfAgentsWork });
+      let before: Moment | null = null;
+      try {
+        await this.catchUp(paths);
+        await this.contents.settle();
+        await this.log.settle();
+        if (input.keep) before = await this.push('safety', app, [], input.keep.title, input.keep);
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        console.warn('[timeline] no safety copy', error);
+        throw new AppError(
+          'no-safety-copy',
+          "Couldn't save a copy of how things are now, so nothing was changed.",
+          'Check that the disk has room, then try again.',
+        );
+      }
+      const notKept: ProjectPath[] = [];
+      for (const path of input.atRisk ?? []) {
+        if ((await this.looker.stat(path)) === null) continue;
+        const now = this.journal.now(path);
+        if (now === null || isBig(now) || !this.contents.isSaved(now)) notKept.push(path);
+      }
+      const look = async () =>
+        paths ? this.looker.changesAt(await this.looker.filesAt(paths)) : this.looker.scan();
+      const tellable = (found: Change[]) =>
+        found.map(
+          ([path, old, now]): FileChange => ({
+            path,
+            type: now === null ? 'removed' : old === null ? 'added' : 'changed',
+            kind: 'file',
+            actor: you,
+          }),
+        );
+      try {
+        const result = await work({ notKept });
+        const found = await look();
+        const title = typeof input.title === 'string' ? input.title : input.title(result);
+        const moment = await this.push('edit', you, found, title, { through });
+        return { carried: { result, moment, before }, changes: tellable(found) };
+      } catch (problem) {
+        // Some of it may have happened. Then the timeline says so, and it can be undone.
+        const found = await look().catch(() => []);
+        await this.push('edit', you, found, undefined, { through });
+        return { problem, changes: tellable(found) };
+      }
+    });
+    for (const { path } of changes) this.options.attribution?.expect(path, you);
+    if (changes.length > 0) await this.tell(changes);
+    if (!carried) throw problem;
+    return carried;
   }
 
   // Going back

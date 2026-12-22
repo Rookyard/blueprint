@@ -71,7 +71,7 @@ test('copies what is selected and pastes it back', async () => {
   await app.page.keyboard.type('echo copied');
   await app.page.keyboard.press('Enter');
   await expect.poll(text).toContain('copied');
-  await app.page.keyboard.press(`${mod}+Shift+A`);
+  await app.page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+Shift+A');
   await app.page.keyboard.press(`${mod}+C`);
   await expect.poll(() => app.page.evaluate(() => navigator.clipboard.readText())).toContain('copied');
   await app.page.evaluate(() => navigator.clipboard.writeText('echo pas""ted\n'));
@@ -105,8 +105,10 @@ test('ends every program inside when a tab closes', async () => {
           ],
           { encoding: 'utf8' },
         )
-      : spawnSync('pgrep', ['-c', '-f', `setInterval.*${mark}`], { encoding: 'utf8' });
-    return Number(list.stdout.trim() || 0);
+      : spawnSync('pgrep', ['-f', `setInterval.*${mark}`], { encoding: 'utf8' });
+    const out = list.stdout.trim();
+    // `pgrep` can't count on every system, but it gives each one a line.
+    return windows ? Number(out || 0) : out.split('\n').filter(Boolean).length;
   };
   await expect.poll(running, { timeout: 20_000 }).toBeGreaterThan(0);
   await terminal(app.page).tabs.last().click({ button: 'middle' });
@@ -122,7 +124,8 @@ test('survives a program that prints without end', async () => {
   await app.page.keyboard.press('Enter');
   await app.page.waitForTimeout(3000);
   expect((await text()).length).toBeLessThan(700_000);
-  await app.page.keyboard.press(`${mod}+C`);
+  // Also on a Mac, where Command+C only copies.
+  await app.page.keyboard.press('Control+C');
   const quiet = async () => {
     const before = await text();
     await app.page.waitForTimeout(400);

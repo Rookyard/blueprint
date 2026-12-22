@@ -44,6 +44,7 @@ function Tile({ view, active }: { view: ViewType; active: boolean }) {
       size="l"
       onFrame
       pressed={active}
+      data-tour={`view-${view.type}`}
       onClick={() => openView(view.type, view.tile?.params)}
     />
   );

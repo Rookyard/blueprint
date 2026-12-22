@@ -1,0 +1,285 @@
+.layer {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  pointer-events: none;
+}
+/* Wires run over the frame and over panels, so they carry an edge that keeps them clear on both. */
+.wires {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+.wires[data-on='false'] > :not(.comes) {
+  opacity: 0;
+}
+.edge {
+  stroke: var(--panel);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.line,
+.comes {
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.plug {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+  paint-order: stroke;
+}
+/* The wire comes along from the last stop, then goes on to what this one is about. */
+.comes {
+  stroke-dasharray: 1;
+  animation:
+    draw var(--slow) var(--ease-both) backwards,
+    leave 260ms linear 700ms forwards;
+}
+.wires[data-on='true'] :is([data-wire]) {
+  stroke-dasharray: 1;
+  animation: draw var(--slow) var(--ease-both) 140ms backwards;
+}
+.wires[data-on='true'] :is([data-corners], [data-plug]) {
+  animation: arrive var(--normal) linear 460ms backwards;
+}
+.wires[data-on='true'] [data-socket] {
+  animation: arrive var(--fast) linear 100ms backwards;
+}
+:global([data-motion='calm']) .wires * {
+  animation: none;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* One of the app's own boxes, with a name in a band and a wire coming out of it. */
+.note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(330px, calc(100vw - 16px));
+  border-radius: var(--radius-m);
+  outline: none;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 6px 0 -1px color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--ink);
+  pointer-events: auto;
+  transition: transform var(--normal) var(--ease-both);
+}
+.note[data-placed='false'] {
+  visibility: hidden;
+}
+.note[data-placed='true'] {
+  animation: arrive var(--normal) var(--ease-out);
+}
+.note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 4px 0 14px;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.head h2 {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: var(--text-l);
+  font-weight: 640;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.head code {
+  font-weight: 640;
+}
+.skip {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-s);
+}
+.skip:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.skip:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -2px;
+}
+.text {
+  padding: 11px 14px 4px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.text code {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.keys {
+  white-space: nowrap;
+}
+.foot {
+  display: flex;
+  /* The buttons go above the row of stops when they don't fit beside it. */
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 10px 6px;
+}
+.ways {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.does {
+  overflow: hidden;
+  max-width: 190px;
+  text-overflow: ellipsis;
+}
+
+.stops {
+  display: flex;
+}
+.stops li {
+  position: relative;
+}
+/* The piece of wire to the one before. */
+.stops li + li::before {
+  position: absolute;
+  top: 50%;
+  right: calc(50% + 4px);
+  left: calc(-50% + 4px);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--line-2);
+  content: '';
+}
+.stops li[data-state='past'] + li::before {
+  background: var(--accent);
+}
+.stops button {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  place-items: center;
+}
+.stops i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 2px;
+  background: var(--panel);
+}
+.stops [data-state='past'] i {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.stops [data-state='now'] i {
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--accent);
+}
+.stops button:hover i {
+  border-color: var(--accent);
+}
+
+/* Put away. Small enough to forget about, near enough to find again. */
+.tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: arrive var(--normal) var(--ease-out);
+}
+.tag > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 11px;
+  border: 0;
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
+  background: transparent;
+  font-size: var(--text-s);
+  font-weight: 520;
+}
+.tag > button:first-child:hover {
+  background: var(--panel-2);
+}
+.tag small {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tag .skip {
+  color: var(--ink-2);
+}
+.little {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+.little::before {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  left: 3px;
+  height: 1.5px;
+  background: var(--accent);
+  content: '';
+}
+.little i {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  background: var(--panel);
+}
+.little i:first-child {
+  background: var(--accent);
+}

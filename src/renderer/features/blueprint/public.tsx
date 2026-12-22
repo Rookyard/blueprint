@@ -14,7 +14,10 @@ import { count } from './model/scene';
 import { kindWord, sayConnections } from './model/words';
 import { kindColor } from './sheet';
 
+export { kindIcon } from './kindIcon';
 export { type BlueprintMarks, markBlueprint } from './marks';
+export { kindColor } from './sheet';
+export { TouchedBlueprint, type TouchedBlueprintProps, type TouchKind } from './Touched';
 
 export interface MiniBlueprintProps {
   /** The box in the middle. */

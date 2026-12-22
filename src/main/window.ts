@@ -6,6 +6,8 @@ import { startPage } from './locks';
 import { parsePlace, placeWindow, SMALLEST, type WindowPlace } from './window-place';
 
 export const TITLE_BAR_HEIGHT = 40;
+/** How high macOS draws them. */
+const TRAFFIC_LIGHT = 14;
 const INK = { background: '#0E1628', symbols: '#C9D5EC' };
 
 export function createWindow(): BrowserWindow {
@@ -59,10 +61,20 @@ function allowInspecting(window: BrowserWindow) {
   });
 }
 
+/** A Mac's red, yellow and green buttons, in the middle of a bar this high. */
+export function trafficLights(barHeight: number): { x: number; y: number } {
+  const inset = Math.max(6, Math.round((barHeight - TRAFFIC_LIGHT) / 2));
+  return { x: inset, y: inset };
+}
+
 /** Our own title bar, with the system's own buttons on it. */
 function frameFor(platform: NodeJS.Platform): BrowserWindowConstructorOptions {
   if (platform === 'darwin') {
-    return { titleBarStyle: 'hiddenInset', titleBarOverlay: { height: TITLE_BAR_HEIGHT } };
+    return {
+      titleBarStyle: 'hiddenInset',
+      titleBarOverlay: { height: TITLE_BAR_HEIGHT },
+      trafficLightPosition: trafficLights(TITLE_BAR_HEIGHT),
+    };
   }
   return {
     titleBarStyle: 'hidden',
