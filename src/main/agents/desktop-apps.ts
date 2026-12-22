@@ -25,9 +25,8 @@ export interface DesktopApp {
 const nothing = async () => [];
 
 export async function desktopApp(kind: string, computer: Computer): Promise<DesktopApp | null> {
-  if (computer.platform !== 'win32' && computer.platform !== 'darwin') return null;
   if (kind === 'claude-code') return claude(computer);
-  if (kind === 'codex') return codex(computer);
+  if (kind === 'codex' && computer.platform !== 'linux') return codex(computer);
   return null;
 }
 
@@ -66,6 +65,10 @@ async function claude(computer: Computer): Promise<DesktopApp> {
       join(local, 'Claude-3p'),
       ...store.map((folder) => join(folder, 'LocalCache', 'Local', 'Claude-3p')),
     ];
+  } else if (computer.platform === 'linux') {
+    const settings = computer.env.XDG_CONFIG_HOME ?? join(computer.home, '.config');
+    here = (await onlyThere(computer, ['/usr/bin/claude-desktop'])).length > 0;
+    data = [join(settings, 'Claude'), join(settings, 'Claude-3p')];
   } else {
     here = (await Promise.all(macApps(computer, 'Claude').map(list))).some((inside) => inside.length > 0);
     const support = join(computer.home, 'Library', 'Application Support');

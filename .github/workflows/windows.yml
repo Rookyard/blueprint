@@ -50,6 +50,9 @@ jobs:
       - name: Use the installed app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run e2e
+      - name: Find what the Claude and ChatGPT apps bring along
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: ./tests/windows/desktop-apps.ps1
       - name: Take it off again
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: ./tests/windows/installer.ps1 -Uninstall

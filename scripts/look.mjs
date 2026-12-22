@@ -5,6 +5,7 @@
  *   node scripts/look.mjs --script my-steps.mjs        (exports default async ({ page, shot, open }) => {})
  *
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
+ * --programs some|apps   coding agents to pretend are here, or only their desktop apps
  * --wait 800      milliseconds before the picture
  * --system mac    as if it's on a Mac: its words, keys and layout, with traffic lights drawn in the picture.
  *                 A script gets `lights(false)` to take them away, as in full screen
@@ -32,6 +33,7 @@ const { values } = parseArgs({
     name: { type: 'string', default: 'Sam' },
     motion: { type: 'string', default: 'full' },
     agent: { type: 'string', default: '' },
+    programs: { type: 'string', default: '' },
     size: { type: 'string', default: '1440x900' },
     wait: { type: 'string', default: '900' },
     out: { type: 'string', default: 'shots/look.png' },
@@ -144,6 +146,7 @@ async function main() {
         name: values.name,
         motion: values.motion,
         agent: values.agent,
+        programs: values.programs,
         ...query,
       };
       await page.goto(`${base}?${new URLSearchParams(all)}`);
