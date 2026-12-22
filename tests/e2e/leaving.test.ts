@@ -64,7 +64,7 @@ test('the next start goes straight home and remembers the project', async () => 
 });
 
 test('closing with nothing to save is immediate, also with a terminal open', async () => {
-  await app.page.getByRole('button', { name: 'Terminal' }).first().click();
+  await screens.terminal(app.page).toggle.click();
   await expect(screens.terminal(app.page).tabs).toHaveCount(1);
   const before = Date.now();
   await app.pressClose();

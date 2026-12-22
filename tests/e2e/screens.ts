@@ -79,8 +79,13 @@ export const chat = (page: Page) => ({
 });
 
 export const terminal = (page: Page) => ({
+  /** The button in the title bar. */
+  toggle: page
+    .locator('header')
+    .getByRole('button', { name: /terminal/i })
+    .first(),
   tabs: page.getByRole('tablist', { name: 'Terminals' }).getByRole('tab'),
-  screen: page.getByRole('tabpanel'),
+  screen: page.locator('#terminal-screen'),
   new: page.getByRole('button', { name: 'New terminal' }),
   find: page.getByRole('textbox', { name: 'Find in this terminal' }),
 });
