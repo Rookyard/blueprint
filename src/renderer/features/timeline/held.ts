@@ -4,13 +4,17 @@ import { api } from '../../api';
 import { beforeClosing } from '../../app/closing';
 import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
-import { askPerson, toast } from '../../ui';
+import { askPerson, takeToastAway, toast } from '../../ui';
 
+const WORDS = "The timeline can't be written down right now.";
 useHistory.subscribe(({ held }, before) => {
-  if (held === before.held || !useProject.getState().current) return;
+  if (held === before.held) return;
+  takeToastAway(WORDS);
+  if (!useProject.getState().current) return;
   if (held) {
-    toast("The timeline can't be written down right now.", {
+    toast(WORDS, {
       tone: 'problem',
+      stays: true,
       hint: `The disk may be full. Make some room before you close ${PRODUCT.name}: until then the newest points are only in memory.`,
     });
   } else toast('The timeline is written down again.');
