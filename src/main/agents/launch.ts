@@ -11,7 +11,8 @@ import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:chil
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { AppError } from '../../shared';
+import { AppError, isMac, system } from '../../shared';
+import { endAll, familiesNow, familyOf } from '../family';
 import {
   type Computer,
   cmdProgram,
@@ -105,6 +106,8 @@ export async function programEnv(
   folders?: string[],
 ): Promise<Record<string, string>> {
   const windows = computer.platform === 'win32';
+  // First, because on a Mac this is also when the rest of the person's environment comes in.
+  const lookIn = folders ?? (await searchFolders(computer));
   const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
   const env: Record<string, string> = {};
   const replaced = [...Object.keys(change.set ?? {}), ...(change.unset ?? []), 'PATH'];
@@ -112,7 +115,7 @@ export async function programEnv(
     if (value === undefined || NOT_THEIRS.test(name) || replaced.some((r) => same(r, name))) continue;
     env[name] = value;
   }
-  env[windows ? 'Path' : 'PATH'] = joinFolders(folders ?? (await searchFolders(computer)), computer.platform);
+  env[windows ? 'Path' : 'PATH'] = joinFolders(lookIn, computer.platform);
   // Keeps cmd.exe from running a program that happens to lie in the project folder.
   if (windows) env.NoDefaultCurrentDirectoryInExePath = '1';
   return Object.assign(env, change.set);
@@ -261,11 +264,13 @@ export async function launch(input: LaunchInput): Promise<Running> {
     },
     end: async (patience = 1500) => {
       if (!running) return;
+      const family = windows ? [] : await familyOf(entry.pid);
       if (child.stdin.writable) child.stdin.end();
       const quiet = await Promise.race([ended.then(() => true), after(patience)]);
       if (quiet) {
         // What it started may outlive it. Harmless when nothing is left.
         if (!windows) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
         return;
       }
       if (windows) {
@@ -283,6 +288,7 @@ export async function launch(input: LaunchInput): Promise<Running> {
       } else {
         signalGroup(entry.pid, 'SIGTERM');
         if (!(await Promise.race([ended.then(() => true), after(1500)]))) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
       }
       await Promise.race([ended, after(3000)]);
     },
@@ -301,6 +307,7 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
 
 /** The app is closing: no waiting, no promises. */
 function endAllNow() {
+  if (process.platform !== 'win32') endAll(familiesNow([...alive].map(({ pid }) => pid)));
   for (const { pid } of alive) {
     if (process.platform === 'win32') {
       spawnSync(taskkillProgram(), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
@@ -321,8 +328,10 @@ function couldNotStart(file: string, error: NodeJS.ErrnoException): AppError {
   if (error.code === 'EACCES' || error.code === 'EPERM') {
     return new AppError(
       'blocked',
-      `Windows didn't let ${name} start.`,
-      'Check whether your antivirus blocked it.',
+      `${system.name} didn't let ${name} start.`,
+      isMac
+        ? 'Privacy & Security in System Settings says so when macOS blocked it.'
+        : 'Check whether your antivirus blocked it.',
     );
   }
   return new AppError('did-not-start', `${name} didn't start (${error.code ?? 'unknown reason'}).`);

@@ -15,6 +15,7 @@ import {
   type ConnectedAgent,
   type Detected,
   defaultSettings,
+  isMac,
   type Project,
   type RecentProject,
   type Settings,
@@ -26,6 +27,8 @@ import { pretendDebug } from './pretend-debug';
 import { type GitStory, pretendGit } from './pretend-git';
 import { pretendUpdates } from './pretend-updates';
 
+/** Where the made-up person's things are on a Mac. */
+const HOME = '/Users/you';
 const raw = import.meta.glob('../../resources/sample/kettle/**/*', {
   query: '?raw',
   import: 'default',
@@ -125,7 +128,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     const info: Project = {
       id: 'sample',
       name: 'Kettle',
-      root: 'C:\\Users\\you\\Documents\\Kettle',
+      root: isMac ? `${HOME}/Documents/Kettle` : 'C:\\Users\\you\\Documents\\Kettle',
       openedAt: now,
       fileCount: disk.paths().length,
       isSample: true,
@@ -158,6 +161,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         platform: 'web',
         isPreview: true,
         suggestedName: options.suggestedName ?? null,
+        ...(isMac && { home: HOME }),
       }),
       windowState: async () => ({ maximized: false, fullscreen: false, focused: true }),
       setTitleBar: async () => {},
@@ -171,6 +175,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       },
       quit: async () => {},
       confirmClose: async () => {},
+      menuBar: async () => {},
     },
     settings: {
       get: async () => settings,
@@ -194,7 +199,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       pickFolder: async () => {
         throw new AppError('preview', "This preview can't see the folders on your computer.");
       },
-      newProjectPlace: async () => 'C:\\Users\\you\\Documents',
+      newProjectPlace: async () => (isMac ? `${HOME}/Documents` : 'C:\\Users\\you\\Documents'),
       show: async () => {
         throw new AppError('preview', "The preview keeps files in memory, so there's no folder to show.");
       },

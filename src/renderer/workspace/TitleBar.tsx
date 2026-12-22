@@ -13,6 +13,7 @@ import {
   SidebarSimple,
 } from '@phosphor-icons/react';
 import { type CSSProperties, useMemo } from 'react';
+import { system } from '../../shared';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
@@ -146,7 +147,7 @@ function ProjectMenu({ name }: { name: string }) {
       { label: 'All projects', icon: ListBullets, run: showProjects },
       ...(app.platform === 'web'
         ? []
-        : [{ label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) }]),
+        : [{ label: system.showInFolders, run: () => api.app.revealInFolder('').catch(toastError) }]),
       'divider',
       {
         label: 'Close project and go home',
