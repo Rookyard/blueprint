@@ -1,8 +1,9 @@
 /** "Watch your agent build": the exact thing an agent is on, not the whole project. */
 import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AgentSession, ToolKind } from '../../../shared';
 import { api } from '../../api';
+import { useMotion } from '../../app/motion';
 import { useAgents } from '../../state/agents';
 import { changeSettings, useSettings } from '../../state/settings';
 import { Button, cx, IconButton, Menu, type MenuItem, toastError, When, Working } from '../../ui';
@@ -12,8 +13,8 @@ import { followAgain, followWho, lookBack, type Scene, useWatch } from './engine
 import { Idle } from './Idle';
 import type { Place } from './locate';
 import { ReplayView } from './ReplayView';
-import { changedMarks } from './replay';
-import { Around, Code, Headline, Output, Slide, Travelled } from './Stage';
+import { changedMarks, clipOf, placeWhile, textAt } from './replay';
+import { Around, Code, Headline, type Marks, Output, Slide, Travelled } from './Stage';
 import { Summary } from './Summary';
 import {
   direction,
@@ -53,6 +54,9 @@ export function Watch({ visible, big = false }: { visible: boolean; big?: boolea
   );
 }
 
+const NO_STEPS: Step[] = [];
+const backToNow = () => (useWatch.getState().held ? followAgain() : lookBack(null));
+
 function Following({ session, visible, big }: { session: AgentSession; visible: boolean; big: boolean }) {
   const agent = useAgent(session.agentId);
   const turn = useTurn(session.id);
@@ -60,11 +64,13 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   const focus = useAgents((s) => s.focus[session.id]);
   const [playingStep, setPlayingStep] = useState<string | null>(null);
   const live = scene?.sessionId === session.id ? scene : null;
-  const steps = turn?.steps ?? [];
+  const steps = turn?.steps ?? NO_STEPS;
   const places = useStepPlaces(steps);
   const looking = steps.find((s) => s.id === back?.id) ?? null;
   const onStep = useCallback((id: string) => setPlayingStep(id), []);
   const nowLine = useDoing(session);
+  // What's still going on is the first line already.
+  const past = useMemo(() => steps.filter((s) => s.status === 'done' || s.status === 'failed'), [steps]);
   if (!turn) return null;
 
   const ended = Boolean(turn.end) && !isBusy(session);
@@ -92,7 +98,6 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
     );
   }
 
-  const pickStep = (step: Step) => lookBack(step);
   return (
     <>
       {held && !ended && <Held name={agent.name} now={nowLine} />}
@@ -114,13 +119,13 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
       <Ask session={session} name={agent.name} color={agent.color} />
       <div className={css.body}>{body}</div>
       <Trail
-        steps={ended ? steps : steps.filter((s) => s.status === 'done' || s.status === 'failed')}
+        steps={ended ? steps : past}
         places={places}
         current={isReplaying ? playingStep : (looking?.id ?? null)}
         live={ended ? undefined : nowLine}
         color={agent.color}
-        onPick={pickStep}
-        onLive={() => (held ? followAgain() : lookBack(null))}
+        onPick={lookBack}
+        onLive={backToNow}
       />
     </>
   );
@@ -206,10 +211,15 @@ function Live({
 }
 
 function Writing({ place, scene, liveTyping }: { place: Place; scene: Scene; liveTyping: boolean }) {
-  const { text, before, finished } = scene;
+  const { calm } = useMotion();
+  const { text, before = null, finished, whole } = scene;
+  const marks = useMemo(
+    () => (finished && text !== undefined ? changedMarks(before, text) : undefined),
+    [finished, before, text],
+  );
   if (text === undefined) return <Code place={place} />;
   if (!liveTyping && !finished) {
-    return place.isNew || before == null ? (
+    return place.isNew || before === null ? (
       <div className={css.waiting}>
         <Working kind="write" label="The code shows here when it’s finished" />
       </div>
@@ -217,21 +227,54 @@ function Writing({ place, scene, liveTyping }: { place: Place; scene: Scene; liv
       <Code place={place} text={before} />
     );
   }
+  if (whole && liveTyping && !calm)
+    return <TypedIn place={place} before={before} text={text} marks={marks} />;
   // While letters are still coming, the caret shows the place. Marks come when the edit is in.
-  return (
-    <Code
-      place={place}
-      text={text}
-      marks={finished ? changedMarks(before ?? null, text) : undefined}
-      follow
-    />
-  );
+  return <Code place={place} text={text} marks={marks} follow />;
+}
+
+let lastTypedIn = '';
+/** Some agents hand over an edit in one go. Typing it in quickly shows where it went and what it was. */
+function TypedIn({
+  place,
+  before,
+  text,
+  marks,
+}: {
+  place: Place;
+  before: string | null;
+  text: string;
+  marks?: Marks;
+}) {
+  const clip = useMemo(() => clipOf(before, text), [before, text]);
+  const id = `${place.path}|${text.length}|${clip?.typed}`;
+  const [progress, setProgress] = useState(() => (lastTypedIn === id ? 1 : 0));
+  useEffect(() => {
+    if (!clip || lastTypedIn === id) return setProgress(1);
+    lastTypedIn = id;
+    const length = Math.min(1800, clip.length / 3);
+    const start = performance.now();
+    setProgress(0);
+    const timer = setInterval(() => {
+      const now = Math.min(1, (performance.now() - start) / length);
+      setProgress(now);
+      if (now === 1) clearInterval(timer);
+    }, 32);
+    return () => clearInterval(timer);
+  }, [clip, id]);
+  if (!clip || progress >= 1) return <Code place={place} text={text} marks={marks} follow />;
+  const typed = textAt(clip, progress);
+  return <Code place={placeWhile(clip, place, typed)} text={typed.text} follow />;
 }
 
 function LookBack({ step, color, tools }: { step: Step; color: string; tools: React.ReactNode }) {
   const found = useStepPlace(step);
   const place = found?.place ?? null;
   const saying = sayStep(step, place);
+  const marks = useMemo(
+    () => (step.edit ? changedMarks(step.edit.before, step.edit.after) : undefined),
+    [step.edit],
+  );
   return (
     <div className={css.sheet}>
       <Headline saying={saying} place={place} color={color}>
@@ -241,11 +284,7 @@ function LookBack({ step, color, tools }: { step: Step; color: string; tools: Re
       <div className={css.stage}>
         <div className={css.slide}>
           {place && found ? (
-            <Code
-              place={place}
-              text={found.text}
-              marks={step.edit ? changedMarks(step.edit.before, step.edit.after) : undefined}
-            />
+            <Code place={place} text={found.text} marks={marks} />
           ) : found ? (
             <Output
               title={saying.what || step.title}

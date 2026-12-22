@@ -1,5 +1,5 @@
 /** The last things the agent did. Pick one to look back at it. The agent keeps working. */
-import { type KeyboardEvent, useRef } from 'react';
+import { type KeyboardEvent, memo, useRef } from 'react';
 import { baseName } from '../../../shared';
 import { cx, When } from '../../ui';
 import type { Place } from './locate';
@@ -27,7 +27,7 @@ export function sizeOf(step: Step): { plus: number; minus: number } | null {
   return size;
 }
 
-export function Trail({
+export const Trail = memo(function Trail({
   steps,
   places,
   current,
@@ -143,4 +143,4 @@ export function Trail({
       </ol>
     </section>
   );
-}
+});

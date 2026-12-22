@@ -1,7 +1,7 @@
 /** Plays finished edits again as if they were being typed. Works from the text before and after. */
 import { diffLines } from 'diff';
 import type { Range } from '../../../shared';
-import { lineRange } from './locate';
+import { lineRange, type Place } from './locate';
 import type { Step } from './steps';
 
 interface Piece {
@@ -23,6 +23,12 @@ export interface Replay {
 }
 /** Every edit holds still for a moment at the end, so it can be read. */
 const REST = 900;
+
+/** One edit on its own, for typing in what an agent handed over in one go. */
+export function clipOf(before: string | null, after: string): Clip | null {
+  const step: Step = { id: 'one', at: '', doing: 'edit', status: 'done', title: '', edit: { before, after } };
+  return makeReplay([step]).clips[0] ?? null;
+}
 
 export function makeReplay(steps: Step[]): Replay {
   const clips: Clip[] = [];
@@ -114,6 +120,21 @@ export function textAt(clip: Clip, progress: number): Typed {
     }
   });
   return { text, marks, line: handAt || marks.at(-1)?.range.end.line || 1 };
+}
+const lineCount = (text: string) => text.split('\n').length;
+/** The lines to show partway through: the function's own, or all the changes when there are several. */
+export function placeWhile(clip: Clip, final: Place, typed: Typed): Place {
+  const all = textAt(clip, 1);
+  const total = lineCount(all.text);
+  const missing = total - lineCount(typed.text);
+  let from = final.range.start.line;
+  let to = final.range.end.line;
+  for (const { range } of all.marks) {
+    if (range.start.line < from) from = Math.max(1, range.start.line - 2);
+    if (range.end.line > to + 1) to = Math.min(total, range.end.line + 2);
+  }
+  const end = Math.max(from, typed.line, to - missing);
+  return { ...final, range: lineRange(from, Math.min(end, lineCount(typed.text))) };
 }
 const breaks = (text: string) => text.split('\n').length - 1;
 
