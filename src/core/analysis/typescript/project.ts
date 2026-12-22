@@ -6,6 +6,7 @@
 import ts from 'typescript-api';
 import type { ProjectPath } from '../../../shared';
 import { extensionOf } from '../../../shared';
+import { GivenNames } from './given';
 import { type Outline, parseSource, readOutline } from './outline';
 import { absoluteJoin, type OutsideFiles, Resolver } from './resolve';
 import { isSingleFile, splitSingle } from './single';
@@ -61,6 +62,8 @@ const MOST_OUTSIDE = 4000;
 export class ScriptProject {
   readonly files = new Map<ProjectPath, ScriptFile>();
   readonly resolver: Resolver;
+  /** What the framework gives to every file without an import. */
+  readonly given = new GivenNames(this.files, () => this.version);
   private program: ts.Program | undefined;
   private outsideSources = new Map<string, ts.SourceFile | null>();
   /** What a file outside the project asks for in turn. */

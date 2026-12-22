@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wiresOf } from './testing';
+import { boxesOf, wiresOf } from './testing';
 
 describe('wires in TypeScript and JavaScript', () => {
   it('follows imports of every kind', async () => {
@@ -304,5 +304,48 @@ describe('wires in TypeScript and JavaScript', () => {
       { start: { line: 3, column: 2 }, end: { line: 3, column: 3 } },
       { start: { line: 4, column: 6 }, end: { line: 4, column: 7 } },
     ]);
+  });
+
+  it('goes through files that only pass on what they require', async () => {
+    const files = {
+      'index.js': `module.exports = require('./lib/shop');`,
+      'lib/shop.js': `const mix = require('./mix'); const path = require('path');
+exports = module.exports = createShop;
+function createShop() { return mix(path.sep); }
+exports.Shelf = require('./shelf').Shelf;`,
+      'lib/mix.js': `module.exports = function mix() {};`,
+      'lib/shelf.js': `class Shelf { put() {} }\nmodule.exports = { Shelf };`,
+      'app.js': `const shop = require('./');\nfunction open() { return new shop.Shelf(shop()); }`,
+    };
+    expect(await wiresOf(files)).toEqual([
+      'app.js#open calls lib/shop.js#createShop',
+      'app.js#open creates lib/shelf.js#Shelf',
+      'lib/shop.js uses lib/shelf.js#Shelf',
+      'lib/shop.js#createShop calls lib/mix.js#default',
+    ]);
+    // `const path = require('path')` is an import, not one of the project's own things.
+    expect(await boxesOf(files)).toEqual([
+      'function app.js#open',
+      'function lib/mix.js#default',
+      'class lib/shelf.js#Shelf',
+      'method lib/shelf.js#Shelf.put',
+      'function lib/shop.js#createShop',
+    ]);
+  });
+  it('knows that a server uses the routes it requires on the spot', async () => {
+    const wires = await wiresOf({
+      'app.js': `const app = make();\nfunction make() { return {}; }
+app.use('/cart', require('./cart'));\napp.use('/user', require('./user'));\napp.use(require('./log'));`,
+      'cart.js': `const router = {};\nmodule.exports = router;`,
+      'user.js': `module.exports = class User {};`,
+      'log.js': `module.exports = { write() {} };`,
+    });
+    expect(wires).toEqual(
+      expect.arrayContaining([
+        'app.js uses cart.js#router',
+        'app.js uses user.js#default',
+        'app.js uses log.js#default',
+      ]),
+    );
   });
 });

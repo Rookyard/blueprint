@@ -214,4 +214,49 @@ export default defineComponent({
       for (const id of Object.keys(graph.symbols)) await service.parts(id);
     }
   });
+
+  describe('in a project where nobody has to import', () => {
+    const files = {
+      'nuxt.config.ts': 'export default {};',
+      'app/composables/users.ts': `export const currentUser = make();\nfunction make() { return 1; }
+export function useSignOut() {}`,
+      'app/components/user/UserCard.vue': '<script setup lang="ts">\nconst who = currentUser;\n</script>',
+      'app/components/nav/Item.vue': '<template><b /></template>',
+      'app/pages/index.vue': `<script setup lang="ts">
+const leave = useSignOut();
+const state = { currentUser };
+</script>
+<template><UserCard /><LazyNavItem /><nav-item /></template>`,
+      'server/api/me.ts': `export default () => answer(currentUser);`,
+      'server/utils/answer.ts': 'export function answer(value: unknown) {}',
+      'docs/nuxt.config.ts': 'export default {};',
+      'docs/page.vue': '<template><UserCard /></template>',
+    };
+    it('finds components and composables by their names', async () => {
+      expect(await wiresOf(files)).toEqual([
+        'app/components/user/UserCard.vue#UserCard uses app/composables/users.ts#currentUser',
+        'app/composables/users.ts#currentUser calls app/composables/users.ts#make',
+        'app/pages/index.vue#pages calls app/composables/users.ts#useSignOut',
+        'app/pages/index.vue#pages renders app/components/nav/Item.vue#Item',
+        'app/pages/index.vue#pages renders app/components/user/UserCard.vue#UserCard',
+        'app/pages/index.vue#pages uses app/composables/users.ts#currentUser',
+        'server/api/me.ts#default calls server/utils/answer.ts#answer',
+      ]);
+    });
+    it('keeps up when one of them is new, or gone', async () => {
+      const { 'app/components/nav/Item.vue': item, ...rest } = files;
+      const project = readProject(rest);
+      expect((await project.wires()).join()).not.toContain('Item.vue');
+      await project.write({ 'app/components/nav/Item.vue': item });
+      expect(await project.wires()).toEqual(await wiresOf(files));
+      await project.write({ 'app/composables/users.ts': 'export const currentUser = 1;' });
+      expect((await project.wires()).join()).not.toContain('useSignOut');
+      await project.write({ 'app/composables/users.ts': files['app/composables/users.ts'] });
+      expect(await project.wires()).toEqual(await wiresOf(files));
+    });
+    it('leaves other projects alone', async () => {
+      const { 'nuxt.config.ts': _, ...plain } = files;
+      expect((await wiresOf(plain)).join()).not.toMatch(/renders|useSignOut|answer/);
+    });
+  });
 });

@@ -5,7 +5,7 @@ import type { FileLinks } from '../links';
 import type { Outline } from './outline';
 import type { ScriptProject } from './project';
 import { realPlace, SHOWS, type SingleFile, singleOf } from './single';
-import { bare, isModuleExports, staticName } from './syntax';
+import { bare, isModuleExports, requiredFile, staticName } from './syntax';
 
 interface Found {
   boxes: SymbolNode[];
@@ -141,7 +141,8 @@ class Linker {
     }
     if (ts.isShorthandPropertyAssignment(node)) {
       const symbol = this.checker.getShorthandAssignmentValueSymbol(node);
-      this.add(from, this.fromSymbol(symbol), 'uses', this.range(node.name));
+      const found = symbol ? this.fromSymbol(symbol) : this.givenTo(node.name.text);
+      this.add(from, found, 'uses', this.range(node.name));
       return;
     }
     if (ts.isObjectLiteralExpression(node)) this.fulfills(node);
@@ -183,8 +184,14 @@ class Linker {
       this.wholeModule(first, from);
       return;
     }
-    if (ts.isIdentifier(callee) && callee.text === 'require' && first && ts.isStringLiteralLike(first))
+    if (ts.isIdentifier(callee) && callee.text === 'require' && first && ts.isStringLiteralLike(first)) {
+      // `app.use('/cart', require('./cart'))` uses the cart. `const cart = require('./cart')` only names it.
+      const { parent } = node;
+      const isNamed = ts.isVariableDeclaration(parent) || ts.isPropertyAccessExpression(parent);
+      const isUsed = ts.isCallExpression(parent) && parent.expression !== node;
+      if (!isNamed && isUsed) this.add(from, this.mainOf(first), 'uses', this.range(node));
       return;
+    }
     if (this.single && first && ts.isIdentifier(callee) && callee.text === SHOWS) {
       this.add(from, this.follow(first), 'renders', this.range(first));
       return;
@@ -242,7 +249,10 @@ class Linker {
     const { parent } = declaration;
     return (
       outline?.boxes.get(declaration) ??
-      (parent && ts.isBinaryExpression(parent) && parent.left === declaration
+      // `module.exports = class {}` is the box, whichever part of it the types name.
+      (parent &&
+      ts.isBinaryExpression(parent) &&
+      (parent.left === declaration || ts.isClassExpression(declaration))
         ? outline?.boxes.get(parent)
         : undefined)
     );
@@ -251,7 +261,9 @@ class Linker {
   private follow(node: ts.Expression | ts.JsxTagNameExpression, depth = 0): Found {
     if (ts.isIdentifier(node)) {
       const symbol = this.checker.getSymbolAtLocation(node);
-      return symbol ? this.fromSymbol(symbol, depth) : this.inComponent(node.text);
+      if (symbol) return this.fromSymbol(symbol, depth);
+      const own = this.inComponent(node.text);
+      return own.inProject ? own : this.givenTo(node.text);
     }
     if (ts.isPropertyAccessExpression(node)) {
       const symbol = this.checker.getSymbolAtLocation(node.name);
@@ -272,6 +284,12 @@ class Linker {
       [`${s.parentId}.methods.${name}`, `${s.parentId}.computed.${name}`].includes(s.id),
     );
     return boxes.length === 1 ? { boxes, members: [], inProject: true } : nothing();
+  }
+
+  /** A name nobody declared or imported, in a project whose framework does that by itself. */
+  private givenTo(name: string): Found {
+    const boxes = this.project.given.find(this.path, name);
+    return boxes.length > 0 ? { boxes, members: [], inProject: true } : nothing();
   }
 
   private fromSymbol(input: ts.Symbol | undefined, depth = 0): Found {
@@ -319,7 +337,22 @@ class Linker {
   private followValue(input: ts.Expression, depth: number): Found {
     const node = bare(input);
     if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) return this.follow(node, depth);
-    return nothing();
+    const file = requiredFile(node);
+    return file ? this.mainOf(file, depth) : nothing();
+  }
+  /** What a file hands out as a whole: its default export, or what `module.exports` was set to. */
+  private mainOf(spec: ts.StringLiteralLike, depth = 0): Found {
+    const resolved = this.project.resolver.resolve(this.path, spec.text);
+    const file = resolved.kind === 'project' ? this.project.files.get(resolved.path) : undefined;
+    // The checker only answers for files with `import` in them. The others have a symbol all the same.
+    const module =
+      file &&
+      (this.checker.getSymbolAtLocation(file.source) ?? (file.source as { symbol?: ts.Symbol }).symbol);
+    if (!module) return nothing();
+    const main =
+      module.exports?.get('export=' as ts.__String) ??
+      this.checker.getExportsOfModule(module).find((s) => s.escapedName === 'default');
+    return this.fromSymbol(main, depth);
   }
   /** The property that `{ add }` picks out of what it takes apart. */
   private boundProperty(element: ts.BindingElement): ts.Symbol | undefined {
@@ -425,13 +458,7 @@ class Linker {
   /** `import('./Page')`: the thing it's for is the default export, or all there is. */
   private wholeModule(spec: ts.Expression, from: SymbolId): unknown {
     if (!ts.isStringLiteralLike(spec)) return this.walk(spec, from);
-    const resolved = this.project.resolver.resolve(this.path, spec.text);
-    if (resolved.kind !== 'project') return;
-    const file = this.project.files.get(resolved.path);
-    if (!file) return;
-    const module = this.checker.getSymbolAtLocation(file.source);
-    const main = module && this.checker.getExportsOfModule(module).find((s) => s.escapedName === 'default');
-    if (main) this.add(from, this.fromSymbol(main), 'uses', this.range(spec));
+    this.add(from, this.mainOf(spec), 'uses', this.range(spec));
   }
 
   // Classes and types

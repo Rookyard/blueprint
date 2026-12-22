@@ -22,7 +22,7 @@ import { baseName, folderOf, joinPath, PRODUCT, pathOfSymbol } from '../../share
 import type { Emitter } from '../emitter';
 import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
-import { isTestFile, makeAreas } from './areas';
+import { makeAreas, readingOrder } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
 import { isGoSettings, isMadeByTools, isScript, languageOf, tooMuch } from './languages';
 import { scriptParts } from './parts';
@@ -196,10 +196,12 @@ export class GraphService implements GraphReader {
     }
     this.scripts.resolver.setFiles(listed);
     this.scripts.resolver.setConfigs(this.configs);
+    this.scripts.given.setConfigs(this.configs);
     for (const files of this.readers()) files.setConfigs(this.configs);
     const libraries = this.assets.typeLibraries().catch(() => new Map<string, string>());
 
-    paths.sort((a, b) => Number(isTestFile(a)) - Number(isTestFile(b)));
+    const order = new Map(paths.map((path) => [path, readingOrder(path)]));
+    paths.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
     const total = paths.length;
     const slice = new Slice();
     let done = 0;
@@ -412,6 +414,7 @@ export class GraphService implements GraphReader {
       this.scripts.resolver.setFiles(all);
       if (configChanged) {
         this.scripts.resolver.setConfigs(this.configs);
+        this.scripts.given.setConfigs(this.configs);
         for (const files of this.readers()) files.setConfigs(this.configs);
       }
       this.scripts.forgetImports();
@@ -522,7 +525,10 @@ export class GraphService implements GraphReader {
       }
     }
     const found = new Set<ProjectPath>();
-    for (const path of paths) for (const user of users.get(path) ?? []) found.add(user);
+    for (const path of paths) {
+      for (const user of users.get(path) ?? []) found.add(user);
+      for (const user of this.scripts.given.usersOf(path)) found.add(user);
+    }
     for (const path of found) for (const user of users.get(path) ?? []) found.add(user);
     // Calls that were matched by name can change when any class does, and in Go and Java the files
     // of one package see each other without a word about it.
