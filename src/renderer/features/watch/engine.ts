@@ -88,6 +88,10 @@ export const readText = (path: ProjectPath): Promise<string | null> =>
     () => null,
   );
 
+/** Between two looks at a file that's being written: while it's on screen, and while it isn't. */
+const REST = 60;
+const REST_UNSEEN = 400;
+
 /** One conversation's place. Reading a draft takes a moment, so only the newest one waits in line. */
 class Eye {
   private before: Before | null = null;
@@ -96,15 +100,19 @@ class Eye {
   private last: Spot<Scene> | null = null;
   /** The file this agent was seen typing in. */
   private typing: ProjectPath | null = null;
+  private wake: (() => void) | null = null;
 
   constructor(private sessionId: string) {}
 
   look(sight: Sight) {
     this.waiting = sight;
     if (!this.busy) void this.work();
+    // More of the same file can wait a little. Anything else is worth seeing right away.
+    else if (sight.finished || sight.draft === undefined || sight.path !== this.typing) this.wake?.();
   }
   stop() {
     this.waiting = null;
+    this.wake?.();
     this.last = null;
     this.before = null;
   }
@@ -113,13 +121,26 @@ class Eye {
     while (this.waiting) {
       const sight = this.waiting;
       this.waiting = null;
+      const began = performance.now();
       const scene = await this.sceneFor(sight);
       if (eyes.get(this.sessionId) !== this) break;
       this.last = { sessionId: this.sessionId, key: this.keyFor(scene), value: scene };
       useWatch.setState((s) => ({ at: { ...s.at, [this.sessionId]: scene } }));
       follower.see(this.last);
+      if (this.typing) await this.rest(performance.now() - began);
     }
     this.busy = false;
+  }
+  /** Each look reads the whole file again, up to thirty times a second. In a long one that adds up. */
+  private async rest(took: number) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, Math.max(watchShowing() ? REST : REST_UNSEEN, took * 2));
+      this.wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    this.wake = null;
   }
 
   private async sceneFor(sight: Sight): Promise<Scene> {

@@ -29,20 +29,54 @@ export function agentColor(agents: ConnectedAgent[], id: string): string {
   return agent ? `var(--agent-${agent.color})` : 'var(--ink-3)';
 }
 
+/**
+ * Several agents writing at once send hundreds of small updates a second, and drawing each one of
+ * them takes more than the words are worth. The first goes through right away, and what follows
+ * within a blink goes in together.
+ */
+const BLINK = 32;
+type Change = (s: AgentsState) => Partial<AgentsState>;
+let gathered: Change[] = [];
+let timer: ReturnType<typeof setTimeout> | undefined;
+function soon(change: Change) {
+  if (timer === undefined) {
+    useAgents.setState(change);
+    timer = setTimeout(flush, BLINK);
+  } else gathered.push(change);
+}
+function flush() {
+  clearTimeout(timer);
+  timer = undefined;
+  if (gathered.length === 0) return;
+  const changes = gathered;
+  gathered = [];
+  useAgents.setState((s) => {
+    const now = { ...s };
+    for (const change of changes) Object.assign(now, change(now));
+    return now;
+  });
+  timer = setTimeout(flush, BLINK);
+}
+/** For news that has to come after everything that was said before it. */
+function inOrder(change: Change) {
+  flush();
+  useAgents.setState(change);
+}
+
 export async function startAgents(): Promise<void> {
   api.on('agents:connected-changed', (connected) => useAgents.setState({ connected }));
   api.on('agents:session', (session) =>
-    useAgents.setState((s) => ({ sessions: { ...s.sessions, [session.id]: session } })),
+    inOrder((s) => ({ sessions: { ...s.sessions, [session.id]: session } })),
   );
   api.on('agents:session-ended', ({ id }) =>
-    useAgents.setState((s) => {
+    inOrder((s) => {
       const { [id]: _gone, ...sessions } = s.sessions;
       const { [id]: _said, ...items } = s.items;
       return { sessions, items };
     }),
   );
   api.on('agents:items', ({ sessionId, items }) =>
-    useAgents.setState((s) => {
+    soon((s) => {
       const list = [...(s.items[sessionId] ?? [])];
       for (const item of items) {
         // Nearly always one of the last entries, so look from the end.
@@ -54,7 +88,7 @@ export async function startAgents(): Promise<void> {
     }),
   );
   api.on('agents:focus', (focus) =>
-    useAgents.setState((s) => {
+    soon((s) => {
       if (!('idle' in focus)) return { focus: { ...s.focus, [focus.sessionId]: focus } };
       const { [focus.sessionId]: _gone, ...rest } = s.focus;
       return { focus: rest };
@@ -71,6 +105,7 @@ export async function startAgents(): Promise<void> {
   );
   api.on('projects:opened', () => void loadSessions().catch(console.error));
   api.on('projects:closed', () => {
+    flush();
     whole.clear();
     useAgents.setState({ sessions: {}, items: {}, focus: {}, swarms: {} });
   });
