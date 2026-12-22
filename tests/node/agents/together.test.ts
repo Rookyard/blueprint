@@ -189,7 +189,7 @@ describe.each(KINDS)('from message to screen: %s', { timeout: 30_000 }, (kind) =
     const steps = items.filter((i) => i.type === 'tool');
     expect(steps).toMatchObject([
       { kind: 'edit', status: 'done', edits: [{ path: 'src/discount.ts', before: null }] },
-      { kind: 'note', status: 'done', places: [{ path: 'src/discount.ts' }] },
+      { kind: 'note', status: 'done', places: [{ path: 'src/discount.ts', line: 1 }] },
     ]);
     // What the tool answered is for the agent.
     expect(steps[1]?.output).toBeUndefined();
