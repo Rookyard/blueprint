@@ -109,10 +109,24 @@ export function pressedKeys(event: KeyEvent): string[] {
   return [...found];
 }
 
-/** The keys a command has now: the person's own choice, or the ones it came with. */
-export function keysOf(command: Command, own = settingsNow().keys): string | null {
+/**
+ * One press the way a shortcut is written down, for choosing new keys. Not complete while only Ctrl,
+ * Alt or Shift are held, or when the press belongs to typing or to the system.
+ */
+export function heldKeys(event: KeyEvent): { keys: string; complete: boolean } {
+  const has = { ctrl: mac ? event.metaKey : event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
+  if (pressedKeys(event).length === 0) return { keys: write(has, '').replace(/\+$/, ''), complete: false };
+  const name = nameOfKey(event.key);
+  // What a sign key says changes with Shift, so it goes by its place: `Ctrl+Shift+,` and not `Ctrl+Shift+<`.
+  const key = /^[A-Z0-9]$/.test(name) ? name : (placeOfKey(event.code) ?? name);
+  return { keys: write(has, key), complete: true };
+}
+
+/** The keys a command has now: the person's own choice, or the ones it came with. Null when it has none. */
+export function keysOf(command: Pick<Command, 'id' | 'keys'>, own = settingsNow().keys): string | null {
   const choice = own[command.id];
-  return choice === undefined ? (command.keys ?? null) : choice;
+  const keys = choice === undefined ? command.keys : choice;
+  return keys ? normalKeys(keys) : null;
 }
 /**
  * Views and panels get a command from the frame, so each has a shortcut even when its area didn't
@@ -165,7 +179,7 @@ export function commandFor(pressed: string[]): Command | undefined {
     const [command] = commands
       .filter((c) => {
         const wanted = keysOf(c, own);
-        return wanted !== null && normalKeys(wanted) === keys && canRun(c);
+        return wanted === keys && canRun(c);
       })
       .sort((a, b) => rank(a) - rank(b));
     if (command) return command;

@@ -8,6 +8,7 @@ import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { askPerson, Button, IconButton, Menu, toastError, When, Working } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { openView } from '../../workspace/store';
 import { connectAgent } from '../agents/public';
 import { AllowedDialog } from './Allowed';
@@ -86,6 +87,7 @@ export function ChatPanel({ visible }: { visible: boolean }) {
 }
 
 function Header({ session, listing }: { session?: AgentSession; listing: boolean }) {
+  const newKeys = useKeysOf('chat.new');
   const others = useAgents(
     (s) => Object.values(s.sessions).filter((x) => x.id !== session?.id && x.status === 'asking').length,
   );
@@ -111,12 +113,7 @@ function Header({ session, listing }: { session?: AgentSession; listing: boolean
           )}
         </button>
       )}
-      <IconButton
-        icon={Plus}
-        label="New conversation"
-        keys="Ctrl+Shift+N"
-        onClick={() => newConversation()}
-      />
+      <IconButton icon={Plus} label="New conversation" keys={newKeys} onClick={() => newConversation()} />
       <Menu
         align="end"
         items={[
