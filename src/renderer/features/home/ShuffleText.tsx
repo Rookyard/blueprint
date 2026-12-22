@@ -45,7 +45,8 @@ export function wordsOf(text: string): Word[] {
       continue;
     }
     addJoined();
-    const halves = word.split(/(?<=\p{L}-)(?=\p{L})/u);
+    // "Anne-Sophie" stays whole. Only a name that's too long for that may break at its hyphen.
+    const halves = word.length > 14 ? word.split(/(?<=\p{L}-)(?=\p{L})/u) : [word];
     for (const [i, half] of halves.entries())
       add(
         [...graphemes.segment(half)].map((g) => g.segment),
