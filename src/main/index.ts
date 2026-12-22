@@ -6,6 +6,7 @@ import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
 import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
+import { CrashLog } from './crash-log';
 import { closeLocks, prepareLocks } from './locks';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
@@ -27,6 +28,27 @@ app.setName(PRODUCT.name);
 app.setAppUserModelId(PRODUCT.appId);
 Menu.setApplicationMenu(null);
 prepareLocks();
+
+const crashes = new CrashLog({
+  folder: path.join(app.getPath('userData'), 'crashes'),
+  version: app.getVersion(),
+});
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  crashes.add('The main program hit a problem nobody caught.', error);
+});
+process.on('unhandledRejection', (error) => {
+  console.error(error);
+  crashes.add('Something in the main program failed quietly.', error);
+});
+app.on('render-process-gone', (_event, _contents, { reason, exitCode }) => {
+  if (reason !== 'clean-exit') crashes.add(`The window stopped: ${reason} (${exitCode}).`);
+});
+app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
+  // Helpers are killed on purpose when the app closes.
+  if (reason !== 'clean-exit' && reason !== 'killed')
+    crashes.add(`A helper process stopped: ${type}, ${reason} (${exitCode}).`);
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
