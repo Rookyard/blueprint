@@ -11,7 +11,8 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin(outside)],
     build: {
-      rollupOptions: { input: { index: 'src/main/index.ts' } },
+      // `bridge` is the small program agents start to leave notes. See src/bridge.
+      rollupOptions: { input: { index: 'src/main/index.ts', bridge: 'src/bridge/process.ts' } },
     },
   },
   preload: {

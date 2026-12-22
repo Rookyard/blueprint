@@ -1,82 +1,86 @@
 /**
- * v0 of the practice agent. Owned by the `own-agent` area.
- * It follows a script and says so. It never talks to any service.
+ * The practice agent. It has no account, uses no network and follows a script, and it always
+ * says so. What it types is real code that really changes the practice project, so the
+ * blueprint, the timeline, the notes and the watch panel all come alive.
  */
-import { newId } from '../../../shared';
-import { toText } from '../../platform';
+import type { PromptInput } from '../../../shared';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../ports';
 import { PRACTICE_KIND } from '../catalog';
+import { Player } from './practice/play';
+import { type Script, scripts } from './practice/scripts';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** What it can do, worded so the person can send it as it is. */
+export const suggestions = (): string[] => scripts.map((s) => s.suggestion);
 
-export const practiceDriver: AgentDriver = {
-  handles: (agent) => agent.kind === PRACTICE_KIND,
-  check: async () => ({ ok: true, message: 'Ready. This one follows a script.' }),
-  start: async (context) => new PracticeSession(context),
-};
+/** `pace` 1 is for people to watch. Tests use 0. */
+export function createPracticeDriver({ pace = 1 }: { pace?: number } = {}): AgentDriver {
+  return {
+    handles: (agent) => agent.kind === PRACTICE_KIND,
+    check: async () => ({ ok: true, message: 'Ready. This one follows a script, and needs no account.' }),
+    start: async (context) => new PracticeSession(context, pace),
+  };
+}
+export const practiceDriver: AgentDriver = createPracticeDriver();
 
 class PracticeSession implements DriverSession {
-  private stopped = false;
-  constructor(private context: DriverContext) {}
+  private controller: AbortController | null = null;
+  private running: Promise<unknown> | null = null;
+  private introduced = false;
+  constructor(
+    private context: DriverContext,
+    private pace: number,
+  ) {}
 
-  async send(): Promise<TurnResult> {
-    this.stopped = false;
-    const { context } = this;
-    const say = (text: string) =>
-      context.say({ id: newId('i'), at: new Date().toISOString(), type: 'agent', text, streaming: false });
-    if (!context.isSample) {
-      say(
-        "I'm the practice agent, so I only know the practice project. Connect a real agent to work on this one.",
+  async send(input: PromptInput): Promise<TurnResult> {
+    const controller = new AbortController();
+    this.controller = controller;
+    const player = new Player(this.context, controller.signal, this.pace);
+    const turn = this.answer(player, input.text);
+    this.running = turn;
+    try {
+      return await turn;
+    } finally {
+      this.controller = null;
+      this.running = null;
+    }
+  }
+  private async answer(player: Player, text: string): Promise<TurnResult> {
+    const script = this.context.isSample ? pickScript(text) : null;
+    if (script) {
+      const { introduced } = this;
+      this.introduced = true;
+      return player.play(script, introduced);
+    }
+    try {
+      await player.say(
+        this.context.isSample
+          ? `I'm the practice agent. I follow a script, so I only know a few things in this project:\n\n${suggestions()
+              .map((s) => `- ${s}`)
+              .join('\n')}\n\nFor anything else, connect a real agent.`
+          : "I'm the practice agent. I follow a script that only knows the practice project, so I can't help with this one. Connect a real agent to work here.",
       );
       return { reason: 'done' };
+    } catch {
+      return { reason: 'stopped' };
     }
-    say(
-      "I'll follow my practice script: a second cup from the same leaves needs a longer steep, so I'm adding that.",
-    );
-    const path = 'src/lib/steep.ts';
-    const toolId = newId('i');
-    const at = new Date().toISOString();
-    const bytes = await context.folder.read(path);
-    const before = bytes ? toText(bytes) : '';
-    const addition =
-      '\n/** Times for each cup you can get from the same leaves. */\nexport function cupTimes(tea: Tea, cups = 3): number[] {\n  return Array.from({ length: cups }, (_, index) => steepSeconds(tea, index + 1));\n}\n';
-    if (before.includes('cupTimes')) {
-      say('That part is already there, so my script is done.');
-      return { reason: 'done' };
-    }
-    for (let i = 0; i <= addition.length; i += 6) {
-      if (this.stopped) return { reason: 'stopped' };
-      const draft = before + addition.slice(0, i);
-      context.focus({ doing: 'edit', title: 'Writing cupTimes', path, symbolId: `${path}#cupTimes`, draft });
-      await wait(30);
-    }
-    const after = before + addition;
-    context.say({
-      id: toolId,
-      at,
-      type: 'tool',
-      kind: 'edit',
-      title: 'Edit steep.ts',
-      status: 'done',
-      places: [{ path }],
-      edits: [{ path, before, after }],
-    });
-    await context.writeFile(path, after);
-    await context.addNote({
-      path,
-      symbolId: `${path}#cupTimes`,
-      kind: 'why',
-      title: 'One list for every cup',
-      body: 'Later cups steep longer. This gives the screen all the times at once, so it never has to know the rule.',
-    });
-    context.focus(null);
-    say('Done. `cupTimes` gives the steep time for each cup.');
-    return { reason: 'done' };
   }
   async stop() {
-    this.stopped = true;
+    this.controller?.abort();
+    await this.running?.catch(() => {});
   }
   async close() {
-    this.stopped = true;
+    await this.stop();
   }
+}
+
+/** Understands its own suggestions, and free words that clearly point to one of them. */
+export function pickScript(text: string): Script | null {
+  const plain = text.trim().toLowerCase();
+  const exact = scripts.find((s) => plain.includes(s.suggestion.toLowerCase()));
+  if (exact) return exact;
+  const scores = scripts
+    .map((script) => ({ script, score: new Set(plain.match(script.words) ?? []).size }))
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = scores;
+  return best && best.score > 0 && best.score > (next?.score ?? 0) ? best.script : null;
 }
