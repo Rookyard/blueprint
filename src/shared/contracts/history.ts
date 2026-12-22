@@ -132,6 +132,8 @@ export interface HistoryApi {
     options?: { evenIfAgentsWork?: boolean },
   ): Promise<UndoResult>;
   storage(): Promise<{ bytes: number; moments: number; oldest: IsoTime | null }>;
+  /** What's different between the project after one moment and after a later one. */
+  compare?(earlier: string, later: string): Promise<FileEdit[]>;
 }
 export interface HistoryEvents {
   'history:added': Moment;

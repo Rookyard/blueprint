@@ -1,12 +1,22 @@
 /** The timeline: the line through time on the left, what one stop changed on the right. */
-import { ArrowUUpLeft, FlagPennant, FunnelSimple, PencilSimple, Scissors } from '@phosphor-icons/react';
+import {
+  ArrowUUpLeft,
+  ChatCircle,
+  FlagPennant,
+  FunnelSimple,
+  GitDiff,
+  PencilSimple,
+  Scissors,
+} from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, HistoryFilter, Moment } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useHistory } from '../../state/history';
 import { Button, Empty, type MenuItem, Splitter } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
+import { showSession } from '../chat/public';
 import { goBackTo, savePoint, setPinned, takeOut } from './actions';
+import { Comparison } from './Comparison';
 import { Detail } from './Detail';
 import { Filters } from './Filters';
 import { Line } from './Line';
@@ -14,6 +24,7 @@ import { NamePoint, nameMoment } from './NamePoint';
 import { toRows } from './rows';
 import {
   clearFilter,
+  compare,
   isFiltered,
   lookAt,
   pickedMoment,
@@ -77,9 +88,11 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const rows = useMemo(() => toRows(moments, more, live), [moments, more, live]);
   const open = useCallback(() => setOpened(true), []);
 
+  const other = state.against ? moments.find((m) => m.id === state.against) : undefined;
   const narrow = room < NARROW;
   const showLine = !narrow || !opened || !picked;
   const showDetail = !narrow || (opened && picked !== null);
+  const back = narrow ? () => setOpened(false) : undefined;
   return (
     <div ref={root} className={css.timeline} data-narrow={narrow}>
       <div
@@ -89,7 +102,14 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
       >
         <Filters onSave={() => void savePoint(nameMoment)} />
         {moments.length > 0 ? (
-          <Line rows={rows} picked={picked} visible={visible && showLine} menu={momentMenu} onOpen={open} />
+          <Line
+            rows={rows}
+            picked={picked}
+            visible={visible && showLine}
+            menu={momentMenu}
+            against={state.against}
+            onOpen={open}
+          />
         ) : (
           status === 'ready' && (
             <Empty title="Nothing here" text="No change on the timeline fits this.">
@@ -109,15 +129,17 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
           onResize={setWidth}
         />
       )}
-      {showDetail && picked && (
-        <Detail
-          key={picked.id === state.picked || state.picked === null ? 'detail' : picked.id}
-          moment={picked}
-          isLatest={picked.id === latest}
-          onBack={narrow ? () => setOpened(false) : undefined}
-          menu={momentMenu}
-        />
-      )}
+      {showDetail &&
+        picked &&
+        (other ? (
+          <Comparison
+            earlier={other.seq < picked.seq ? other : picked}
+            later={other.seq < picked.seq ? picked : other}
+            onBack={back}
+          />
+        ) : (
+          <Detail moment={picked} isLatest={picked.id === latest} onBack={back} menu={momentMenu} />
+        ))}
       <NamePoint />
     </div>
   );
@@ -127,6 +149,7 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
 function momentMenu(moment: Moment): MenuItem[] {
   const { actor } = moment;
   const hasFiles = moment.files.length > 0;
+  const [newest] = useHistory.getState().moments;
   return [
     {
       label: 'Go back to here',
@@ -143,6 +166,9 @@ function momentMenu(moment: Moment): MenuItem[] {
           { label: 'Take out just this change', icon: Scissors, run: () => void takeOut(moment) },
         ]
       : []),
+    ...(newest && newest.id !== moment.id
+      ? [{ label: 'Compare with now', icon: GitDiff, run: () => compare(moment.id, newest.id) }]
+      : []),
     'divider',
     {
       label: moment.label ? 'Change its name' : 'Name this point',
@@ -157,6 +183,9 @@ function momentMenu(moment: Moment): MenuItem[] {
     ...(actor.kind === 'agent'
       ? ([
           'divider',
+          ...(useAgents.getState().sessions[actor.sessionId]
+            ? [{ label: 'Open the conversation', icon: ChatCircle, run: () => showSession(actor.sessionId) }]
+            : []),
           {
             label: `Only changes by ${actor.name}`,
             icon: FunnelSimple,

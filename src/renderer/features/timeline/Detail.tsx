@@ -10,22 +10,21 @@ import {
   Scissors,
   TreeStructure,
 } from '@phosphor-icons/react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileEdit, Moment, SymbolId, TouchedSymbol } from '../../../shared';
-import { baseName, folderOf } from '../../../shared';
+import { baseName } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { Button, Choice, cx, Empty, IconButton, Menu, type MenuItem, Tooltip, Who, Working } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { MiniBlueprint } from '../blueprint/public';
-import { DiffView } from '../editor/public';
-import { fileIcon } from '../files/public';
-import { About } from '../notes/public';
 import { goBackTo, openBeside, setPinned, takeOut } from './actions';
+import { Change, type ReadSide } from './Change';
 import css from './Detail.module.css';
+import { FileList } from './FileList';
 import { sayFull, sayMoment, stopKind, totals } from './rows';
-import { lookAt, setFilter, useTimeline } from './store';
+import { setFilter, useTimeline } from './store';
 
 export function Detail({
   moment,
@@ -53,6 +52,10 @@ export function Detail({
       ? symbolId
       : symbols.find((s) => known[s.id])?.id;
 
+  const read = useCallback<ReadSide>(
+    (at, side, run) => api.history.fileAt(moment.id, at, side, run),
+    [moment.id],
+  );
   // A short request reads better whole than as a title that stops halfway.
   const asked = moment.detail?.trim();
   const short = asked && asked.length <= 160 && !asked.includes('\n') ? asked : undefined;
@@ -136,7 +139,7 @@ export function Detail({
       </header>
       {file ? (
         <div className={css.body}>
-          <FileList moment={moment} picked={file.path} symbolId={symbolId} />
+          <FileList files={moment.files} picked={file.path} symbolId={symbolId} />
           <section className={css.change}>
             <div className={css.bar}>
               <Choice
@@ -155,7 +158,7 @@ export function Detail({
             </div>
             <div className={css.stage}>
               {show === 'changes' ? (
-                <Change moment={moment} file={file} />
+                <Change id={moment.id} file={file} read={read} />
               ) : (
                 <Touched moment={moment} symbols={symbols} center={center} />
               )}
@@ -182,92 +185,6 @@ function Asked({ text }: { text: string }) {
         </button>
       )}
     </div>
-  );
-}
-
-const CHANGE_WORDS = { added: 'new', changed: '', removed: 'gone', moved: 'moved' } as const;
-function FileList({ moment, picked, symbolId }: { moment: Moment; picked: string; symbolId: string | null }) {
-  const list = useRef<HTMLUListElement>(null);
-  // Hundreds of files can change at once. The first ones are enough until someone wants the rest.
-  const [all, setAll] = useState(false);
-  const files = all ? moment.files : moment.files.slice(0, 200);
-  return (
-    <nav className={css.files} aria-label="Files that changed">
-      <ul ref={list}>
-        {files.map((file) => {
-          const Glyph = fileIcon(file.path);
-          const isPicked = file.path === picked;
-          return (
-            <li key={file.path}>
-              <button
-                type="button"
-                className={css.file}
-                aria-current={isPicked}
-                title={file.from ? `${file.from} moved to ${file.path}` : file.path}
-                onClick={() => lookAt(file.path)}
-              >
-                <Glyph size={15} aria-hidden="true" />
-                <span className={css.name} data-change={file.change}>
-                  {baseName(file.path)}
-                  <small>{folderOf(file.path)}</small>
-                </span>
-                {CHANGE_WORDS[file.change] && (
-                  <span className={css.word} data-change={file.change}>
-                    {CHANGE_WORDS[file.change]}
-                  </span>
-                )}
-                <Counts file={file} />
-              </button>
-              {isPicked && file.symbols.length > 0 && (
-                <ul className={css.symbols}>
-                  {file.symbols.map((symbol) => (
-                    <SymbolRow
-                      key={symbol.id}
-                      symbol={symbol}
-                      path={file.path}
-                      picked={symbol.id === symbolId}
-                    />
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {files.length < moment.files.length && (
-        <Button look="quiet" onClick={() => setAll(true)}>
-          {`Show ${moment.files.length - files.length} more files`}
-        </Button>
-      )}
-    </nav>
-  );
-}
-function Counts({ file }: { file: FileEdit }) {
-  if (file.notKept) return <span className={css.counts}>big</span>;
-  if (file.plus === 0 && file.minus === 0) return null;
-  return (
-    <span className={css.counts}>
-      {file.plus > 0 && <ins>+{file.plus}</ins>}
-      {file.minus > 0 && <del>−{file.minus}</del>}
-    </span>
-  );
-}
-function SymbolRow({ symbol, path, picked }: { symbol: TouchedSymbol; path: string; picked: boolean }) {
-  return (
-    <li>
-      <About target={{ symbolId: symbol.id }}>
-        <button
-          type="button"
-          className={css.symbol}
-          aria-pressed={picked}
-          onClick={() => lookAt(path, picked ? null : symbol.id)}
-        >
-          <span className={css.symbolMark} data-change={symbol.change} aria-hidden="true" />
-          <span className="code">{symbol.name}</span>
-          {symbol.change !== 'changed' && <small>{symbol.change === 'added' ? 'new' : 'gone'}</small>}
-        </button>
-      </About>
-    </li>
   );
 }
 
@@ -357,84 +274,6 @@ function FileActions({
 async function besideNow(moment: Moment, file: FileEdit) {
   const exists = (await api.files.all()).includes(file.path);
   openBeside(moment.id, file.path, file.after === null && !file.notKept ? 'before' : 'after', exists);
-}
-
-interface Sides {
-  before: string | null;
-  after: string | null;
-}
-type Loaded = { state: 'text'; parts: Sides[] } | { state: 'binary' | 'lost' | 'big' } | { state: 'reading' };
-
-/** Both sides of one file. Reads a little later while someone is dragging through many stops. */
-function useSides(moment: Moment, file: FileEdit): { loaded: Loaded; of: string } {
-  const [result, setResult] = useState<{ loaded: Loaded; of: string }>({
-    loaded: { state: 'reading' },
-    of: '',
-  });
-  const { path, from, notKept, binary, before, after } = file;
-  const runs = file.runs?.length ?? 0;
-  const { id } = moment;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `after` tells that an open turn wrote again
-  useEffect(() => {
-    if (notKept || binary) {
-      setResult({ loaded: { state: notKept ? 'big' : 'binary' }, of: path });
-      return;
-    }
-    let current = true;
-    const read = async () => {
-      const side = async (which: 'before' | 'after', run?: number) => {
-        const at = which === 'before' && from ? from : path;
-        const version = await api.history.fileAt(id, at, which, run);
-        if (version.exists && version.text === null) throw new Error('lost');
-        return version.text;
-      };
-      const list = runs > 1 ? [...Array(runs).keys()] : [undefined];
-      const parts = await Promise.all(
-        list.map(async (run) => ({ before: await side('before', run), after: await side('after', run) })),
-      );
-      if (current) setResult({ loaded: { state: 'text', parts }, of: path });
-    };
-    const timer = setTimeout(() => {
-      read().catch(() => current && setResult({ loaded: { state: 'lost' }, of: path }));
-    }, 40);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [id, path, from, notKept, binary, before, after, runs]);
-  return result;
-}
-
-function Change({ moment, file }: { moment: Moment; file: FileEdit }) {
-  const { loaded, of } = useSides(moment, file);
-  if (loaded.state === 'reading') return null;
-  const say = (text: ReactNode) => <p className={css.note}>{text}</p>;
-  if (loaded.state === 'big') {
-    return say('This file is too big to keep copies of. The limit is in Settings, under Timeline.');
-  }
-  if (loaded.state === 'binary')
-    return say("This file isn't text, so there's no change to show. It can still be brought back.");
-  if (loaded.state !== 'text') return say("The saved copy of this version is damaged, so it can't be shown.");
-  const { parts } = loaded;
-  if (parts.length === 1 && parts[0]) {
-    return (
-      <>
-        {file.change === 'moved' &&
-          file.plus + file.minus === 0 &&
-          say(`Moved from ${file.from}. Nothing inside changed.`)}
-        <DiffView path={of} before={parts[0].before} after={parts[0].after} fold />
-      </>
-    );
-  }
-  return (
-    <div className={css.parts}>
-      {say('Someone else changed this file in the middle. These are only the changes made here, in order.')}
-      {parts.map((part, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: parts are only ever added at the end
-        <DiffView key={i} path={of} before={part.before} after={part.after} fold fit />
-      ))}
-    </div>
-  );
 }
 
 function Touched({

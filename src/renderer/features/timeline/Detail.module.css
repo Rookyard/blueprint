@@ -78,6 +78,52 @@
 .pin[aria-pressed='true'] {
   color: var(--accent-text);
 }
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+  color: var(--ink-3);
+}
+.ends button {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: 24px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+.ends b {
+  max-width: 28ch;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 560;
+  text-overflow: ellipsis;
+}
+.ends button:hover b {
+  text-decoration: underline;
+}
+.sum {
+  display: flex;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+.sum ins {
+  color: var(--added);
+  text-decoration: none;
+}
+.sum del {
+  color: var(--removed);
+  text-decoration: none;
+}
 .asked {
   margin-top: var(--space-3);
   padding-left: var(--space-3);

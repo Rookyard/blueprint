@@ -15,7 +15,8 @@ import {
 import type { Moment } from '../../../shared';
 import { baseName, PRODUCT } from '../../../shared';
 import { useAgents } from '../../state/agents';
-import { type MenuItem, RightClickMenu, Tooltip, useActor, Who, Working } from '../../ui';
+import { type MenuItem, RightClickMenu, useActor, Who, Working } from '../../ui';
+import { showSession } from '../chat/public';
 import { GUTTER, NodeMark, TRUNK } from './drawing';
 import css from './Line.module.css';
 import {
@@ -27,10 +28,10 @@ import {
   rowAt,
   sayClock,
   sayDay,
-  sayFull,
+  sayMoment,
   totals,
 } from './rows';
-import { loadMore, pick } from './store';
+import { compareWith, loadMore, pick } from './store';
 
 type StopRow = Extract<Row, { type: 'stop' }>;
 
@@ -39,12 +40,15 @@ export function Line({
   picked,
   visible,
   menu,
+  against,
   onOpen,
 }: {
   rows: Row[];
   picked: Moment | null;
   visible: boolean;
   menu: (moment: Moment) => MenuItem[];
+  /** The other end when two points are compared. */
+  against: string | null;
   /** Enter, or a click where the stop and its change don't fit next to each other. */
   onOpen: () => void;
 }) {
@@ -54,6 +58,10 @@ export function Line({
   const index = useMemo(
     () => (picked ? rows.findIndex((r) => r.type === 'stop' && r.moment.id === picked.id) : -1),
     [rows, picked],
+  );
+  const otherIndex = useMemo(
+    () => (against ? rows.findIndex((r) => r.type === 'stop' && r.moment.id === against) : -1),
+    [rows, against],
   );
   const virtual = useVirtualizer({
     count: rows.length,
@@ -74,20 +82,23 @@ export function Line({
   const pickedId = picked?.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when another stop is picked, not when rows arrive
   useLayoutEffect(() => {
-    if (index >= 0 && visible) virtual.scrollToIndex(index, { align: 'auto' });
-  }, [pickedId, visible]);
+    const at = otherIndex >= 0 ? otherIndex : index;
+    if (at >= 0 && visible) virtual.scrollToIndex(at, { align: 'auto' });
+  }, [pickedId, against, visible]);
 
   const go = useCallback(
-    (to: number | null) => {
+    (to: number | null, extend = false) => {
       const row = to === null ? undefined : rows[to];
-      if (row?.type === 'stop') pick(row.moment.id);
+      if (row?.type !== 'stop') return;
+      if (extend) compareWith(row.moment.id);
+      else pick(row.moment.id);
     },
     [rows],
   );
   const onKeyDown = (e: KeyboardEvent) => {
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 400) / 60));
     const jump = (step: 1 | -1, count: number) => {
-      let at = index;
+      let at = e.shiftKey && otherIndex >= 0 ? otherIndex : index;
       for (let i = 0; i < count; i++) at = nextStop(rows, at, step) ?? at;
       return at;
     };
@@ -101,7 +112,7 @@ export function Line({
     }[e.key];
     if (target) {
       e.preventDefault();
-      go(target());
+      go(target(), e.shiftKey);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       onOpen();
@@ -145,68 +156,81 @@ export function Line({
   const from = items[0]?.index ?? 0;
   const middle = (i: number) => (tops[i] ?? 0) + nodeTop(rows[i]);
   return (
-    <div
-      ref={scroller}
-      className={css.scroller}
-      role="listbox"
-      tabIndex={0}
-      aria-label="Changes, newest first"
-      aria-activedescendant={pickedId ? `stop-${pickedId}` : undefined}
-      onKeyDown={onKeyDown}
-    >
-      <div className={css.page} style={{ height: virtual.getTotalSize() }}>
-        <svg className={css.arcs} width={GUTTER} height={virtual.getTotalSize()} aria-hidden="true">
-          {wires
-            .filter((w) => w.from <= lastItem && w.to >= from)
-            .map((w) => {
-              const x = TRUNK - 14 - w.lane * 5;
-              const a = middle(w.from);
-              const b = middle(w.to);
-              return (
-                <g key={w.id} className={css.arc} data-picked={w.id === pickedId}>
-                  <path
-                    d={`M${TRUNK - 9} ${a} C${x} ${a} ${x} ${a + 4} ${x} ${a + 16} V${b - 16} C${x} ${b - 4} ${x} ${b} ${TRUNK - 9} ${b}`}
-                  />
-                  <path className={css.head} d={`M${TRUNK - 13} ${b - 4} l5 4 l-5 4`} />
-                </g>
-              );
-            })}
-        </svg>
-        {items.map((item) => {
-          const row = rows[item.index];
-          if (!row) return null;
-          return (
-            <div
-              key={item.key}
-              className={css.row}
-              style={{ height: row.height, transform: `translateY(${item.start}px)` }}
-            >
-              <RowView
-                row={row}
-                rows={rows}
-                index={item.index}
-                picked={row.key === pickedId}
-                menu={menu}
-                onOpen={onOpen}
+    <RightClickMenu items={() => (picked ? menu(picked) : [])}>
+      <div
+        ref={scroller}
+        className={css.scroller}
+        role="listbox"
+        tabIndex={0}
+        aria-label="Changes, newest first"
+        aria-activedescendant={pickedId ? `stop-${pickedId}` : undefined}
+        onKeyDown={onKeyDown}
+      >
+        <div className={css.page} style={{ height: virtual.getTotalSize() }}>
+          <svg className={css.arcs} width={GUTTER} height={virtual.getTotalSize()} aria-hidden="true">
+            {wires
+              .filter((w) => w.from <= lastItem && w.to >= from)
+              .map((w) => {
+                const x = TRUNK - 14 - w.lane * 5;
+                const a = middle(w.from);
+                const b = middle(w.to);
+                return (
+                  <g key={w.id} className={css.arc} data-picked={w.id === pickedId}>
+                    <path
+                      d={`M${TRUNK - 9} ${a} C${x} ${a} ${x} ${a + 4} ${x} ${a + 16} V${b - 16} C${x} ${b - 4} ${x} ${b} ${TRUNK - 9} ${b}`}
+                    />
+                    <path className={css.head} d={`M${TRUNK - 13} ${b - 4} l5 4 l-5 4`} />
+                  </g>
+                );
+              })}
+          </svg>
+          {items.map((item) => {
+            const row = rows[item.index];
+            if (!row) return null;
+            return (
+              <div
+                key={item.key}
+                className={css.row}
+                style={{ height: row.height, transform: `translateY(${item.start}px)` }}
+              >
+                <RowView
+                  row={row}
+                  rows={rows}
+                  index={item.index}
+                  picked={row.key === pickedId || row.key === against}
+                  onOpen={onOpen}
+                />
+              </div>
+            );
+          })}
+          <div className={css.rail} style={{ width: GUTTER }} title="" {...onDrag}>
+            {index >= 0 && otherIndex >= 0 && (
+              <div
+                className={css.span}
+                style={{
+                  transform: `translateY(${middle(Math.min(index, otherIndex))}px)`,
+                  height: Math.abs(middle(index) - middle(otherIndex)),
+                }}
               />
-            </div>
-          );
-        })}
-        <div className={css.rail} style={{ width: GUTTER }} title="" {...onDrag}>
-          {index >= 0 && (
-            <div
-              className={css.marker}
-              style={{ transform: `translateY(${middle(index)}px)` }}
-              aria-hidden="true"
-            >
-              <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
-                <path d="M1 3 a2 2 0 0 1 2 -2 h9 l7 7 -7 7 h-9 a2 2 0 0 1 -2 -2 z" />
-              </svg>
-            </div>
-          )}
+            )}
+            {[index, otherIndex]
+              .filter((at) => at >= 0)
+              .map((at) => (
+                <div
+                  key={at}
+                  className={css.marker}
+                  style={{ transform: `translateY(${middle(at)}px)` }}
+                  aria-hidden="true"
+                >
+                  <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+                    <path d="M1 3 a2 2 0 0 1 2 -2 h9 l7 7 -7 7 h-9 a2 2 0 0 1 -2 -2 z" />
+                  </svg>
+                </div>
+              ))}
+          </div>
         </div>
       </div>
-    </div>
+    </RightClickMenu>
   );
 }
 
@@ -223,20 +247,18 @@ const RowView = memo(function RowView({
   rows,
   index,
   picked,
-  menu,
   onOpen,
 }: {
   row: Row;
   rows: Row[];
   index: number;
   picked: boolean;
-  menu: (moment: Moment) => MenuItem[];
   onOpen: () => void;
 }) {
   if (row.type === 'now') {
     return (
-      <div className={css.now}>
-        <span className={css.nowMark} aria-hidden="true" />
+      <div className={css.now} aria-hidden="true">
+        <span className={css.nowMark} />
         Now
       </div>
     );
@@ -251,16 +273,16 @@ const RowView = memo(function RowView({
   if (row.type === 'day') {
     const next = rows[index + 1];
     return (
-      <div className={css.day}>
+      <div className={css.day} aria-hidden="true">
         <Wire moment={row.first ? null : previousStop(rows, index)} from={0} to={row.height} />
         <span className={css.tick} aria-hidden="true" />
-        <h3>{sayDay(row.at)}</h3>
+        <span className={css.dayName}>{sayDay(row.at)}</span>
         {next && <span className={css.dayRule} aria-hidden="true" />}
       </div>
     );
   }
   if (row.type === 'live') return <Live row={row} />;
-  return <Stop row={row} isLast={isLastStop(rows, index)} picked={picked} menu={menu} onOpen={onOpen} />;
+  return <Stop row={row} isLast={isLastStop(rows, index)} picked={picked} onOpen={onOpen} />;
 });
 const isLastStop = (rows: Row[], index: number) => index === rows.length - 1;
 function previousStop(rows: Row[], index: number): Moment | null {
@@ -297,7 +319,7 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
     name: agent?.name ?? 'Agent',
   };
   return (
-    <div className={css.stop} data-kind="live">
+    <div className={css.stop} data-kind="live" aria-hidden="true" onClick={() => showSession(session.id)}>
       <Wire moment={null} from={0} to={row.height} />
       <NodeMark kind="turn" actor={actor} open />
       <div className={css.words}>
@@ -306,7 +328,9 @@ function Live({ row }: { row: Extract<Row, { type: 'live' }> }) {
           <Who actor={actor} />
           <Working
             kind={focus?.doing === 'edit' ? 'write' : 'think'}
-            label={focus?.title ?? 'Getting started'}
+            label={
+              session.status === 'asking' ? 'Waiting for your answer' : (focus?.title ?? 'Getting started')
+            }
           />
         </p>
       </div>
@@ -318,85 +342,102 @@ function Stop({
   row,
   isLast,
   picked,
-  menu,
   onOpen,
 }: {
   row: StopRow;
   isLast: boolean;
   picked: boolean;
-  menu: (moment: Moment) => MenuItem[];
   onOpen: () => void;
 }) {
   const { moment, kind, above, height } = row;
   const { plus, minus } = totals(moment);
   const node = nodeTop(row);
-  const name = moment.label && moment.kind !== 'checkpoint' ? moment.label : moment.title;
+  const name = moment.label ?? moment.title;
   const isPoint = moment.pinned && kind !== 'point';
   const symbols = moment.files.flatMap((f) => f.symbols);
   return (
-    <RightClickMenu items={() => menu(moment)}>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys */}
-      <div
-        id={`stop-${moment.id}`}
-        className={css.stop}
-        role="option"
-        tabIndex={-1}
-        aria-selected={picked}
-        data-kind={kind}
-        data-picked={picked}
-        onClick={() => {
-          pick(moment.id);
-          onOpen();
-        }}
-        onContextMenu={() => pick(moment.id)}
-      >
-        <Wire moment={above} from={0} to={node} />
-        {!isLast && <Wire moment={moment} from={node} to={height} />}
-        <NodeMark kind={kind} actor={moment.actor} open={moment.open} picked={picked} pinned={isPoint} />
-        <div className={css.words}>
-          <p className={css.title}>
-            {isPoint && <FlagPennant size={13} weight="fill" aria-label="Pinned" />}
-            <span>{name}</span>
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys
+    <div
+      id={`stop-${moment.id}`}
+      className={css.stop}
+      role="option"
+      tabIndex={-1}
+      aria-selected={picked}
+      data-kind={kind}
+      data-picked={picked}
+      aria-label={spoken(moment, name)}
+      onClick={(e) => {
+        if (e.shiftKey) compareWith(moment.id);
+        else pick(moment.id);
+        onOpen();
+      }}
+      onContextMenu={() => pick(moment.id)}
+    >
+      <Wire moment={above} from={0} to={node} />
+      {!isLast && <Wire moment={moment} from={node} to={height} />}
+      <NodeMark kind={kind} actor={moment.actor} open={moment.open} picked={picked} pinned={isPoint} />
+      <div className={css.words}>
+        <p className={css.title}>
+          {isPoint && <FlagPennant size={13} weight="fill" aria-label="Pinned" />}
+          <span>{name}</span>
+        </p>
+        {kind !== 'safety' && (
+          <p className={css.meta}>
+            <Who actor={moment.actor} />
+            {moment.open ? (
+              <Working kind="write" label="Working" />
+            ) : (
+              <time dateTime={moment.at}>{sayClock(moment.at)}</time>
+            )}
+            {kind === 'start' && <span>{`The first day in ${PRODUCT.name}`}</span>}
+            {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
+              <span className={css.symbols}>{listNames(symbols.map((s) => s.name))}</span>
+            )}
           </p>
-          {kind !== 'safety' && (
-            <p className={css.meta}>
-              <Who actor={moment.actor} />
-              {moment.open ? (
-                <Working kind="write" label="Working" />
-              ) : (
-                <Tooltip text={sayFull(moment.at)} side="right">
-                  <time dateTime={moment.at}>{sayClock(moment.at)}</time>
-                </Tooltip>
-              )}
-              {kind === 'start' && <span>{`The first day in ${PRODUCT.name}`}</span>}
-              {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
-                <span className={css.symbols}>{listNames(symbols.map((s) => s.name))}</span>
-              )}
-            </p>
-          )}
-          {kind === 'turn' && (
-            <p className={css.files}>
-              {moment.files.length === 0
-                ? 'Changed something and put it back'
-                : listNames(moment.files.map((f) => baseName(f.path)))}
-            </p>
-          )}
-        </div>
-        {kind === 'safety' ? (
-          <time className={css.quietTime} dateTime={moment.at}>
-            {sayClock(moment.at)}
-          </time>
-        ) : (
-          (plus > 0 || minus > 0) && (
-            <p className={css.counts}>
-              {plus > 0 && <ins>+{plus}</ins>}
-              {minus > 0 && <del>−{minus}</del>}
-            </p>
-          )
+        )}
+        {kind === 'turn' && (
+          <p className={css.files}>
+            {moment.files.length === 0
+              ? 'Changed something and put it back'
+              : listNames(moment.files.map((f) => baseName(f.path)))}
+          </p>
         )}
       </div>
-    </RightClickMenu>
+      {kind === 'safety' ? (
+        <time className={css.quietTime} dateTime={moment.at}>
+          {sayClock(moment.at)}
+        </time>
+      ) : (
+        (plus > 0 || minus > 0) && (
+          <p className={css.counts}>
+            {plus > 0 && <ins>+{plus}</ins>}
+            {minus > 0 && <del>−{minus}</del>}
+          </p>
+        )
+      )}
+    </div>
   );
+}
+
+/** What a screen reader says for a stop. The day above it is only drawn. */
+function spoken(moment: Moment, name: string): string {
+  const { plus, minus } = totals(moment);
+  const who = {
+    you: 'by you',
+    agent: moment.actor.kind === 'agent' ? `by ${moment.actor.name}` : '',
+    outside: 'by another program',
+    app: '',
+  };
+  const count = moment.files.length;
+  return [
+    name,
+    who[moment.actor.kind],
+    moment.open ? 'still working' : sayMoment(moment.at),
+    count > 0 && `${count === 1 ? '1 file' : `${count} files`}, ${plus} lines added, ${minus} removed`,
+    moment.pinned && 'pinned',
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /** "steep.ts, App.tsx and 3 more" */

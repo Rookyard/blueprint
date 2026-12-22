@@ -72,6 +72,13 @@
   left: 0;
   height: 16px;
 }
+.span {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 4px;
+  background: var(--accent);
+}
 .marker svg {
   display: block;
   fill: var(--accent);
@@ -174,7 +181,7 @@
   height: 100%;
   padding: 8px 12px 0 60px;
 }
-.day h3 {
+.dayName {
   color: var(--ink-2);
   font-size: var(--text-s);
   font-weight: 600;
