@@ -94,7 +94,7 @@ export class ProjectsService implements ProjectsApi {
     private emitter: Emitter,
     private settings: () => Settings,
     private system: ProjectSystem = electronSystem(),
-    private timing = { countAfter: 1200, watchFor: 400, reopenFor: 900 },
+    private timing = { countAfter: 1200, watchFor: 250, reopenFor: 900 },
   ) {
     this.file = new JsonFile(data, 'projects.json', (raw) => savedSchema.parse(raw));
   }
