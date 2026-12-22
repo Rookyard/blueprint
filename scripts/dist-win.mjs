@@ -11,7 +11,16 @@
  * With `BLUEPRINT_VERSION=99.0.0` it calls itself that. Only for trying updates.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,6 +57,7 @@ try {
     ...(values.folder ? ['--dir'] : []),
     ...(values.quick ? ['-c.compression=store'] : []),
   );
+  if (!values.folder) sayHowBig();
   run('scripts/check-package.mjs', values.arm64 ? 'arm64' : 'x64');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
@@ -60,6 +70,16 @@ function run(script, ...args) {
     stdio: 'inherit',
   });
   if (status !== 0) process.exit(status ?? 1);
+}
+/** The app shows how much there is to download, and stops when more arrives. The builder leaves that out. */
+function sayHowBig() {
+  const feed = path.join(root, 'release/latest.yml');
+  const text = readFileSync(feed, 'utf8').replace(
+    /(- url: (\S+)\n(\s+)sha512: \S+\n)(?!\s+size:)/g,
+    (_all, lines, url, indent) =>
+      `${lines}${indent}size: ${statSync(path.join(root, 'release', url)).size}\n`,
+  );
+  writeFileSync(feed, text);
 }
 /**
  * On Windows, electron-builder starts this version of the installer's compiler through a batch file,
