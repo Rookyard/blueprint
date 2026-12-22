@@ -7,11 +7,14 @@
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
  * --wait 800      milliseconds before the picture
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
+ * --agents <dir>  with --desktop: the only folder where coding agents are looked for. Without it none are
+ *                 found, so a picture never starts a real one or asks about anyone's sign-in
  * --gpu           draw WebGL in software, to see what computers with a graphics card see
  *
  * It starts its own preview server on a free port, so many people can use it at once.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
@@ -32,6 +35,7 @@ const { values } = parseArgs({
     out: { type: 'string', default: 'shots/look.png' },
     script: { type: 'string' },
     desktop: { type: 'boolean', default: false },
+    agents: { type: 'string' },
     gpu: { type: 'boolean', default: false },
   },
 });
@@ -87,6 +91,9 @@ async function main() {
       ],
       env: {
         ...process.env,
+        ...(values.desktop && process.platform !== 'win32'
+          ? { PATH: programFolders(values.agents), HOME: temporary }
+          : {}),
         NODE_OPTIONS: '',
         LOOK_WIDTH: String(width),
         LOOK_HEIGHT: String(height),
@@ -132,6 +139,15 @@ async function main() {
     await electron?.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server?.kill();
   }
+}
+
+/** The usual folders, without those that hold a real coding agent. */
+function programFolders(own) {
+  const agents = ['claude', 'codex', 'gemini', 'copilot', 'agy', 'grok', 'opencode', 'goose'];
+  const others = (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .filter((folder) => !agents.some((name) => existsSync(path.join(folder, name))));
+  return [...(own ? [path.resolve(own)] : []), ...others].join(path.delimiter);
 }
 
 function freePort() {
