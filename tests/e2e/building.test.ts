@@ -130,7 +130,8 @@ test('a change by hand goes on the timeline next to it', async () => {
   await app.page.keyboard.type('price.ts');
   await app.page.keyboard.press('Enter');
   const { code } = screens.editor(app.page);
-  await expect(code).toContainText('priceOf');
+  // The file from before uses `priceOf` too, so only this says that the new one is there.
+  await expect(code).toContainText('export function priceOf');
   await code.focus();
   await app.page.keyboard.press(`${screens.mod}+Home`);
   await app.page.keyboard.type(`${MARK}\n`);
@@ -161,7 +162,8 @@ test('one function comes apart into steps in plain words', async () => {
   await expect(app.page.getByRole('option', { name: /total/ }).first()).toBeVisible();
   await app.page.keyboard.press('Enter');
   await expect(screens.editor(app.page).code).toContainText('export function total');
-  // The search put the cursor in the function.
+  // The search puts the cursor in the function a moment after the code is there, and the path above it says so.
+  await expect(app.page.locator('[data-crumb="function"]:visible').last()).toContainText('total');
   await screens.editor(app.page).code.focus();
   await app.page.keyboard.press('Alt+A');
   await expect(app.page.getByText(/for each|go through/i).first()).toBeVisible();
