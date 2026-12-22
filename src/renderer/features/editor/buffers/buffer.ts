@@ -69,6 +69,8 @@ export const changedByOther = StateEffect.define<{ actor: Actor; at: number; edi
 export type SaveOutcome = 'saved' | 'clash' | 'gone' | 'failed';
 
 const DRAFT_AFTER = 300;
+/** Someone who types without a pause still never has more than this to lose. */
+const DRAFT_AT_LEAST = 1500;
 const TELL_HELPERS_AFTER = 180;
 const AUTOSAVE_AFTER = 900;
 const HISTORY = [history({ newGroupDelay: 500 }), EditorState.allowMultipleSelections.of(true)];
@@ -100,6 +102,8 @@ export class Buffer {
   private listeners = new Set<() => void>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private told: Text | null = null;
+  /** When the typing that isn't kept anywhere yet began. */
+  private notKept: number | null = null;
   private closed = false;
   readonly opened: Promise<void>;
 
@@ -125,6 +129,10 @@ export class Buffer {
   }
   get dirty(): boolean {
     return !this.state.doc.eq(this.saved);
+  }
+  /** Another project can have a file with the same name, and it must never get this text. */
+  private get isHere(): boolean {
+    return !this.closed && currentProjectId() === this.projectId;
   }
   private tell(patch: Partial<BufferInfo>) {
     if (this.closed) return;
@@ -322,7 +330,9 @@ export class Buffer {
     const { dirty } = this;
     this.tell({ dirty, ...(dirty ? {} : { restored: null }) });
     if (this.info.clash) this.later('clash', 400, () => this.tryAgain());
-    this.later('draft', DRAFT_AFTER, () => void this.keepDraft());
+    this.notKept ??= Date.now();
+    const wait = Math.min(DRAFT_AFTER, this.notKept + DRAFT_AT_LEAST - Date.now());
+    this.later('draft', Math.max(0, wait), () => void this.keepDraft());
     this.later('helpers', TELL_HELPERS_AFTER, () => void this.tellHelpers());
     if (dirty && settingsNow().editor.autosave) this.later('autosave', AUTOSAVE_AFTER, () => this.autosave());
   }
@@ -342,6 +352,7 @@ export class Buffer {
   /** Writes unsaved text down now, without waiting for a pause in the typing. */
   async keepDraft(): Promise<void> {
     if (this.info.status !== 'ready' || this.info.movedTo) return;
+    this.notKept = null;
     try {
       if (!this.dirty && !this.info.clash) await drafts.store.remove(this.projectId, this.path);
       else {
@@ -389,7 +400,7 @@ export class Buffer {
     return this.inTurn(() => this.write(how));
   }
   private async write(how: 'asked' | 'auto'): Promise<SaveOutcome> {
-    if (this.info.status !== 'ready') return 'failed';
+    if (this.info.status !== 'ready' || !this.isHere) return 'failed';
     this.tryAgain();
     if (this.info.clash) return 'clash';
     if (!this.dirty && !this.info.gone) return 'saved';
@@ -397,6 +408,7 @@ export class Buffer {
     try {
       // An agent can write between reading and saving more than once. Each time, take that in and go again.
       for (let tries = 0; tries < 8; tries++) {
+        if (!this.isHere) return 'failed';
         const { doc } = this.state;
         const reply = await api.files.save({
           path: this.path,
@@ -413,6 +425,7 @@ export class Buffer {
           return 'saved';
         }
         const file = await this.look();
+        if (!this.isHere) return 'failed';
         if (!file) {
           this.tell({ gone: this.info.gone ?? { kind: 'outside' } });
           if (how === 'auto') return 'gone';
@@ -446,9 +459,9 @@ export class Buffer {
   /** Call when something on disk may have changed. */
   refresh(actor: Actor): Promise<void> {
     return this.inTurn(async () => {
-      if (this.closed) return;
+      if (!this.isHere) return;
       const file = await this.look().catch(() => undefined);
-      if (file === undefined || this.closed) return;
+      if (file === undefined || !this.isHere) return;
       if (this.info.status !== 'ready') {
         if (file) await this.open();
         return;

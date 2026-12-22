@@ -18,6 +18,8 @@ export interface DraftStore {
   read(projectId: string, path: ProjectPath): Promise<Draft | null>;
   write(draft: Draft): Promise<void>;
   remove(projectId: string, path: ProjectPath): Promise<void>;
+  /** The files of a project that have one. */
+  paths(projectId: string): Promise<ProjectPath[]>;
 }
 
 export class MemoryDrafts implements DraftStore {
@@ -30,6 +32,9 @@ export class MemoryDrafts implements DraftStore {
   }
   async remove(projectId: string, path: ProjectPath) {
     this.kept.delete(`${projectId}\n${path}`);
+  }
+  async paths(projectId: string) {
+    return [...this.kept.values()].filter((d) => d.projectId === projectId).map((d) => d.path);
   }
 }
 
@@ -71,6 +76,11 @@ class DatabaseDrafts implements DraftStore {
   }
   async remove(projectId: string, path: ProjectPath) {
     await this.run('readwrite', (s) => s.delete([projectId, path]));
+  }
+  async paths(projectId: string) {
+    const all = IDBKeyRange.bound([projectId], [projectId, []]);
+    const keys = await this.run('readonly', (s) => s.getAllKeys(all));
+    return keys.map((key) => (key as [string, ProjectPath])[1]);
   }
 }
 

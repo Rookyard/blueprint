@@ -8,11 +8,13 @@ import { defaultSettings, type SymbolNode } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { useNotes } from '../../state/notes';
 import { useSettings } from '../../state/settings';
+import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import './index';
 import { unsavedWork } from './buffers';
 import { drafts, MemoryDrafts } from './buffers/drafts';
+import { offerLeftovers } from './buffers/leftovers';
 import { Editor } from './Editor';
 import { agent, fakeApi, settle } from './testing/fake-api';
 import { activeSession } from './view/commands';
@@ -305,6 +307,25 @@ it('keeps text when a tab closes without saving, and offers it back', async () =
   expect(screen.getByText('Your text from last time is back.')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Use the file as it is' }));
   expect(again.view.state.doc.toString()).toBe(text);
+});
+
+it('offers text from last time that no tab shows, and only when it says something new', async () => {
+  const draft = { projectId: 'none', baseText: 'old', baseHash: 'x', at: new Date().toISOString() };
+  // The file it was for is gone, so nobody would find it in the organizer.
+  await drafts.store.write({ ...draft, path: 'src/removed.ts', text: 'an evening of work' });
+  await drafts.store.write({ ...draft, path, text });
+  await drafts.store.write({ ...draft, projectId: 'other', path: 'src/z.ts', text: 'not ours' });
+  render(
+    <UiProvider>
+      <Toasts />
+    </UiProvider>,
+  );
+  await act(() => offerLeftovers('none'));
+  expect(screen.getByText('removed.ts has changes you never saved.')).toBeTruthy();
+  expect(await drafts.store.paths('none')).toEqual(['src/removed.ts']);
+  await userEvent.click(screen.getByRole('button', { name: 'Open it' }));
+  const [opened] = Object.values(useWorkspace.getState().tabs);
+  expect(opened?.params).toMatchObject({ path: 'src/removed.ts' });
 });
 
 it('stays quiet while someone writes a comment', async () => {
