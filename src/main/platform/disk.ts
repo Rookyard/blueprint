@@ -1,6 +1,6 @@
 /** Real folders. The only code that touches the project's files on the desktop. */
 import { randomBytes } from 'node:crypto';
-import { promises as fs, realpath as realpathWithLinks } from 'node:fs';
+import { promises as fs, lstat, readFile, realpath } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { problemWithName, temporaryName } from '../../core/files/names';
@@ -88,14 +88,16 @@ export class DiskFolder implements Folder {
       throw this.explain(error, relative);
     }
   }
-  async read(relative: string): Promise<Uint8Array | null> {
+  async read(relative: string, most?: number): Promise<Uint8Array | null> {
     const full = this.full(relative);
     if (this.open >= OPEN_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
     else this.open++;
     try {
       await this.mayRead(path.dirname(full), relative);
-      if ((await fs.lstat(full)).isSymbolicLink()) await this.mayRead(full, relative);
-      return await this.patiently(() => fs.readFile(full));
+      const stat = await quickStat(full);
+      if (stat.isSymbolicLink()) await this.mayRead(full, relative);
+      if (most !== undefined && stat.size > most) return null;
+      return await this.patiently(() => quickRead(full));
     } catch (error) {
       if (isMissing(error) || codeOf(error) === 'EISDIR') return null;
       throw this.explain(error, relative);
@@ -332,7 +334,10 @@ export class DiskFolder implements Folder {
   }
 }
 
-const slowRealPath = promisify(realpathWithLinks);
+// Twice as quick as the ones in `fs.promises`, which counts when searching thousands of files.
+const quickStat = promisify(lstat);
+const quickRead = promisify(readFile);
+const slowRealPath = promisify(realpath);
 /** Some virtual drives can't answer the quick question, so there's a slower one. */
 async function realPath(full: string): Promise<string> {
   try {

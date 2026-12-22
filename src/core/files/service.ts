@@ -113,10 +113,8 @@ export class FilesService implements FilesApi {
     return this.listed.files;
   }
   private async textOf(path: ProjectPath): Promise<string | null> {
-    const stat = await this.folder.stat(path);
-    if (!stat || stat.kind === 'folder' || stat.size > TOO_BIG) return null;
-    const bytes = await this.folder.read(path);
-    const decoded = bytes && decode(bytes);
+    const bytes = await this.folder.read(path, TOO_BIG);
+    const decoded = bytes && bytes.length <= TOO_BIG && decode(bytes);
     return decoded ? withPlainEndings(decoded.raw) : null;
   }
 
