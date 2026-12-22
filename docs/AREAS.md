@@ -1,10 +1,10 @@
 # Areas
 
-Each area owns its folders. Change your own freely. For anything else, use the public file, or make
-the smallest additive change and say so in your report. `src/shared/contracts` and `src/core/ports.ts`
-belong to everyone: you may add optional fields for your own domain, never rename or remove.
+Where each part of the app lives. Nobody owns a folder: fix the cause wherever it is. Areas use each
+other only through the public file, `src/renderer/state` and `src/shared`. `src/shared/contracts` and
+`src/core/ports.ts` are promises between them, so add optional fields there and rename nothing.
 
-| Area        | Owns                                                                                                                                                         |
+| Area        | Lives in                                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | opening     | `renderer/features/opening`, `renderer/field/Field.ts`, `FieldView.tsx`, `dots.ts`, `renderer/app/Logo.tsx`, `renderer/app/Backdrop.tsx`, `resources/icons`  |
 | setup       | `renderer/features/setup`                                                                                                                                    |
@@ -22,4 +22,4 @@ belong to everyone: you may add optional fields for your own domain, never renam
 | chat        | `core/agents/service.ts`, `core/agents/swarm`, `renderer/features/chat`                                                                                      |
 | watch       | `renderer/features/watch`, `renderer/features/parts`                                                                                                         |
 | windows     | `main/terminal`, `renderer/features/terminal`, packaging files, `.github`, `tests/e2e`, `scripts`, `README.md`                                               |
-| lead        | everything else: `src/shared`, `core/project.ts`, `core/ports.ts`, `renderer/ui`, `renderer/state`, `src/web`, `main/index.ts`, `main/rpc.ts`, configs, docs |
+| shared      | everything else: `src/shared`, `core/project.ts`, `core/ports.ts`, `renderer/ui`, `renderer/state`, `src/web`, `main/index.ts`, `main/rpc.ts`, configs, docs |

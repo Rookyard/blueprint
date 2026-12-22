@@ -1,4 +1,4 @@
-/** Owned by the `workspace` area, with packaging details from `windows`. */
+/** What the window asks of the desktop itself: its size, the clipboard, links and the version. */
 import os from 'node:os';
 import path from 'node:path';
 import { app, type BrowserWindow, shell } from 'electron';

@@ -44,9 +44,6 @@ export function languageOf(path: ProjectPath): LanguageDescription | null {
   );
 }
 
-/** "TypeScript", "Plain text". */
-export const languageName = (path: ProjectPath): string => languageOf(path)?.name ?? 'Plain text';
-
 export function loadLanguage(path: ProjectPath): Promise<LanguageSupport | null> {
   const found = languageOf(path);
   if (!found) return Promise.resolve(null);

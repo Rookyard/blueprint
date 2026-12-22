@@ -6,18 +6,21 @@ import {
   ArrowsOutLineVertical,
   ChatText,
   ClipboardText,
+  ClockCounterClockwise,
   Copy,
   Graph,
   ListMagnifyingGlass,
   NotePencil,
   Scissors,
 } from '@phosphor-icons/react';
+import { lastChangeTo, useHistory } from '../../../state/history';
 import { type MenuItem, toast } from '../../../ui';
 import { keysNow } from '../../../workspace/keys';
 import { goTo } from '../../../workspace/store';
 import { draftMessage } from '../../chat/public';
 import { writeNote } from '../../notes/public';
 import { takeApart, worthTakingApart } from '../../parts/public';
+import { showChangesTo } from '../../timeline/public';
 import { functionAt } from '../view/commands';
 import { goToDefinition, showUsesAt } from '../view/jump';
 import { positionOf } from '../view/position';
@@ -87,6 +90,19 @@ export function menuFor(session: Session): MenuItem[] {
     },
     ...(here && worthTakingApart(here.node)
       ? [{ label: `Take ${name} apart`, icon: ArrowsOutLineVertical, run: () => takeApart(here.node.id) }]
+      : []),
+    ...(lastChangeTo(
+      useHistory.getState().moments.filter((m) => m.kind !== 'start'),
+      path,
+      here?.node.id,
+    )
+      ? [
+          {
+            label: `See what changed in ${name ?? 'this file'}`,
+            icon: ClockCounterClockwise,
+            run: () => showChangesTo(here ? { symbolId: here.node.id } : { path }),
+          },
+        ]
       : []),
     {
       label: name ? `Write a note about ${name}` : 'Write a note about this file',
