@@ -135,12 +135,13 @@ export function pictureOf(
         text(x + 12, rowY(i) + 15, `${row.more} more`, quiet, 12, '', false);
         return;
       }
+      const deep = row.inner ? 13 : 0;
       if (box.look === 'file') {
         parts.push(
-          `<rect x="${x + 11}" y="${rowY(i) + 5.5}" width="7" height="11" rx="1.5" fill="${color(kindColor(row.kind))}"/>`,
+          `<rect x="${x + 11 + deep}" y="${rowY(i) + 5.5}" width="7" height="11" rx="1.5" fill="${color(kindColor(row.kind))}"/>`,
         );
       }
-      const start = box.look === 'file' ? 25 : 11;
+      const start = box.look === 'file' ? 25 + deep : 11;
       text(x + start, rowY(i) + 15, cut(row.name, w - start - 8, 12), ink, 12);
       const tiles = row.tiles ?? [];
       const wide = tiles.length * 9 + (row.extra ? 24 : 0);

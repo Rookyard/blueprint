@@ -100,4 +100,60 @@ describe('areas', () => {
     expect(friendlyName('utils')).toBe('Utilities');
     expect(friendlyName('_private')).toBe('Private');
   });
+
+  it('keeps a library in front of its examples and benchmarks', () => {
+    const names = show([
+      'index.js',
+      ...many('lib', 6),
+      ...['auth', 'cookies', 'downloads', 'search', 'static'].flatMap((n) => many(`examples/${n}`, 9)),
+      ...many('packages/bench/src', 9),
+      ...many('test', 9),
+    ]);
+    expect(names).toEqual(['Main files: 1', 'Library: 6', 'Examples: 45', 'Benchmarks: 9', 'Tests: 9']);
+    // Nothing but examples: then they are the project. And a demo page inside an app is a page.
+    expect(show([...many('examples/one', 9), ...many('examples/two', 9)])).toEqual(['One: 9', 'Two: 9']);
+    expect(show([...many('src/demo', 9), ...many('src/shop', 9)])).toEqual(['Demo: 9', 'Shop: 9']);
+  });
+  it('opens up the folder that nearly everything is in', () => {
+    const names = makeAreas([
+      ...many('app/components', 190),
+      ...many('app/composables', 50),
+      ...many('app/pages', 60),
+      ...many('app/plugins', 12),
+      ...['config', 'docs', 'mocks', 'modules', 'public', 'scripts', 'server', 'types', 'worker'].flatMap(
+        (n) => many(n, 6),
+      ),
+      'shims.d.ts',
+    ]).map((area) => area.name);
+    expect(names).toEqual(expect.arrayContaining(['Components', 'Composables', 'Pages', 'Server']));
+    expect(names).not.toContain('App');
+  });
+  it('shows a small folder of files as one place, not as parts of the alphabet', () => {
+    const files = ['core', 'decorators', 'exceptions', 'formatting', 'globals', 'parser', 'testing', 'utils'];
+    expect(show([...files.map((f) => `src/snap/${f}.py`), 'docs/conf.py', ...many('tests', 3)])).toEqual([
+      'Snap: 8',
+      'Tests: 3',
+      'Project setup: 1',
+    ]);
+  });
+  it("doesn't make an area of the file that marks a folder in Python", () => {
+    const names = show([
+      'shop/settings.py',
+      'shop/urls.py',
+      'shop/apps/__init__.py',
+      ...['cart', 'users'].flatMap((app) =>
+        ['__init__', 'models', 'views'].map((f) => `shop/apps/${app}/${f}.py`),
+      ),
+    ]);
+    expect(names).toEqual(['Shop: 3', 'Cart: 3', 'Users: 3']);
+  });
+  it('names folders of pages after what the pages are about', () => {
+    const names = makeAreas([
+      ...many('app/product/[handle]', 3),
+      ...many('app/(shop)', 3),
+      ...many('app/[page]', 3),
+      ...many('lib', 3),
+    ]).map((area) => area.name);
+    expect(names).toEqual(['Shop', 'Page', 'Product', 'Library']);
+  });
 });

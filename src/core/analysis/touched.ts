@@ -62,7 +62,8 @@ function pieces(path: string, text: string | null): { list: Piece[]; broken: boo
   let spans: Array<{ id: SymbolId; name: string; start: number; end: number; comment: number }>;
   let broken = false;
   if (language === 'python' || language === 'go' || language === 'java' || language === 'swift') {
-    const scan = { python: scanPython, go: scanGo, java: scanJava, swift: scanSwift }[language];
+    const python = (code: string) => scanPython(code, path.endsWith('.pyi'));
+    const scan = { python, go: scanGo, java: scanJava, swift: scanSwift }[language];
     spans = scan(text).map((box) => ({
       id: symbolId(path, box.own),
       name: box.kind === 'method' ? box.own.replace(/~\d+/g, '') : box.name,

@@ -17,9 +17,10 @@ export interface ScannedBox {
 
 const DEF = /^(?:async[ \t]+)?def[ \t]+([\p{L}_][\p{L}\p{N}_]*)/u;
 const CLASS = /^class[ \t]+([\p{L}_][\p{L}\p{N}_]*)/u;
+const OVERLOAD = /^[ \t]*@(?:\w+\.)?overload[ \t]*(?:#.*)?$/m;
 const VALUE = /^([\p{L}_][\p{L}\p{N}_]*)[ \t]*(?::[^=]+)?=(?!=)/u;
 
-export function scanPython(text: string): ScannedBox[] {
+export function scanPython(text: string, isStub = false): ScannedBox[] {
   const boxes: ScannedBox[] = [];
   const names = new Names();
   const tops = new Set<string>();
@@ -53,7 +54,10 @@ export function scanPython(text: string): ScannedBox[] {
       const def = DEF.exec(line);
       const cls = def ? null : CLASS.exec(line);
       const name = def?.[1] ?? cls?.[1];
-      if (name) {
+      const isOverload = !isStub && def && decorated !== -1 && OVERLOAD.test(text.slice(decorated, from));
+      if (isOverload) {
+        // Only the types of the function that comes after. See `read.ts`.
+      } else if (name) {
         const box: ScannedBox = {
           own: names.take(parent ? `${parent.own}.${name}` : name),
           name,

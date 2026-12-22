@@ -60,6 +60,8 @@ interface Answer {
   /** Said when there are no rows. */
   nothing: string;
   hint?: string;
+  /** The project was only just opened, so an empty list doesn't mean that there's nothing. */
+  isEarly?: boolean;
 }
 
 export function CommandBox() {
@@ -114,14 +116,14 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
   // On the home screen there are no files yet, so everything typed looks for a command.
   const wanted = inProject || query.startsWith('>') ? query : `>${query}`;
   const later = useDeferredValue(wanted);
-  const { rows, nothing, hint } = useAnswer(later);
+  const { rows, nothing, hint, isEarly } = useAnswer(later);
   /** Enter came before the answer did. The rows are still those of fewer letters, so it waits for its own. */
   const [early, setEarly] = useState<{ beside: boolean } | null>(null);
   useEffect(() => {
-    if (!early || later !== wanted) return;
+    if (!early || later !== wanted || isEarly) return;
     setEarly(null);
     if (rows[0]) onPick(rows[0], early.beside);
-  }, [early, later, wanted, rows, onPick]);
+  }, [early, later, wanted, rows, isEarly, onPick]);
   const chosen = Math.min(at, rows.length - 1);
 
   useLayoutEffect(() => {
@@ -153,7 +155,7 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
     } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
       const beside = e.ctrlKey || e.metaKey;
-      if (later !== wanted) return setEarly({ beside });
+      if (later !== wanted || isEarly) return setEarly({ beside });
       const row = rows[chosen];
       if (row) onPick(row, beside);
     }
@@ -165,7 +167,10 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
         <input
           ref={input}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setEarly(null);
+          }}
           onKeyDown={onKeyDown}
           placeholder={inProject ? 'Go to a file or function' : 'Run a command'}
           aria-label={inProject ? 'Go to a file or function' : 'Run a command'}
@@ -425,8 +430,10 @@ function useAnswerFrom(index: Index, query: string): Answer {
         nothing: ready ? 'There are no files in this project yet.' : 'Looking through the project…',
       };
     }
+    const rows = index.search(asked.text, s.recentFiles).map((found) => foundRow(found, asked.line));
+    if (rows.length === 0 && !ready) return { rows, nothing: 'Looking through the project…', isEarly: true };
     return {
-      rows: index.search(asked.text, s.recentFiles).map((found) => foundRow(found, asked.line)),
+      rows,
       nothing: `Nothing here is called "${asked.text}".`,
       hint: "Files the project ignores or hides aren't listed.",
     };

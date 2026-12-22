@@ -117,6 +117,32 @@ export function isModuleExports(node: ts.Expression): boolean {
   );
 }
 
+/** `require('fs')` and `require('path').join`: an import, written the old way. */
+export function isRequire(input: ts.Expression | undefined): boolean {
+  if (!input) return false;
+  let node = bare(input);
+  while (ts.isPropertyAccessExpression(node)) node = bare(node.expression);
+  const [first, ...more] = ts.isCallExpression(node) ? node.arguments : [];
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'require' &&
+    first !== undefined &&
+    ts.isStringLiteralLike(first) &&
+    more.length === 0
+  );
+}
+
+/** The `./cart` in `require('./cart')` and in `require('./cart').total`: a file of this project, passed on. */
+export function requiredFile(input: ts.Expression): ts.StringLiteralLike | undefined {
+  let node = bare(input);
+  if (ts.isPropertyAccessExpression(node)) node = bare(node.expression);
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return undefined;
+  const [first] = node.arguments;
+  if (node.expression.text !== 'require' || !first || !ts.isStringLiteralLike(first)) return undefined;
+  return first.text.startsWith('.') ? first : undefined;
+}
+
 /** Problems the parser itself found. Not public in the compiler's types, but always there. */
 export function syntaxProblems(source: ts.SourceFile): readonly ts.DiagnosticWithLocation[] {
   return (source as unknown as { parseDiagnostics?: ts.DiagnosticWithLocation[] }).parseDiagnostics ?? [];

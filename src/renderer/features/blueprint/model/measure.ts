@@ -69,7 +69,7 @@ function widestRow(box: SceneBox): number {
   const width = (row: Row) => {
     if (row.more) return 90;
     const tiles = row.tiles ? row.tiles.length * 9 + (row.extra ? 26 : 0) + 14 : 0;
-    return code(row.name, 12) + tiles + (box.look === 'file' ? 46 : 26);
+    return code(row.name, 12) + tiles + (box.look === 'file' ? 46 : 26) + (row.inner ? 13 : 0);
   };
   return Math.max(0, ...box.rows.map(width));
 }
