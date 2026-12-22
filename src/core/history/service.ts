@@ -235,6 +235,14 @@ export class HistoryService implements HistoryApi, ChangeLog {
       return moment;
     });
   }
+  lookBefore(paths: ProjectPath[]): Promise<void> {
+    // The agent about to write didn't do this, or it would have gone through here as well.
+    return this.queue.run(() => this.catchUp(paths, true));
+  }
+  /** Whether the timeline already has this file exactly as it is on disk. */
+  knows(path: ProjectPath): Promise<boolean> {
+    return this.queue.run(async () => (await this.looker.changesAt([path])).length === 0);
+  }
   /** Files that were locked when they changed get another look with the next change. */
   private async lookAgain(done: ProjectPath[]) {
     const paths = [...this.looker.unread].filter((path) => !done.includes(path));
@@ -243,8 +251,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.add(await this.looker.changesAt([path]), this.actorFor(path));
     }
   }
-  private actorFor = (path: ProjectPath): Actor =>
-    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
+  private actorFor = (path: ProjectPath, certain?: boolean): Actor =>
+    this.options.attribution?.actorFor(path, certain) ?? { kind: 'outside' };
 
   /** Puts changes on the timeline: into the agent's open turn, the last edit, or a moment of their own. */
   private async add(changes: Change[], actor: Actor, title?: string): Promise<Moment | null> {
@@ -446,13 +454,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
   // Going back
 
   /** Puts everything the timeline hasn't heard about yet on it, credited as well as we can. */
-  private async catchUp(paths?: ProjectPath[]) {
+  private async catchUp(paths?: ProjectPath[], certain = false) {
     const found = paths
       ? await this.looker.changesAt(await this.looker.filesAt(paths))
       : await this.looker.scan();
     const groups = new Map<string, { actor: Actor; changes: Change[] }>();
     for (const change of found) {
-      const actor = this.actorFor(change[0]);
+      const actor = this.actorFor(change[0], certain);
       const key = JSON.stringify(actor);
       const group = groups.get(key) ?? { actor, changes: [] };
       group.changes.push(change);

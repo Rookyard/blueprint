@@ -55,6 +55,7 @@ export class OpenProject {
       hide: options.hide,
       trash: options.trash,
       attribution: this.attribution,
+      before: (paths) => this.history.lookBefore(paths),
       changed: (changes) => this.changed(changes),
     });
     const list = () => this.files.all();
@@ -93,6 +94,20 @@ export class OpenProject {
   }
 
   /**
+   * What the folder watcher saw. It knows where, not who. It also sees what the person just saved in
+   * here, a moment after everyone was told. That's still theirs, but the next change to it isn't.
+   */
+  async noticed(changes: Array<Omit<FileChange, 'actor'>>) {
+    const all: FileChange[] = [];
+    for (const change of changes) {
+      const saved = this.attribution.justSaved(change.path);
+      const isEcho = saved && !change.ignored && (await this.history.knows(change.path));
+      all.push({ ...change, actor: isEcho ? saved : this.attribution.actorFor(change.path) });
+    }
+    await this.changed(all);
+  }
+
+  /**
    * The one door for "files changed on disk". The person's saves, agents and the folder
    * watcher all come through here, so hearing about the same change twice must do nothing.
    */
@@ -116,11 +131,10 @@ export class OpenProject {
     }
     for (const group of byActor.values()) {
       const actor = group[0]?.actor;
-      if (actor)
-        await this.history.record(
-          group.map((change) => change.path),
-          actor,
-        );
+      if (!actor) continue;
+      const paths = group.map((change) => change.path);
+      await this.history.record(paths, actor);
+      if (actor.kind === 'you') for (const path of paths) this.attribution.happened(path);
     }
     if (files.length > 0) await this.graph.filesChanged(files.map((change) => change.path));
   }

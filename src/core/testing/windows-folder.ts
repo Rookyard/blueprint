@@ -23,8 +23,8 @@ export class WindowsFolder extends MemoryFolder implements Folder {
   override async read(path: string) {
     return super.read(await this.real(path));
   }
-  override async write(path: string, bytes: Uint8Array) {
-    await super.write(await this.real(path), bytes);
+  override async write(path: string, bytes: Uint8Array, over?: Uint8Array | null) {
+    await super.write(await this.real(path), bytes, over);
   }
   override async append(path: string, bytes: Uint8Array) {
     await super.append(await this.real(path), bytes);
