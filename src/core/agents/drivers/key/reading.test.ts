@@ -3,7 +3,7 @@ import { looksPrivate } from './desk';
 import { explain, readEvents, withoutKeys } from './http';
 import { nameBeingWritten } from './live';
 import { readPartial, readWhole } from './partial-json';
-import { isLocal, tidyAddress } from './providers';
+import { connectionFor, isElsewhere, isLocal, tidyAddress } from './providers';
 import { middleOut, plain } from './tools';
 
 describe('JSON that is still arriving', () => {
@@ -107,6 +107,35 @@ describe('addresses', () => {
     }
     expect(isLocal('http://127.0.0.1.example.com')).toBe(false);
     expect(isLocal('http://[::1]:11434')).toBe(true);
+  });
+  it('gives a key only to a secure address or to this computer', () => {
+    const at = (address: string, key: string | null) =>
+      connectionFor(
+        {
+          id: 'a',
+          kind: 'own',
+          name: 'Mine',
+          color: 0,
+          auth: 'api-key',
+          provider: 'custom',
+          address,
+          hasKey: true,
+          addedAt: '',
+        },
+        fetch,
+        key,
+      ).connection;
+    expect(() => at('http://192.168.1.20:1234', 'secret')).toThrow('could read it');
+    expect(at('http://192.168.1.20:1234', null).key).toBeNull();
+    expect(at('http://127.0.0.1:1234', 'secret').key).toBe('secret');
+    expect(at('https://llm.example.com', 'secret').key).toBe('secret');
+  });
+  it('knows when a new address is someone else', () => {
+    expect(isElsewhere('localhost:1234', 'http://127.0.0.1:8080/v1')).toBe(false);
+    expect(isElsewhere('https://a.example/v1', 'a.example')).toBe(false);
+    expect(isElsewhere('https://a.example', 'https://a.example.evil.example')).toBe(true);
+    expect(isElsewhere('localhost:1234', '192.168.1.2:1234')).toBe(true);
+    expect(isElsewhere(undefined, 'https://a.example')).toBe(true);
   });
 });
 
