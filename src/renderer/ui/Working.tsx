@@ -11,7 +11,16 @@ const REELS = {
   wire: ['□─□', '■─□', '□━□', '□─■'],
 } as const;
 
-export function Working({ kind = 'think', label }: { kind?: keyof typeof REELS; label?: string }) {
+interface Props {
+  kind?: keyof typeof REELS;
+  label?: string;
+  /**
+   * For what an agent is on. A screen reader finds it when it comes by, but isn't told at every step:
+   * `AgentsAloud` and the watch panel say what's worth hearing.
+   */
+  quiet?: boolean;
+}
+export function Working({ kind = 'think', label, quiet = false }: Props) {
   const { calm } = useMotion();
   const reel = REELS[kind];
   const [step, setStep] = useState(0);
@@ -21,7 +30,7 @@ export function Working({ kind = 'think', label }: { kind?: keyof typeof REELS; 
     return () => clearInterval(timer);
   }, [calm]);
   return (
-    <span className={css.working} role="status">
+    <span className={css.working} role={label && !quiet ? 'status' : undefined}>
       <span className={css.mark} aria-hidden="true">
         {reel[step % reel.length]}
       </span>

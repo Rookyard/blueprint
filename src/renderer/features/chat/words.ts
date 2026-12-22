@@ -1,6 +1,6 @@
 /** What an agent is doing or did, in plain words. */
 import { diffLines } from 'diff';
-import type { AgentSession, Focus, SessionStatus, ToolKind } from '../../../shared';
+import type { AgentSession, ConnectedAgent, Focus, SessionStatus, ToolKind } from '../../../shared';
 import { baseName, nameOfSymbol, PRODUCT } from '../../../shared';
 import type { Tool } from './rows';
 
@@ -138,5 +138,6 @@ export function statusWords(session: AgentSession): string {
       return '';
   }
 }
+export const agentName = (agent?: ConnectedAgent) => agent?.name ?? 'An agent you disconnected';
 export const appName = PRODUCT.name;
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;

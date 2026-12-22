@@ -3,6 +3,8 @@ import type { PromptInput } from '../../../shared';
 import { togglePanel } from '../../workspace/store';
 import { addToDraft, openSession, useChat } from './store';
 
+export { AgentsAloud } from './Aloud';
+
 /** Opens the chat with something already attached, ready for the person to type. Never sends. */
 export function draftMessage(input: Partial<PromptInput>): void {
   addToDraft(useChat.getState().open, input);

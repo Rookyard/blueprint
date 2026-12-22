@@ -173,7 +173,7 @@ export function Output({ title, text, running }: { title: string; text?: string;
         <b>&gt; {title}</b>
         {text ? `\n${text.slice(-20_000)}` : ''}
       </pre>
-      {running && <Working kind="run" label="Still running" />}
+      {running && <Working kind="run" label="Still running" quiet />}
       {!running && !text && <p className={css.quiet}>It printed nothing.</p>}
     </div>
   );

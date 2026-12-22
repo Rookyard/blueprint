@@ -31,7 +31,7 @@ const dismiss = (id: string) => useToasts.setState((s) => ({ toasts: s.toasts.fi
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts);
   return (
-    <div className={css.toasts} role="status">
+    <div className={css.toasts} role="status" aria-live="polite">
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} />
       ))}

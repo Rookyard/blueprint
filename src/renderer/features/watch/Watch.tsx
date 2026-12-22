@@ -1,6 +1,6 @@
 /** "Watch your agent build": the exact thing an agent is on, not the whole project. */
 import { ArrowsOut, DotsThree, HandPalm } from '@phosphor-icons/react';
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, ToolKind } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
@@ -140,6 +140,22 @@ function Following({ session, visible, big }: { session: AgentSession; visible: 
   );
 }
 
+/** The newest words, but never more than once in this many milliseconds. For reading out loud. */
+function useUnhurried(words: string, pause: number): string {
+  const [said, setSaid] = useState('');
+  const last = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    if (words === said) return;
+    const wait = Math.max(0, last.current + pause - performance.now());
+    const timer = setTimeout(() => {
+      last.current = performance.now();
+      setSaid(words);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [words, said, pause]);
+  return said;
+}
+
 function Live({
   scene,
   from,
@@ -181,6 +197,8 @@ function Live({
     return sayNow(about);
   };
   const saying = say();
+  // A question is told to the whole window already, by `AgentsAloud`.
+  const aloud = useUnhurried(scene && !asking ? sentence(saying) : '', 10_000);
   const pan = scene ? direction(from, scene) : 'none';
   const running = steps.findLast((s) => s.doing === 'run');
   return (
@@ -193,9 +211,8 @@ function Live({
       >
         <Tools big={big} />
       </Headline>
-      {/* Read out at a human pace: only when the place changes, not with every letter. */}
       <p className="visually-hidden" aria-live="polite">
-        {scene ? sentence(saying) : ''}
+        {aloud}
       </p>
       <div className={css.stage}>
         <Slide id={moves} pan={pan}>
