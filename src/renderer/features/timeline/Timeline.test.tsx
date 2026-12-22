@@ -195,6 +195,29 @@ test('opens on one file or one function from elsewhere', async () => {
   expect(api).toBeTruthy();
 });
 
+test('opens a change at the function someone came for, also when its file has another name now', async () => {
+  await turns().beginTurn({ sessionId: 's1', actor: ada, title: 'Two things' });
+  for (const [path, add] of [
+    ['src/App.tsx', '// first\n'],
+    [steep, 'export const sip = () => 1;\n'],
+  ] as const) {
+    const { text } = await client.files.read(path);
+    await client.files.save({ path, text: `${text}${add}`, baseHash: (await client.files.read(path)).hash });
+  }
+  const files = (await client.history.list({})).moments.flatMap((m) => m.files);
+  const turn = { ...((await client.history.list({})).moments[0] as Moment), id: 'both', files };
+  const all = async () => turn;
+  client.history.get = all;
+  const { unmount } = show({ momentId: 'both', path: steep, symbolId: `${steep}#sip` });
+  act(() => useTimeline.setState({ moments: [turn], status: 'ready', picked: 'both' }));
+  const pressed = () => screen.findByRole('button', { name: /^sip/, pressed: true });
+  expect(await pressed()).toBeTruthy();
+  unmount();
+  show({ momentId: 'both', path: 'src/lib/moved.ts', symbolId: 'src/lib/moved.ts#sip' });
+  act(() => useTimeline.setState({ moments: [turn], status: 'ready', picked: 'both' }));
+  expect(await pressed()).toBeTruthy();
+});
+
 test('a name gives a point a flag and keeps it', async () => {
   await save(steep, (t) => t.replace('1.2', '1.4'));
   show();

@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileEdit, Moment, SymbolId } from '../../../shared';
-import { baseName } from '../../../shared';
+import { baseName, nameOfSymbol } from '../../../shared';
 import { api } from '../../api';
 import { agentColor, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
@@ -41,6 +41,17 @@ import { FileList } from './FileList';
 import { sayFull, sayMoment, stopKind, totals } from './rows';
 import { setFilter, useTimeline } from './store';
 
+/**
+ * What to show of a change: this file and function, or the function by its name when its file has moved
+ * since, or else the first file.
+ */
+function find({ files }: Moment, path: string | null, wanted: SymbolId | null) {
+  const name = wanted?.includes('#') ? nameOfSymbol(wanted) : null;
+  const same = (f: FileEdit) => f.symbols.find((s) => name !== null && nameOfSymbol(s.id) === name);
+  const file = files.find((f) => f.path === path) ?? files.find(same) ?? files[0];
+  return { file, symbolId: (file && same(file)?.id) ?? wanted };
+}
+
 export function Detail({
   moment,
   isLatest,
@@ -57,9 +68,9 @@ export function Detail({
   menu: (moment: Moment) => MenuItem[];
 }) {
   const path = useTimeline((s) => s.path);
-  const symbolId = useTimeline((s) => s.symbolId);
+  const wanted = useTimeline((s) => s.symbolId);
   const [show, setShow] = useState<'changes' | 'touched'>('changes');
-  const file = moment.files.find((f) => f.path === path) ?? moment.files[0];
+  const { file, symbolId } = find(moment, path, wanted);
   const { plus, minus } = totals(moment);
   const kind = stopKind(moment);
   const { color } = useActor(moment.actor);
