@@ -8,7 +8,7 @@ import { useHistory } from '../../state/history';
 import { useProject } from '../../state/project';
 import { Button, Empty, RightClickMenu, toast, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
-import { goTo } from '../../workspace/store';
+import { goTo, retrace, useWorkspace, walkTo } from '../../workspace/store';
 import { isUntidy, tidy } from './arrangements';
 import css from './Blueprint.module.css';
 import { BoxTools } from './BoxTools';
@@ -18,7 +18,7 @@ import { addFrame } from './Frames';
 import { ListView } from './ListView';
 import { useDrafts, useLive } from './live';
 import { boxMenu, paperMenu } from './menus';
-import { atlasOf } from './model/atlas';
+import { type Atlas, atlasOf } from './model/atlas';
 import { changedBoxes } from './model/changes';
 import { buildScene, count, type SceneBox, type SceneWire } from './model/scene';
 import {
@@ -39,7 +39,17 @@ import { Toolbar } from './Toolbar';
 export interface BlueprintParams {
   /** A box, a file or an area (`area:src/lib`) to look at. Null shows the whole project. */
   focus: string | null;
+  /** The places `focus` can't say: part of an area, or what changed. */
+  scope?: Scope;
 }
+const placeIn = (params: BlueprintParams, atlas: Atlas): Scope =>
+  params.scope ? settle(params.scope, atlas) : scopeFor(params.focus, atlas);
+const paramsOf = (scope: Scope): BlueprintParams => {
+  if (scope.at === 'box') return { focus: scope.id };
+  if (scope.at === 'file') return { focus: scope.path };
+  if (scope.at === 'area') return { focus: scope.area };
+  return scope.at === 'project' ? { focus: null } : { focus: null, scope };
+};
 
 /** What commands such as "Find a box" talk to: the blueprint that was used last. */
 export interface OpenBlueprint {
@@ -54,12 +64,12 @@ const nobody: ReadonlySet<string> = new Set();
 /** A wire that waits for its second box. */
 const ART = ['┌──────┐        ┌ ─ ─ ─ ┐', '│      ├───── ─ ─       ', '└──────┘        └ ─ ─ ─ ┘'].join('\n');
 
-export function Blueprint({ params, visible }: ViewProps<BlueprintParams>) {
+export function Blueprint(props: ViewProps<BlueprintParams>) {
   const project = useProject((s) => s.current);
-  return <ProjectBlueprint key={project?.id ?? 'none'} params={params} visible={visible} />;
+  return <ProjectBlueprint key={project?.id ?? 'none'} {...props} />;
 }
 
-function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 'params' | 'visible'>) {
+function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>) {
   const graph = useGraph((s) => s.graph);
   const project = useProject((s) => s.current);
   const moments = useHistory((s) => s.moments);
@@ -67,9 +77,9 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   const name = project?.name ?? '';
 
   const [place, setPlace] = useState<Scope>(() =>
-    graph.status === 'empty' ? PROJECT : scopeFor(params.focus, atlas),
+    graph.status === 'empty' ? PROJECT : placeIn(params, atlas),
   );
-  const [trail, setTrail] = useState<Scope[]>([]);
+  const cameFromHere = useWorkspace(({ trail }) => trail.places[trail.at - 1]?.type === 'blueprint');
   const [reach, setReach] = useState(1);
   const [opened, setOpened] = useState<ReadonlySet<string>>(nobody);
   const [extra, setExtra] = useState<ReadonlySet<SymbolId>>(nobody);
@@ -102,11 +112,16 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   const now = useRef({ atlas, scope, scene });
   now.current = { atlas, scope, scene };
 
+  /** What this blueprint was last asked to show, by another area or by itself. */
+  const asked = useRef(params);
   const go = useCallback(
-    (to: Scope, select: string | null = null, options: { back?: boolean } = {}) => {
+    (to: Scope, select: string | null = null, options: { asked?: boolean } = {}) => {
       const from = now.current.scope;
       if (scopeKey(from) !== scopeKey(to)) {
-        if (!options.back) setTrail((t) => [...t.slice(-30), from]);
+        if (!options.asked) {
+          asked.current = paramsOf(to);
+          walkTo(tabId, asked.current);
+        }
         setReach(1);
         setOpened(nobody);
         setExtra(nobody);
@@ -118,7 +133,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
       // The code beside the picture goes along to the new box, or closes when there's none.
       setDrawer((d) => (d && pick?.includes('#') ? { kind: 'box', id: pick } : null));
     },
-    [hot],
+    [hot, tabId],
   );
   const goOut = useCallback(() => {
     const at = now.current;
@@ -127,27 +142,19 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
     const next = buildScene(at.atlas, out);
     go(out, doorway(out, at.scope, new Set(next.boxes.map((b) => b.id)), at.atlas));
   }, [go]);
-  const goBack = useCallback(() => {
-    const last = trail.at(-1);
-    if (!last) return;
-    setTrail(trail.slice(0, -1));
-    go(last, null, { back: true });
-  }, [trail, go]);
-
-  // Another area asked for a place.
-  const asked = useRef(params);
+  // Another area asked for a place, or the person went back to one.
   useEffect(() => {
     if (asked.current === params) return;
     asked.current = params;
     setAsList(false);
-    go(scopeFor(params.focus, now.current.atlas));
+    go(placeIn(params, now.current.atlas), null, { asked: true });
   }, [params, go]);
   // The code was still being read when this opened.
-  const waiting = useRef(graph.status !== 'ready' && params.focus !== null);
+  const waiting = useRef(graph.status !== 'ready' && (params.focus !== null || params.scope !== undefined));
   useEffect(() => {
     if (!waiting.current || graph.status !== 'ready') return;
     waiting.current = false;
-    go(scopeFor(asked.current.focus, atlas), null, { back: true });
+    go(placeIn(asked.current, atlas), null, { asked: true });
   }, [graph.status, atlas, go]);
 
   const actions = useMemo<SheetActions>(() => {
@@ -309,7 +316,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
       <Empty
         art={ART}
         title="Nothing to draw yet"
-        text="This project has no TypeScript, JavaScript or Python files. As soon as there's a function, it shows up here."
+        text="This project has no TypeScript, JavaScript, Python, Go or Java files. As soon as there's a function, it shows up here."
       />
     );
   }
@@ -326,10 +333,6 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
           }}
           onKeyDownCapture={(e) => {
             byHand.current = false;
-            if (e.altKey && e.key === 'ArrowLeft' && trail.length > 0) {
-              e.preventDefault();
-              goBack();
-            }
             if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
               // The code beside the picture has its own search.
               if ((e.target as HTMLElement).closest('aside')) return;
@@ -345,7 +348,7 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
             reach={reach}
             onReach={setReach}
             onGo={go}
-            onBack={trail.length > 0 ? goBack : undefined}
+            onBack={cameFromHere ? () => retrace(-1) : undefined}
             asList={asList}
             onList={setAsList}
             findRef={find}

@@ -9,6 +9,7 @@ import {
 import { Fragment, type RefObject } from 'react';
 import type { ConnectedAgent, Moment } from '../../../shared';
 import { Button, Choice, IconButton, Menu, type MenuItem, sayWhen, Working } from '../../ui';
+import { useKeysOf } from '../../workspace/keys';
 import { Find } from './Find';
 import type { Live } from './live';
 import type { Atlas } from './model/atlas';
@@ -32,12 +33,13 @@ interface Props {
 }
 export function Toolbar(props: Props) {
   const { crumbs, scope, atlas, reach, onReach, onGo, onBack, asList, onList, findRef, elsewhere } = props;
+  const backKeys = useKeysOf('go.back');
   const changedOnly = scope.at === 'changed';
   const away = elsewhere[0];
   return (
     <div className={css.bar}>
       <nav className={css.crumbs} aria-label="Where you are in the blueprint">
-        {onBack && <IconButton icon={ArrowLeft} label="Back" keys="Alt+←" size="s" onClick={onBack} />}
+        {onBack && <IconButton icon={ArrowLeft} label="Back" keys={backKeys} size="s" onClick={onBack} />}
         <ol>
           {crumbs.map((crumb, i) => {
             const last = i === crumbs.length - 1;
