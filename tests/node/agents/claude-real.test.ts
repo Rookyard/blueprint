@@ -7,7 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { DriverSession } from '../../../src/core/ports';
+import type { AgentDriver, DriverSession } from '../../../src/core/ports';
 import { claudeDriver } from '../../../src/main/agents/claude-code';
 import { type Bench, bench, until } from './bench';
 // @ts-expect-error a plain script without types
@@ -19,6 +19,8 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
   let b: Bench;
   let home: string;
   let session: DriverSession;
+  let driver: AgentDriver;
+  let id = '';
   let api: {
     url: string;
     seen: Array<{ last: string; all: string; system: string; tools: string[] }>;
@@ -26,11 +28,24 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
   };
   beforeAll(async () => {
     home = await mkdtemp(path.join(os.tmpdir(), 'claude-home-'));
-    b = await bench({ name: 'Claude Code' });
+    const remember = (now: string) => {
+      id = now;
+    };
+    b = await bench({ name: 'Claude Code' }, { remember });
     api = await startFakeApi(b.root);
-    const driver = claudeDriver({
+    driver = claudeDriver({
       handles: () => true,
-      extras: {},
+      extras: {
+        // Its tools don't matter here, so it ends right away. The words about them do.
+        bridge: async () => ({
+          name: 'blueprint',
+          command: process.execPath,
+          args: ['-e', ''],
+          env: {},
+          close: async () => {},
+        }),
+        guide: () => 'Leave a note about every choice.',
+      },
       prepare: async () => ({
         file,
         args: [],
@@ -61,10 +76,13 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
     expect(session.models?.length).toBeGreaterThan(1);
     expect(await session.send({ text: 'hi' })).toMatchObject({ reason: 'done' });
     expect(b.said()).toBe('Hello from the pretend service.');
+    expect(api.seen.at(-1)?.system).toContain('Leave a note about every choice.');
   });
   test('asks us before it writes, and shows the file while typing', async () => {
     await session.send({ text: 'please write' });
-    expect(b.asked).toMatchObject([{ title: 'Write new.ts', risk: 'low' }]);
+    expect(b.asked).toMatchObject([
+      { title: 'Write new.ts', risk: 'low', about: { kind: 'edit', paths: ['new.ts'] } },
+    ]);
     expect(existsSync(path.join(b.root, 'new.ts'))).toBe(true);
     expect(b.items().find((i) => i.type === 'tool')).toMatchObject({
       status: 'done',
@@ -88,5 +106,18 @@ describe.skipIf(!file)('the real Claude Code program', { timeout: 60_000 }, () =
     await session.setMode?.('plan');
     expect(await session.send({ text: 'hi again' })).toMatchObject({ reason: 'done' });
     expect(api.seen.at(-1)?.all).toContain('please write');
+  });
+  test('picks up where it left off another day, and says so when it cannot', async () => {
+    await session.close();
+    expect(id).not.toBe('');
+    session = await driver.start({ ...b.context, resume: id });
+    expect(session.resumed).toBe(true);
+    await session.send({ text: 'hi' });
+    expect(api.seen.at(-1)?.all).toContain('please write');
+    await session.close();
+    session = await driver.start({ ...b.context, resume: '5e0c0000-0000-4000-8000-000000000009' });
+    expect(session.resumed).toBe(false);
+    expect(await session.send({ text: 'hi' })).toMatchObject({ reason: 'done' });
+    expect(api.seen.at(-1)?.all).not.toContain('please write');
   });
 });
