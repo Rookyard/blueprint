@@ -1,0 +1,125 @@
+.composer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+/* One sheet for both, with a fold after the first line. */
+.paper {
+  position: relative;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.paper:focus-within {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.paper[data-missing='true'] {
+  border-color: var(--removed);
+}
+.paper input,
+.paper textarea {
+  display: block;
+  width: 100%;
+  padding: 0 10px;
+  border: 0;
+  outline: none;
+  background: none;
+}
+.paper input {
+  height: 34px;
+  padding-right: 34px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 560;
+}
+.paper textarea {
+  min-height: 48px;
+  padding-block: 7px;
+  line-height: 1.4;
+  resize: none;
+}
+.paper ::placeholder {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.length {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.length[data-long='true'] {
+  color: var(--changed);
+  font-weight: 640;
+}
+.under {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.as {
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.write {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--accent-text);
+  font-size: var(--text-s);
+}
+.write:hover:not(:disabled) {
+  background: var(--panel-3);
+}
+.write:disabled {
+  color: var(--ink-3);
+}
+.go {
+  display: flex;
+  gap: 2px;
+}
+.commit {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.commit:not(:last-child) {
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
+}
+.to {
+  overflow: hidden;
+  margin-left: -3px;
+  font-weight: 440;
+  text-overflow: ellipsis;
+}
+.more {
+  flex: none;
+  width: 30px;
+  padding: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+}
+.words {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.words b {
+  color: var(--ink);
+  font-weight: 600;
+}
