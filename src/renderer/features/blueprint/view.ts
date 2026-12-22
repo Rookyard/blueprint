@@ -65,3 +65,23 @@ export function reveal(box: Bounds, camera: Camera, pane: Size): Camera | null {
   const dy = nudge(box.y, box.height, camera.y, pane.height - 40);
   return dx || dy ? { zoom: camera.zoom, x: camera.x + dx, y: camera.y + dy } : null;
 }
+
+/**
+ * Where the small buttons of a box go: under it, or above it when that would be off the pane or behind
+ * what's in the bottom corners. Sideways they stay in sight as long as their box is.
+ */
+export function besideBox(box: Bounds, camera: Camera, pane: Size, tools: Size): { x: number; y: number } {
+  const gap = 8;
+  const left = box.x * camera.zoom + camera.x;
+  const right = left + box.width * camera.zoom;
+  const top = box.y * camera.zoom + camera.y;
+  const bottom = top + box.height * camera.zoom;
+  const inSight = right > 0 && left < pane.width && bottom > 0 && top < pane.height;
+  if (!inSight) return { x: left, y: bottom + gap };
+  const lowest = pane.height - 96 - tools.height;
+  const above = top - gap - tools.height;
+  return {
+    x: Math.max(gap, Math.min(left, pane.width - tools.width - gap)),
+    y: bottom + gap <= lowest ? Math.max(gap, bottom + gap) : above >= gap ? above : Math.max(gap, lowest),
+  };
+}
