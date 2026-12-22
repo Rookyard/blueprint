@@ -271,7 +271,7 @@ class FolderWatcher {
       return;
     }
     if (now.kind === 'file' && this.isFresh(at, now)) return;
-    await this.checkCase(at, result);
+    if (!(await this.isSpelledSo(at, result))) return;
     this.remember(at, now);
     result.added(at, now);
     if (now.kind === 'folder') await this.takeIn(at, result);
@@ -288,12 +288,14 @@ class FolderWatcher {
     this.postponed.delete(at);
     return false;
   }
-  /** Windows finds a file under any mix of capitals, so the old name still seems to be there. */
-  private async checkCase(at: ProjectPath, result: Changes): Promise<void> {
+  /** Windows finds a file under any mix of capitals, so only the folder knows its real name. */
+  private async isSpelledSo(at: ProjectPath, result: Changes): Promise<boolean> {
     const twin = this.folded.get(at.toLowerCase());
-    if (!twin || twin === at || folderOf(twin) !== folderOf(at)) return;
+    if (!twin || twin === at || folderOf(twin) !== folderOf(at)) return true;
     const names = await fs.readdir(this.full(folderOf(at))).catch(() => null);
-    if (names && !names.includes(baseName(twin))) this.forget(twin, result);
+    if (names === null) return true;
+    if (!names.includes(baseName(twin))) this.forget(twin, result);
+    return names.includes(baseName(at));
   }
   /** Everything inside a folder that just appeared. */
   private async takeIn(folder: ProjectPath, result: Changes): Promise<void> {
