@@ -76,7 +76,8 @@ export function stepWords(tool: Tool): StepWords {
   // Without a file, the program's own words are the best there is.
   return { verb: '', what: tool.title || verb, code: false };
 }
-const plainCommand = (title: string) => title.replace(/^(run(ning)?|ran|execute)[:\s]+/i, '').replace(/^`+|`+$/g, '');
+const plainCommand = (title: string) =>
+  title.replace(/^(run(ning)?|ran|execute)[:\s]+/i, '').replace(/^`+|`+$/g, '');
 
 export function readWords(items: Tool[]): string {
   const files = new Set(items.filter((i) => i.kind === 'read').flatMap(filesOf)).size;

@@ -31,7 +31,8 @@ export function startPlanning(agentIds: string[]) {
     return { planning: true, members: ids.map(lane) };
   });
 }
-export const addLane = (agentId: string) => usePlan.setState((s) => ({ members: [...s.members, lane(agentId)] }));
+export const addLane = (agentId: string) =>
+  usePlan.setState((s) => ({ members: [...s.members, lane(agentId)] }));
 export const removeLane = (id: string) =>
   usePlan.setState((s) => ({ members: s.members.filter((m) => m.id !== id) }));
 export const editLane = (id: string, patch: Partial<PlannedMember>) =>
@@ -41,7 +42,13 @@ export const clearPlan = () => usePlan.setState(blank());
 export const readArea = (text: string): ProjectPath[] =>
   text
     .split(/[,\n]/)
-    .map((p) => p.trim().replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/+$/, ''))
+    .map((p) =>
+      p
+        .trim()
+        .replace(/\\/g, '/')
+        .replace(/^\.?\//, '')
+        .replace(/\/+$/, ''),
+    )
     .filter((p) => p !== '' && !p.split('/').includes('..'));
 
 /** Puts suggested parts into the lanes, adding lanes when there are more parts. */
@@ -59,6 +66,7 @@ export const partsProblem = (s: Pick<PlanState, 'goal' | 'members'>): string | n
   if (!s.goal.trim()) return 'Write the goal first.';
   if (s.members.length === 0) return 'Add at least one agent.';
   const missing = s.members.filter((m) => !m.brief.trim()).length;
-  if (missing > 0) return missing === 1 ? 'One agent has no part yet.' : `${missing} agents have no part yet.`;
+  if (missing > 0)
+    return missing === 1 ? 'One agent has no part yet.' : `${missing} agents have no part yet.`;
   return null;
 };

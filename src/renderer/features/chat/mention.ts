@@ -43,7 +43,12 @@ export function candidates(files: string[], graph: ProjectGraph): Candidate[] {
     ...symbols,
   ];
 }
-export function findCandidates(all: Candidate[], query: string, recent: string[] = [], limit = 8): Candidate[] {
+export function findCandidates(
+  all: Candidate[],
+  query: string,
+  recent: string[] = [],
+  limit = 8,
+): Candidate[] {
   if (!query) {
     const near = recent.flatMap((path) => all.filter((c) => c.kind === 'file' && idOf(c) === path));
     return [...near, ...all.filter((c) => !near.includes(c))].slice(0, limit);

@@ -83,84 +83,88 @@ export function Planner() {
           { id: 'add', color: 'var(--line-2)', loose: true },
         ]}
       />
-      <section className={`${css.box} ${css.goal}`} data-goal aria-label="The goal">
-        <header className={css.head}>
-          <strong>The goal</strong>
-        </header>
-        <div className={css.body}>
-          <textarea
-            ref={goalBox}
-            className={`${css.field} voice`}
-            aria-label="What they should build together"
-            placeholder="What should they build together?"
-            value={plan.goal}
-            onChange={(e) => usePlan.setState({ goal: e.target.value })}
-          />
-          {first && (
-            <div>
-              {asked ? (
-                <Working kind="wire" label={`${asked} is planning who does what`} />
-              ) : planners.length === 1 ? (
-                <Button disabled={!plan.goal.trim()} onClick={() => suggest(first.id, first.name)}>
-                  Ask {first.name} to split it up
-                </Button>
-              ) : (
-                <Menu
-                  items={planners.map((a) => ({ label: a.name, run: () => void suggest(a.id, a.name) }))}
-                >
-                  <Button disabled={!plan.goal.trim()}>
-                    Ask an agent to split it up <CaretDown size={11} aria-hidden="true" />
+      <div className={css.side}>
+        <section className={`${css.box} ${css.goal}`} data-goal aria-label="The goal">
+          <header className={css.head}>
+            <strong>The goal</strong>
+          </header>
+          <div className={css.body}>
+            <textarea
+              ref={goalBox}
+              className={`${css.field} voice`}
+              aria-label="What they should build together"
+              placeholder="What should they build together?"
+              value={plan.goal}
+              onChange={(e) => usePlan.setState({ goal: e.target.value })}
+            />
+            {first && (
+              <div>
+                {asked ? (
+                  <Working kind="wire" label={`${asked} is planning who does what`} />
+                ) : planners.length === 1 ? (
+                  <Button disabled={!plan.goal.trim()} onClick={() => suggest(first.id, first.name)}>
+                    Ask {first.name} to split it up
                   </Button>
-                </Menu>
+                ) : (
+                  <Menu
+                    items={planners.map((a) => ({ label: a.name, run: () => void suggest(a.id, a.name) }))}
+                  >
+                    <Button disabled={!plan.goal.trim()}>
+                      Ask an agent to split it up <CaretDown size={11} aria-hidden="true" />
+                    </Button>
+                  </Menu>
+                )}
+              </div>
+            )}
+            <div className={css.options}>
+              <Choice
+                label="Where they work"
+                value={workspace}
+                options={[
+                  { value: 'shared', label: 'Same folder' },
+                  { value: 'own-copy', label: 'A copy each' },
+                ]}
+                onChange={(value) => usePlan.setState({ workspace: value })}
+              />
+              <p className={css.about}>
+                {workspace === 'shared'
+                  ? 'Everyone works in the project at once. When two change the same function, you see it and the later one is told.'
+                  : `Each gets a copy of the project${copy ? ` (${count(copy.files, 'file')}, ${size(copy.bytes)})` : ''}. When one is done, you bring its work in.`}
+              </p>
+              {workspace === 'own-copy' && copy && copy.leftOut.length > 0 && (
+                <label className={css.check}>
+                  <input
+                    type="checkbox"
+                    checked={plan.alsoCopy.length > 0}
+                    onChange={(e) => usePlan.setState({ alsoCopy: e.target.checked ? copy.leftOut : [] })}
+                  />
+                  <span>
+                    Copy {copy.leftOut.join(', ')} too. {copy.leftOut.length === 1 ? 'It looks' : 'They look'}{' '}
+                    private and git ignores {copy.leftOut.length === 1 ? 'it' : 'them'}, so normally{' '}
+                    {copy.leftOut.length === 1 ? 'it stays' : 'they stay'} here.
+                  </span>
+                </label>
               )}
             </div>
-          )}
-          <div className={css.options}>
-            <Choice
-              label="Where they work"
-              value={workspace}
-              options={[
-                { value: 'shared', label: 'Same folder' },
-                { value: 'own-copy', label: 'A copy each' },
-              ]}
-              onChange={(value) => usePlan.setState({ workspace: value })}
-            />
-            <p className={css.about}>
-              {workspace === 'shared'
-                ? 'Everyone works in the project at once. When two change the same function, you see it and the later one is told.'
-                : `Each gets a copy of the project${copy ? ` (${count(copy.files, 'file')}, ${size(copy.bytes)})` : ''}. When one is done, you bring its work in.`}
-            </p>
-            {workspace === 'own-copy' && copy && copy.leftOut.length > 0 && (
-              <label className={css.check}>
-                <input
-                  type="checkbox"
-                  checked={plan.alsoCopy.length > 0}
-                  onChange={(e) => usePlan.setState({ alsoCopy: e.target.checked ? copy.leftOut : [] })}
-                />
-                <span>
-                  Copy {copy.leftOut.join(', ')} too. {copy.leftOut.length === 1 ? 'It looks' : 'They look'} private
-                  and git ignores {copy.leftOut.length === 1 ? 'it' : 'them'}, so normally {' '}
-                  {copy.leftOut.length === 1 ? 'it stays' : 'they stay'} here.
-                </span>
-              </label>
-            )}
+            <div className={css.options}>
+              <div className={css.start}>
+                <Button look="primary" icon={UsersThree} disabled={problem !== null || busy} onClick={start}>
+                  Start {count(plan.members.length, 'agent')}
+                </Button>
+                <Button look="quiet" onClick={clearPlan}>
+                  Never mind
+                </Button>
+              </div>
+              <p className={css.about} role="status">
+                {problem ??
+                  (waiting > 0
+                    ? `${settings.maxAtOnce} work at once. ${count(waiting, 'agent')} will wait for a free place.`
+                    : 'The timeline keeps a point from right before they start.')}
+              </p>
+            </div>
           </div>
-          <div className={css.options}>
-            <Button look="primary" icon={UsersThree} disabled={problem !== null || busy} onClick={start}>
-              Start {count(plan.members.length, 'agent')}
-            </Button>
-            <p className={css.about} role="status">
-              {problem ??
-                (waiting > 0
-                  ? `${settings.maxAtOnce} work at once. ${count(waiting, 'agent')} will wait for a free place.`
-                  : 'The timeline keeps a point from right before they start.')}
-            </p>
-            <Button look="quiet" onClick={clearPlan}>
-              Never mind
-            </Button>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
       <div className={css.lanes}>
         {plan.members.map((member) => (
           <PlannedLane key={member.id} member={member} last={plan.members.length === 1} />
@@ -183,7 +187,9 @@ export function Planner() {
   );
 }
 const size = (bytes: number) =>
-  bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${Math.round(bytes / 100_000) / 10} MB`;
+  bytes < 1_000_000
+    ? `${Math.max(1, Math.round(bytes / 1000))} KB`
+    : `${Math.round(bytes / 100_000) / 10} MB`;
 
 function PlannedLane({ member, last }: { member: PlannedMember; last: boolean }) {
   const connected = useAgents((s) => s.connected);

@@ -19,11 +19,19 @@ const tool = (patch: Partial<Tool>): Tool => ({
   ...patch,
 });
 const read = (path: string) => tool({ places: [{ path }] });
-const end = (patch: object = {}): ChatItem => ({ id: `e${n++}`, at, type: 'turn-end', reason: 'done', ...patch });
+const end = (patch: object = {}): ChatItem => ({
+  id: `e${n++}`,
+  at,
+  type: 'turn-end',
+  reason: 'done',
+  ...patch,
+});
 
 describe('rows', () => {
   it('names the agent once per turn', () => {
-    const types = toRows([you('Hi'), said('One'), said('Two'), end(), you('More'), said('Three')]).map((r) => r.type);
+    const types = toRows([you('Hi'), said('One'), said('Two'), end(), you('More'), said('Three')]).map(
+      (r) => r.type,
+    );
     expect(types).toEqual(['you', 'who', 'said', 'said', 'you', 'who', 'said']);
   });
   it('folds a run of reading into one line, and leaves short ones alone', () => {
@@ -53,15 +61,24 @@ describe('words', () => {
       what: 'npm test',
       code: true,
     });
-    expect(stepWords(tool({ kind: 'edit', edits: [{ path: 'n.ts', before: null, after: '' }] })).verb).toBe('Added');
+    expect(stepWords(tool({ kind: 'edit', edits: [{ path: 'n.ts', before: null, after: '' }] })).verb).toBe(
+      'Added',
+    );
     expect(stepWords(tool({ kind: 'search', title: 'Search for "tea"' })).what).toBe('Search for "tea"');
   });
   it('counts reading', () => {
-    expect(readWords([read('a'), read('b'), read('a'), tool({ kind: 'search' })])).toBe('Read 2 files, searched once');
+    expect(readWords([read('a'), read('b'), read('a'), tool({ kind: 'search' })])).toBe(
+      'Read 2 files, searched once',
+    );
     expect(readWords([tool({ kind: 'search' })])).toBe('Searched once');
   });
   it('says what is going on now', () => {
-    const focus = { doing: 'edit', path: 'src/steep.ts', symbolId: 'src/steep.ts#cupTimes', title: '' } as Focus;
+    const focus = {
+      doing: 'edit',
+      path: 'src/steep.ts',
+      symbolId: 'src/steep.ts#cupTimes',
+      title: '',
+    } as Focus;
     expect(focusWords(focus, 'working')).toBe('Writing cupTimes in steep.ts');
     expect(focusWords(undefined, 'asking')).toBe('Waiting for your answer');
   });

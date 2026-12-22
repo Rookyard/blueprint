@@ -1,7 +1,7 @@
 import { ArrowDown } from '@phosphor-icons/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentSession, ChatItem, ConnectedAgent } from '../../../shared';
+import type { AgentSession, ChatItem } from '../../../shared';
 import { loadTranscript, useAgents } from '../../state/agents';
 import { Button, toastError, Working } from '../../ui';
 import css from './Conversation.module.css';

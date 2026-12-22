@@ -48,7 +48,8 @@ export function readFence(info: string): { language: string; path?: string; line
   const place = first.match(/^(\d+):\d+:(.+)$/);
   if (place) return { language: extension(place[2] ?? ''), path: place[2], line: Number(place[1]) };
   const named = rest.join(' ').match(/^(?:title=|file=)?"?([^"\s]+\.[a-z0-9]+)"?(?:#L?(\d+))?/i);
-  if (first.includes('/') || (first.includes('.') && !named)) return { language: extension(first), path: first };
+  if (first.includes('/') || (first.includes('.') && !named))
+    return { language: extension(first), path: first };
   return { language: first.toLowerCase(), path: named?.[1], line: named?.[2] ? Number(named[2]) : undefined };
 }
 const extension = (path: string) => path.split('.').pop()?.toLowerCase() ?? '';

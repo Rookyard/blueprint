@@ -66,10 +66,13 @@
   border-radius: var(--radius-m);
   background: var(--panel);
 }
-.goal {
+.side {
   position: sticky;
   z-index: 1;
   top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 .head {
   display: flex;
@@ -148,6 +151,7 @@
   text-wrap: pretty;
 }
 .now {
+  --accent-text: var(--who);
   overflow: hidden;
   color: var(--ink);
   text-overflow: ellipsis;
@@ -226,15 +230,14 @@
 .overlaps {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
+  gap: 6px;
 }
 .overlap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  padding: 6px 6px 6px 11px;
+  gap: 2px 8px;
+  padding: 5px 5px 5px 11px;
   border: 1px solid color-mix(in srgb, var(--changed) 45%, var(--changed-soft));
   border-radius: var(--radius-m);
   background: var(--changed-soft);
@@ -245,8 +248,12 @@
   color: var(--ink-2);
 }
 .overlap p {
-  flex: 1 1 200px;
+  flex: 1 1 260px;
+  padding: 2px 0;
   text-wrap: pretty;
+}
+.overlap div {
+  margin-left: -8px;
 }
 .overlap button {
   height: 26px;
@@ -344,6 +351,11 @@
 .add:hover {
   background: var(--panel-2);
   color: var(--ink);
+}
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .options {
   display: flex;
@@ -444,9 +456,11 @@
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-4);
   }
-  .goal {
-    position: relative;
-    top: 0;
+  .side {
+    position: static;
+  }
+  .overlaps {
+    margin-left: 26px;
   }
   .goal::after {
     top: auto;

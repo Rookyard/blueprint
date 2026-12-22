@@ -154,7 +154,13 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     <div className={css.wrap} style={whoColor(agent)}>
       {session?.queue && <Queue session={session} />}
       {open && (
-        <Picker ref={picker} query={mention.query} attached={draft.attach} onPick={pick} listId="chat-mentions" />
+        <Picker
+          ref={picker}
+          query={mention.query}
+          attached={draft.attach}
+          onPick={pick}
+          listId="chat-mentions"
+        />
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is an extra way, "@" does the same */}
       <div
@@ -177,7 +183,9 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           className="voice"
           rows={1}
           value={draft.text}
-          placeholder={busy ? 'Add something. It goes out when this is done.' : `Tell ${agent.name} what you'd like`}
+          placeholder={
+            busy ? 'Add something. It goes out when this is done.' : `Tell ${agent.name} what you'd like`
+          }
           aria-label={`Message to ${agent.name}`}
           aria-expanded={open}
           aria-controls={open ? 'chat-mentions' : undefined}

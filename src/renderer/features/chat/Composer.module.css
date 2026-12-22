@@ -56,10 +56,10 @@
 }
 .pick {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
   gap: 5px;
-  min-width: 34px;
+  max-width: 120px;
   height: 26px;
   padding: 0 6px;
   border: 0;
@@ -67,6 +67,11 @@
   background: none;
   color: var(--ink-2);
   font-size: var(--text-s);
+}
+.pick:first-child {
+  flex: 0 1 auto;
+  min-width: 34px;
+  max-width: none;
 }
 .pick:hover,
 .pick[data-state='open'] {

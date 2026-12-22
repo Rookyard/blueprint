@@ -8,8 +8,8 @@ import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
 import { askPerson, Button, IconButton, Menu, toastError, When, Working } from '../../ui';
-import { connectAgent } from '../agents/public';
 import { openView } from '../../workspace/store';
+import { connectAgent } from '../agents/public';
 import { AllowedDialog } from './Allowed';
 import css from './ChatPanel.module.css';
 import { Composer } from './Composer';
@@ -30,16 +30,19 @@ export function ChatPanel({ visible }: { visible: boolean }) {
   // Pick up where the person left off: the newest conversation of this project.
   const projectId = project?.id;
   const chosenFor = useRef<string | null>(null);
-  const newest = useMemo(
-    () => Object.values(sessions).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))[0],
-    [sessions],
-  );
+  const [since] = useState(() => new Date().toISOString());
+  const newest = useMemo(() => {
+    const all = Object.values(sessions).sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+    return all.find((s) => !s.swarmId) ?? all[0];
+  }, [sessions]);
   useEffect(() => {
     if (!projectId || chosenFor.current === projectId || !newest) return;
     chosenFor.current = projectId;
+    // Something that started just now, a swarm for example, doesn't take over the panel.
+    if (newest.startedAt > since) return;
     const { open: now, drafts } = useChat.getState();
     if (now === NEW && !drafts[NEW]) openSession(newest.id);
-  }, [projectId, newest]);
+  }, [projectId, newest, since]);
 
   const session = open === NEW ? undefined : sessions[open];
   useEffect(() => {
@@ -49,7 +52,10 @@ export function ChatPanel({ visible }: { visible: boolean }) {
   const has = (id?: string | null) => connected.find((a) => a.id === id);
   const agent = session
     ? has(session.agentId)
-    : (has(agentId) ?? has(defaultId) ?? has(newest?.agentId) ?? connected[0]);
+    : (has(agentId) ??
+      has(defaultId) ??
+      (newest?.swarmId ? undefined : has(newest?.agentId)) ??
+      connected[0]);
 
   if (connected.length === 0 && !newest) return <NobodyYet project={project} />;
   return (
@@ -287,7 +293,7 @@ function Beginning({ agent, project }: { agent?: ConnectedAgent; project: Projec
   const outside = agent.kind === PRACTICE && !project?.isSample;
   return (
     <div className={css.beginning} style={whoColor(agent)}>
-      <h2 className="voice">What should {agent.name} work on?</h2>
+      <h2 className="voice">Where should {agent.name} start?</h2>
       <p>
         {outside
           ? 'It follows a script and only knows the practice project. Connect a real agent to work on this one.'
@@ -335,7 +341,7 @@ function NotConnected() {
   );
 }
 
-const art = ['┌──────┐      ┌──────┐', '│ you  ├──────┤  ?   │', '└──────┘      └──────┘'].join('\n');
+const art = ['+-----+      +-----+', '| you |------|  ?  |', '+-----+      +-----+'].join('\n');
 function NobodyYet({ project }: { project: Project | null }) {
   const [busy, setBusy] = useState(false);
   const practiceAgent = () => {
@@ -350,7 +356,10 @@ function NobodyYet({ project }: { project: Project | null }) {
     <div className={css.nobody}>
       <pre aria-hidden="true">{art}</pre>
       <h2>Nobody to talk to yet</h2>
-      <p>Connect an agent you already use, or bring an API key. It works in this project, and you see every step.</p>
+      <p>
+        Connect an agent you already use, or bring an API key. It works in this project, and you see every
+        step.
+      </p>
       <Button look="primary" onClick={connectAgent}>
         Connect an agent
       </Button>

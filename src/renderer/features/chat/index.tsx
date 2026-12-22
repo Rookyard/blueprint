@@ -96,7 +96,8 @@ beforeClosing(async () => {
   const busy = working();
   if (busy.length === 0) return true;
   const answer = await askPerson({
-    title: busy.length === 1 ? 'An agent is still working' : `${count(busy.length, 'agent')} are still working`,
+    title:
+      busy.length === 1 ? 'An agent is still working' : `${count(busy.length, 'agent')} are still working`,
     text: 'What they changed so far stays in the project and on the timeline. You can go on with them later.',
     yes: busy.length === 1 ? 'Stop it and close' : 'Stop them and close',
     no: 'Keep working',

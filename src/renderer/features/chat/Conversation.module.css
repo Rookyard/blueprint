@@ -28,6 +28,7 @@
   font-weight: 620;
 }
 .now {
+  --accent-text: var(--who);
   overflow: hidden;
   color: var(--ink-2);
   text-overflow: ellipsis;

@@ -1,5 +1,5 @@
 /** Every agent at work, drawn as what it is: one goal, wired to the agents that share it. */
-import { ArrowsMerge, Stop, UsersThree } from '@phosphor-icons/react';
+import { ArrowsMerge, ClockCounterClockwise, Stop, UsersThree } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import type { Swarm } from '../../../../shared';
 import { baseName, nameOfSymbol } from '../../../../shared';
@@ -18,12 +18,13 @@ import css from './Swarm.module.css';
 import { Wires } from './wires';
 
 const art = [
-  '              ┌─────────┐',
-  '           ┌──┤ timer   │',
-  '┌──────┐   │  └─────────┘',
-  '│ goal ├───┤  ┌─────────┐',
-  '└──────┘   └──┤ shelf   │',
-  '              └─────────┘',
+  '+------+        +-------+',
+  '| goal |---+----| timer |',
+  '+------+   |    +-------+',
+  '           |',
+  '           |    +-------+',
+  '           +----| shelf |',
+  '                +-------+',
 ].join('\n');
 
 export function SwarmView(_props: ViewProps<unknown>) {
@@ -37,7 +38,9 @@ export function SwarmView(_props: ViewProps<unknown>) {
   );
   const past = all.filter((s) => !shown.includes(s));
   const alone = Object.values(sessions).filter((s) => !s.swarmId && isBusy(s));
-  const active = alone.length > 0 || shown.some((s) => s.status === 'working');
+  const working = shown.filter((s) => s.status === 'working');
+  const active = alone.length > 0 || working.length > 0;
+  const merging = shown.some((s) => s.status === 'merging');
   const plan = () => startPlanning(connected.map((a) => a.id));
 
   return (
@@ -45,11 +48,10 @@ export function SwarmView(_props: ViewProps<unknown>) {
       <div className={css.page}>
         <header className={css.top}>
           <h1>{planning ? 'Start a swarm' : 'Agents'}</h1>
-          {active && !planning && (
+          {working.length + alone.length > 1 && !planning && (
             <Button
               icon={Stop}
               onClick={async () => {
-                const working = shown.filter((s) => s.status === 'working');
                 try {
                   await Promise.all(working.map((s) => api.agents.stopSwarm(s.id)));
                   await Promise.all(alone.map((s) => api.agents.stop(s.id)));
@@ -62,7 +64,7 @@ export function SwarmView(_props: ViewProps<unknown>) {
             </Button>
           )}
           {!planning && connected.length > 0 && all.length + alone.length > 0 && (
-            <Button look={active ? 'plain' : 'primary'} icon={UsersThree} onClick={plan}>
+            <Button look={active || merging ? 'plain' : 'primary'} icon={UsersThree} onClick={plan}>
               Start a swarm
             </Button>
           )}
@@ -102,8 +104,8 @@ export function SwarmView(_props: ViewProps<unknown>) {
             <pre aria-hidden="true">{art}</pre>
             <h2>Several agents, one goal</h2>
             <p>
-              Give a few agents their own part of a bigger job and watch them side by side. When two get in each
-              other's way, you'll see where.
+              Give a few agents their own part of a bigger job and watch them side by side. When two get in
+              each other's way, you'll see where.
             </p>
             {connected.length > 0 ? (
               <Button look="primary" icon={UsersThree} onClick={plan}>
@@ -180,57 +182,64 @@ function Board({ swarm }: { swarm: Swarm }) {
           };
         })}
       />
-      <section className={`${css.box} ${css.goal}`} data-goal aria-label="The goal">
-        <header className={css.head}>
-          <strong>The goal</strong>
-        </header>
-        <div className={css.body}>
-          <p className="voice selectable">{swarm.goal}</p>
-          <p className={css.about} role="status">
-            {statusOf(swarm)}
-          </p>
-          <p className={css.about}>
-            {swarm.workspace === 'own-copy' ? 'A copy each' : 'Same folder'}, started{' '}
-            <When at={swarm.startedAt} />
-          </p>
-          <footer className={css.foot}>
-            {swarm.status === 'working' ? (
-              <Button look="quiet" icon={Stop} disabled={busy} onClick={() => run(api.agents.stopSwarm(swarm.id))}>
-                Stop them all
-              </Button>
-            ) : (
-              <>
-                {ready.length > 1 && (
-                  <Button
-                    look="quiet"
-                    icon={ArrowsMerge}
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        (async () => {
-                          for (const m of ready) if (m.sessionId) await bringIn(swarm.id, m.sessionId);
-                        })(),
-                      )
-                    }
-                  >
-                    Bring in all of it
-                  </Button>
-                )}
-                <Button look="quiet" disabled={busy} onClick={() => void clear()}>
-                  Clear this
+      <div className={css.side}>
+        <section className={`${css.box} ${css.goal}`} data-goal aria-label="The goal">
+          <header className={css.head}>
+            <strong>The goal</strong>
+          </header>
+          <div className={css.body}>
+            <p className="voice selectable">{swarm.goal}</p>
+            <p className={css.about} role="status">
+              {statusOf(swarm)}
+            </p>
+            <p className={css.about}>
+              {swarm.workspace === 'own-copy' ? 'A copy each' : 'Same folder'}, started{' '}
+              <When at={swarm.startedAt} />
+            </p>
+            <footer className={css.foot}>
+              {swarm.status === 'working' ? (
+                <Button
+                  look="quiet"
+                  icon={Stop}
+                  disabled={busy}
+                  onClick={() => run(api.agents.stopSwarm(swarm.id))}
+                >
+                  Stop them all
                 </Button>
-              </>
-            )}
-            {momentId && (
-              <Button look="quiet" onClick={() => goTo({ momentId })}>
-                Before it started
-              </Button>
-            )}
-          </footer>
-        </div>
-      </section>
-      <div className={css.lanes}>
+              ) : (
+                <>
+                  {ready.length > 1 && (
+                    <Button
+                      look="primary"
+                      icon={ArrowsMerge}
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          (async () => {
+                            for (const m of ready) if (m.sessionId) await bringIn(swarm.id, m.sessionId);
+                          })(),
+                        )
+                      }
+                    >
+                      Bring in all of it
+                    </Button>
+                  )}
+                  <Button look="quiet" disabled={busy} onClick={() => void clear()}>
+                    Clear this
+                  </Button>
+                </>
+              )}
+              {momentId && (
+                <Button look="quiet" icon={ClockCounterClockwise} onClick={() => goTo({ momentId })}>
+                  Timeline
+                </Button>
+              )}
+            </footer>
+          </div>
+        </section>
         <Overlaps swarm={swarm} />
+      </div>
+      <div className={css.lanes}>
         {swarm.members.map((member, index) => (
           <Lane
             key={laneId(index)}
@@ -257,33 +266,39 @@ function Overlaps({ swarm }: { swarm: Swarm }) {
     <section className={css.overlaps} aria-label="Where they met">
       {sorted.map((o) => {
         const who = [...new Set(o.sessionIds.map(name))];
-        const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who.at(-1)}` : "Two of these agents";
+        const names =
+          who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who.at(-1)}` : 'Two of these agents';
         const what = o.symbolId
           ? `${nameOfSymbol(o.symbolId)} in ${baseName(o.path)}`
           : `${baseName(o.path)}${o.settled ? ', in different places' : ''}`;
         return (
-          <div key={`${o.path} ${o.symbolId ?? ''}`} className={css.overlap} data-settled={o.settled || undefined}>
+          <div
+            key={`${o.path} ${o.symbolId ?? ''}`}
+            className={css.overlap}
+            data-settled={o.settled || undefined}
+          >
             <p>
-              {names} both changed {what}.
-              {!o.settled && ' The later one checks it when its turn ends.'}
+              {names} both changed {what}.{!o.settled && ' The later one checks it when its turn ends.'}
               {o.settled && o.symbolId && ' Checked.'}
             </p>
-            <Button
-              look="quiet"
-              onClick={() =>
-                goTo(o.symbolId ? { symbolId: o.symbolId } : { path: o.path }, { preview: true })
-              }
-            >
-              Look at it
-            </Button>
-            {!o.settled && (
+            <div>
               <Button
                 look="quiet"
-                onClick={() => api.agents.settleOverlap(swarm.id, o.path, o.symbolId).catch(toastError)}
+                onClick={() =>
+                  goTo(o.symbolId ? { symbolId: o.symbolId } : { path: o.path }, { preview: true })
+                }
               >
-                It's fine
+                Look at it
               </Button>
-            )}
+              {!o.settled && (
+                <Button
+                  look="quiet"
+                  onClick={() => api.agents.settleOverlap(swarm.id, o.path, o.symbolId).catch(toastError)}
+                >
+                  It's fine
+                </Button>
+              )}
+            </div>
           </div>
         );
       })}
