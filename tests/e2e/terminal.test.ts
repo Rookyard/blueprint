@@ -100,7 +100,8 @@ test('ends every program inside when a tab closes', async () => {
           [
             '-NoProfile',
             '-Command',
-            `(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like '*${mark}*').Count`,
+            // One alone has no count of its own, a list always has.
+            `@(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like '*${mark}*').Count`,
           ],
           { encoding: 'utf8' },
         )
