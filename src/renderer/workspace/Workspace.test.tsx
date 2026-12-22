@@ -15,7 +15,7 @@ import { CommandBox } from './CommandBox';
 import { registerFrameCommands } from './commands';
 import { useFileList } from './file-list';
 import { startKeys } from './keys';
-import { registerPanel, registerView } from './registry';
+import { commandById, registerPanel, registerView } from './registry';
 import { openFiles } from './Stage';
 import { openView, patchTab, pathOfTab, resetWorkspace, togglePanel, useWorkspace } from './store';
 import { Workspace } from './Workspace';
@@ -199,7 +199,8 @@ describe('views', () => {
     act(() => void open('a.ts'));
     const message = screen.getByRole('textbox', { name: 'Message' });
     message.focus();
-    fireEvent.keyDown(message, { key: '1', code: 'Digit1', altKey: true });
+    // Not by its keys: the test page takes every Alt for AltGr.
+    act(() => void commandById('frame.blueprint')?.run());
     const view = () => document.activeElement?.closest<HTMLElement>('[data-view]')?.textContent;
     await waitFor(() => expect(view()).toBe('all boxes'));
     act(() => togglePanel('right', 'chat', false));
