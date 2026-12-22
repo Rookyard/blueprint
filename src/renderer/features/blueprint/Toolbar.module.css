@@ -126,7 +126,7 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-@container (max-width: 860px) {
+@container (max-width: 700px) {
   .changed span {
     display: none;
   }
