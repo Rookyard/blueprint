@@ -13,18 +13,20 @@ function focusView(view: HTMLElement) {
 const dialogOpen = () => document.querySelector('[role="dialog"][data-state="open"]') !== null;
 
 /** The view in front. A new one takes a moment to appear, and may take the keyboard by itself. */
-export function focusFront(tries = 12) {
+export function focusFront(tries = 12, from = document.activeElement) {
   requestAnimationFrame(() => {
     if (dialogOpen()) return;
     const id = activeTab()?.id;
     const view = id ? document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"]`) : null;
     if (view?.contains(document.activeElement) && document.activeElement !== view) return;
     if (view) focusView(view);
+    // The last tab was closed: what's there now offers ways on.
+    else if (!id) firstIn(document.querySelector('[data-stage]'))?.focus();
     // The code arrives after the view does, so look again.
     if (tries > 0 && !view?.querySelector('.cm-content, [data-first-focus]')) {
       setTimeout(() => {
         const at = document.activeElement;
-        if (!at || at === document.body || at === view) focusFront(tries - 1);
+        if (!at || at === document.body || at === view || at === from) focusFront(tries - 1, from);
       }, 30);
     }
   });
@@ -67,13 +69,23 @@ const firstIn = (part: Element | null | undefined) =>
   part?.querySelector<HTMLElement>('[aria-current="page"], [tabindex="0"]') ??
   part?.querySelector<HTMLElement>(FOCUSABLE);
 
+/** Into the panel that a shortcut just opened. */
+export function focusPanel(side: 'right' | 'bottom') {
+  requestAnimationFrame(() => {
+    const part = document.querySelector<HTMLElement>(`[data-part="${side}"]`);
+    if (!part || part.hidden || part.contains(document.activeElement)) return;
+    firstIn(part.querySelector('section:not([hidden])'))?.focus();
+  });
+}
+
 /**
  * After a side was opened, closed or changed. The keyboard doesn't stay behind in something that's
  * out of sight now, or in the work under a panel that lies on top of it.
  */
 export function focusSettles(covering: HTMLElement | null) {
   const at = document.activeElement;
-  const gone = at?.closest('[hidden]');
+  // Some panels take their insides away by themselves, and then it's already nowhere.
+  const gone = !at || at === document.body || at.closest('[hidden]');
   const covered = covering !== null && at?.closest('[data-stage]');
   if (!gone && !covered) return;
   const part = covering ?? at?.closest<HTMLElement>('[data-part="right"], [data-part="bottom"]');

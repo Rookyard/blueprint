@@ -195,6 +195,22 @@ describe('views', () => {
     press();
     expect(document.activeElement?.closest('header')).toBeTruthy();
   });
+  it('take the keyboard when a shortcut asks for them, from wherever it was', async () => {
+    act(() => void open('a.ts'));
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    message.focus();
+    fireEvent.keyDown(message, { key: '1', code: 'Digit1', altKey: true });
+    const view = () => document.activeElement?.closest<HTMLElement>('[data-view]')?.textContent;
+    await waitFor(() => expect(view()).toBe('all boxes'));
+    act(() => togglePanel('right', 'chat', false));
+    fireEvent.keyDown(document.activeElement as Element, {
+      key: 'J',
+      code: 'KeyJ',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    await waitFor(() => expect(document.activeElement).toBe(message));
+  });
   it('get the keyboard back from a panel that was put away', async () => {
     act(() => void open('a.ts'));
     screen.getByRole('textbox', { name: 'Message' }).focus();
