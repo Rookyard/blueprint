@@ -134,15 +134,24 @@ export function buildScene(atlas: Atlas, scope: Scope, options: SceneOptions = {
   }
 }
 type Sheet = Omit<Scene, 'key'>;
+/** Areas that stand beside a project's own code. */
+const BESIDE = new Set(['area:tests', 'area:setup', 'area:examples', 'area:benchmarks', 'area:docs']);
 const nothing: Sheet = { boxes: [], wires: [], hidden: 0 };
 
 // The whole project
 
 function projectScene(atlas: Atlas): Sheet {
   const { areas } = atlas.graph;
-  const only = areas.length === 1 ? areas[0] : undefined;
-  if (only) return filesScene(atlas, only, only.files, only.folder);
   const filled = areas.filter((a) => a.files.length > 0);
+  // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
+  const main = filled.filter((a) => !BESIDE.has(a.id));
+  const only = filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined;
+  if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
+    const sheet = filesScene(atlas, only, only.files, only.folder);
+    const there = new Set(sheet.boxes.map((b) => b.id));
+    const missing = filled.filter((a) => a !== only && !there.has(a.id));
+    return { ...sheet, boxes: [...sheet.boxes, ...missing.map((a) => sideArea(atlas, a))] };
+  }
   const weight = new Map(filled.map((a) => [a.id, a.files.length] as const));
   const shown = keepBest(filled, MOST_BOXES, (a) => weight.get(a.id) ?? 0);
   const boxes = shown.map((area) => groupBox(atlas, area.id, 'area', area.name, area.folder, area.files));
@@ -154,6 +163,21 @@ function projectScene(atlas: Atlas): Sheet {
     if (from && to && from !== to && known.has(from) && known.has(to)) wires.add(from, null, to, null, link);
   }
   return finish(boxes, wires, filled.length - shown.length);
+}
+
+/** Another area, as one small box beside the files of this one. */
+function sideArea(atlas: Atlas, area: Area): SceneBox {
+  const inside = area.files.flatMap((f) => atlas.inFile(f));
+  return {
+    ...blank,
+    id: area.id,
+    look: 'short',
+    kind: 'area',
+    tint: mostly(inside, 'area'),
+    name: area.name,
+    where: count(area.files.length, 'file'),
+    outside: true,
+  };
 }
 
 function groupBox(
@@ -240,21 +264,7 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
   });
   const near = keepBest([...outside.values()], MOST_BOXES - shown.length, (o) => o.weight);
   const nearIds = new Set(near.map((o) => o.area.id));
-  for (const { area: other } of near) {
-    boxes.push({
-      ...blank,
-      id: other.id,
-      look: 'short',
-      kind: 'area',
-      tint: mostly(
-        other.files.flatMap((f) => atlas.inFile(f)),
-        'area',
-      ),
-      name: other.name,
-      where: count(other.files.length, 'file'),
-      outside: true,
-    });
-  }
+  for (const { area: other } of near) boxes.push(sideArea(atlas, other));
 
   const place = (id: SymbolId): { box: string; pin: string | null } | null => {
     const path = pathOfSymbol(id);
@@ -686,7 +696,9 @@ function setAside(boxes: SceneBox[], wires: SceneWire[]) {
   const places = !boxes.some((b) => b.look === 'full');
   const most = places ? Math.max(14, Math.round(boxes.length * 1.5)) : 64;
   if (wires.length <= most) return;
-  const byWeight = [...wires].sort((a, b) => b.links.length - a.links.length);
+  // Tests touch everything, so theirs would be the thickest wires. What they test matters more.
+  const weight = (w: SceneWire) => (BESIDE.has(w.from) ? w.links.length / 1000 : w.links.length);
+  const byWeight = [...wires].sort((a, b) => weight(b) - weight(a));
   const pairs = new Set<string>();
   const keep = new Set<SceneWire>();
   const seen = new Set<string>();
