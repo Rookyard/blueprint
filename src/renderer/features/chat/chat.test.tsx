@@ -221,8 +221,16 @@ describe('entries', () => {
     expect(
       screen.getByText(/Always means: run npm test, for Practice agent, in this project only/),
     ).toBeTruthy();
+    // The buttons go once it's answered. The keyboard stays in the conversation.
+    const log = document.createElement('div');
+    log.setAttribute('role', 'log');
+    log.tabIndex = 0;
+    const question = screen.getByRole('region', { name: 'Practice agent asks' });
+    question.before(log);
+    log.append(question);
     await userEvent.click(screen.getByRole('button', { name: 'Always' }));
     expect(answer).toHaveBeenCalledWith(session.id, 'q', 'a');
+    expect(document.activeElement).toBe(log);
   });
 
   it('never runs what a message contains, or loads pictures from it', async () => {

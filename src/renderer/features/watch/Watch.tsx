@@ -50,7 +50,7 @@ export function Watch({ visible, big = false }: { visible: boolean; big?: boolea
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape goes back to now from anywhere inside
-    <div className={cx(css.watch, big && css.big)} data-watch onKeyDown={onKeyDown}>
+    <div className={cx(css.watch, big && css.big)} data-watch tabIndex={-1} onKeyDown={onKeyDown}>
       <Agents shown={session?.id ?? null} />
       {session && turn && (turn.steps.length > 0 || isBusy(session)) ? (
         <Following key={session.id} session={session} visible={visible} big={big} />
@@ -355,8 +355,10 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
   const ask = session.status === 'asking' ? openAsk(items) : null;
   const [sent, setSent] = useState<string | null>(null);
   if (!ask) return null;
-  const answer = (optionId: string) => {
+  const answer = (optionId: string, button: HTMLElement) => {
     setSent(ask.id);
+    // This is about to go, and the keyboard shouldn't go with it.
+    button.closest<HTMLElement>('[data-watch]')?.focus({ preventScroll: true });
     api.agents.answer(session.id, ask.id, optionId).catch((error) => {
       setSent(null);
       toastError(error);
@@ -373,7 +375,7 @@ function Ask({ session, name, color }: { session: AgentSession; name: string; co
             key={o.id}
             look={o === first && ask.risk === 'low' ? 'primary' : 'plain'}
             disabled={sent === ask.id}
-            onClick={() => answer(o.id)}
+            onClick={(e) => answer(o.id, e.currentTarget)}
           >
             {o.label}
           </Button>
