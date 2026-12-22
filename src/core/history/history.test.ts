@@ -614,6 +614,28 @@ describe('taking out one change', () => {
 });
 
 describe('after closing and opening again', () => {
+  test('the order stays right when the clock was set back in between', async () => {
+    const t = await open({ 'a.txt': '1\n' });
+    await edit(t, 'a.txt', '2\n');
+    const yesterday = await edit(t, 'a.txt', '3\n');
+    await t.history.stop();
+    t.clock.now -= 5 * 3_600_000;
+    for (const text of ['4\n', '5\n']) {
+      const history = await t.reopen();
+      t.clock.now += 1000;
+      await t.write('a.txt', text);
+      await history.record(['a.txt'], you);
+      await history.stop();
+      t.clock.now += 600_000;
+    }
+    const history = await t.reopen();
+    const texts = await Promise.all(
+      (await all(history)).map(async (m) => (await history.fileAt(m.id, 'a.txt', 'after')).text),
+    );
+    expect(texts).toEqual(['5\n', '4\n', '3\n', '2\n', '1\n']);
+    await goBack(history, yesterday.id);
+    expect(await t.read('a.txt')).toBe('3\n');
+  });
   test('everything is still there, and changes made meanwhile are one moment', async () => {
     const t = await open({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
     await t.history.beginTurn({ sessionId: 's1', actor: agent(), title: 'Work', detail: 'All of it' });

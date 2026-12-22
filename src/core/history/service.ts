@@ -276,6 +276,14 @@ export class HistoryService implements HistoryApi, ChangeLog {
   knows(path: ProjectPath): Promise<boolean> {
     return this.queue.run(async () => (await this.looker.changesAt([path])).length === 0);
   }
+  /** Whether this file, as it is on disk now, can be brought back once it's gone. */
+  isKept(path: ProjectPath): Promise<boolean> {
+    return this.queue.run(async () => {
+      if ((await this.looker.changesAt([path])).length > 0) return false;
+      const now = this.journal.now(path);
+      return now !== null && !isBig(now) && this.contents.isSaved(now);
+    });
+  }
   /** Files that were locked when they changed get another look with the next change. */
   private async lookAgain(done: ProjectPath[]) {
     const paths = [...this.looker.unread].filter((path) => !done.includes(path));
@@ -326,7 +334,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
         return null;
       if (moment.kind !== kind || !sameActor(moment.actor, actor) || moment.open) continue;
       if (moment.pinned || moment.label) continue;
-      const quiet = this.now() - (steps[entry.to - 1]?.at ?? 0);
+      // Also when the clock was set back since: that was another time.
+      const quiet = Math.abs(this.now() - (steps[entry.to - 1]?.at ?? 0));
       const joins =
         this.isSameEdit(entry, changes, kind === 'outside', quiet) ||
         (quiet < SAME_BURST && completesMove(entry, changes)) ||

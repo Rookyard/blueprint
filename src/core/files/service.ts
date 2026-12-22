@@ -156,7 +156,7 @@ export class FilesService implements FilesApi {
   async save(input: Parameters<FilesApi['save']>[0]): Promise<SaveResult> {
     const path = toProjectPath(input.path);
     const { result, told } = await this.changes.run(async () => {
-      await this.lookBefore(path);
+      await this.lookBefore([path]);
       const now = await this.folder.read(path);
       const diskHash = now ? await sha256(now) : null;
       if (diskHash !== input.baseHash) {
@@ -317,10 +317,14 @@ export class FilesService implements FilesApi {
         there.push(path);
         for (const item of await this.under(path, stat)) {
           items.push({ ...item, type: 'removed' });
-          this.options.attribution.expect(item.path, you);
         }
       }
       if (there.length === 0) throw gone(paths[0] ?? '');
+      // Undo gives back what the timeline has, so it should have the very latest.
+      await this.lookBefore(
+        items.filter((item) => item.kind === 'file' && !item.ignored).map((item) => item.path),
+      );
+      for (const { path } of items) this.options.attribution.expect(path, you);
       let problem: unknown = null;
       try {
         await this.options.trash(there);
@@ -349,7 +353,7 @@ export class FilesService implements FilesApi {
         const path = toProjectPath(input);
         await pace.rest();
         try {
-          await this.lookBefore(path);
+          await this.lookBefore([path]);
           const bytes = await this.folder.read(path);
           const decoded = bytes && decode(bytes);
           if (!decoded) throw gone(path);
@@ -386,8 +390,8 @@ export class FilesService implements FilesApi {
   // Checking and telling
 
   /** Trouble in the timeline is no reason to refuse a save. */
-  private async lookBefore(path: ProjectPath): Promise<void> {
-    await this.options.before?.([path]).catch((error) => console.error('[files]', error));
+  private async lookBefore(paths: ProjectPath[]): Promise<void> {
+    await this.options.before?.(paths).catch((error) => console.error('[files]', error));
   }
 
   /** All changes of one action go out together, so the timeline gets one moment. */

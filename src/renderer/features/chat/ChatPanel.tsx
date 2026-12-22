@@ -168,9 +168,16 @@ function Rename({ session, onDone }: { session: AgentSession; onDone: () => void
   );
 }
 async function removeSession(session: AgentSession) {
+  // An agent with its own copy of the project may have work in there that was never brought in.
+  const { swarms } = useAgents.getState();
+  const swarm = session.workspace === 'own-copy' ? swarms[session.swarmId ?? ''] : undefined;
+  const left = swarm?.members.find((m) => m.sessionId === session.id)?.changed?.length ?? 0;
   const answer = await askPerson({
     title: `Delete "${session.title}"?`,
-    text: 'The conversation goes for good. Everything it changed stays in the project and on the timeline.',
+    text:
+      left > 0
+        ? `The conversation goes for good, and so does what the agent changed in ${left === 1 ? '1 file' : `${left} files`} of its own copy. That was never brought into the project.`
+        : 'The conversation goes for good. Everything it changed stays in the project and on the timeline.',
     yes: isBusy(session) ? 'Stop it and delete' : 'Delete',
     danger: true,
   });

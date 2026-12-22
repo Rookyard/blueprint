@@ -41,6 +41,8 @@ export class OpenProject {
   readonly graph: GraphReader;
   readonly history: HistoryService;
   readonly notes: NotesService;
+  /** Moves to the Recycle Bin. */
+  readonly trash: OpenProjectOptions['trash'];
 
   constructor(
     options: OpenProjectOptions,
@@ -51,6 +53,7 @@ export class OpenProject {
     this.isSample = options.isSample;
     this.folder = options.folder;
     this.data = options.data;
+    this.trash = options.trash;
     this.files = new FilesService(options.folder, {
       hide: options.hide,
       trash: options.trash,
