@@ -1,8 +1,15 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'electron-vite';
+import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
+import { dependencies } from './package.json';
+import { shippedPackages } from './packaging/shipped';
+
+/** Packages with programs or WebAssembly in them stay outside the bundle. All others go in. */
+const shipped = shippedPackages.map((p) => p.name);
+const outside = { include: shipped, exclude: Object.keys(dependencies).filter((d) => !shipped.includes(d)) };
 
 export default defineConfig({
   main: {
+    plugins: [externalizeDepsPlugin(outside)],
     build: {
       rollupOptions: { input: { index: 'src/main/index.ts' } },
     },

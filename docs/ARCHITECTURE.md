@@ -44,3 +44,45 @@ Areas use each other only through `public.tsx`.
 
 **Security.** The window is sandboxed, isolated, has no Node, loads only its own files and can't
 navigate away. Paths are checked to stay inside the project, links included.
+
+**Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
+Output is sent in batches and the program is held back while the window hasn't drawn it yet, so a
+runaway command can't fill the memory. Closing a tab closes its console, which ends everything running
+in it but leaves programs with their own window open. Other parts of the main process can open one with
+an environment of its own (`terminal.start`), for example to sign in to a second account.
+
+**Shipping.** `npm run dist:win` works on Windows and on Linux. Vite bundles all packages into `out/`,
+except the few in `packaging/shipped.ts` that hold programs or WebAssembly: those are copied as they
+are, and only the files on that list. A new package of that kind has to be added there.
+`scripts/check-package.mjs` looks inside the result and stops the build when something is missing,
+doesn't belong, or isn't locked.
+
+## Locks
+
+The window (`src/main/locks.ts`):
+
+- It lives at `app://window/`, served from our own files only. With `file://`, a mistake in the page
+  could have read any file on the disk.
+- The content rules (CSP) allow our own scripts, styles, fonts and images. No web addresses, no inline
+  scripts, no frames. The network layer refuses anything else a second time.
+- It can't navigate, open windows, or get permissions, apart from the clipboard for copy and paste.
+- A web address to load from (`ELECTRON_RENDERER_URL`) only counts while developing.
+- Chromium's habit of fetching a spelling dictionary is switched off. At start the app asks the network
+  for nothing.
+
+The program (fuses, set in `electron-builder.config.ts` and checked after each build):
+
+- It only runs code from its own archive, and checks that archive against a fingerprint inside the
+  program. Someone who swaps files in the install folder gets an app that won't start.
+- `--inspect` and `NODE_OPTIONS` are ignored, so other programs can't slip code into a running app.
+  Our tests come in through Chromium's debugging port, which has to be asked for at start.
+- Cookies are encrypted.
+- **Run as Node stays on**, and that's a trade. The bridge that lets an agent leave notes is started by
+  the agent's program, not by us, so it has to be a command: ours is `Blueprint.exe` with
+  `ELECTRON_RUN_AS_NODE`. A `utilityProcess` only works for things we start ourselves. The cost is that
+  any program already running as you could use `Blueprint.exe` to run a script. It gains nothing it
+  couldn't do before, but on company computers that only allow known programs, it's a way around that
+  list. The way out later is a small separate program for the bridge. Then this lock can close.
+
+What's missing: the installer isn't signed. That needs a certificate, and until then Windows warns
+people the first time.

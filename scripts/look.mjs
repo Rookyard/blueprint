@@ -7,6 +7,7 @@
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
  * --wait 800      milliseconds before the picture
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
+ * --gpu           draw WebGL in software, to see what computers with a graphics card see
  *
  * It starts its own preview server on a free port, so many people can use it at once.
  */
@@ -31,6 +32,7 @@ const { values } = parseArgs({
     out: { type: 'string', default: 'shots/look.png' },
     script: { type: 'string' },
     desktop: { type: 'boolean', default: false },
+    gpu: { type: 'boolean', default: false },
   },
 });
 
@@ -78,6 +80,9 @@ async function main() {
       args: [
         '--no-sandbox',
         '--force-color-profile=srgb',
+        ...(values.gpu
+          ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+          : []),
         values.desktop ? root : path.join(root, 'scripts/look-window.cjs'),
       ],
       env: {
