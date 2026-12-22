@@ -8,7 +8,7 @@
  * Ambient motion runs at 12 frames a second on purpose, from a timer, so an idle window costs almost
  * nothing. Transitions run at full speed. Everything runs on one clock that stops with the window.
  */
-import { Dots, type Ink, ink, mix, type Shape, type Stamp, seeded, threshold } from './dots';
+import { BAYER, Dots, type Ink, ink, mix, type Shape, type Stamp, seeded, threshold } from './dots';
 import {
   type Cloud,
   drawBird,
@@ -96,6 +96,10 @@ interface Bird {
 const FRAME = 1000 / 12;
 /** After a stall the story goes on where it was instead of jumping ahead. */
 const LONGEST_STEP = 100;
+/** What a stall took is made up for bit by bit, by going this much faster, so nothing takes longer. */
+const HURRY = 0.5;
+/** More than this was a computer that slept, not one that was busy. */
+const MOST_BEHIND = 900;
 const MOST_DOTS = 430_000;
 const RIPPLE = 950;
 const SUN_DRESSES = 500;
@@ -159,6 +163,8 @@ export class Field {
   private time = 0;
   private delta = 0;
   private lastNow = 0;
+  /** Milliseconds a transition is behind, because this computer couldn't keep up. */
+  private behind = 0;
   private frame = 0;
   private timer = 0;
   private observers: ResizeObserver[];
@@ -236,6 +242,8 @@ export class Field {
     this.blank = typeof color === 'string' ? ink(color) : color;
     this.before = null;
     this.progress = 0;
+    // On an empty page nothing was missed. The opening waits here while the app is still busy.
+    this.behind = 0;
     this.draw(0);
     this.wake();
   }
@@ -415,12 +423,25 @@ export class Field {
     this.frame = 0;
     this.timer = 0;
     if (!this.running || this.held || document.hidden) return;
-    this.draw(this.lastNow ? Math.min(LONGEST_STEP, Math.max(0, now - this.lastNow)) : 16);
+    this.draw(this.lastNow ? this.stepFor(Math.max(0, now - this.lastNow)) : 16);
     this.lastNow = now;
     if (!this.running || this.held) return;
     if (this.lively()) this.frame = requestAnimationFrame(this.tick);
     else if (!this.calm) this.timer = window.setTimeout(() => this.tick(performance.now()), FRAME);
   };
+
+  /** How far the story goes in this frame. A slow computer shows fewer pictures of it, not a longer one. */
+  private stepFor(passed: number) {
+    const step = Math.min(LONGEST_STEP, passed);
+    if (!this.lively()) {
+      this.behind = 0;
+      return step;
+    }
+    this.behind = Math.min(MOST_BEHIND, this.behind + passed - step);
+    const more = Math.min(this.behind, passed * HURRY, LONGEST_STEP);
+    this.behind -= more;
+    return step + more;
+  }
 
   // Building the picture
 
@@ -468,6 +489,7 @@ export class Field {
     const ground = this.groundAt();
     const picture = new Dots(width, height);
     const last = bands.length - 1;
+    const eight = new Uint32Array(8);
     for (let y = 0; y < height; y++) {
       // Each ink holds for a while, then hands over to the next one in a short run of dots.
       const at = Math.min(0.9999, y / Math.max(1, ground)) * last;
@@ -476,7 +498,13 @@ export class Field {
       const ink1 = bands[index] ?? 0;
       const ink2 = bands[Math.min(last, index + 1)] ?? 0;
       const row = y * width;
-      for (let x = 0; x < width; x++) picture.data[row + x] = threshold(x, y) < share ? ink2 : ink1;
+      if (share <= 0) {
+        picture.data.fill(ink1, row, row + width);
+        continue;
+      }
+      // The pattern comes back every eight dots.
+      for (let x = 0; x < 8; x++) eight[x] = threshold(x, y) < share ? ink2 : ink1;
+      for (let x = 0; x < width; x++) picture.data[row + x] = eight[x & 7] ?? ink1;
     }
     this.base = picture.data;
     this.land = new Uint8Array(width * height);
@@ -554,17 +582,23 @@ export class Field {
     // How much of the time dots at the same place are apart from each other.
     const soft = wipe === 'fade' ? 1 : wipe === 'print' ? 0.4 : 0.24;
     this.ring = wipe === 'spread' ? { x: ox, y: oy, reach, soft } : null;
+    // This runs right when the sky starts to move, once and over every dot, so it has to be quick.
+    const { moments } = this;
+    const grain = BAYER.map((level) => level * soft * 254);
+    const share = (1 - soft) * 254;
     for (let y = 0; y < height; y++) {
       const row = y * width;
-      const down = (y - oy) ** 2;
+      const down = (y - oy) * (y - oy);
+      const line = (y & 7) * 8;
+      const block = ((y >> 3) & 7) * 8;
       for (let x = 0; x < width; x++) {
         const place =
           wipe === 'spread'
             ? Math.sqrt((x - ox) * (x - ox) + down) / reach
             : wipe === 'rise'
               ? 1 - y / height
-              : threshold(x >> 3, y >> 3);
-        this.moments[row + x] = (place * (1 - soft) + threshold(x, y) * soft) * 254;
+              : (BAYER[block + ((x >> 3) & 7)] ?? 0);
+        moments[row + x] = place * share + (grain[line + (x & 7)] ?? 0);
       }
     }
   }

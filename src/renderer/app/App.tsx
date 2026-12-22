@@ -15,7 +15,7 @@ import { CommandBox } from '../workspace/CommandBox';
 import { registerFrameCommands } from '../workspace/commands';
 import { startFileList } from '../workspace/file-list';
 import { startKeys, worksAtHome } from '../workspace/keys';
-import { fetchTheRest } from '../workspace/later';
+import { useTheRest } from '../workspace/later';
 import { startRemembering } from '../workspace/remember';
 import { Safe } from '../workspace/Safe';
 import { Workspace } from '../workspace/Workspace';
@@ -37,7 +37,6 @@ function useStartup() {
     const stops = [
       startRemembering(),
       startFileList(),
-      fetchTheRest(),
       startKeys((command) => usePhase.getState().phase === 'workspace' || worksAtHome(command)),
       api.on('app:before-close', () => void closeSafely()),
       api.on('projects:trouble', (e) => toastError(new AppError(e.code, e.message, e.hint))),
@@ -74,6 +73,7 @@ export function App() {
   const arrived = useCallback(() => setCovered(true), []);
 
   useStartup();
+  useTheRest(phase !== 'opening');
   useTitleBar(phase !== 'workspace' || !covered);
   useEffect(() => {
     if (phase === 'opening' && !shouldPlayOpening()) enter(next());
