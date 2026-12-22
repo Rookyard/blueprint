@@ -134,6 +134,10 @@ export class GraphService implements GraphReader {
     await this.settle();
     return this.store.snapshot();
   }
+  async version() {
+    await this.settle();
+    return this.store.version;
+  }
   async rebuild() {
     this.fromStart = true;
     await this.settle();

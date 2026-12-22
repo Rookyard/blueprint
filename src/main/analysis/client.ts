@@ -138,6 +138,10 @@ export class GraphClient implements GraphReader {
     const { files, symbols, wires } = this.graph;
     return { ...this.graph, files: { ...files }, symbols: { ...symbols }, wires: { ...wires } };
   }
+  async version(): Promise<number> {
+    await this.call('get');
+    return this.graph.version;
+  }
   /** Doesn't wait: saving a file should never take longer because the project is big. */
   async filesChanged(paths: string[]) {
     if (!this.process) return;
