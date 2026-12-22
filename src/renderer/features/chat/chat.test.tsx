@@ -21,7 +21,7 @@ import { RowView } from './Rows';
 import { toRows } from './row-list';
 import { clearDraft, draftOf, enterProject, NEW, setDraft, useChat } from './store';
 import { clearPlan, whoJoins } from './swarm/plan';
-import { SwarmView } from './swarm/SwarmView';
+import { SwarmView, statusOf } from './swarm/SwarmView';
 
 const agent = (id: string, name: string, color: number): ConnectedAgent => ({
   id,
@@ -223,6 +223,8 @@ describe('the panel', () => {
 
   it('takes a draft from elsewhere without sending or losing anything', async () => {
     await begin([agent('a', 'Ada', 0)]);
+    const start = vi.spyOn(api.agents, 'start');
+    const send = vi.spyOn(api.agents, 'send');
     useWorkspace.setState((s) => ({ right: { ...s.right, open: false, panel: 'watch' } }));
     show();
     await userEvent.type(writingBox(), 'My words');
@@ -233,7 +235,8 @@ describe('the panel', () => {
     await waitFor(() => expect(writingBox().value).toBe('My words\n\nExplain this'));
     expect(screen.getByText('steepSeconds')).toBeTruthy();
     expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
-    expect(Object.keys(useAgents.getState().sessions)).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('keeps a draft within its project', () => {
@@ -480,6 +483,27 @@ describe('the agents view', () => {
     expect(whoJoins([mine, work, other], 'b')).toEqual(['b', 'c']);
     // Two of one kind without a sign-in of their own, such as two API keys, are two agents.
     expect(whoJoins([mine, agent('b', 'Bo', 1)], null)).toEqual(['a', 'b']);
+  });
+
+  it('sums up how a swarm ended, with nobody left out', () => {
+    const swarm = (workspace: Swarm['workspace'], members: object[]): Swarm => ({
+      ...{ id: 's', goal: 'Tea', startedAt: at, overlaps: [], workspace },
+      status: 'merging',
+      members: members.map((m) => ({ agentId: 'a', brief: 'x', area: [], state: 'done', ...m })) as never,
+    });
+    expect(statusOf(swarm('shared', [{ changed: ['a', 'b'] }, { changed: ['b'] }, {}]), 0)).toBe(
+      'Finished. 2 files changed.',
+    );
+    expect(statusOf(swarm('shared', [{}, { state: 'failed' }, { state: 'stopped' }]), 0)).toBe(
+      'Finished. 1 ran into a problem, 1 stopped.',
+    );
+    expect(statusOf(swarm('own-copy', [{ merged: ['a'] }, { changed: ['b'], conflicts: ['b'] }]), 0)).toBe(
+      'Finished. 1 file brought in. 1 file needs a decision.',
+    );
+    expect(statusOf(swarm('own-copy', [{ changed: ['a'] }]), 0)).toBe(
+      'Finished. Bring in what you want to keep.',
+    );
+    expect(statusOf(swarm('shared', [{}]), 0)).toBe('Finished');
   });
 
   it('offers the parts a practice agent knows', async () => {
