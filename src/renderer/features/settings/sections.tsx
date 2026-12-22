@@ -265,7 +265,8 @@ export function WatchSettings() {
 }
 
 const ASK = {
-  everything: 'Every change and every command waits for your yes.',
+  everything:
+    'Every change and every command waits for your yes. Only commands that just look around may go ahead.',
   risky: 'Commands, deleting, and anything outside the project wait for your yes.',
   nothing: 'Agents work without asking inside the project. They still ask before anything outside it.',
 };
