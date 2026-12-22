@@ -1,138 +1,354 @@
+/** Real folders. The only code that touches the project's files on the desktop. */
 import { randomBytes } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { promises as fs, realpath as realpathWithLinks } from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { problemWithName, temporaryName } from '../../core/files/names';
 import type { FileStat, Folder } from '../../core/platform';
-import { AppError, toProjectPath } from '../../shared';
+import { AppError, baseName, PRODUCT, toProjectPath } from '../../shared';
 
-const missing = (error: unknown) =>
-  ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code ?? '';
+const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error));
+const isLocked = (error: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes(codeOf(error));
 
-/** Windows briefly locks files that antivirus or another program is reading. Try again. */
-async function patiently<T>(work: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await work();
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? '';
-      if (!['EPERM', 'EBUSY', 'EACCES'].includes(code) || attempt >= 6) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt));
-    }
-  }
+/** Files open at the same time. Windows runs out long before a big project does. */
+const OPEN_AT_ONCE = 64;
+/** How long a checked folder is trusted while reading. Writing always checks again. */
+const TRUST = 2000;
+
+/** What tests may replace: how Windows behaves can't be asked of another system. */
+export interface DiskOptions {
+  windows?: boolean;
+  rename?: (from: string, to: string) => Promise<void>;
+  /** The first pause before trying again, in milliseconds. It doubles every time. */
+  pause?: number;
 }
 
 /** A real folder. Every path is checked to stay inside it, links included. */
 export class DiskFolder implements Folder {
   readonly label: string;
-  constructor(readonly root: string) {
-    this.label = path.basename(root);
+  readonly root: string;
+  private windows: boolean;
+  private rename: (from: string, to: string) => Promise<void>;
+  private pause: number;
+  private trusted = new Map<string, number>();
+  private open = 0;
+  private waiting: Array<() => void> = [];
+
+  constructor(root: string, options: DiskOptions = {}) {
+    this.root = path.resolve(root);
+    this.label = path.basename(this.root) || this.root;
+    this.windows = options.windows ?? process.platform === 'win32';
+    this.rename = options.rename ?? fs.rename;
+    this.pause = options.pause ?? 20;
   }
+
+  // Looking
+
+  async stat(relative: string): Promise<FileStat | null> {
+    const full = this.full(relative);
+    try {
+      const link = await fs.lstat(full);
+      const isLink = link.isSymbolicLink();
+      const stat = isLink ? await fs.stat(full).catch(() => link) : link;
+      const kind = stat.isDirectory() ? 'folder' : 'file';
+      const readonly = kind === 'file' && (stat.mode & 0o200) === 0;
+      return {
+        kind,
+        size: stat.size,
+        modifiedAt: stat.mtimeMs,
+        isLink,
+        ...(readonly ? { readonly } : {}),
+      };
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw this.explain(error, relative);
+    }
+  }
+  async list(relative: string) {
+    const full = this.full(relative);
+    try {
+      await this.mayRead(full, relative);
+      const items = await fs.readdir(full, { withFileTypes: true });
+      return await Promise.all(
+        items.map(async (item) => {
+          const isLink = item.isSymbolicLink();
+          // Windows calls a linked folder a link, so what it leads to has to be looked up.
+          const isFolder = isLink
+            ? await fs.stat(path.join(full, item.name)).then(
+                (stat) => stat.isDirectory(),
+                () => false,
+              )
+            : item.isDirectory();
+          return { name: item.name, kind: isFolder ? ('folder' as const) : ('file' as const), isLink };
+        }),
+      );
+    } catch (error) {
+      if (isMissing(error)) return [];
+      throw this.explain(error, relative);
+    }
+  }
+  async read(relative: string): Promise<Uint8Array | null> {
+    const full = this.full(relative);
+    if (this.open >= OPEN_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.open++;
+    try {
+      await this.mayRead(path.dirname(full), relative);
+      if ((await fs.lstat(full)).isSymbolicLink()) await this.mayRead(full, relative);
+      return await this.patiently(() => fs.readFile(full));
+    } catch (error) {
+      if (isMissing(error) || codeOf(error) === 'EISDIR') return null;
+      throw this.explain(error, relative);
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.open--;
+    }
+  }
+
+  // Changing
+
+  async write(relative: string, bytes: Uint8Array): Promise<void> {
+    const full = await this.placeFor(relative, 'through');
+    let temporary: string | null = null;
+    try {
+      const old = await fs.stat(full).catch(() => null);
+      if (old?.isDirectory()) throw new AppError('is-folder', `${baseName(relative)} is a folder.`);
+      if (old && (old.mode & 0o200) === 0) {
+        throw new AppError(
+          'read-only',
+          `${baseName(relative)} is marked read-only.`,
+          'Turn that off in its properties, then try again.',
+        );
+      }
+      const folder = path.dirname(full);
+      await fs.mkdir(folder, { recursive: true });
+      const name = path.join(folder, temporaryName(randomBytes(6).toString('hex')));
+      const handle = await fs.open(name, 'wx');
+      temporary = name;
+      try {
+        await handle.writeFile(bytes);
+        if (old && !this.windows) await handle.chmod(old.mode & 0o7777);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      try {
+        await this.patiently(() => this.rename(name, full));
+      } catch (error) {
+        // Some programs hold on to a file so that it can't be replaced, only written to. The complete
+        // copy stays next to it until that worked.
+        if (!old || !isLocked(error)) throw error;
+        await this.overwrite(full, bytes).catch(() => {
+          throw error;
+        });
+        await fs.rm(name, { force: true }).catch(() => {});
+      }
+      temporary = null;
+      await this.settle(folder);
+    } catch (error) {
+      if (temporary) await fs.rm(temporary, { force: true }).catch(() => {});
+      throw this.explain(error, relative);
+    }
+  }
+  async append(relative: string, bytes: Uint8Array): Promise<void> {
+    const full = await this.placeFor(relative, 'through');
+    try {
+      await fs.mkdir(path.dirname(full), { recursive: true });
+      const handle = await this.patiently(() => fs.open(full, 'a'));
+      try {
+        await handle.writeFile(bytes);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      throw this.explain(error, relative);
+    }
+  }
+  async makeFolder(relative: string): Promise<void> {
+    const full = await this.placeFor(relative, 'through');
+    try {
+      await fs.mkdir(full, { recursive: true });
+    } catch (error) {
+      throw this.explain(error, relative);
+    }
+  }
+  async move(from: string, to: string): Promise<void> {
+    // A link is moved itself. What it leads to stays where it is.
+    const source = await this.placeFor(from, 'itself');
+    const target = await this.placeFor(to, 'itself');
+    try {
+      const [moving, there] = await Promise.all([identity(source), identity(target)]);
+      if (moving === null) throw new AppError('no-file', `${baseName(from)} isn't there anymore.`);
+      // When only the case of letters changes, Windows finds the file itself under its new name.
+      if (there !== null && there !== moving) {
+        throw new AppError('name-taken', `There's already something called ${baseName(to)} here.`);
+      }
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await this.patiently(() => this.rename(source, target));
+    } catch (error) {
+      throw this.explain(error, from);
+    }
+  }
+  async remove(relative: string): Promise<void> {
+    if (toProjectPath(relative) === '') {
+      throw new AppError('no', `${PRODUCT.name} won't delete the project's own folder.`);
+    }
+    const full = await this.placeFor(relative, 'itself');
+    try {
+      await fs.rm(full, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 });
+    } catch (error) {
+      throw this.explain(error, relative);
+    }
+  }
+
+  // Staying inside
 
   private full(relative: string): string {
     return path.join(this.root, ...toProjectPath(relative).split('/'));
   }
-  /** Refuses to write through a link that points out of the folder. */
-  private async guard(relative: string): Promise<string> {
+  /** Where a change really lands. Refuses anything that a link would take out of the folder. */
+  private async placeFor(relative: string, link: 'through' | 'itself'): Promise<string> {
     const full = this.full(relative);
-    const rootReal = await fs.realpath(this.root);
-    let parent = path.dirname(full);
+    if (this.windows) this.checkNames(relative);
+    let existing = link === 'through' ? full : path.dirname(full);
     for (;;) {
       try {
-        const real = await fs.realpath(parent);
-        if (real !== rootReal && !real.startsWith(rootReal + path.sep)) {
-          throw new AppError('outside-project', `"${relative}" leads out of the project.`);
-        }
-        return full;
+        const real = await realPath(existing);
+        if (!(await this.contains(real))) throw this.leadsOut(relative);
+        return existing === full ? real : full;
       } catch (error) {
-        if (!missing(error)) throw error;
-        parent = path.dirname(parent);
+        if (!isMissing(error)) throw this.explain(error, relative);
+        // A link to something that isn't there: writing would make the file wherever it points.
+        const dangling = await fs.lstat(existing).then(
+          (stat) => stat.isSymbolicLink(),
+          () => false,
+        );
+        if (dangling) throw this.leadsOut(relative);
+        const parent = path.dirname(existing);
+        if (parent === existing || existing === this.root) throw this.lost();
+        existing = parent;
       }
     }
   }
+  private async mayRead(full: string, relative: string): Promise<void> {
+    const now = Date.now();
+    if ((this.trusted.get(full) ?? 0) > now) return;
+    if (!(await this.contains(await realPath(full)))) throw this.leadsOut(relative);
+    if (this.trusted.size > 5000) this.trusted.clear();
+    this.trusted.set(full, now + TRUST);
+  }
+  private async contains(real: string): Promise<boolean> {
+    const root = await realPath(this.root);
+    const [a, b] = this.windows ? [real.toLowerCase(), root.toLowerCase()] : [real, root];
+    return a === b || a.startsWith(b.endsWith(path.sep) ? b : b + path.sep);
+  }
+  /** `notes.txt:hidden` and `con.txt` don't mean files on Windows. */
+  private checkNames(relative: string): void {
+    for (const name of toProjectPath(relative).split('/')) {
+      const problem = name === '' ? null : problemWithName(name);
+      if (problem) throw new AppError('bad-name', problem);
+    }
+  }
+  private leadsOut(relative: string): AppError {
+    return new AppError(
+      'outside-project',
+      `${baseName(relative)} is a link that leads out of the project.`,
+      `${PRODUCT.name} only reads and changes files inside it.`,
+    );
+  }
+  private lost(): AppError {
+    return new AppError('no-folder', `The folder ${this.label} isn't there anymore.`);
+  }
 
-  async stat(relative: string): Promise<FileStat | null> {
-    try {
-      const link = await fs.lstat(this.full(relative));
-      const stat = link.isSymbolicLink() ? await fs.stat(this.full(relative)) : link;
-      return {
-        kind: stat.isDirectory() ? 'folder' : 'file',
-        size: stat.size,
-        modifiedAt: stat.mtimeMs,
-        isLink: link.isSymbolicLink(),
-      };
-    } catch (error) {
-      if (missing(error)) return null;
-      throw error;
+  // Getting along with everyone else on the computer
+
+  /** Windows locks a file while another program or a virus scanner reads it. That's often over soon. */
+  private async patiently<T>(work: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await work();
+      } catch (error) {
+        const worthWaiting = this.windows ? isLocked(error) : codeOf(error) === 'EBUSY';
+        if (!worthWaiting || attempt >= 6) throw error;
+        await new Promise((resolve) => setTimeout(resolve, this.pause * 2 ** attempt));
+      }
     }
   }
-  async list(relative: string) {
+  private async overwrite(full: string, bytes: Uint8Array): Promise<void> {
+    const handle = await fs.open(full, 'r+');
     try {
-      const items = await fs.readdir(this.full(relative), { withFileTypes: true });
-      return items.map((item) => ({
-        name: item.name,
-        kind: item.isDirectory() ? ('folder' as const) : ('file' as const),
-        isLink: item.isSymbolicLink(),
-      }));
-    } catch (error) {
-      if (missing(error)) return [];
-      throw error;
-    }
-  }
-  async read(relative: string) {
-    try {
-      return new Uint8Array(await patiently(() => fs.readFile(this.full(relative))));
-    } catch (error) {
-      if (missing(error) || (error as NodeJS.ErrnoException).code === 'EISDIR') return null;
-      throw error;
-    }
-  }
-  async write(relative: string, bytes: Uint8Array) {
-    const full = await this.guard(relative);
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    const temporary = path.join(
-      path.dirname(full),
-      `.${path.basename(full)}.${randomBytes(4).toString('hex')}.tmp`,
-    );
-    const mode = await fs.stat(full).then(
-      (s) => s.mode,
-      () => undefined,
-    );
-    const handle = await fs.open(temporary, 'w', mode);
-    try {
-      await handle.writeFile(bytes);
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    try {
-      await patiently(() => fs.rename(temporary, full));
-    } catch (error) {
-      await fs.rm(temporary, { force: true });
-      throw error;
-    }
-  }
-  async append(relative: string, bytes: Uint8Array) {
-    const full = await this.guard(relative);
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    const handle = await fs.open(full, 'a');
-    try {
-      await handle.writeFile(bytes);
+      await handle.write(bytes, 0, bytes.length, 0);
+      await handle.truncate(bytes.length);
       await handle.sync();
     } finally {
       await handle.close();
     }
   }
-  async makeFolder(relative: string) {
-    await fs.mkdir(await this.guard(relative), { recursive: true });
+  /** Makes sure the new name survives a power cut too. Windows does that by itself. */
+  private async settle(folder: string): Promise<void> {
+    if (this.windows) return;
+    const handle = await fs.open(folder, 'r').catch(() => null);
+    await handle?.sync().catch(() => {});
+    await handle?.close();
   }
-  async move(from: string, to: string) {
-    const target = await this.guard(to);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    const source = await this.guard(from);
-    await patiently(() => fs.rename(source, target));
+  private explain(error: unknown, relative: string): unknown {
+    if (error instanceof AppError) return error;
+    const name = baseName(toProjectPath(relative)) || this.label;
+    const made = (code: string, message: string, hint?: string) => {
+      const known = new AppError(code, message, hint);
+      known.cause = error;
+      return known;
+    };
+    switch (codeOf(error)) {
+      case 'EPERM':
+      case 'EACCES':
+      case 'EBUSY':
+        return made(
+          'locked',
+          `${name} can't be changed right now.`,
+          'Another program may have it open, or it may need other permissions.',
+        );
+      case 'ENOSPC':
+      case 'EDQUOT':
+        return made('disk-full', 'The disk is full.', 'Free some space and try again.');
+      case 'EROFS':
+        return made('read-only', `${name} is on a disk that can only be read.`);
+      case 'ENAMETOOLONG':
+        return made('bad-name', 'That name is too long.');
+      case 'EXDEV':
+        return made('other-disk', `${name} can't be moved to another disk from here.`);
+      case 'EEXIST':
+      case 'ENOTEMPTY':
+        return made('name-taken', `There's already something called ${name} here.`);
+      case 'ENOTDIR':
+        return made('not-a-folder', 'Part of that path is a file, so nothing can go inside it.');
+      case 'ELOOP':
+        return made('link-loop', `${name} is a link that goes in circles.`);
+      default:
+        return error;
+    }
   }
-  async remove(relative: string) {
-    if (toProjectPath(relative) === '')
-      throw new AppError('no', "Blueprint won't delete the project's own folder.");
-    await fs.rm(await this.guard(relative), { recursive: true, force: true, maxRetries: 5 });
+}
+
+const slowRealPath = promisify(realpathWithLinks);
+/** Some virtual drives can't answer the quick question, so there's a slower one. */
+async function realPath(full: string): Promise<string> {
+  try {
+    return await fs.realpath(full);
+  } catch (error) {
+    if (isMissing(error) || codeOf(error) === 'ELOOP') throw error;
+    return slowRealPath(full);
+  }
+}
+/** The same for two names of one file. Null when there's nothing. */
+async function identity(full: string): Promise<string | null> {
+  try {
+    const stat = await fs.lstat(full, { bigint: true });
+    return `${stat.dev}:${stat.ino}`;
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
   }
 }

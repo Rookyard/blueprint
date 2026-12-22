@@ -7,6 +7,8 @@ export interface FileStat {
   size: number;
   modifiedAt: number;
   isLink: boolean;
+  /** Marked read-only, so writing would fail. */
+  readonly?: boolean;
 }
 
 /** A folder on disk (or in memory). All paths are relative with forward slashes. */

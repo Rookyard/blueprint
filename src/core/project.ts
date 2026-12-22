@@ -61,8 +61,9 @@ export class OpenProject {
    * watcher all come through here, so hearing about the same change twice must do nothing.
    */
   async changed(changes: FileChange[]) {
+    this.files.noticed(changes);
     this.emitter.emit('files:changed', changes);
-    const files = changes.filter((change) => change.kind === 'file');
+    const files = changes.filter((change) => change.kind === 'file' && !change.ignored);
     const byActor = new Map<string, FileChange[]>();
     for (const change of files) {
       const key = JSON.stringify(change.actor);
