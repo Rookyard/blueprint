@@ -24,6 +24,7 @@ import { useNotes } from '../../state/notes';
 import type { MenuItem } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { askAgent } from '../chat/public';
+import { boxPointMenu } from '../debug/public';
 import { showInFiles } from '../files/public';
 import { writeNote } from '../notes/public';
 import { takeApart, worthTakingApart } from '../parts/public';
@@ -89,6 +90,7 @@ export function boxMenu(
   if (symbol && worthTakingApart(symbol)) {
     items.push({ label: 'Take it apart', icon: ArrowsOutLineVertical, run: () => takeApart(box.id) });
   }
+  if (!isFile) items.push(...boxPointMenu(box.id, path));
   items.push('divider');
   const first = notes[0];
   if (first) {

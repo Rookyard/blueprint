@@ -112,7 +112,9 @@ export function asCode(names: Row['names'], language: DebugLanguage | undefined)
       if (index === 0) return name;
       if (list || /^\d+$/.test(bare)) return `[${bare}]`;
       if (bare !== name) return `[${name}]`;
-      return /^[A-Za-z_$][\w$]*$/.test(name) && language !== undefined ? `.${name}` : `[${JSON.stringify(name)}]`;
+      return /^[A-Za-z_$][\w$]*$/.test(name) && language !== undefined
+        ? `.${name}`
+        : `[${JSON.stringify(name)}]`;
     })
     .join('');
 }
@@ -202,7 +204,8 @@ export function ValueTree({ label, roots, source }: { label: string; roots: Root
     <div ref={tree} role="tree" aria-label={label} className={css.tree} onKeyDown={onKeyDown}>
       {rows.map((row) => {
         const before = source.before?.[row.way];
-        const changed = !row.scope && before !== undefined && before !== row.value.value && row.value.value !== '';
+        const changed =
+          !row.scope && before !== undefined && before !== row.value.value && row.value.value !== '';
         const item = (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the tree takes the keys for all of its rows
           <div

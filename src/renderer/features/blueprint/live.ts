@@ -60,7 +60,7 @@ export function useLive(scene: Scene, atlas: Atlas): Live {
   }, [focus, agents, scene, atlas]);
 }
 /** From the exact function outwards: the thing itself, what it's in, its file, folder and area. */
-function placesOf(focus: Focus, path: string, atlas: Atlas): string[] {
+export function placesOf(focus: Pick<Focus, 'symbolId'>, path: string, atlas: Atlas): string[] {
   const ids: string[] = [];
   let at: SymbolId | undefined = focus.symbolId;
   for (let i = 0; at && i < 20; i++) {

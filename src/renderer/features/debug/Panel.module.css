@@ -1,0 +1,337 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--view-bar);
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.section {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.section:last-child {
+  border-bottom: 0;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding-right: 8px;
+}
+.sectionHead h3 {
+  margin: 0;
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.sectionHead h3 button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  margin-left: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.sectionHead h3 button:hover {
+  background: var(--panel-2);
+}
+.sectionHead h3 svg {
+  color: var(--ink-3);
+  transition: transform var(--fast);
+}
+.sectionHead h3 svg[data-open='true'] {
+  transform: rotate(90deg);
+}
+.sectionHead h3 small {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 460;
+}
+.nothing {
+  margin: 0;
+  padding: 2px 14px 8px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+
+.idle {
+  padding: 14px 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.idle p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+}
+.idle > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.idle > div button {
+  max-width: 100%;
+}
+.idle > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.running {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.running p {
+  flex: 1;
+  margin: 0;
+}
+.trouble {
+  margin: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--removed);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: var(--removed-soft);
+}
+.trouble p {
+  margin: 0;
+  font-weight: 580;
+}
+.trouble pre {
+  max-height: 120px;
+  margin: 6px 0 0;
+  overflow: auto;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.trouble button {
+  margin-top: 10px;
+}
+.threads {
+  padding: 0 8px 4px;
+}
+
+/* The way it came: boxes on one wire. */
+.way {
+  margin: 0;
+  padding: 0 8px 4px;
+  list-style: none;
+}
+.way li {
+  position: relative;
+}
+.way li + li::before {
+  position: absolute;
+  top: -9px;
+  left: 12.5px;
+  width: 2px;
+  height: 18px;
+  background: var(--changed);
+  content: '';
+}
+.way li:not([data-from='project'])::before,
+.way li:not([data-from='project']) + li::before {
+  width: 0;
+  border-left: 2px dotted var(--wire);
+  background: none;
+}
+.way button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-m);
+  text-align: left;
+}
+.way button:hover {
+  background: var(--panel-2);
+}
+.way button[aria-current] {
+  background: var(--changed-soft);
+}
+.way i {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 13px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--kind);
+}
+.way li:not([data-from='project']) i {
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  background: var(--ink-3);
+}
+.way li:not([data-from='project']) button {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.way button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.way button small {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add {
+  padding: 2px 10px 6px;
+}
+.add input {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  user-select: text;
+}
+.add input::placeholder {
+  color: var(--ink-3);
+}
+.add input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.points {
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.point {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 1px 0;
+  border-radius: var(--radius-s);
+}
+.point:hover {
+  background: var(--panel-2);
+}
+.point[data-here] {
+  background: var(--changed-soft);
+}
+.point > button:last-child {
+  opacity: 0;
+}
+.point:hover > button:last-child,
+.point:focus-within > button:last-child {
+  opacity: 1;
+}
+.shape {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--removed);
+}
+.point[data-on='false'] .shape {
+  color: var(--ink-3);
+}
+.goTo {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.point[data-on='false'] .goTo span {
+  color: var(--ink-2);
+}
+.goTo span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goTo small {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.goTo em {
+  flex-basis: 100%;
+  padding-bottom: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.errors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px 6px 14px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}

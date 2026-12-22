@@ -3,8 +3,12 @@ import { create } from 'zustand';
 import type { SymbolId } from '../../../shared';
 
 export interface BlueprintMarks {
-  /** Boxes, with a CSS color and a word or two for their label. A box that isn't showing passes its mark to the box around it. */
-  boxes: Record<SymbolId, { color: string; label?: string }>;
+  /**
+   * Boxes, with a CSS color and a word or two for their label. A box that isn't showing passes its mark to
+   * the box around it. `here` is the loudest and has its label above the box, `way` is a thin edge, and
+   * `point` is a dot on the corner.
+   */
+  boxes: Record<SymbolId, { color: string; label?: string; look?: 'here' | 'way' | 'point' }>;
   /** Wires to light up, from one function to the next. */
   wires: Array<{ from: SymbolId; to: SymbolId; color: string }>;
 }

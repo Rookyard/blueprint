@@ -30,6 +30,7 @@ import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import { Frames } from './Frames';
 import type { Live } from './live';
+import type { Marked } from './marked';
 import { alike, keep } from './model/keep';
 import {
   type Bounds,
@@ -65,6 +66,8 @@ export interface CanvasHandle {
   zoom: (factor: number) => void;
   /** Picks a box and brings it into sight. `quietly` leaves the keyboard on the drawing itself. */
   focus: (id: string, quietly?: boolean) => void;
+  /** Brings a box into sight and changes nothing else. */
+  bring: (id: string) => void;
   /** Puts the keyboard on the drawing, so the arrow keys and Escape work there. */
   wake: () => void;
 }
@@ -78,6 +81,8 @@ interface CanvasProps {
   /** The code has been read completely. */
   settled: boolean;
   live: Live;
+  /** What other features have to say about boxes and wires. */
+  marked: Marked;
   visible: boolean;
   onWire: (wire: SceneWire) => void;
   onOut: () => void;
@@ -204,8 +209,8 @@ const ARRIVE = 300;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Canvas(props: CanvasProps) {
-  const { scope, scene, shape, settled, live, visible, onWire, onOut, onFocusOn, onPeek, onFrame, tools } =
-    props;
+  const { scope, scene, shape, settled, live, marked, visible } = props;
+  const { onWire, onOut, onFocusOn, onPeek, onFrame, tools } = props;
   const { hot, actions, atlas } = useSheet();
   const project = useProject((s) => s.current?.id ?? '');
   const { calm } = useMotion();
@@ -369,9 +374,10 @@ export function Canvas(props: CanvasProps) {
         void flow.setViewport(scaleCamera(flow.getViewport(), pane.current, factor), { duration: smooth });
       },
       focus: focusBox,
+      bring,
       wake: () => frame.current?.focus({ preventScroll: true }),
     }),
-    [flow, fitted, smooth, focusBox],
+    [flow, fitted, smooth, focusBox, bring],
   );
 
   const selected = useHot((h) => h.selected);
@@ -457,7 +463,7 @@ export function Canvas(props: CanvasProps) {
           type: 'box',
           className: box.id === goingInto ? css.through : undefined,
           // The box an agent is in, with its name above it, lies over its neighbors.
-          zIndex: live.boxes.has(box.id) ? 4 : 0,
+          zIndex: live.boxes.has(box.id) || marked.boxes.get(box.id)?.some((m) => m.says) ? 4 : 0,
           position: shown.layout.places.get(box.id) ?? CORNER,
           ...size,
           // Sizes come from the words, so nothing has to be measured: not at first, and not on every move of a drag.
@@ -469,13 +475,15 @@ export function Canvas(props: CanvasProps) {
             fresh: shown.arrived.has(box.id),
             live: live.boxes.get(box.id),
             liveRows: box.rows.length > 0 && live.rows.size > 0 ? live.rows : undefined,
+            marks: marked.boxes.get(box.id),
+            rowMarks: box.rows.length > 0 && marked.rows.size > 0 ? marked.rows : undefined,
             tabStop: box.id === tabStop,
           },
         };
       }),
     (node) => node.id,
     sameNode,
-    [shown, live, tabStop, goingInto],
+    [shown, live, marked, tabStop, goingInto],
   );
   const picked = useMemo(
     () => shown.scene.boxes.find((box) => box.id === selected && !isDoor(box)),
@@ -574,7 +582,13 @@ export function Canvas(props: CanvasProps) {
           bgColor="transparent"
         />
         <ViewportPortal>
-          <Wires wires={wires} counted={counted} onHover={visible ? onHover : undefined} onPick={onWire} />
+          <Wires
+            wires={wires}
+            marks={marked.wires}
+            counted={counted}
+            onHover={visible ? onHover : undefined}
+            onPick={onWire}
+          />
         </ViewportPortal>
         <Frames place={`${project} ${shown.scene.key}`} layout={shown.layout} onMove={onMoveFrame} />
         {picked && pickedAt && <ToolsBeside box={pickedAt}>{tools(picked)}</ToolsBeside>}

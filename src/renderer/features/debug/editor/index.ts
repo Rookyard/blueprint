@@ -3,11 +3,11 @@ import {
   ArrowLineDown,
   Bug,
   CircleDashed,
+  Record as Dot,
   Eraser,
   ListNumbers,
   Note,
   Question,
-  Record as Dot,
 } from '@phosphor-icons/react';
 import { extensionOf, type ProjectPath } from '../../../../shared';
 import type { MenuItem } from '../../../ui';
@@ -30,7 +30,21 @@ import { points } from './points';
 import { debugLook } from './theme';
 
 /** Files a program can stop in. Others have no margin for it. */
-const RUNS = new Set(['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'py', 'pyw', 'go', 'vue', 'svelte']);
+const RUNS = new Set([
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+  'ts',
+  'tsx',
+  'mts',
+  'cts',
+  'py',
+  'pyw',
+  'go',
+  'vue',
+  'svelte',
+]);
 export const canStopIn = (path: ProjectPath): boolean =>
   RUNS.has(extensionOf(path)) && !/\.d\.[cm]?ts$/.test(path);
 /** Files that can be started by themselves. */
@@ -46,7 +60,11 @@ export function pointMenu(path: ProjectPath, line: number): MenuItem[] {
     ...(can?.conditions === false
       ? []
       : [
-          { label: point?.when ? 'Change when it stops' : 'Stop only when', icon: Question, run: edit('when') },
+          {
+            label: point?.when ? 'Change when it stops' : 'Stop only when',
+            icon: Question,
+            run: edit('when'),
+          },
           { label: 'Stop from the nth time on', icon: ListNumbers, run: edit('after') },
         ]),
     ...(can?.logs === false
@@ -105,8 +123,7 @@ export const fileMenu = (path: ProjectPath): MenuItem[] =>
 
 export const debugPart: EditorPart = {
   id: 'debug',
-  make: ({ path }) =>
-    canStopIn(path) ? [now(path), points(path), valueCards(path), debugLook] : [],
+  make: ({ path }) => (canStopIn(path) ? [now(path), points(path), valueCards(path), debugLook] : []),
   menu: ({ path, line, margin }) => {
     if (!canStopIn(path)) return [];
     if (margin) return [...pointMenu(path, line), ...runHere(path, line)];

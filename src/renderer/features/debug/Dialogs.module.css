@@ -1,0 +1,120 @@
+.start {
+  width: min(560px, calc(100vw - 48px));
+}
+.details {
+  width: min(480px, calc(100vw - 48px));
+}
+.looking {
+  display: grid;
+  place-items: center;
+  height: 160px;
+  color: var(--ink-2);
+}
+.targets {
+  max-height: min(300px, 42vh);
+  margin: 0 0 14px;
+  padding: 0;
+  overflow: hidden auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+}
+.target {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 5px 12px;
+}
+.target + .target {
+  border-top: 1px solid var(--line);
+}
+.target:hover {
+  background: var(--panel-2);
+}
+.target:has(input:checked) {
+  background: var(--accent-soft);
+}
+.target:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.target input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  outline: none;
+  accent-color: var(--accent);
+}
+.target > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.target b {
+  font-weight: 560;
+}
+.target b,
+.target span span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.target span span {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.target small {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.options,
+.join,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.join {
+  flex-direction: row;
+  align-items: flex-end;
+}
+.join > :first-child {
+  flex: 1;
+}
+.join > :last-child {
+  width: 120px;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.needs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+}
+.needs p {
+  margin: 0;
+}
+.needs code {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.problem {
+  margin: 12px 0 0;
+  color: var(--removed);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 18px;
+}

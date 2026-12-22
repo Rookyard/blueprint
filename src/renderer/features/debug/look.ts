@@ -52,6 +52,8 @@ export const frameNow = (s: Look = get()): DebugFrame | undefined => s.frames.fi
 /** The way to a value: the function it's in, the scope, and the names on the way. */
 export const wayTo = (frame: Pick<DebugFrame, 'name'> | undefined, ...names: string[]): string =>
   [frame?.name ?? '', ...names].join('\n');
+/** The same for something that's kept an eye on, which is asked for by itself. */
+export const watchWay = (text: string): string => `watch\n${text}`;
 /** It was something else at the last stop. */
 export const hasChanged = (s: Pick<Look, 'before'>, way: string, value: string): boolean => {
   const old = s.before[way];
@@ -115,6 +117,9 @@ async function readFrame(sessionId: string, frameId: string, turn: number): Prom
   ]);
   // Someone went on, or to another function, while this was asked.
   if (get().turn !== turn || get().frameId !== frameId) return;
+  for (const [text, { value }] of Object.entries(watched)) {
+    if (value) read.seen[watchWay(text)] = value.value;
+  }
   set((s) => ({ scopes, inside: read.inside, seen: { ...s.seen, ...read.seen }, watched }));
 }
 
