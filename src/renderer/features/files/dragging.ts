@@ -49,6 +49,17 @@ export function useDragging(rows: readonly Row[], scroller: RefObject<HTMLElemen
     return { folder, copy };
   };
 
+  const pass = (event: DragEvent) => {
+    const next = place(event);
+    const row = rowOf(event.target);
+    rest(next && row?.kind === 'folder' && !row.open ? row.path : null);
+    if (next) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = next.copy ? 'copy' : 'move';
+    }
+    if (next?.folder !== over?.folder || next?.copy !== over?.copy) setOver(next);
+  };
+
   const handlers = {
     onDragStart: (event: DragEvent) => {
       const row = rowOf(event.target);
@@ -69,16 +80,8 @@ export function useDragging(rows: readonly Row[], scroller: RefObject<HTMLElemen
       event.dataTransfer.setDragImage(chip, -10, 10);
       setTimeout(() => chip.remove(), 0);
     },
-    onDragOver: (event: DragEvent) => {
-      const next = place(event);
-      const row = rowOf(event.target);
-      rest(next && row?.kind === 'folder' && !row.open ? row.path : null);
-      if (next) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = next.copy ? 'copy' : 'move';
-      }
-      if (next?.folder !== over?.folder || next?.copy !== over?.copy) setOver(next);
-    },
+    onDragEnter: pass,
+    onDragOver: pass,
     onDragLeave: (event: DragEvent) => {
       if (!scroller.current?.contains(event.relatedTarget as Node | null)) stop();
     },

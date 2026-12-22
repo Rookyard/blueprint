@@ -23,8 +23,8 @@ export interface FileRowProps {
   current: boolean;
   hasCurrent: boolean;
   cut: boolean;
-  /** Changes each time this row is pointed out, so the mark plays again. */
-  shown: number;
+  /** Pointed out just now. */
+  shown: boolean;
   drop: 'target' | 'inside' | undefined;
   marks: Marks;
   now: number;
@@ -95,7 +95,7 @@ export function FileRow(props: FileRowProps) {
       draggable={kind !== 'group' && !removed}
     >
       {guides}
-      {shown > 0 && <span key={shown} className={css.shown} />}
+      {shown && <span className={css.shown} />}
       {kind === 'file' && !removed ? (
         <About target={{ path }} side="right">
           {item}

@@ -31,8 +31,8 @@ interface TreeState {
   /** Where things were when finding began, to go back to. */
   before: Pick<TreeState, 'focus' | 'selected' | 'anchor'> | null;
   exception: ProjectPath | null;
-  /** Goes up to bring a row into view and mark it for a moment. */
-  shown: { path: ProjectPath; count: number } | null;
+  /** A row to bring into view and mark for a moment. */
+  shown: { path: ProjectPath } | null;
   /** Goes up to put the keyboard on the focused row. */
   asked: number;
   /** Set when the project's folder can't be read. */
@@ -261,6 +261,7 @@ export async function revealInTree(path: ProjectPath): Promise<void> {
   useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, open: true } }));
   const above = parents(path);
   await refresh(above);
+  const shown = { path };
   set((s) => {
     const entry = s.folders[folderOf(path)]?.find((e) => e.path === path);
     return {
@@ -273,9 +274,10 @@ export async function revealInTree(path: ProjectPath): Promise<void> {
       selected: new Set([path]),
       focus: path,
       anchor: path,
-      shown: { path, count: (s.shown?.count ?? 0) + 1 },
+      shown,
     };
   });
+  setTimeout(() => set((s) => (s.shown === shown ? { shown: null } : s)), 1500);
 }
 
 // Naming
