@@ -320,7 +320,7 @@ const handlers = {
       protocolVersion: mode === 'future' ? 2 : 1,
       agentCapabilities: {
         loadSession: ['loads', 'forgets'].includes(mode),
-        promptCapabilities: { embeddedContext: true },
+        promptCapabilities: { embeddedContext: true, image: mode !== 'blind' },
       },
       authMethods: [{ id: 'fake-key', name: 'Key' }],
       agentInfo: { name: 'fake', version: '1.0.0' },

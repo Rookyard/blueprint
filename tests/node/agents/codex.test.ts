@@ -54,6 +54,12 @@ describe('Codex', () => {
       { type: 'agent', text: 'All at once.', streaming: false },
     ]);
   });
+  test('pictures go along with the message', async () => {
+    const { b, session } = await begin();
+    expect(session.pictures).toBe(true);
+    await session.send({ text: 'what', pictures: [{ name: 'cup.png', type: 'image/png', data: 'aGk=' }] });
+    expect(JSON.parse(b.said())).toEqual([{ type: 'image', url: 'data:image/png;base64,aGk=' }]);
+  });
   test('an edit shows whole files, waits for a yes, and is announced as its own', async () => {
     const { b, say } = await begin();
     await say('edit');

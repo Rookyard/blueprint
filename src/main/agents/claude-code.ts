@@ -97,6 +97,7 @@ interface Block {
 class ClaudeSession implements DriverSession {
   models?: DriverSession['models'];
   modes: DriverSession['modes'] = MODES;
+  readonly pictures = true;
   /** It still knows an earlier conversation. */
   resumed = false;
 
@@ -388,7 +389,12 @@ class ClaudeSession implements DriverSession {
       if (item.kind === 'file') content.push({ type: 'text', text: `@${item.path}` });
     }
     const rest = { ...input, attach: input.attach?.filter((a) => a.kind !== 'file') };
-    content.push({ type: 'text', text: await promptText(this.context, rest) });
+    for (const { type, data } of input.pictures ?? []) {
+      content.push({ type: 'image', source: { type: 'base64', media_type: type, data } });
+    }
+    const text = await promptText(this.context, rest);
+    // It refuses a message with an empty text in it. A picture may come without words.
+    if (text || content.length === 0) content.push({ type: 'text', text });
     const over = new Promise<TurnResult>((resolve, reject) => {
       this.settle = { resolve, reject };
     });

@@ -68,6 +68,17 @@ const flags = async ({ b, say }: Awaited<ReturnType<typeof begin>>) => {
 };
 
 describe('Claude Code', () => {
+  test('pictures go along with the message, also without words', async () => {
+    const { b, session } = await begin();
+    expect(session.pictures).toBe(true);
+    const picture = { name: 'cup.png', type: 'image/png', data: 'aGk=' };
+    const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGk=' } };
+    await session.send({ text: 'Like this', pictures: [picture] });
+    expect(JSON.parse(b.said())).toEqual([image, { type: 'text', text: 'Like this' }]);
+    const before = b.said().length;
+    await session.send({ text: '', pictures: [picture] });
+    expect(JSON.parse(b.said().slice(before))).toEqual([image]);
+  });
   test('says which model and mode it uses, and when it stops planning by itself', async () => {
     const uses: unknown[] = [];
     const { session, say } = await begin({ extra: { uses: (now) => void uses.push(now) } });

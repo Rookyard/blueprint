@@ -110,6 +110,8 @@ type Choices = NonNullable<DriverSession['modes']>;
 class AcpSession implements DriverSession {
   models?: DriverSession['models'];
   modes?: DriverSession['modes'];
+  /** Set once the program says that it takes them. */
+  pictures = false;
 
   private talk: Conversation;
   private commands = new Commands();
@@ -257,6 +259,7 @@ class AcpSession implements DriverSession {
       load: Boolean(abilities?.loadSession),
       embed: Boolean(abilities?.promptCapabilities?.embeddedContext),
     };
+    this.pictures = Boolean(abilities?.promptCapabilities?.image);
     // Only ways in that open no window and ask for nothing: our key, or the sign-in it already has.
     const method = this.withKey ? about.methods?.key : about.methods?.own;
     if (method && hello.authMethods?.some((m) => m.id === method)) {
@@ -456,6 +459,7 @@ class AcpSession implements DriverSession {
         blocks.push({ type: 'resource', resource: { uri, text } });
       } else blocks.push({ type: 'resource_link', uri, name: item.path });
     }
+    for (const { type, data } of input.pictures ?? []) blocks.push({ type: 'image', mimeType: type, data });
     const rest = { ...input, attach: input.attach?.filter((a) => a.kind !== 'file') };
     blocks.push({ type: 'text', text: await promptText(this.context, rest) });
     return blocks;
