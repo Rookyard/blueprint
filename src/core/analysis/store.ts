@@ -12,6 +12,7 @@ import type {
   WireKind,
 } from '../../shared';
 import { pathOfSymbol } from '../../shared';
+import { isTestFile } from './areas';
 import type { FileLinks } from './links';
 
 const MOST_SITES = 60;
@@ -140,10 +141,14 @@ export class GraphStore {
         if (wire.sites.length < MOST_SITES && !same(last, site)) wire.sites.push(site);
       }
     };
+    const isTest = isTestFile(path);
     for (const wire of links.wires) put(wire.from, wire.to, wire.kind, wire.site, wire.sure);
     for (const use of links.through) {
       const makers = [...(this.makers.get(use.member)?.values() ?? [])].flat();
-      const real = [...new Set(makers)].filter((id) => id !== use.from);
+      // A stand-in written for a test isn't what runs in the app.
+      const real = [...new Set(makers)].filter(
+        (id) => id !== use.from && (isTest || !isTestFile(pathOfSymbol(id))),
+      );
       if (real.length === 0 || real.length > MOST_MAKERS) continue;
       for (const to of real) put(use.from, to, use.kind, use.site, false);
     }

@@ -137,6 +137,7 @@ interface Group {
 
 export function makeAreas(paths: ProjectPath[]): Area[] {
   const all = [...new Set(paths)].sort();
+  if (all.length === 0) return [];
   const tests = all.filter(isTestFile);
   const setup = all.filter((path) => !isTestFile(path) && isSetupFile(path));
   const aside = new Set([...tests, ...setup]);
@@ -209,7 +210,9 @@ function splitUp(files: ProjectPath[], room: number): Group[] {
     // Folders that only hold others come first, then whatever is biggest.
     const isHolder = (group: Group) => {
       const name = baseName(group.folder).toLowerCase();
-      return group.folder === '' || HOLDERS.has(name) || WRAPPERS.has(name);
+      if (group.folder === '' || HOLDERS.has(name)) return true;
+      // The `src` of one package among others is that package, and stays whole while it's small.
+      return WRAPPERS.has(name) && !group.folder.split('/').some((part) => HOLDERS.has(part));
     };
     const total = files.length;
     const next = groups
