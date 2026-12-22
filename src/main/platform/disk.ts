@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs, lstat, readFile, realpath } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { problemWithName, temporaryName } from '../../core/files/names';
+import { isDevice, problemWithName, temporaryName } from '../../core/files/names';
 import type { FileStat, Folder } from '../../core/platform';
 import { AppError, baseName, PRODUCT, toProjectPath } from '../../shared';
 
@@ -90,6 +90,7 @@ export class DiskFolder implements Folder {
   }
   async read(relative: string, most?: number): Promise<Uint8Array | null> {
     const full = this.full(relative);
+    if (this.windows && isDevice(path.basename(full))) return null;
     if (this.open >= OPEN_AT_ONCE) await new Promise<void>((resolve) => this.waiting.push(resolve));
     else this.open++;
     try {
