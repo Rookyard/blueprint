@@ -371,10 +371,9 @@
 }
 .draftBox {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
-  min-width: 0;
-  max-width: 170px;
+  max-width: min(210px, 62%);
   height: 34px;
   padding: 0 10px;
   border: 1.75px dashed;

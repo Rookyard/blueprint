@@ -1,7 +1,7 @@
 /** The code of a box, beside the picture and ready to edit, with everything it connects to. */
 import { CrosshairSimple, X } from '@phosphor-icons/react';
 import { type CSSProperties, useState } from 'react';
-import { Button, cx, IconButton, Splitter } from '../../ui';
+import { Button, cx, IconButton, Plain, Splitter } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { CodeBox } from '../editor/public';
 import { About } from '../notes/public';
@@ -81,7 +81,11 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
         <IconButton icon={CrosshairSimple} size="s" label="Focus on this" onClick={() => onFocusOn(id)} />
         <IconButton icon={X} size="s" label="Close" onClick={onClose} />
       </header>
-      {box.doc && <p className={css.doc}>{box.doc}</p>}
+      {box.doc && (
+        <p className={css.doc}>
+          <Plain text={box.doc} />
+        </p>
+      )}
       <div className={css.code}>
         <CodeBox key={id} path={box.path} range={symbol ? box.range : undefined} editable />
       </div>

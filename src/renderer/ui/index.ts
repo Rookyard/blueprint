@@ -6,6 +6,7 @@ export { Empty } from './Empty';
 export { Choice, Select, Slider, Switch, TextField } from './Fields';
 export { Keys } from './Keys';
 export { Menu, type MenuItem, RightClickMenu } from './Menu';
+export { Plain } from './Plain';
 export { Splitter } from './Splitter';
 export { takeToastAway, toast, toastError } from './Toasts';
 export { Tooltip } from './Tooltip';

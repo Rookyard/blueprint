@@ -10,7 +10,7 @@ import { folderOf, type SymbolId } from '../../../shared';
 import { api } from '../../api';
 import { useMotion } from '../../app/motion';
 import { useGraph } from '../../state/graph';
-import { Button, Choice, cx, Empty, IconButton, toastError, Working } from '../../ui';
+import { Button, Choice, cx, Empty, IconButton, Plain, toastError, Working } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { goTo } from '../../workspace/store';
 import { CodeBox } from '../editor/public';
@@ -190,7 +190,11 @@ export function Apart({ params, visible }: ViewProps<PartsParams>) {
                   <span className="code">{symbol?.signature ?? subject.name}</span>
                 </button>
               </About>
-              {symbol?.doc && <p className={cx('voice', css.doc)}>{symbol.doc}</p>}
+              {symbol?.doc && (
+                <p className={cx('voice', css.doc)}>
+                  <Plain text={symbol.doc} />
+                </p>
+              )}
               <PieceTree key={round} subject={subject} parts={parts} openAll={folding === 'all'} />
               {ordered && <span className={css.finish} aria-hidden="true" />}
             </>
