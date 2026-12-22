@@ -107,6 +107,15 @@ describe('the whole project', () => {
       'src/a/words.ts',
     ]);
     expect(box(scene, 'area:tests')).toMatchObject({ look: 'short', outside: true });
+    // The same with more folders: the project's own ones are what the picture is about.
+    graph.areas.push({ id: 'area:src/b', name: 'B', folder: 'src/b', files: ['src/a/words.ts'] });
+    const both = sceneOf({ ...graph }, { at: 'project' });
+    expect(both.boxes.map((b) => [b.name, b.look])).toEqual(
+      expect.arrayContaining([
+        ['Tests', 'short'],
+        ['B', 'group'],
+      ]),
+    );
   });
 });
 
