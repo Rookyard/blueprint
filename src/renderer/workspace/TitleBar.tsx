@@ -38,7 +38,7 @@ import css from './TitleBar.module.css';
 
 const RECENT = 8;
 
-export function TitleBar({ sidebarFloats }: { sidebarFloats: boolean }) {
+export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boolean; sidebarWidth: number }) {
   const project = useProject((s) => s.current);
   const scale = useSettings((s) => s.appearance.uiScale);
   const sidebar = useWorkspace((s) => s.sidebar);
@@ -46,7 +46,7 @@ export function TitleBar({ sidebarFloats }: { sidebarFloats: boolean }) {
   const back = useWorkspace(canGoBack);
   const forward = useWorkspace(canGoForward);
   const beside = sidebar.open && !sidebarFloats && !focusMode;
-  const style = { '--scale': scale, '--sidebar': `${beside ? sidebar.width : 0}px` } as CSSProperties;
+  const style = { '--scale': scale, '--sidebar': `${beside ? sidebarWidth : 0}px` } as CSSProperties;
   const keys = {
     sidebar: useKeysOf('view.sidebar'),
     back: useKeysOf('go.back'),

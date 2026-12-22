@@ -219,7 +219,7 @@ test('the big stage takes over from the panel instead of showing everything twic
   expect(Object.values(useWorkspace.getState().tabs).map((t) => t.type)).toContain('watch');
   expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
   // In a small window even the chat would lie over it.
-  Object.assign(window, { innerWidth: 1000 });
+  Object.assign(window, { innerWidth: 900 });
   useWorkspace.setState({ right: { open: true, panel: 'watch', width: 380 } });
   watchBig();
   expect(useWorkspace.getState().right.open).toBe(false);

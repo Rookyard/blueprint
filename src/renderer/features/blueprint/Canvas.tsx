@@ -90,6 +90,7 @@ type BoxNode = Node<BoxProps & Record<string, unknown>, 'box'>;
 
 /** Wires are drawn by `Wires`, which knows every pin. */
 const NO_HANDLES: NonNullable<BoxNode['handles']> = [];
+const HERE_ALREADY = { hideAttribution: true };
 const nodeTypes = { box: ({ data }: NodeProps<BoxNode>) => <Box {...data} /> };
 
 /** Keeps the small buttons beside their box, and all of them in sight at the edge of a narrow pane. */
@@ -515,7 +516,8 @@ export function Canvas(props: CanvasProps) {
         multiSelectionKeyCode={null}
         panActivationKeyCode={null}
         zoomActivationKeyCode={null}
-        attributionPosition="bottom-left"
+        // Its credit is on the title block, with the rest of what a drawing says about itself.
+        proOptions={HERE_ALREADY}
       >
         <Background
           id="dots"

@@ -4,7 +4,8 @@
   --card: light-dark(var(--panel), var(--panel-2));
   --wire: color-mix(in srgb, var(--ink-3) 70%, var(--panel));
   --dot: color-mix(in srgb, var(--line-2) 90%, var(--panel));
-  --map-shade: color-mix(in srgb, var(--ink-3) 18%, transparent);
+  /* The desk around the sheet: the color of the window's frame. */
+  --map-shade: color-mix(in srgb, var(--frame) 55%, transparent);
 
   display: flex;
   flex-direction: column;

@@ -259,7 +259,9 @@
   color: var(--ink-3);
 }
 .barField .way {
+  display: grid;
   flex: none;
+  place-items: center;
   min-width: 24px;
   height: 24px;
   margin-right: 2px;
@@ -267,8 +269,19 @@
   border: 0;
   border-radius: var(--radius-s);
   background: transparent;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-s);
+}
+/* The same marks as in the search through all files. */
+.wholeWord {
+  padding: 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px;
+  font-size: 10.5px;
+  line-height: 11px;
+}
+.wholeWord::before {
+  content: 'ab';
 }
 .barField .way:hover {
   background: var(--panel-3);
