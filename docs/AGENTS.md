@@ -71,12 +71,12 @@ started: at where the link leads, and for the `app.asar` that such apps have bes
 
 ### What the desktop apps bring along
 
-| App     | On           | Where its program is                                                                                                                                                             |
-| ------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude  | Windows      | `claude-code\<version>\claude.exe` in `%APPDATA%\Claude`, or for the Store kind in `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude`. For companies in `%LOCALAPPDATA%\Claude-3p` |
-| Claude  | Mac          | `claude-code/<version>/claude.app/Contents/MacOS/claude`, or `…/<version>/claude`, in `~/Library/Application Support/Claude`                                                     |
-| ChatGPT | Windows      | `%LOCALAPPDATA%\OpenAI\Codex\bin`, itself or a folder in it, newest file first. Then `~\.codex\plugins\.plugin-appserver`                                                       |
-| ChatGPT | Mac          | `Contents/Resources/codex` in `ChatGPT.app` or `Codex.app`                                                                                                                       |
+| App     | On      | Where its program is                                                                                                                                                                         |
+| ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude  | Windows | `claude-code\<version>\claude.exe` in `%APPDATA%\Claude`, or for the Store kind in `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude`. For companies in `%LOCALAPPDATA%\Claude-3p` |
+| Claude  | Mac     | `claude-code/<version>/claude.app/Contents/MacOS/claude`, or `…/<version>/claude`, in `~/Library/Application Support/Claude`                                                                 |
+| ChatGPT | Windows | `%LOCALAPPDATA%\OpenAI\Codex\bin`, itself or a folder in it, newest file first. Then `~\.codex\plugins\.plugin-appserver`                                                                    |
+| ChatGPT | Mac     | `Contents/Resources/codex` in `ChatGPT.app` or `Codex.app`                                                                                                                                   |
 
 **Is that allowed?** Nothing found in either maker's pages forbids it. Anthropic asks that Claude Code runs
 "as published by Anthropic", unchanged and with every way of signing in intact, and each person signs in with
