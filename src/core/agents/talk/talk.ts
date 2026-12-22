@@ -550,9 +550,12 @@ export class Talk {
         if (this.shared) {
           await project.history.lookBefore([path]);
           mustBeOpen();
+          const isKept = await project.history.isKept(path);
+          mustBeOpen();
           project.attribution.expect(path, this.actor);
-        }
-        await this.folder.remove(path);
+          if (isKept) await this.folder.remove(path);
+          else await this.throwAway(path);
+        } else await this.folder.remove(path);
         this.seen.delete(path);
         if (this.shared) await project.changed([{ path, type: 'removed', kind: 'file', actor: this.actor }]);
       },
@@ -632,6 +635,21 @@ export class Talk {
     });
   }
 
+  /** The timeline has no copy of ignored and very big files, so those go to the Recycle Bin instead. */
+  private async throwAway(path: ProjectPath) {
+    const { project } = this.home;
+    try {
+      await project.trash([path]);
+    } catch (error) {
+      project.attribution.forget(path);
+      console.error('[chats] Not removed.', error);
+      throw new AppError(
+        'not-removed',
+        `${baseName(path)} isn't on the timeline and couldn't go to the Recycle Bin, so it stays.`,
+        'The person can remove it themselves.',
+      );
+    }
+  }
   private async write(path: ProjectPath, text: string) {
     for (let tries = 1; ; tries++) {
       try {

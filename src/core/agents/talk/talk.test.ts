@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChatItem } from '../../../shared';
 import type { MemoryFolder } from '../../platform/memory';
 import type { AskInput } from '../../ports';
@@ -680,6 +680,33 @@ describe('writing', () => {
       moments.flatMap((m) => m.files.map((f) => history.fileAt(m.id, f.path, 'after'))),
     );
     expect(found.map((f) => f.text).sort()).toEqual(['this one too\n', 'written elsewhere\n']);
+  });
+
+  it('puts a file in the Recycle Bin when the timeline has no copy of it, or leaves it alone', async () => {
+    const problems: string[] = [];
+    const world = await agentWorld({
+      files: { '.gitignore': '.env*\n', '.env': 'KEY=1\n', '.env.local': 'KEY=2\n', 'x.txt': 'one\n' },
+      scripts: {
+        a: async ({ context }) => {
+          for (const path of ['x.txt', '.env', '.env.local']) {
+            await context.removeFile(path).catch((e: Error) => problems.push(e.message));
+          }
+        },
+      },
+    });
+    const bin: string[] = [];
+    vi.spyOn(world.project, 'trash').mockImplementation(async ([path = '']) => {
+      if (path === '.env.local') throw new Error('No Recycle Bin on this drive.');
+      bin.push(path);
+      await world.folder.remove(path);
+    });
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect(bin).toEqual(['.env']);
+    expect(world.folder.paths()).toEqual(['.env.local', '.gitignore']);
+    expect(problems).toHaveLength(1);
   });
 
   it('refuses to write over a clash, and the agent can read again', async () => {
