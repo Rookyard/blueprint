@@ -103,11 +103,12 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
         <About
           target={box.kind === 'file' ? { path: box.node?.path ?? box.id } : { symbolId: box.id }}
           side="top"
+          patient
         >
           {root}
         </About>
       ) : symbol ? (
-        <About target={{ symbolId: box.id }} side="top">
+        <About target={{ symbolId: box.id }} side="top" patient>
           {root}
         </About>
       ) : (

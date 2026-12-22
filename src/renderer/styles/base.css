@@ -7,6 +7,8 @@
  */
 :root {
   --font: 'Recursive Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  /* Boxes and wires made of characters, which our own font doesn't have. One font keeps them straight. */
+  --font-drawing: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
   --mono: 0;
   --casl: 0;
   --slnt: 0;

@@ -182,6 +182,40 @@ describe('the panel', () => {
   });
 });
 
+describe('an agent that waits for an answer', () => {
+  const asks = (id: string) =>
+    act(() =>
+      useAgents.setState((s) => ({
+        sessions: {
+          ...s.sessions,
+          [id]: {
+            id,
+            agentId: 'practice',
+            title: 'Add a cup',
+            status: 'asking',
+            startedAt: at,
+            lastActiveAt: at,
+            workspace: 'shared',
+          },
+        },
+      })),
+    );
+  it('is announced, but not on top of the panel that already shows its question', async () => {
+    await begin([agent('practice', 'Practice agent', 5)]);
+    render(
+      <UiProvider>
+        <Toasts />
+      </UiProvider>,
+    );
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, open: true, panel: 'watch' } })));
+    asks('s1');
+    expect(screen.queryByText('Practice agent needs your answer.')).toBeNull();
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, open: false } })));
+    asks('s2');
+    expect(screen.getByText('Practice agent needs your answer.')).toBeTruthy();
+  });
+});
+
 describe('entries', () => {
   const one = async (items: ChatItem[]) => {
     const client = await begin([agent('practice', 'Practice agent', 0)]);

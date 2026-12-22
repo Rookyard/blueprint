@@ -20,6 +20,7 @@
 .art {
   margin: 0 0 var(--space-3);
   color: var(--ink-3);
+  font-family: var(--font-drawing);
   font-size: var(--text-m);
   line-height: 1.2;
   text-align: left;
