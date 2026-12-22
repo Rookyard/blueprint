@@ -24,7 +24,7 @@ import {
   TextAa,
   TextAlignLeft,
 } from '@phosphor-icons/react';
-import type { ComponentType } from 'react';
+import { createElement } from 'react';
 import { baseName, extensionOf, type ProjectPath } from '../../../shared';
 
 /** What a file is for. Also how "By what they are" groups the files that aren't code. */
@@ -144,15 +144,11 @@ export function fileKind(path: ProjectPath): FileKind {
 /** The quiet color that goes with a file's icon, as a CSS value. */
 export const fileTint = (path: ProjectPath): string => looks[fileKind(path)].tint;
 
-const tinted = new Map<FileKind, Icon>();
+const tinted = Object.fromEntries(
+  Object.entries(looks).map(([kind, { icon, tint }]) => [
+    kind,
+    (props: IconProps) => createElement(icon, { color: tint, ...props }),
+  ]),
+) as unknown as Record<FileKind, Icon>;
 /** An icon that already has its color. Pass `color` to use another one. */
-export function iconForKind(kind: FileKind): Icon {
-  const made = tinted.get(kind);
-  if (made) return made;
-  const { icon, tint } = looks[kind];
-  const Glyph = icon as ComponentType<IconProps>;
-  const Tinted = (props: IconProps) => <Glyph color={tint} {...props} />;
-  Tinted.displayName = `FileIcon(${kind})`;
-  tinted.set(kind, Tinted as unknown as Icon);
-  return Tinted as unknown as Icon;
-}
+export const iconForKind = (kind: FileKind): Icon => tinted[kind];
