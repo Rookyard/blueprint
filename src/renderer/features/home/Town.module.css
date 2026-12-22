@@ -1,0 +1,84 @@
+.town {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plot {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  pointer-events: auto;
+}
+.sign,
+.all {
+  height: 26px;
+  overflow: hidden;
+  background: var(--sign);
+  color: var(--sign-ink);
+  font-size: var(--text-s);
+  font-weight: 560;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A board in front of the building, like a street sign. */
+.sign {
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 0 9px;
+}
+.plot[data-near] .sign {
+  background: var(--sign-ink);
+  color: var(--sign);
+}
+.plot:active .sign {
+  transform: translateY(1px);
+}
+.card {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: 300px;
+  padding: 9px var(--space-3) 10px;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  transform: translateX(-50%);
+  animation: arrive var(--fast) var(--ease-out);
+}
+.card strong {
+  color: var(--ink);
+  font-size: var(--text-l);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.folder {
+  overflow-wrap: anywhere;
+}
+.all {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  padding: 0 10px;
+  border: 0;
+  pointer-events: auto;
+}
+.all:hover {
+  background: var(--sign-ink);
+  color: var(--sign);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}

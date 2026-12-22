@@ -9,6 +9,7 @@ import {
   localDay,
   nextGreeting,
   say,
+  stillTrue,
 } from './greetings';
 
 const around = { name: 'Sam', projects: 5, agents: 2 };
@@ -201,4 +202,14 @@ test('the kinds of lines are mixed', () => {
 test('a clock that was set back does no harm', () => {
   const memory = { ...returningToday(at(20)), lastOn: at(20).getTime() };
   expect(nextGreeting(at(9), true, memory, around, dice()).greeting.text).not.toBe('');
+});
+
+test('a line left on the screen is noticed when it stops being true', () => {
+  expect(stillTrue('Good morning, {name}!', at(11, 59))).toBe(true);
+  expect(stillTrue('Good morning, {name}!', at(12))).toBe(false);
+  expect(stillTrue('Tad late, {name}?', at(9))).toBe(false);
+  expect(stillTrue('Happy Friday, {name}!', at(9, 0, '2026-12-25'))).toBe(true);
+  expect(stillTrue('Happy Friday, {name}!', at(0, 1, '2026-12-26'))).toBe(false);
+  expect(stillTrue('Welcome back, {name}', at(9))).toBe(true);
+  expect(stillTrue('Opening something else', at(9))).toBe(true);
 });

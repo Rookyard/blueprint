@@ -330,6 +330,15 @@ export function fits(one: Pick<Line, 'hours' | 'when'>, moment: HomeMoment): boo
   return one.when?.(moment) ?? true;
 }
 
+/** A line that names a time or a day stops being true when that's over. */
+export function stillTrue(id: string, now: Date): boolean {
+  const one = allLines.find((l) => l.text === id);
+  if (!one) return true;
+  const dated = byTheCalendar.includes(one) || newYear.includes(one);
+  const moment = { now, away: null, arriving: false, visitsToday: 1, projects: 1, agents: 0 };
+  return fits({ hours: one.hours, when: dated ? one.when : undefined }, moment);
+}
+
 export function say(one: Line, name: string): Greeting {
   const called = name.trim().replace(/\s+/g, ' ');
   const text = called
