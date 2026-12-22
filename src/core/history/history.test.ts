@@ -519,6 +519,24 @@ describe('going back', () => {
   });
 });
 
+test('hundreds of files at once never hold up everyone else for long', { timeout: 60_000 }, async () => {
+  const paths = Array.from({ length: 200 }, (_, i) => `f${i}.txt`);
+  const text = (word: string) => Array.from({ length: 240 }, (_, i) => `${word} ${i}\n`).join('');
+  const t = await open(Object.fromEntries(paths.map((path) => [path, `${path}\n${text('old')}`])));
+  for (const path of paths) await t.write(path, `${path}\n${text('new')}`);
+  let longest = 0;
+  let last = performance.now();
+  const beat = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 5);
+  await t.history.record(paths, you);
+  const start = (await all(t.history)).at(-1) as Moment;
+  await goBack(t.history, start.id);
+  clearInterval(beat);
+  expect(longest).toBeLessThan(300);
+});
+
 describe('taking out one change', () => {
   const base = 'a\nb\nc\nd\ne\nf\ng\nh\n';
   test('keeps everything after it', async () => {

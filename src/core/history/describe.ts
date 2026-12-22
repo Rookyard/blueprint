@@ -3,6 +3,7 @@ import { diffLines } from 'diff';
 import type { FileEdit, ProjectPath, TouchedSymbol } from '../../shared';
 import { baseName } from '../../shared';
 import { touchedSymbols } from '../analysis/touched';
+import { Pace } from '../files/pace';
 import { looksBinary, toText } from '../platform';
 import { type Entry, isBig, type Key, type Run, realRuns, shown } from './journal';
 
@@ -103,7 +104,10 @@ export async function describeFiles(
   const files: FileEdit[] = [];
   const gone: ProjectPath[] = [];
   let looked = entry.runs.size - touched.size;
+  const pace = new Pace();
   for (const path of touched) {
+    // Two thousand files at once would hold up the whole app for seconds.
+    await pace.rest();
     const runs = realRuns(entry, path);
     const first = runs[0];
     const last = runs.at(-1);
