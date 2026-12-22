@@ -3,6 +3,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { NoteKind } from '../../../../shared';
 import { api } from '../../../api';
 import { useGraph } from '../../../state/graph';
+import { useProject } from '../../../state/project';
 import { Button, Choice, Dialog, Keys, toast, toastError, useActor } from '../../../ui';
 import { goTo } from '../../../workspace/store';
 import { kindColor, kindWord } from '../card/facts';
@@ -17,8 +18,28 @@ interface Words {
   title: string;
   body: string;
 }
-/** Closing by accident costs nothing: the words wait here until they're saved or cancelled. */
-const drafts = new Map<string, Words>();
+/** Closing by accident, or a crash, costs nothing: the words wait here until they're saved or cancelled. */
+const DRAFTS = 'note-drafts';
+const drafts = {
+  all(): Record<string, Words> {
+    try {
+      return JSON.parse(localStorage.getItem(DRAFTS) ?? '{}') as Record<string, Words>;
+    } catch {
+      return {};
+    }
+  },
+  // Two projects can have files with the same name.
+  key: (key: string) => `${useProject.getState().current?.id ?? ''} ${key}`,
+  get: (key: string): Words | undefined => drafts.all()[drafts.key(key)],
+  set(key: string, words: Words | null) {
+    const { [drafts.key(key)]: _old, ...rest } = drafts.all();
+    try {
+      localStorage.setItem(DRAFTS, JSON.stringify(words ? { ...rest, [drafts.key(key)]: words } : rest));
+    } catch {
+      // Storage is full or off. The words are still in the dialog.
+    }
+  },
+};
 const close = () => useWriting.setState({ job: null });
 
 export function WriteDialog() {
@@ -80,7 +101,7 @@ function Form({ job }: { job: WriteJob }) {
             symbolId: place.kind === 'file' ? null : place.id,
             ...words,
           });
-      drafts.delete(key);
+      drafts.set(key, null);
       close();
       if (!job.note) {
         toast(`Your note is on ${place.name}.`, {
@@ -143,7 +164,7 @@ function Form({ job }: { job: WriteJob }) {
         <Button
           look="quiet"
           onClick={() => {
-            drafts.delete(key);
+            drafts.set(key, null);
             close();
           }}
         >
