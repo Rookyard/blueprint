@@ -358,6 +358,38 @@ describe('the command box', () => {
   });
 });
 
+describe('the panel on the right, in a window about 1000px wide', () => {
+  beforeEach(() => {
+    cleanup();
+    Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true });
+    act(() => useWorkspace.setState((s) => ({ right: { ...s.right, open: true } })));
+    render(
+      <UiProvider>
+        <Workspace />
+      </UiProvider>,
+    );
+  });
+  afterEach(() => Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true }));
+
+  it('starts put away, and sits beside the work for whoever asks for it', () => {
+    const side = () => document.querySelector<HTMLElement>('[data-part="right"]');
+    expect(side()?.hidden).toBe(true);
+    act(() => togglePanel('right', 'chat', true));
+    expect(side()?.dataset.floats).toBe('false');
+    expect(side()?.style.width).toBe('320px');
+    // The width someone had chosen is still there for a wider window.
+    expect(useWorkspace.getState().right.width).toBe(380);
+  });
+  it('keeps messages off the field to write in', () => {
+    const kept = () => document.documentElement.style.getPropertyValue('--panel-on-right');
+    expect(kept()).toBe('0px');
+    act(() => togglePanel('right', 'chat', true));
+    expect(kept()).toBe('328px');
+    cleanup();
+    expect(kept()).toBe('');
+  });
+});
+
 describe('a panel that lies over the work, in a small window', () => {
   const message = () => screen.queryByRole('textbox', { name: 'Message' });
   const later = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));

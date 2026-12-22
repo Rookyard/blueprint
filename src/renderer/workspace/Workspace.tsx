@@ -6,7 +6,7 @@ import { AgentsAloud } from '../features/chat/public';
 import { Splitter } from '../ui';
 import { focusSettles } from './focus';
 import { Panels } from './Panels';
-import { useRoom } from './room';
+import { GAP, useRoom } from './room';
 import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
@@ -73,6 +73,13 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
     const onTop = rightOpen && rightFloats ? rightSide : sidebarOpen && sidebarFloats ? aside : null;
     focusSettles(onTop?.current ?? null);
   }, [sidebarOpen, rightOpen, bottomOpen, right.panel, bottom.panel]);
+
+  // Messages come up over the work, not over the field where someone is writing to an agent.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty('--panel-on-right', `${rightOpen ? rightWidth + GAP : 0}px`);
+    return () => void style.removeProperty('--panel-on-right');
+  }, [rightOpen, rightWidth]);
 
   // The two buttons at the side of a mouse, as in a browser.
   useEffect(() => {
