@@ -78,6 +78,22 @@ describe('words on the sky', () => {
     field.step(600);
     expect(inside(last(), width, area, cloud)).toBeGreaterThan(20);
   });
+  it('are not crossed by birds', () => {
+    const { field, last } = make();
+    field.setSky(themes.day.sky);
+    field.hold();
+    const area = [60, 100, 300, 90];
+    field.keepClear([{ x: 60, y: 100, width: 300, height: 90 }]);
+    const { width } = field.measure();
+    const bird = ink(themes.day.sky.town);
+    let seen = 0;
+    // Two minutes, which is a few flocks.
+    for (let s = 0; s < 240; s++) {
+      field.step(500);
+      seen += inside(last(), width, area, bird);
+    }
+    expect(seen).toBe(0);
+  });
   it('make a cloud dissolve instead of cutting it out, except in calm motion', () => {
     for (const calm of [false, true]) {
       const { field, last } = make(calm);

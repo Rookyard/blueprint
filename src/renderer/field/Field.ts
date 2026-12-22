@@ -729,10 +729,12 @@ export class Field {
     if (!this.flock) {
       if (time < this.nextFlock) return;
       const count = 1 + Math.floor(this.luck() * 3);
+      // Over the roofs when there are words in the sky, because nobody reads through a flock.
+      const height = this.words.length > 0 ? 0.62 + this.luck() * 0.08 : 0.28 + this.luck() * 0.24;
       this.flock = {
         at: time,
         from: this.luck() > 0.5 ? 1 : -1,
-        y: ground * (0.28 + this.luck() * 0.24),
+        y: ground * height,
         birds: Array.from({ length: count }, (_, i) => ({
           x: i * -11 - this.luck() * 4,
           y: (i % 2 ? -1 : 1) * i * 4 + this.luck() * 3,
