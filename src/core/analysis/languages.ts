@@ -11,7 +11,7 @@ export function languageOf(path: string): LanguageId {
   if (TS.has(ext)) return 'typescript';
   if (JS.has(ext)) return 'javascript';
   if (ext === 'py' || ext === 'pyi' || ext === 'pyw') return 'python';
-  return ext === 'go' || ext === 'java' ? ext : 'other';
+  return ext === 'go' || ext === 'java' || ext === 'swift' ? ext : 'other';
 }
 /** The files whose settings say how others are read, besides what TypeScript has. */
 export const isGoSettings = (path: string) => baseName(path) === 'go.mod';
@@ -48,6 +48,11 @@ const MADE_BY_TOOLS = new Set([
   '.pytest_cache',
   'site-packages',
   '.eggs',
+  '.build',
+  '.swiftpm',
+  'DerivedData',
+  'Pods',
+  'Carthage',
 ]);
 /** Left out only at the top of a project or a package, because people also use these as real names. */
 const MADE_AT_TOP = new Set(['dist', 'build', 'out', 'target', 'vendor', '.idea', '.vscode']);

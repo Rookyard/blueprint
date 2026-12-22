@@ -452,7 +452,7 @@ function NothingToDraw() {
     <Empty
       art={ART}
       title="No code to draw here"
-      text="The blueprint reads TypeScript, JavaScript, Python, Go and Java, and this project has none of those yet. Its files, timeline, notes and agents all work without it."
+      text="The blueprint reads TypeScript, JavaScript, Python, Go, Java and Swift, and this project has none of those yet. Its files, timeline, notes and agents all work without it."
     />
   ) : (
     <Empty

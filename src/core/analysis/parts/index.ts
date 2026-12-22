@@ -1,6 +1,7 @@
 /** Taking a box or a file apart into named parts. */
 import ts from 'typescript-api';
 import type { Part, PartKind, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
+import { bodyOf } from '../swift/read';
 import { contains, isBefore, shorten } from '../text';
 import { type CodeNode, type CodeTree, field } from '../tree';
 import { type BoxSyntax, type Outline, vueOptions } from '../typescript/outline';
@@ -12,6 +13,7 @@ import { JavaSteps } from './java';
 import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
+import { SwiftSteps } from './swift';
 import { capital, listed, question, verbPhrase, words } from './words';
 
 export interface Around {
@@ -471,6 +473,121 @@ export function javaParts(id: SymbolId, tree: CodeTree, around: Around): Part[] 
     others.push({ kind: 'state', label, range });
   }
   return members(id, own, others, usesIn);
+}
+
+export function swiftParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
+  const steps = new SwiftSteps(tree);
+  const usesIn = connections(around, id);
+  const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
+  const say = (at: CodeNode | undefined) => (at ? tree.text.slice(at.start, at.end) : '');
+  const box = around.symbols.find((s) => s.id === id);
+  const makers = new Set(around.symbols.filter((s) => s.name === 'init').map((s) => s.id));
+  const all = (others: Parameters<typeof members>[2]) =>
+    members(id, own, others, usesIn).map((part) =>
+      makers.has(part.uses[0] ?? '') && part.label === 'Init' ? { ...part, label: 'Set it up' } : part,
+    );
+  if (!id.includes('#')) {
+    const loose = tree.root.children.filter(
+      (node) =>
+        !/^(import|class|protocol|function|property|typealias|operator|precedence_group)_declaration$|^(comment|directive)$/.test(
+          node.type,
+        ),
+    );
+    return all(drafted(steps.steps({ ...tree.root, children: loose })));
+  }
+  if (!box) return [];
+  const nameAt = tree.lines.offset(box.nameRange.start);
+  const node = swiftNodeAt(tree.root, nameAt, tree.lines.offset(box.range.start));
+  if (!node) return [];
+  // What this file's wires lead to and can be seen.
+  for (const wire of around.wires) if (wire.kind === 'renders') steps.screens.add(nameOfBox(wire.to));
+
+  if (/^(class|protocol)_declaration$/.test(node.type)) {
+    const main = bodyOf(node, say);
+    const held = [field(node, 'body')].flatMap((body) => (body?.children ?? []).flatMap((c) => swiftHeld(c, steps, say, c === main)));
+    if (!main) return all(held);
+    const list = codeOf(main);
+    const root = steps.shown(list);
+    const shown = buildParts(
+      id,
+      {
+        kind: 'component',
+        name: box.name,
+        params: null,
+        body: root ? [{ s: 'return', what: { t: 'markup', root }, range: root.range, gap: true }] : steps.steps(list),
+      },
+      usesIn,
+    );
+    const parts = [...all(held), ...shown];
+    parts.sort((a, b) => (isBefore(a.range.start, b.range.start) ? -1 : 1));
+    return parts.map((part, index) => ({ ...part, id: `${id}/part${index + 1}` }));
+  }
+  const names = steps.params(node);
+  const taken = node.children.filter((child) => child.type === 'parameter');
+  const [from, to] = [taken[0], taken[taken.length - 1]];
+  const range = from && to && tree.lines.range(from.start, to.end);
+  const code = node.type === 'property_declaration' ? field(node, 'computed_value') : field(node, 'body');
+  const isShown = /\bsome\s+(View|Scene|ToolbarContent|Commands)\b/.test(box.returns ?? '');
+  const list = codeOf(code ?? node);
+  const root = isShown ? steps.shown(list) : undefined;
+  const body: Step[] =
+    root
+      ? [{ s: 'return', what: { t: 'markup', root }, range: root.range, gap: true }]
+      : swiftGiven(steps.steps(list));
+  return buildParts(
+    id,
+    { kind: 'function', name: box.name, params: names.length > 0 && range ? { names, range } : null, body },
+    usesIn,
+  );
+}
+/** The statements of a function, or of a value that's worked out each time. */
+function codeOf(node: CodeNode): CodeNode | undefined {
+  const at = field(node, 'computed_value') ?? field(node, 'body') ?? node;
+  const inner = at.children.find((child) => /^(computed_getter|computed_property)$/.test(child.type));
+  return at.children.find((child) => child.type === 'statements') ?? (inner && codeOf(inner));
+}
+/** One line gives back what it comes to, without saying `return`. */
+function swiftGiven(steps: Step[]): Step[] {
+  const [only] = steps;
+  if (steps.length !== 1 || only?.s !== 'do') return steps;
+  return [{ s: 'return', what: only.what, range: only.range, gap: only.gap, comment: only.comment, brief: true }];
+}
+/** What a type keeps, and what a protocol asks for. Everything else has a box. */
+function swiftHeld(
+  node: CodeNode,
+  steps: SwiftSteps,
+  say: (at: CodeNode | undefined) => string,
+  isMain: boolean,
+): Array<{ kind: PartKind; label: string; range: Range }> {
+  const range = steps.range(node);
+  if (node.type === 'enum_entry') {
+    const names = node.children.filter((child) => child.field === 'name').map((child) => words(say(child)));
+    return [{ kind: 'choice', label: capital(listed(names)), range }];
+  }
+  if (node.type === 'protocol_function_declaration' && !field(node, 'body')) {
+    const name = say(field(node, 'name'));
+    return [{ kind: 'member', label: question(name) || verbPhrase(name) || capital(words(name)), range }];
+  }
+  if (!/^(protocol_)?property_declaration$/.test(node.type) || isMain || field(node, 'computed_value')) return [];
+  const names = node.children
+    .filter((child) => child.field === 'name' && child.type === 'pattern')
+    .map((child) => words(say(child.children.find((c) => c.field === 'bound_identifier'))))
+    .filter(Boolean);
+  if (names.length === 0) return [];
+  if (node.type === 'protocol_property_declaration') return [{ kind: 'member', label: capital(names[0] ?? ''), range }];
+  const note = say(node.children.find((child) => child.type === 'modifiers')?.children.find((c) => c.type === 'attribute'));
+  const verb = /^@(Environment|EnvironmentObject)\b/.test(note) ? 'Use' : /^@Binding\b/.test(note) ? 'Take' : 'Remember';
+  return [{ kind: verb === 'Take' ? 'input' : 'state', label: `${verb} ${listed(names)}`, range }];
+}
+const nameOfBox = (id: SymbolId) => id.slice(id.indexOf('#') + 1).replace(/~\d+$/, '').split('.').pop() ?? '';
+/** `init` has no name of its own in the tree, so the start of the box counts as well. */
+function swiftNodeAt(root: CodeNode, nameAt: number, start: number): CodeNode | undefined {
+  let node: CodeNode | undefined = root;
+  while (node) {
+    if (node.start === start && /_declaration$/.test(node.type) && node.start <= nameAt) return node;
+    node = node.children.find((child) => child.start <= start && nameAt < child.end && start < child.end);
+  }
+  return undefined;
 }
 function nodeNamedAt(tree: CodeTree, at: number): CodeNode | undefined {
   let node: CodeNode | undefined = tree.root;

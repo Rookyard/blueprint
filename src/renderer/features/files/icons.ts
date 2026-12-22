@@ -111,6 +111,7 @@ const byName: Record<string, FileKind> = {
   'cargo.toml': 'package',
   'pyproject.toml': 'package',
   'go.mod': 'package',
+  'package.swift': 'package',
   gemfile: 'package',
   'composer.json': 'package',
   'requirements.txt': 'package',

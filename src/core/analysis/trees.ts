@@ -1,13 +1,15 @@
-/** Python, Go and Java behind one shape, so the service needs to know only that. */
+/** Python, Go, Java and Swift behind one shape, so the service needs to know only that. */
 import type { Part, ProjectPath, SymbolId, SymbolNode } from '../../shared';
 import { GoProject } from './go/links';
 import { readGo } from './go/read';
 import { JavaProject } from './java/links';
 import { readJava } from './java/read';
 import type { FileLinks } from './links';
-import { type Around, goParts, javaParts, pythonParts } from './parts';
+import { type Around, goParts, javaParts, pythonParts, swiftParts } from './parts';
 import { PythonProject } from './python/links';
 import { readPython } from './python/read';
+import { SwiftProject } from './swift/links';
+import { readSwift } from './swift/read';
 import type { CodeTree, TreeLanguage } from './tree';
 
 export interface TreeModule {
@@ -66,5 +68,6 @@ export function treeLanguages(): Record<TreeLanguage, TreeFiles> {
     python: files(new PythonProject(), readPython, pythonParts),
     go: files(go, readGo, goParts, (configs) => go.setRoots(configs)),
     java: files(new JavaProject(), readJava, javaParts),
+    swift: files(new SwiftProject(), readSwift, swiftParts),
   };
 }
