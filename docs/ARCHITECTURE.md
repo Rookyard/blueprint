@@ -33,7 +33,8 @@ desktop can do, and one in `renderer/features` for its screens:
 
 `renderer/app` moves between the four rooms: opening, setup, home, workspace. `renderer/workspace` is the
 frame of the IDE: tabs, sides, panels, keys, the command box. `renderer/state` mirrors the services for
-reading, `renderer/ui` has the shared pieces, `renderer/styles` the themes.
+reading, `renderer/ui` has the shared pieces, `renderer/styles` the themes. How code is read is in
+`core/analysis/README.md`.
 
 Three rules keep the parts apart:
 
@@ -71,24 +72,22 @@ takes in whatever is in the file that nobody noticed yet (`history.lookBefore`),
 What the timeline can't bring back (ignored and very big files) goes to the Recycle Bin instead of being
 removed.
 
+**Speed.** The TypeScript compiler is only ever loaded by the code reader, a process of its own that also
+works out which functions a change touched. A big project shows before the timeline has read all of it
+(`project.begin()`): saving, going back and agents' turns wait for `caughtUp`, so nothing changes without
+a version to go back to. In the window, screens that the first picture doesn't need are registered with
+`later(() => import(...))`, and words from agents are drawn together about thirty times a second.
+`tests/node/weight.test.ts` notices when something heavy sneaks into the start.
+
+**Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A driver
+(`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has run
+unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the facts.
+
 **Timeline.** Blueprint keeps its own copies of files by content, in the app's data folder. It doesn't
 need git and never touches the project's git. Going back first saves a safety moment, so it can itself be
 undone. What it's about to do is on disk until it's done, so a crash in the middle is noticed at the next
 start. When the disk refuses the timeline, `history:held` says so and closing asks first.
 `tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
-
-**Reading code.** The code reader is a process of its own, and the only one that ever loads the TypeScript
-compiler. It also works out which functions a change touched. `core/analysis/README.md` has the rest.
-
-**Speed.** A big project shows before the timeline has read all of it (`project.begin()`): saving, going
-back and agents' turns wait for `caughtUp`, so nothing changes without a version to go back to. In the
-window, screens that the first picture doesn't need are registered with `later(() => import(...))`, and
-words from agents are drawn together about thirty times a second. `tests/node/weight.test.ts` notices when
-something heavy sneaks into the start.
-
-**Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A driver
-(`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has run
-unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the facts.
 
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the
