@@ -263,7 +263,9 @@ export class Crawler {
         const key = `${kind}|${nameOf(e)}`;
         if (only !== null && key !== only) return [];
         const target = e instanceof HTMLInputElement ? (e.closest('label') ?? e) : e;
-        target.scrollIntoView({ block: only === null ? 'nearest' : 'center', inline: 'nearest' });
+        // The blueprint moves back by itself when it's scrolled, so there only what's in sight counts.
+        if (!target.closest('.react-flow'))
+          target.scrollIntoView({ block: only === null ? 'nearest' : 'center', inline: 'nearest' });
         const box = target.getBoundingClientRect();
         if (box.width < 2 || box.height < 2) return [];
         const x = box.left + (e.matches('[data-box]') ? 40 : box.width / 2);
