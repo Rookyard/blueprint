@@ -16,6 +16,7 @@ import css from './Blueprint.module.css';
 import { BoxTools } from './BoxTools';
 import { Canvas, type CanvasHandle } from './Canvas';
 import { Drawer, type DrawerContent } from './Drawer';
+import { useDifference } from './difference';
 import { addFrame } from './Frames';
 import { ListView } from './ListView';
 import { useDrafts, useLive } from './live';
@@ -114,9 +115,10 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
   const key = scopeKey(scope);
   const drafts = useDrafts(atlas, visible);
   const since = scope.at === 'changed' ? scope.since : null;
+  const difference = useDifference(moments, since);
   const changed = useMemo(
-    () => (since ? changedBoxes(moments, since, atlas) : undefined),
-    [since, moments, atlas],
+    () => (since ? changedBoxes(moments, since, atlas, new Date(), difference) : undefined),
+    [since, moments, atlas, difference],
   );
   const scene = useMemo(
     () => buildScene(atlas, scope, { reach, opened, extra, changed, drafts }),

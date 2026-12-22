@@ -22,16 +22,21 @@ import type { Folder } from './platform';
 export interface Attribution {
   /** "The next change to this path in the coming moments is mine." */
   expect(path: ProjectPath, actor: Actor): void;
-  /** It didn't happen after all, so whatever changes there next is somebody else's. */
-  forget(path: ProjectPath): void;
   /**
-   * Falls back to the only agent running a command, then to `outside`. Unless it has to be `certain`,
-   * the only working agent comes before that, because programs don't always say what they do.
+   * It didn't happen after all, or it's done, so whatever changes there next is somebody else's. With
+   * an `actor`, only when nobody else said something about this path since.
    */
-  actorFor(path: ProjectPath, certain?: boolean): Actor;
+  forget(path: ProjectPath, actor?: Actor): void;
+  /**
+   * Falls back to the only agent running a command, then to `outside`. An agent that's working but
+   * showed no sign that it did this is only mentioned: the person may be using another editor.
+   */
+  actorFor(path: ProjectPath): Actor;
   setWorking(sessionId: string, actor: Actor | null): void;
   /** A command this agent runs can change any file, without a word about which. */
   setRunning(sessionId: string, actor: Actor | null): void;
+  /** Files this agent is changing in a step that goes on, however long that takes. */
+  setWriting(sessionId: string, actor: Actor, paths: Iterable<ProjectPath>): void;
 }
 
 /** Implemented by the timeline. */

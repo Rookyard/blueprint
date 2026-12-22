@@ -16,6 +16,18 @@ export function useActor(actor: Actor): { name: string; color: string } {
   if (actor.kind === 'app') return { name: PRODUCT.name, color: 'var(--ink-3)' };
   return { name: 'Another program', color: 'var(--ink-3)' };
 }
+/**
+ * "while Ada was working", for a change from elsewhere in the middle of an agent's work. Nothing showed
+ * that the agent did it, so it isn't credited, but it's worth knowing. Empty for every other change.
+ */
+export function useDuring(actor: Actor): string {
+  const connected = useAgents((s) => s.connected);
+  const agents = actor.kind === 'outside' ? (actor.while ?? []) : [];
+  const names = agents.map(({ agentId, name }) => connected.find((a) => a.id === agentId)?.name ?? name);
+  if (names.length === 0) return '';
+  if (names.length > 2) return `while ${names.length} agents were working`;
+  return `while ${names.join(' and ')} ${names.length === 1 ? 'was' : 'were'} working`;
+}
 export function Who({ actor }: { actor: Actor }) {
   const { name, color } = useActor(actor);
   return (

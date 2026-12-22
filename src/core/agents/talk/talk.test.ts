@@ -796,6 +796,30 @@ describe('writing', () => {
     expect(await world.text('x.txt')).toBe('a by hand\nb\nc\nd\ne by agent\n');
   });
 
+  it('leaves what someone does to the file right after to them', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'one\n' },
+      scripts: {
+        a: async ({ context }) => {
+          await context.writeFile('x.txt', 'by agent\n');
+          await world.folder.write('x.txt', new TextEncoder().encode('by agent\nby hand\n'));
+          await world.project.noticed([{ path: 'x.txt', type: 'changed', kind: 'file' }]);
+          await sleep(700);
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    const { moments } = await world.project.history.list({});
+    expect(moments.map((m) => [m.kind, m.files.map((f) => f.plus)])).toEqual([
+      ['outside', [1]],
+      ['agent-turn', [1]],
+      ['start', []],
+    ]);
+    expect(moments[0]?.actor).toEqual({ kind: 'outside', while: [{ agentId: 'a', name: 'a' }] });
+  });
+
   it('puts what was there on the timeline before writing over it, even when nobody noticed it yet', async () => {
     const world = await agentWorld({
       files: { 'x.txt': 'one\n', 'y.txt': 'one\n' },

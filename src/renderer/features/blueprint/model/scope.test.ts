@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Moment } from '../../../../shared';
 import { atlasOf } from './atlas';
-import { changedBoxes } from './changes';
+import { changedBoxes, pointsToCompare } from './changes';
 import { crumbsOf, direction, doorway, outOf, scopeFor } from './scope';
 import { makeGraph } from './testing';
 
@@ -75,5 +75,17 @@ describe('what changed', () => {
   it('skips boxes that are gone', () => {
     const gone = [moment(4, '2026-12-22T14:30:00', 'deleted')];
     expect(changedBoxes(gone, { kind: 'today' }, atlas, now).size).toBe(0);
+  });
+  it('asks for the real difference once someone went back, and shows only that', () => {
+    const since = { kind: 'today' } as const;
+    expect(pointsToCompare(moments, since, now)).toBeNull();
+    const back = moment(4, '2026-12-22T14:30:00', 'two', { kind: 'went-back' });
+    expect(pointsToCompare([back, ...moments], since, now)).toEqual({ earlier: 'm2', later: 'm4' });
+    expect(pointsToCompare([back, ...moments], { kind: 'you' }, now)).toBeNull();
+    const point = { kind: 'moment', momentId: 'm3', at: '', title: '' } as const;
+    expect(pointsToCompare([back, ...moments], point, now)).toEqual({ earlier: 'm3', later: 'm4' });
+    // Everything is as it was this morning.
+    expect(changedBoxes([back, ...moments], since, atlas, now).size).toBe(1);
+    expect(changedBoxes([back, ...moments], since, atlas, now, []).size).toBe(0);
   });
 });

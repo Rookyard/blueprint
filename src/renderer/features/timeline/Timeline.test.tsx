@@ -82,6 +82,29 @@ test('shows who changed what, and goes back with an undo', async () => {
   await waitFor(async () => expect((await client.files.read(steep)).text).toContain('1.4'));
 });
 
+test('offers going back only to points that are different from now', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  await save(steep, (t) => t.replace('1.4', '1.2'));
+  show();
+  await reload();
+  await userEvent.click(await stop(/Opened the project/));
+  expect(await screen.findByText('The project is like this now')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Go back to/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'More for this point' }));
+  expect(screen.queryByRole('menuitem', { name: 'Go back to here' })).toBeNull();
+});
+
+test('says so when an agent was working while another program changed something', async () => {
+  const actor: Actor = { kind: 'outside', while: [{ agentId: 'a', name: 'Ada' }] };
+  const { hash, text } = await client.files.read(steep);
+  await client.files.save({ path: steep, text: `${text}\n`, baseHash: hash });
+  const [mine] = (await client.history.list({})).moments as [Moment];
+  show();
+  act(() => useTimeline.setState({ moments: [{ ...mine, kind: 'outside', actor }], status: 'ready' }));
+  expect(await stop(/by another program while Ada was working/)).toBeTruthy();
+  expect(screen.getAllByText('while Ada was working')).toHaveLength(2);
+});
+
 test('staying here changes nothing', async () => {
   await save(steep, (t) => t.replace('1.2', '1.4'));
   show();
@@ -170,6 +193,29 @@ test('opens on one file or one function from elsewhere', async () => {
     expect(stops().map((s) => s.getAttribute('aria-label'))).toEqual([expect.stringMatching(/App\.tsx/)]),
   );
   expect(api).toBeTruthy();
+});
+
+test('opens a change at the function someone came for, also when its file has another name now', async () => {
+  await turns().beginTurn({ sessionId: 's1', actor: ada, title: 'Two things' });
+  for (const [path, add] of [
+    ['src/App.tsx', '// first\n'],
+    [steep, 'export const sip = () => 1;\n'],
+  ] as const) {
+    const { text } = await client.files.read(path);
+    await client.files.save({ path, text: `${text}${add}`, baseHash: (await client.files.read(path)).hash });
+  }
+  const files = (await client.history.list({})).moments.flatMap((m) => m.files);
+  const turn = { ...((await client.history.list({})).moments[0] as Moment), id: 'both', files };
+  const all = async () => turn;
+  client.history.get = all;
+  const { unmount } = show({ momentId: 'both', path: steep, symbolId: `${steep}#sip` });
+  act(() => useTimeline.setState({ moments: [turn], status: 'ready', picked: 'both' }));
+  const pressed = () => screen.findByRole('button', { name: /^sip/, pressed: true });
+  expect(await pressed()).toBeTruthy();
+  unmount();
+  show({ momentId: 'both', path: 'src/lib/moved.ts', symbolId: 'src/lib/moved.ts#sip' });
+  act(() => useTimeline.setState({ moments: [turn], status: 'ready', picked: 'both' }));
+  expect(await pressed()).toBeTruthy();
 });
 
 test('a name gives a point a flag and keeps it', async () => {

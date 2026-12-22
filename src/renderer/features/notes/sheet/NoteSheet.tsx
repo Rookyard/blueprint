@@ -2,7 +2,7 @@
 import { ArrowBendDownRight, ChatCircle, PencilSimple, Trash } from '@phosphor-icons/react';
 import { type KeyboardEvent, useState } from 'react';
 import type { Note, NoteReply, SymbolId } from '../../../../shared';
-import { nameOfSymbol } from '../../../../shared';
+import { symbolId as makeSymbolId, nameOfSymbol } from '../../../../shared';
 import { api } from '../../../api';
 import { Button, IconButton, toastError, useActor, When } from '../../../ui';
 import { goTo } from '../../../workspace/store';
@@ -22,6 +22,12 @@ export interface NoteSheetProps {
   showName?: boolean;
   onLeave?: () => void;
 }
+/** The change this was written with, at the function it's about. Back then it had its first name. */
+const changeOf = ({ momentId = '', path, symbolName }: Note) => ({
+  momentId,
+  path,
+  ...(symbolName ? { symbolId: makeSymbolId(path, symbolName) } : {}),
+});
 export function NoteSheet({ note, small = false, showName, onLeave }: NoteSheetProps) {
   const { name, color } = useActor(note.author);
   const [whole, setWhole] = useState(false);
@@ -102,7 +108,7 @@ export function NoteSheet({ note, small = false, showName, onLeave }: NoteSheetP
           </span>
         )}
         {!small && note.momentId && (
-          <button type="button" onClick={() => goTo({ momentId: note.momentId ?? '' })}>
+          <button type="button" onClick={() => goTo(changeOf(note))}>
             See the change
           </button>
         )}

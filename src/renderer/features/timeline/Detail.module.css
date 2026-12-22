@@ -59,6 +59,10 @@
   align-items: center;
   gap: 6px;
 }
+.already {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
 .pin {
   display: grid;
   flex: none;
@@ -424,6 +428,10 @@
   }
   .path {
     visibility: hidden;
+  }
+  /* It's in the menu as well. */
+  .fileActions > .bringBack {
+    display: none;
   }
 }
 /* Both are in the menu as well. */
