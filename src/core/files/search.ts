@@ -164,18 +164,20 @@ export async function searchFiles(query: SearchQuery, { files, read, outdated }:
     if (outdated()) throw new AppError('search-replaced', 'A newer search took over.');
   };
   const paths = (await files()).filter(wanted);
-  for (let at = 0; at < paths.length; at += FILES_AT_ONCE) {
+  // Files are read ahead while earlier ones are looked through, and results stay in order.
+  const ahead: Array<Promise<string | null>> = [];
+  for (const [i, path] of paths.entries()) {
     check();
-    const group = paths.slice(at, at + FILES_AT_ONCE);
-    const texts = await Promise.all(group.map((path) => read(path).catch(() => null)));
-    for (const [i, text] of texts.entries()) {
-      if (text === null) continue;
-      await pace.rest();
-      check();
-      for (const hit of hitsIn(group[i] ?? '', text, find)) {
-        if (hits.length >= limit) return { hits, more: true };
-        hits.push(hit);
-      }
+    for (let next = i + ahead.length; ahead.length < FILES_AT_ONCE && next < paths.length; next++) {
+      ahead.push(read(paths[next] ?? '').catch(() => null));
+    }
+    const text = await ahead.shift();
+    if (!text) continue;
+    await pace.rest();
+    check();
+    for (const hit of hitsIn(path, text, find)) {
+      if (hits.length >= limit) return { hits, more: true };
+      hits.push(hit);
     }
     // A pattern that takes this long isn't one anybody meant to run on everything.
     if (performance.now() - started > LONGEST) return { hits, more: true };

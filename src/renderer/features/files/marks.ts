@@ -59,11 +59,17 @@ export function useNow(): number {
 }
 export function useMarks(now: number): Marks {
   const moments = useHistory((s) => s.moments);
-  const focus = useAgents((s) => s.focus);
+  // While an agent types, its focus changes many times a second. Where it is changes far less often.
+  const where = useAgents((s) =>
+    Object.values(s.focus)
+      .map((focus) => `${focus.sessionId} ${focus.doing} ${focus.path}`)
+      .join('\n'),
+  );
   const allNotes = useNotes((s) => s.notes);
   const changes = useMemo(() => lastChanges(moments), [moments]);
   const news = useMemo(() => newsAt(changes, now), [changes, now]);
-  const live = useMemo(() => liveIn(focus), [focus]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `where` says when it's worth looking again
+  const live = useMemo(() => liveIn(useAgents.getState().focus), [where]);
   const notes = useMemo(() => {
     const count = new Map<ProjectPath, number>();
     for (const note of Object.values(allNotes)) {

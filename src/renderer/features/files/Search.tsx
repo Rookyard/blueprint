@@ -143,9 +143,7 @@ function Search({ params, visible }: ViewProps<SearchParams | undefined>) {
               <TextAa size={16} aria-hidden="true" />
             </Option>
             <Option label="Whole words only" on={state.wholeWord} set={(wholeWord) => ask({ wholeWord })}>
-              <span className={css.word} aria-hidden="true">
-                ab
-              </span>
+              <span className={css.word} aria-hidden="true" />
             </Option>
             <Option
               label="Use a pattern (regular expression)"
