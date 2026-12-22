@@ -530,6 +530,35 @@ describe('asking', () => {
 });
 
 describe('programs that write by themselves', () => {
+  it('has the last change in the turn it belongs to, also when nothing is said after it', async () => {
+    const world = await agentWorld({
+      files: { 'a.txt': 'old' },
+      scripts: {
+        a: async ({ context }) => {
+          const base = { id: 't', at: '', type: 'tool' as const, kind: 'edit' as const, title: 'Edit' };
+          const step = { ...base, places: [{ path: 'a.txt' }] };
+          const edits = [{ path: 'a.txt', before: 'old', after: 'new' }];
+          context.say({ ...step, status: 'running', edits });
+          await world.folder.write('a.txt', new TextEncoder().encode('new'));
+          context.say({ ...step, status: 'done', edits });
+        },
+      },
+    });
+    // A real disk takes a moment to answer.
+    const stat = world.folder.stat.bind(world.folder);
+    world.folder.stat = async (path) => {
+      await sleep(15);
+      return stat(path);
+    };
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Make it new' });
+    await world.idle(id);
+    const end = of(await world.service.transcript(id), 'turn-end').at(-1);
+    const { moments } = await world.project.history.list({});
+    expect(moments[0]).toMatchObject({ id: end?.momentId, title: 'Make it new' });
+    expect(moments.filter((m) => m.kind === 'agent-turn')).toHaveLength(1);
+  });
+
   it('credits a change to the agent whose step it was, even with two at work', async () => {
     const write =
       (path: string): Script =>
