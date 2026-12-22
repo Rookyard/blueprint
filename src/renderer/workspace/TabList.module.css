@@ -44,10 +44,10 @@
   border-radius: var(--radius-m);
   color: var(--frame-ink);
 }
-.tab:hover {
-  background: var(--frame-hover);
-}
 .tab[data-shown='true'] {
+  background: color-mix(in srgb, var(--frame-hover) 55%, var(--frame));
+}
+.tab:hover {
   background: var(--frame-hover);
 }
 .tab[data-front='true'] {
