@@ -1,0 +1,24 @@
+.card {
+  position: fixed;
+  z-index: 55;
+  top: 0;
+  left: 0;
+  width: min(432px, calc(100vw - 16px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-m);
+  outline: none;
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font-size: var(--text-m);
+  pointer-events: auto;
+}
+.card[data-swift='false'] {
+  animation: arrive var(--fast) var(--ease-out);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

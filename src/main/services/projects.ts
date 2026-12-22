@@ -286,6 +286,7 @@ export class ProjectsService implements ProjectsApi {
           for (const p of paths) await this.system.trash(path.join(root, ...p.split('/')));
         },
         readGraph: (listFiles, emitter) => new GraphProcess(root, listFiles, emitter),
+        keepNotesIn: () => this.settings().notes.keepIn,
       },
       this.emitter,
     );

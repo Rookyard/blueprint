@@ -1,0 +1,365 @@
+.view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: notes / inline-size;
+}
+.tools {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4) 6px;
+  border-bottom: 1px solid var(--line);
+}
+.search {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control);
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  color: var(--ink-3);
+}
+.search:focus-within {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  user-select: text;
+}
+.search input::placeholder {
+  color: var(--ink-3);
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.filters {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -8px;
+}
+.filters button {
+  height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 440;
+}
+.filters b {
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.filters button.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 560;
+}
+.panelHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.panelHead h2 {
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panelHead + .scroll {
+  padding-top: var(--space-3);
+}
+.panelEmpty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  color: var(--ink-2);
+  text-align: center;
+}
+.panelEmpty p {
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sheet {
+  position: relative;
+  max-width: 940px;
+  margin: 0 var(--space-4);
+  padding-bottom: var(--space-6);
+}
+.placed {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: var(--space-4) 0 18px;
+  font-size: var(--text-l);
+  font-weight: 620;
+}
+.count {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+}
+.file small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+.file:hover {
+  color: var(--accent-text);
+}
+
+/* A name, a pin, and a line that branches to each sheet, like remarks on a drawing. */
+.row {
+  --wire: color-mix(in srgb, var(--ink-3) 70%, var(--panel));
+  --y: 19px;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+}
+.subject {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+.subject::after {
+  position: absolute;
+  z-index: 0;
+  top: var(--y);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--wire);
+  content: '';
+}
+/* The line to something that's gone is broken. */
+.subject[data-lost]::after {
+  border-top: 1px dashed var(--wire);
+  background: none;
+}
+.subject button,
+.lost {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: calc(100% - 22px);
+  padding: 10px 8px 0 0;
+  border: 0;
+  background: var(--panel);
+  text-align: left;
+}
+.subject button > *,
+.lost > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subject button > span {
+  font-weight: 560;
+}
+.subject button:hover > span {
+  color: var(--accent-text);
+}
+.subject small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.lost s {
+  color: var(--ink-2);
+}
+.pin {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: calc(var(--y) - 3px);
+  border-radius: 4px;
+}
+.branch {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 14px 26px;
+}
+.row[data-last='true'] .branch {
+  padding-bottom: 26px;
+}
+.branch::before {
+  position: absolute;
+  top: var(--y);
+  left: 12px;
+  width: 14px;
+  height: 1px;
+  background: var(--wire);
+  content: '';
+}
+.row[data-first='true'] .branch::before {
+  left: 0;
+  width: 26px;
+}
+/* The part that goes on to the next sheet, or comes from the one before. */
+.branch::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 1px;
+  background: var(--wire);
+  content: '';
+}
+.row[data-first='true'] .branch::after {
+  top: var(--y);
+}
+.row[data-last='true'] .branch::after {
+  bottom: auto;
+  height: calc(var(--y) + 1px);
+}
+.row[data-first='true'][data-last='true'] .branch::after {
+  display: none;
+}
+.row[data-marked='true'] article {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wholeFile {
+  color: var(--ink-2);
+}
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-5);
+  text-align: center;
+}
+.nothing h2 {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.nothing p {
+  max-width: 46ch;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.nothing svg {
+  margin-bottom: var(--space-3);
+}
+.nothing > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+@container notes (max-width: 620px) {
+  .tools {
+    padding: var(--space-3) var(--space-3) 4px;
+  }
+  .search {
+    flex-basis: 0;
+  }
+  /* The button keeps its name for screen readers and shrinks to its icon. */
+  .write {
+    order: 1;
+    width: var(--control);
+    padding: 0;
+  }
+  .write > span,
+  .wide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: pre;
+  }
+  .tools > [role='radiogroup'] {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .tools > [role='radiogroup'] > * {
+    flex: 1;
+  }
+  .filters {
+    order: 3;
+  }
+  .sheet {
+    margin: 0 var(--space-3);
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .subject::after,
+  .pin,
+  .row > span:empty {
+    display: none;
+  }
+  .subject button,
+  .lost {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    max-width: 100%;
+    padding: 0;
+  }
+  .branch {
+    padding-left: 0;
+  }
+  .branch::before,
+  .branch::after {
+    display: none;
+  }
+}
