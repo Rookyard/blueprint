@@ -282,6 +282,8 @@ const chance = (a: number, b: number) => {
 };
 function isLit(b: Building, index: number, lit: number, light: Light): boolean {
   if (light.hovered) return true;
+  // The town is still growing, and nobody is in yet.
+  if (light.share <= 0) return false;
   if (b.project?.busy) return Math.floor(light.time / 420 + index * 1.7) % 5 < 2;
   // Now and then someone turns a light on or off.
   const turn = Math.floor(light.time / 14_000 + lit * 9);

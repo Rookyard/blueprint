@@ -1,23 +1,136 @@
 .home {
   position: fixed;
   inset: 0;
-}
-.words {
-  position: absolute;
-  top: 24%;
-  left: 8%;
+  overflow: hidden;
   color: var(--frame-ink);
 }
-.words h1 {
-  max-width: 14ch;
+
+/* The title bar: it moves the window, and leaves room for the native Windows buttons. */
+.bar {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: var(--title-bar);
+  padding-right: calc(100% - env(titlebar-area-width, 100%) + 8px);
+  -webkit-app-region: drag;
+}
+.bar button {
+  -webkit-app-region: no-drag;
+}
+.agents {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agents:hover,
+.bar .gear:hover {
+  background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
+}
+.bar .gear {
+  color: var(--frame-ink);
+}
+.dots {
+  display: flex;
+  gap: 2px;
+}
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--frame-ink);
+}
+
+/* The words stand on a fixed line, so the buttons below never move whatever is said. */
+.welcome {
+  position: absolute;
+  z-index: 1;
+  top: 42%;
+  left: clamp(44px, 8%, 220px);
+  width: min(calc(100% - 88px), 60em);
+}
+.greeting {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
   font-size: var(--text-hero);
+}
+.words,
+.still {
+  display: block;
+  width: min(100%, 12.4em);
+  padding: 0;
+  border: 0;
+  background: none;
   font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+  text-align: left;
+}
+.still {
+  font-size: 1em;
   text-wrap: balance;
 }
-.buttons {
+.still[data-size='middle'] {
+  font-size: 0.8em;
+}
+.words {
+  height: 2.08em;
+}
+.words:focus-visible {
+  border-radius: var(--radius-m);
+  outline-offset: 10px;
+}
+.lines {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+.ways {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-6);
+  padding-top: clamp(20px, 3.4vh, 34px);
+}
+.split {
+  display: flex;
+  gap: 1px;
+}
+.split > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.more:hover:not(:disabled),
+.more[data-state='open'] {
+  background: var(--accent-hover);
+}
+.more:disabled {
+  background: var(--panel-2);
+  color: var(--ink-3);
 }

@@ -1,38 +1,226 @@
-/** v0. Owned by the `home` area. */
-import { ChatCircle, FolderOpen } from '@phosphor-icons/react';
+/** The home screen: a word of welcome, two ways in, and the town where the projects stand. */
+import {
+  CaretDown,
+  ChatCircle,
+  FolderOpen,
+  GearSix,
+  ListBullets,
+  Plugs,
+  Plus,
+  Toolbox,
+} from '@phosphor-icons/react';
 import { motion } from 'motion/react';
-import { useEffect } from 'react';
-import { api } from '../../api';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { useBackdrop } from '../../app/Backdrop';
+import { useMotion } from '../../app/motion';
+import type { Field } from '../../field';
+import { agentColor, useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
-import { Button, toastError } from '../../ui';
+import { Button, cx, IconButton, Menu, Tooltip } from '../../ui';
+import { registerCommands } from '../../workspace/registry';
+import { connectAgent } from '../agents/public';
+import { openSettings } from '../settings/public';
 import css from './Home.module.css';
+import './host';
+import { chatWithAgents, lastProject, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
+import { ShuffleText, sizeFor } from './ShuffleText';
+import { Town } from './Town';
+import { useGreeting } from './useGreeting';
+
+registerCommands(
+  {
+    id: 'project.list',
+    title: 'Switch to another project',
+    group: 'Project',
+    icon: ListBullets,
+    run: () => showDialog('list'),
+  },
+  {
+    id: 'project.new',
+    title: 'Make a new project',
+    group: 'Project',
+    icon: Plus,
+    run: () => showDialog('new'),
+  },
+  {
+    id: 'project.practice',
+    title: 'Open the practice project',
+    group: 'Project',
+    icon: Toolbox,
+    run: () => openPractice(),
+  },
+);
 
 export function Home() {
-  const name = useSettings((s) => s.name);
-  const recent = useProject((s) => s.recent);
-  const { setProjects } = useBackdrop();
+  const room = useRef<HTMLElement>(null);
+  const { field } = useBackdrop();
   useEffect(() => {
-    setProjects(recent.map((p, i) => ({ id: p.id, name: p.name, files: p.fileCount, today: i === 1 || i === 2, pinned: p.pinned, lot: p.exists ? undefined : 'moved' as const })));
-  }, [recent, setProjects]);
-  const open = async () => {
-    const root = await api.projects.pickFolder();
-    if (root) await api.projects.open(root);
+    // The next Tab starts here, without a ring around anything yet.
+    room.current?.focus({ preventScroll: true });
+  }, []);
+  const ripple = (event: MouseEvent) => {
+    if (event.target !== event.currentTarget) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    (field as (Field & { ripple?: (x: number, y: number) => void }) | null)?.ripple?.(
+      event.clientX - box.x,
+      event.clientY - box.y,
+    );
   };
   return (
-    <motion.div className={css.home} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <div className={css.words}>
-        <h1 className="voice">Good to see you, {name}</h1>
-        <div className={css.buttons}>
-          <Button look="primary" size="l" icon={FolderOpen} onClick={() => open().catch(toastError)}>
+    <motion.main
+      ref={room}
+      tabIndex={-1}
+      className={css.home}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.24 } }}
+      exit={{ opacity: 0, transition: { duration: 0.14 } }}
+      onClick={ripple}
+    >
+      <Corner />
+      <Welcome />
+      <Town />
+    </motion.main>
+  );
+}
+
+function Welcome() {
+  const greetings = useSettings((s) => s.home.greetings);
+  const opening = useProjects((s) => s.opening);
+  const last = useProject((s) => lastProject(s.recent));
+  return (
+    <section className={cx(css.welcome, 'on-frame')}>
+      {greetings ? <Greeting /> : <Still text="What are we working on?" />}
+      <div className={css.ways}>
+        <div className={css.split}>
+          <Button
+            look="primary"
+            size="l"
+            icon={FolderOpen}
+            disabled={opening !== null}
+            onClick={() => void pickAndOpen()}
+          >
             Open a project
           </Button>
-          <Button size="l" icon={ChatCircle} onClick={() => api.projects.openSample().catch(toastError)}>
-            Try the practice project
-          </Button>
+          <Menu
+            items={() => [
+              { label: 'New project', icon: Plus, run: () => showDialog('new') },
+              { label: 'Practice project', icon: Toolbox, run: () => void openPractice() },
+            ]}
+            align="end"
+          >
+            <button
+              type="button"
+              className={css.more}
+              aria-label="More ways to start"
+              disabled={opening !== null}
+            >
+              <CaretDown size={14} weight="bold" aria-hidden="true" />
+            </button>
+          </Menu>
         </div>
+        <Tooltip text={last ? `Opens ${last.name} with the chat ready` : 'First, pick a project to work in'}>
+          <Button
+            size="l"
+            icon={ChatCircle}
+            disabled={opening !== null}
+            onClick={() => void chatWithAgents()}
+          >
+            Chat with your agents
+          </Button>
+        </Tooltip>
       </div>
-    </motion.div>
+    </section>
+  );
+}
+
+function Still({ text }: { text: string }) {
+  return (
+    <div className={css.greeting}>
+      <h1 className={cx('voice', css.still)} data-size={sizeFor(text)}>
+        {text}
+      </h1>
+    </div>
+  );
+}
+function Greeting() {
+  const { calm, liveArt } = useMotion();
+  const opening = useOpeningWords();
+  const [held, setHeld] = useState({ pointer: false, focus: false });
+  const { greeting, first, another } = useGreeting(held.pointer || held.focus || opening !== null);
+  return (
+    <div className={css.greeting}>
+      <h1 className="visually-hidden">{first}</h1>
+      <Tooltip text={greeting.about ?? 'Click for another one'} side="top">
+        <button
+          type="button"
+          className={cx('voice', css.words)}
+          aria-label="Say something else"
+          onClick={another}
+          onPointerEnter={() => setHeld((h) => ({ ...h, pointer: true }))}
+          onPointerLeave={() => setHeld((h) => ({ ...h, pointer: false }))}
+          onFocus={(e) => {
+            // A click also lands here. Only the keyboard stays to read.
+            const stays = e.currentTarget.matches(':focus-visible');
+            setHeld((h) => ({ ...h, focus: stays }));
+          }}
+          onBlur={() => setHeld((h) => ({ ...h, focus: false }))}
+        >
+          <ShuffleText className={css.lines} text={opening ?? greeting.text} calm={calm || !liveArt} />
+        </button>
+      </Tooltip>
+      {opening && (
+        <p role="status" className="visually-hidden">
+          {opening}
+        </p>
+      )}
+    </div>
+  );
+}
+/** "Opening Kettle", but only when it takes long enough to wonder. */
+function useOpeningWords(): string | null {
+  const name = useProjects((s) => s.opening?.name ?? null);
+  const [words, setWords] = useState<string | null>(null);
+  useEffect(() => {
+    if (!name) return setWords(null);
+    const timer = setTimeout(() => setWords(`Opening ${name}`), 350);
+    return () => clearTimeout(timer);
+  }, [name]);
+  return words;
+}
+
+/** Agents and settings, up in the title bar beside the window's own buttons. */
+function Corner() {
+  const agents = useAgents((s) => s.connected);
+  const names = agents.map((a) => a.name).join(', ');
+  return (
+    <header className={cx(css.bar, 'on-frame')}>
+      <Tooltip text={agents.length > 0 ? names : 'Agents you connect work in your projects'}>
+        <button type="button" className={css.agents} onClick={connectAgent}>
+          {agents.length > 0 ? (
+            <>
+              <span className={css.dots} aria-hidden="true">
+                {agents.slice(0, 5).map((agent) => (
+                  <i key={agent.id} style={{ background: agentColor(agents, agent.id) }} />
+                ))}
+              </span>
+              {agents.length === 1 ? names : `${agents.length} agents`}
+            </>
+          ) : (
+            <>
+              <Plugs size={16} aria-hidden="true" />
+              Connect an agent
+            </>
+          )}
+        </button>
+      </Tooltip>
+      <IconButton
+        icon={GearSix}
+        label="Settings"
+        onFrame
+        className={css.gear}
+        onClick={() => openSettings()}
+      />
+    </header>
   );
 }
