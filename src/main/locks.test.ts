@@ -51,8 +51,8 @@ describe("the window's own address", () => {
     expect(await reply.text()).not.toContain('secret');
   });
   it('never opens a web address in the installed app', () => {
-    process.env.ELECTRON_RENDERER_URL = 'https://example.com';
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'https://example.com');
     expect(startPage()).toBe('app://window/index.html');
-    delete process.env.ELECTRON_RENDERER_URL;
+    vi.unstubAllEnvs();
   });
 });

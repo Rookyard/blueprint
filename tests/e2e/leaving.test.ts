@@ -36,7 +36,7 @@ test('closing with unsaved work asks, and Cancel keeps everything', async () => 
   const original = await read();
   await screens.files(app.page).item(FILE).click();
   const { code } = screens.editor(app.page);
-  await code.click();
+  await code.focus();
   await app.page.keyboard.type('not saved yet ');
   await app.pressClose();
   const question = screens.question(app.page);
