@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, TextAa, X } from '@phosphor-icons/react';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { Button, IconButton } from '../../../ui';
+import { Button, IconButton, keysInWords } from '../../../ui';
+import { keysHere, pressedKeys } from '../../../workspace/keys';
 import {
   type Count,
   countMatches,
@@ -21,6 +22,12 @@ import { reveal } from '../view/jump';
 import type { Session } from '../view/session';
 import css from './Editor.module.css';
 
+/** They switch a way of finding on and off while the bar is open. */
+const WAY_KEYS = {
+  caseSensitive: keysHere('Alt+C'),
+  wholeWord: keysHere('Alt+W'),
+  regexp: keysHere('Alt+R'),
+};
 /** The last thing looked for, so the next file starts with it. */
 let last: Find = emptyFind;
 
@@ -81,24 +88,23 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
     } else if (e.key === 'F3') {
       e.preventDefault();
       go(!e.shiftKey);
-    } else if (e.altKey && 'cwr'.includes(e.key.toLowerCase())) {
-      e.preventDefault();
-      const key = { c: 'caseSensitive', w: 'wholeWord', r: 'regexp' }[e.key.toLowerCase()] as keyof Find;
-      setFind((f) => ({ ...f, [key]: !f[key] }));
+      return;
     }
+    const pressed = pressedKeys(e.nativeEvent);
+    const key = (Object.keys(WAY_KEYS) as Array<keyof typeof WAY_KEYS>).find((way) =>
+      pressed.includes(WAY_KEYS[way]),
+    );
+    if (!key) return;
+    e.preventDefault();
+    setFind((f) => ({ ...f, [key]: !f[key] }));
   };
-  const way = (
-    key: 'caseSensitive' | 'wholeWord' | 'regexp',
-    mark: ReactNode,
-    label: string,
-    keys: string,
-  ) => (
+  const way = (key: 'caseSensitive' | 'wholeWord' | 'regexp', mark: ReactNode, label: string) => (
     <button
       type="button"
       className={css.way}
       aria-pressed={find[key]}
       aria-label={label}
-      title={`${label} (${keys})`}
+      title={`${label} (${keysInWords(WAY_KEYS[key])})`}
       onClick={() => setFind((f) => ({ ...f, [key]: !f[key] }))}
     >
       {mark}
@@ -130,14 +136,9 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
               go(!e.shiftKey);
             }}
           />
-          {way('caseSensitive', <TextAa size={16} aria-hidden="true" />, 'Match capitals', 'Alt+C')}
-          {way(
-            'wholeWord',
-            <span className={css.wholeWord} aria-hidden="true" />,
-            'Whole words only',
-            'Alt+W',
-          )}
-          {way('regexp', '.*', 'Use a pattern', 'Alt+R')}
+          {way('caseSensitive', <TextAa size={16} aria-hidden="true" />, 'Match capitals')}
+          {way('wholeWord', <span className={css.wholeWord} aria-hidden="true" />, 'Whole words only')}
+          {way('regexp', '.*', 'Use a pattern')}
         </div>
         <output className={css.count} data-none={said === 'Not found' || !valid}>
           {said}

@@ -7,6 +7,8 @@
  * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
  * --tour          with the walkthrough that starts when a first project opens. Left out otherwise
  * --wait 800      milliseconds before the picture
+ * --system mac    as if it's on a Mac: its words, keys and layout, with traffic lights drawn in the picture.
+ *                 A script gets `lights(false)` to take them away, as in full screen
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
  * --agents <dir>  with --desktop: the only folder where coding agents are looked for. Without it none are
  *                 found, so a picture never starts a real one or asks about anyone's sign-in
@@ -39,8 +41,16 @@ const { values } = parseArgs({
     agents: { type: 'string' },
     gpu: { type: 'boolean', default: false },
     tour: { type: 'boolean', default: false },
+    system: { type: 'string', default: 'windows' },
   },
 });
+
+/** What Electron says on a Mac. The browser engine freezes the version in it. */
+const MAC = {
+  platform: 'MacIntel',
+  userAgent:
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+};
 
 if (process.platform === 'linux' && !process.env.DISPLAY) {
   // Needs a screen to draw on: run again under a virtual one.
@@ -58,6 +68,7 @@ if (process.platform === 'linux' && !process.env.DISPLAY) {
 
 async function main() {
   const root = path.resolve(import.meta.dirname, '..');
+  const mac = values.system === 'mac';
   const [width, height] = values.size.split('x').map(Number);
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'blueprint-look-'));
   let server = null;
@@ -90,6 +101,8 @@ async function main() {
       args: [
         '--no-sandbox',
         '--force-color-profile=srgb',
+        // Scrollbars that lie over the page, as a Mac has them.
+        ...(mac ? ['--enable-features=OverlayScrollbar'] : []),
         ...(values.gpu
           ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
           : []),
@@ -101,6 +114,7 @@ async function main() {
           ? { PATH: programFolders(values.agents), HOME: temporary }
           : {}),
         NODE_OPTIONS: '',
+        BLUEPRINT_SYSTEM: mac ? 'mac' : 'windows',
         LOOK_WIDTH: String(width),
         LOOK_HEIGHT: String(height),
         BLUEPRINT_DATA: path.join(temporary, 'data'),
@@ -114,6 +128,14 @@ async function main() {
       (m) => ['error', 'warning'].includes(m.type()) && console.error(`PAGE ${m.type()}`, m.text()),
     );
     if (values.desktop) await page.setViewportSize({ width, height });
+    let lights = async () => {};
+    if (mac) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setUserAgentOverride', MAC);
+      await page.addInitScript(drawLights);
+      lights = (on) => page.evaluate((on) => document.documentElement.toggleAttribute('data-lights', on), on);
+      if (values.desktop) await page.reload();
+    }
     const shot = async (file, options = {}) => {
       const out = path.resolve(file);
       await mkdir(path.dirname(out), { recursive: true });
@@ -137,7 +159,7 @@ async function main() {
     await open();
     if (values.script) {
       const steps = await import(pathToFileURL(path.resolve(values.script)));
-      await steps.default({ page, shot, open, electron });
+      await steps.default({ page, shot, open, electron, lights });
     } else {
       await page.waitForTimeout(Number(values.wait));
       await shot(values.out);
@@ -146,6 +168,33 @@ async function main() {
     await electron?.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server?.kill();
   }
+}
+
+/** Runs in the page: room for a Mac's three buttons, and the buttons themselves for the picture. */
+function drawLights() {
+  const draw = () => {
+    const root = document.documentElement;
+    root.setAttribute('data-lights', '');
+    const style = document.createElement('style');
+    style.textContent = `
+      :root { --buttons-left: 0px; --buttons-right: 0px; }
+      :root[data-lights] { --buttons-left: 78px; }
+      .look-lights { position: fixed; z-index: 99999; top: 14px; left: 20px; display: none; gap: 8px; pointer-events: none; }
+      :root[data-lights] .look-lights { display: flex; }
+      .look-lights i { width: 12px; height: 12px; border-radius: 50%; }`;
+    const box = document.createElement('div');
+    box.className = 'look-lights';
+    box.setAttribute('aria-hidden', 'true');
+    for (const color of ['#ff5f57', '#febc2e', '#28c840']) {
+      const light = document.createElement('i');
+      light.style.background = color;
+      box.append(light);
+    }
+    document.head.append(style);
+    root.append(box);
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', draw);
+  else draw();
 }
 
 /** The usual folders, without those that hold a real coding agent. */

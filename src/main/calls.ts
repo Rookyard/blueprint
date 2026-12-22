@@ -17,6 +17,7 @@ const METHODS: { [D in Domain]: Record<keyof Api[D], true> } = {
     revealInFolder: true,
     quit: true,
     confirmClose: true,
+    menuBar: true,
   },
   settings: { get: true, update: true, reset: true },
   projects: {
