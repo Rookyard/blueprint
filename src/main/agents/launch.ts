@@ -105,6 +105,8 @@ export async function programEnv(
   folders?: string[],
 ): Promise<Record<string, string>> {
   const windows = computer.platform === 'win32';
+  // First, because on a Mac this is also when the rest of the person's environment comes in.
+  const lookIn = folders ?? (await searchFolders(computer));
   const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
   const env: Record<string, string> = {};
   const replaced = [...Object.keys(change.set ?? {}), ...(change.unset ?? []), 'PATH'];
@@ -112,7 +114,7 @@ export async function programEnv(
     if (value === undefined || NOT_THEIRS.test(name) || replaced.some((r) => same(r, name))) continue;
     env[name] = value;
   }
-  env[windows ? 'Path' : 'PATH'] = joinFolders(folders ?? (await searchFolders(computer)), computer.platform);
+  env[windows ? 'Path' : 'PATH'] = joinFolders(lookIn, computer.platform);
   // Keeps cmd.exe from running a program that happens to lie in the project folder.
   if (windows) env.NoDefaultCurrentDirectoryInExePath = '1';
   return Object.assign(env, change.set);
