@@ -33,6 +33,8 @@ function ring(field: Field | null, from: Element | null) {
 }
 
 export function Setup({ onDone }: { onDone: () => void }) {
+  const leave = useRef(onDone);
+  leave.current = onDone;
   const { theme } = useTheme();
   const { calm } = useMotion();
   const saved = useSettings((s) => s.name);
@@ -46,8 +48,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
   );
   /** Skipping leaves the name as it was before: empty the first time, the old one after that. */
   const [nameBefore] = useState(() => (settingsNow().setupDone ? settingsNow().name : ''));
-  const seenAgents = useRef(false);
-  if (place === 'agent') seenAgents.current = true;
+  /** The last question they've seen. Its answers stay in the boxes when they go back. */
+  const reached = useRef(0);
+  if (place !== 'done') reached.current = Math.max(reached.current, STEPS.indexOf(place));
 
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
@@ -147,9 +150,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
     // Someone who came back to look around again can simply leave.
     else if (settingsNow().setupDone) {
       if (draft.current !== null) saveName(draft.current).catch(toastError);
-      onDone();
+      leave.current();
     }
-  }, [go, onDone, saveName]);
+  }, [go, saveName]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
@@ -188,27 +191,26 @@ export function Setup({ onDone }: { onDone: () => void }) {
   /* The goodbye. Any key or click goes on sooner. */
   useEffect(() => {
     if (place !== 'done') return;
-    let wait = setTimeout(leave, GOODBYE);
-    function leave() {
-      clearTimeout(wait);
+    let going = false;
+    const goHome = () => {
+      if (going) return;
+      going = true;
       // The words go first, so home's greeting arrives on an empty sky.
       setLeaving(true);
-      wait = setTimeout(onDone, LEAVING);
-    }
-    let left = false;
-    const now = (e: Event) => {
-      if (left || (e instanceof KeyboardEvent && e.repeat)) return;
-      left = true;
-      leave();
+      timers.push(setTimeout(() => leave.current(), LEAVING));
     };
-    window.addEventListener('keydown', now);
-    window.addEventListener('pointerdown', now);
+    const timers = [setTimeout(goHome, GOODBYE)];
+    const onInput = (e: Event) => {
+      if (!(e instanceof KeyboardEvent && e.repeat)) goHome();
+    };
+    window.addEventListener('keydown', onInput);
+    window.addEventListener('pointerdown', onInput);
     return () => {
-      clearTimeout(wait);
-      window.removeEventListener('keydown', now);
-      window.removeEventListener('pointerdown', now);
+      for (const t of timers) clearTimeout(t);
+      window.removeEventListener('keydown', onInput);
+      window.removeEventListener('pointerdown', onInput);
     };
-  }, [place, onDone]);
+  }, [place]);
 
   /* Home is already arriving while the boxes sink into the ground. */
   const [here, gone] = usePresence();
@@ -260,11 +262,13 @@ export function Setup({ onDone }: { onDone: () => void }) {
             />
           )}
           {place === 'look' && <LookStep onContinue={() => go(stepAfter('look'))} />}
-          {seenAgents.current && <AgentStep hidden={place !== 'agent'} onFinish={finish} />}
+          {/* Stays when they go back, so a half-typed key is still there. */}
+          {reached.current === STEPS.length - 1 && <AgentStep hidden={place !== 'agent'} onFinish={finish} />}
         </div>
       </main>
       <Progress
         place={place}
+        reached={reached.current}
         answers={{ name: place === 'name' ? tidyName(name) : saved, theme: choice, agents }}
         onGo={jump}
       />

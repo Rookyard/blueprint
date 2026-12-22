@@ -3,7 +3,8 @@
  * screen, so the interface scale and a small window both work.
  */
 .setup {
-  --side: max(24px, 8cqw);
+  /* The same margin as home, so the last words stand where its greeting will. */
+  --side: clamp(44px, 8cqw, 220px);
   /* Big words stay left of the sun, where light letters would get lost. */
   --words: 61cqw;
   --ground: max(52px, 14%);
@@ -37,9 +38,14 @@
   min-height: 100%;
   padding: 4cqh var(--side) 16px;
 }
-.setup[data-place='name'] .page,
-.setup[data-place='done'] .page {
+.setup[data-place='name'] .page {
   padding-top: calc(24cqh - var(--title-bar));
+}
+.setup[data-place='done'] .page {
+  justify-content: flex-end;
+  height: calc(42cqh - var(--title-bar));
+  min-height: 0;
+  padding-block: 0;
 }
 .question {
   --casl: 1;
@@ -58,10 +64,10 @@
   font-size: calc(var(--ask) * 0.8);
 }
 .setup[data-place='done'] .question {
-  max-width: 14ch;
+  max-width: 12.4em;
   font-size: var(--text-hero);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  line-height: 1.04;
+  letter-spacing: -0.018em;
 }
 .setup[data-place='done'] .question[data-long='true'] {
   max-width: var(--words);
@@ -90,6 +96,9 @@
 }
 .body > :nth-child(n + 4) {
   animation-delay: 290ms;
+}
+.setup[data-away='true'] .body {
+  pointer-events: none;
 }
 .setup[data-away='true'] .body > * {
   opacity: 0;
@@ -184,8 +193,9 @@
   line-height: 1.75;
   text-wrap: balance;
 }
+/* Stays in the page while empty, so what appears in it is read aloud. */
 .caption:empty {
-  display: none;
+  margin: 0;
 }
 .caption > span {
   padding: 3px 8px;
@@ -217,8 +227,8 @@
     background: var(--frame);
     /* Out to both edges of the window. */
     box-shadow:
-      min(-24px, -8cqw) 0 0 var(--frame),
-      max(24px, 8cqw) 0 0 var(--frame);
+      calc(-1 * var(--side)) 0 0 var(--frame),
+      var(--side) 0 0 var(--frame);
   }
 }
 .quiet {
