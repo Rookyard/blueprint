@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { AgentSession, ConnectedAgent, PromptInput } from '../../../shared';
 import { api } from '../../api';
-import { useAgents } from '../../state/agents';
+import { startSession, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { Button, cx, IconButton, Menu, type MenuItem, toast, toastError } from '../../ui';
@@ -89,7 +89,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     try {
       if (!at) {
         // Only a running agent can say whether it takes pictures.
-        const started = await api.agents.start({ agentId: agent.id, ...choice });
+        const started = await startSession({ agentId: agent.id, ...choice });
         setDraft(started.id, draftOf(useChat.getState(), key));
         clearDraft(key);
         openSession(started.id, { focus: true });
@@ -126,7 +126,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     let id = session?.id;
     try {
       if (!id) {
-        id = (await api.agents.start({ agentId: agent.id, ...choice })).id;
+        id = (await startSession({ agentId: agent.id, ...choice })).id;
         openSession(id, { focus: true });
       }
       clearDraft(key);

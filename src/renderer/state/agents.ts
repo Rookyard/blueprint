@@ -139,6 +139,18 @@ async function loadSessions() {
   }));
 }
 
+/**
+ * Starts a conversation, and has it here when this comes back. The answer to a call and the news about
+ * it travel separately, so on a busy computer the answer can be first.
+ */
+export async function startSession(input: Parameters<typeof api.agents.start>[0]): Promise<AgentSession> {
+  const session = await api.agents.start(input);
+  useAgents.setState((s) =>
+    s.sessions[session.id] ? s : { sessions: { ...s.sessions, [session.id]: session } },
+  );
+  return session;
+}
+
 /** Conversations that were read in full. The others only have what was said since the start. */
 const whole = new Set<string>();
 /** Reads a saved conversation, once. Call it before showing one. */
