@@ -4,7 +4,7 @@
  * shown. If one fails, everything written so far is put back.
  */
 import type { Actor, ProjectPath } from '../../shared';
-import { AppError, baseName, joinPath } from '../../shared';
+import { AppError, baseName, folderOf, joinPath } from '../../shared';
 import { type Folder, sha256 } from '../platform';
 import type { Attribution } from '../ports';
 import { each } from './codec';
@@ -24,6 +24,8 @@ const AT_ONCE = 8;
 export class Writer {
   /** Contents at hand, so a small change needs no second read. */
   private goals = new Map<string, Uint8Array>();
+  /** Folders that are spelled the way they should be. */
+  private spelled = new Map<ProjectPath, Promise<void>>();
 
   constructor(
     private folder: Folder,
@@ -106,7 +108,23 @@ export class Writer {
     const bytes = this.goals.get(key) ?? (await this.contents.read(key));
     if (!bytes) throw new Error(`No contents for ${path}`);
     await this.makeWay(path);
+    await this.spell(folderOf(path));
     await this.folder.write(path, bytes);
+  }
+  /**
+   * On Windows a file for `src` ends up in `Src` when that's there. Once everything in it has left,
+   * the folder goes too, so it's made again with the letters it had.
+   */
+  private spell(path: ProjectPath): Promise<void> {
+    if (path === '') return Promise.resolve();
+    const known = this.spelled.get(path);
+    if (known) return known;
+    const work = this.spell(folderOf(path)).then(async () => {
+      if ((await this.folder.stat(path))?.kind !== 'folder' || (await this.looker.hasExactName(path))) return;
+      if (await this.isEmpty(path)) await this.folder.remove(path);
+    });
+    this.spelled.set(path, work);
+    return work;
   }
   /** The file as it is now, or a refusal when it isn't what the person was shown. */
   private async check(op: Op): Promise<Uint8Array | null> {
@@ -123,15 +141,16 @@ export class Writer {
   private async makeWay(path: ProjectPath) {
     const stat = await this.folder.stat(path);
     if (stat?.kind !== 'folder') return;
-    const isEmpty = async (folder: ProjectPath): Promise<boolean> => {
-      for (const item of await this.folder.list(folder)) {
-        if (item.kind === 'file' || item.isLink || !(await isEmpty(joinPath(folder, item.name))))
-          return false;
-      }
-      return true;
-    };
-    if (!(await isEmpty(path))) throw new Error(`There's a folder with files at ${path}`);
+    if (!(await this.isEmpty(path))) throw new Error(`There's a folder with files at ${path}`);
     await this.folder.remove(path);
+  }
+  /** Nothing in it but other empty folders. */
+  private async isEmpty(folder: ProjectPath): Promise<boolean> {
+    for (const item of await this.folder.list(folder)) {
+      if (item.kind === 'file' || item.isLink || !(await this.isEmpty(joinPath(folder, item.name))))
+        return false;
+    }
+    return true;
   }
 }
 
