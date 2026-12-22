@@ -20,6 +20,8 @@ export interface AgentKindInfo {
   /** What the provider's terms allow, in plain words, with where that was read. */
   terms?: { summary: string; source: string };
   accounts: 'one' | 'many';
+  /** An installed program that can also run on an API key instead of its own sign-in. */
+  takesKey?: { name: string; keysPage: string };
   keyProviders?: KeyProvider[];
 }
 export interface KeyProvider {
@@ -28,6 +30,8 @@ export interface KeyProvider {
   keysPage: string;
   /** A local or company server instead of a fixed address. */
   customAddress: boolean;
+  /** Where that server usually answers, to start from. */
+  usualAddress?: string;
   needsKey: boolean;
 }
 
@@ -37,6 +41,8 @@ export interface Detected {
   program?: string;
   version?: string;
   signedIn: 'yes' | 'no' | 'unknown';
+  /** What the program itself says it's signed in with, when it says so. */
+  signedInWith?: 'plan' | 'api-key';
   problem?: string;
 }
 
@@ -52,6 +58,7 @@ export interface ConnectedAgent {
   /** For a second account: where the program keeps that account's sign-in. */
   profileFolder?: string;
   provider?: string;
+  /** The provider's server. For an agent of the person's own (`custom`), the command that starts it. */
   address?: string;
   model?: string;
   /** Keys never leave the main process. The renderer only learns that one exists. */
@@ -198,7 +205,13 @@ export interface AgentsApi {
   connected(): Promise<ConnectedAgent[]>;
   connect(input: ConnectInput): Promise<ConnectedAgent>;
   /** Starts it, says hello and stops. Tells the person whether it will work. */
-  check(agentId: string): Promise<{ ok: boolean; message: string; hint?: string }>;
+  check(agentId: string): Promise<{
+    ok: boolean;
+    message: string;
+    hint?: string;
+    /** What would put it right, so the screen can offer it. */
+    fix?: 'sign-in' | 'install' | 'key';
+  }>;
   update(
     agentId: string,
     patch: Partial<Pick<ConnectedAgent, 'name' | 'color' | 'model' | 'address'>> & { key?: string },
