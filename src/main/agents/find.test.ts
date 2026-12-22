@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Computer, findProgram, parseStoredPath, searchFolders } from './find';
+import { type Computer, findProgram, parseLinuxNames, parseStoredPath, searchFolders } from './find';
 
 const windows = (files: string[], env: Record<string, string> = {}, stored: string[] = []): Computer => ({
   platform: 'win32',
@@ -31,6 +31,39 @@ describe('finding programs on Windows', () => {
     const pc = windows([link, shim]);
     expect(await findProgram(['copilot'], pc)).toBe(link);
     expect(await findProgram(['opencode'], pc)).toBe(shim);
+  });
+  test('every other usual way of installing is found with nothing on the PATH', async () => {
+    const user = 'C:\\Users\\sam';
+    for (const file of [
+      `${user}\\.local\\bin\\claude.exe`,
+      'C:\\ProgramData\\chocolatey\\bin\\claude.exe',
+      `${user}\\.bun\\bin\\claude.exe`,
+      `${user}\\AppData\\Local\\pnpm\\claude.cmd`,
+      `${user}\\AppData\\Local\\pnpm\\bin\\claude.cmd`,
+      `${user}\\AppData\\Local\\Volta\\bin\\claude.exe`,
+      `${user}\\AppData\\Roaming\\fnm\\aliases\\default\\claude.cmd`,
+    ])
+      expect(await findProgram(['claude'], windows([file]))).toBe(file);
+    const env = { PNPM_HOME: 'D:\\pnpm', VOLTA_HOME: 'D:\\volta', NVM_SYMLINK: 'D:\\node' };
+    for (const file of ['D:\\pnpm\\claude.cmd', 'D:\\volta\\bin\\claude.exe', 'D:\\node\\claude.cmd'])
+      expect(await findProgram(['claude'], windows([file], env))).toBe(file);
+  });
+  test('of versions side by side the newest goes first, by number', async () => {
+    const nvm = 'C:\\Users\\sam\\AppData\\Roaming\\nvm';
+    const releases = 'C:\\Users\\sam\\.codex\\packages\\standalone\\releases';
+    const names = ['0.99.0-x86_64-pc-windows-msvc', '0.179.0-x86_64-pc-windows-msvc'];
+    const pc = windows([
+      `${nvm}\\v9.11.2\\claude.cmd`,
+      `${nvm}\\v24.10.1\\claude.cmd`,
+      ...names.map((name) => `${releases}\\${name}\\bin\\codex.exe`),
+    ]);
+    const folders: Record<string, string[]> = {
+      [nvm]: ['v9.11.2', 'v24.10.1', 'elevate.cmd'],
+      [releases]: names,
+    };
+    pc.list = async (folder) => folders[folder] ?? [];
+    expect(await findProgram(['claude'], pc)).toBe(`${nvm}\\v24.10.1\\claude.cmd`);
+    expect(await findProgram(['codex'], pc)).toBe(`${releases}\\${names[1]}\\bin\\codex.exe`);
   });
   test('folders that depend on where we are never count, so a project can not plant a program', async () => {
     const pc = windows([], { PATH: '.;bin;\\tools;C:relative;"C:\\Quoted Folder";C:\\A;c:\\a\\' });
@@ -101,4 +134,19 @@ test('reads the PATH out of what reg.exe prints', () => {
     '\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    C:\\Program Files\\A;%USERPROFILE%\\b\r\n\r\n';
   expect(parseStoredPath(output)).toBe('C:\\Program Files\\A;%USERPROFILE%\\b');
   expect(parseStoredPath('ERROR: The system was unable to find the specified registry key')).toBe('');
+});
+
+test("reads the names of Linux systems, without Docker's own", () => {
+  const output = [
+    '',
+    'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{1a}',
+    '    DistributionName    REG_SZ    Ubuntu-24.04',
+    '',
+    'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{2b}',
+    '    DistributionName    REG_SZ    docker-desktop',
+    '',
+    'End of search: 2 match(es) found.',
+  ].join('\r\n');
+  expect(parseLinuxNames(output)).toEqual(['Ubuntu-24.04']);
+  expect(parseLinuxNames('ERROR: The system was unable to find the specified registry key')).toEqual([]);
 });
