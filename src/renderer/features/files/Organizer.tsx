@@ -131,10 +131,10 @@ export function Organizer() {
   }, [asked, focus, focused]);
 
   const shownAt = shown ? (index.get(shown.path) ?? -1) : -1;
-  const lastShown = useRef(0);
+  const lastShown = useRef<typeof shown>(null);
   useEffect(() => {
-    if (!shown || shownAt === -1 || lastShown.current === shown.count) return;
-    lastShown.current = shown.count;
+    if (!shown || shownAt === -1 || lastShown.current === shown) return;
+    lastShown.current = shown;
     virtual.scrollToIndex(shownAt, { align: 'center' });
   }, [shown, shownAt, virtual]);
   const namingAt = naming ? (index.get(naming.kind === 'rename' ? naming.path : 'naming') ?? -1) : -1;
@@ -231,7 +231,7 @@ export function Organizer() {
                       row.kind === 'folder' && !row.open && current?.startsWith(`${row.path}/`),
                     )}
                     cut={Boolean(held?.cut && held.paths.includes(row.path))}
-                    shown={shownAt === item.index ? (shown?.count ?? 0) : 0}
+                    shown={shownAt === item.index}
                     drop={dragging.over(row)}
                     marks={marks}
                     now={now}
