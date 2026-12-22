@@ -162,9 +162,10 @@ test('the list finds, pins and removes, also with the keyboard', async () => {
   const rows = () => [...list.querySelectorAll('[data-row] strong')].map((e) => e.textContent);
   expect(rows()).toHaveLength(12);
 
-  fireEvent.change(within(list).getByLabelText('Find a project'), { target: { value: 'code syn' } });
+  const search = within(list).getByLabelText('Find a project');
+  fireEvent.change(search, { target: { value: 'code syn' } });
   expect(rows()).toEqual(['synth']);
-  fireEvent.change(within(list).getByLabelText('Find a project'), { target: { value: '' } });
+  fireEvent.change(search, { target: { value: '' } });
 
   fireEvent.click(within(list).getByRole('button', { name: 'Pin tide to the top' }));
   await within(list).findByRole('button', { name: 'Take the pin out of tide' });
@@ -186,10 +187,12 @@ test('a new project says what is wrong with its name right where it is typed', a
   const create = vi
     .spyOn(api.projects, 'create')
     .mockRejectedValueOnce(new AppError('bad-name', "Windows doesn't allow ? in a folder name."));
-  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'what?' } });
+  // Asked for once: the test window sometimes forgets which label belongs to which field.
+  const name = within(dialog).getByLabelText('Name');
+  fireEvent.change(name, { target: { value: 'what?' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
   await within(dialog).findByText(/doesn't allow \?/);
-  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'what' } });
+  fireEvent.change(name, { target: { value: 'what' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
   await waitFor(() => expect(create).toHaveBeenLastCalledWith({ parent: expect.any(String), name: 'what' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

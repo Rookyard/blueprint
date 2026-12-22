@@ -24,7 +24,8 @@ useProjects.subscribe(({ dialog }) => {
   started = true;
   const place = document.createElement('div');
   document.body.append(place);
-  createRoot(place).render(
+  // Its own prefix, because two trees would otherwise hand out the same ids to labels and dialogs.
+  createRoot(place, { identifierPrefix: 'projects-' }).render(
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
       <ProjectDialogs />
     </Tooltip.Provider>,
