@@ -21,7 +21,7 @@ function textPairs({ colors: c, code }: Theme): Pair[] {
   on(['accentText'], ['panel', 'panel2', 'accentSoft']);
   on(['boxInk'], ['boxFunction', 'boxComponent', 'boxHook', 'boxClass', 'boxValue', 'boxFile']);
   for (const tone of ['added', 'changed', 'removed']) on([tone], [`${tone}Soft`, 'panel']);
-  on(['ink'], ['addedSoft', 'changedSoft', 'removedSoft']);
+  on(['ink', 'ink2'], ['addedSoft', 'changedSoft', 'removedSoft']);
   const { selection, activeLine, match, ...inks } = code;
   for (const [name, color] of Object.entries(inks)) {
     pairs.push([`code ${name} on panel`, color, c.panel]);
@@ -67,6 +67,12 @@ describe.each(THEME_IDS)('%s', (id) => {
       }
     });
     expect(close).toEqual([]);
+  });
+  it('has an ink for words on each agent color', () => {
+    const vars = themeVariables(theme);
+    theme.agents.forEach((color, index) => {
+      expect(contrast(vars[`--agent-${index}-ink`] ?? '', color)).toBeGreaterThanOrEqual(4.5);
+    });
   });
   it('has marks that are clear on the frame too', () => {
     const { colors: c } = theme;
