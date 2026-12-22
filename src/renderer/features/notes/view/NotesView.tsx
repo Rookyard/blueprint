@@ -229,8 +229,8 @@ function Tools({ notes }: { notes: Note[] }) {
         ]}
         onChange={setArrange}
       />
-      <Button icon={NotePencil} onClick={() => writeNote(null)}>
-        Write a note
+      <Button icon={NotePencil} className={css.write} onClick={() => writeNote(null)}>
+        <span>Write a note</span>
       </Button>
       <div className={css.filters}>
         <Menu items={writerItems}>
@@ -252,7 +252,10 @@ function Tools({ notes }: { notes: Note[] }) {
             className={cx(filter.state === 'older' && css.on)}
             onClick={() => setFilter({ state: filter.state === 'older' ? null : 'older' })}
           >
-            Older than the code <b>{older}</b>
+            <span>
+              Older<span className={css.wide}> than the code</span>
+            </span>
+            <b>{older}</b>
           </Button>
         )}
         {(lost > 0 || filter.state === 'lost') && (
@@ -325,10 +328,18 @@ function Subject({ row, withFile }: { row: Row; withFile: boolean }) {
     );
   }
   const kind = symbolId ? (symbol?.kind ?? 'function') : 'file';
+  if (!symbolId && !withFile) {
+    return (
+      <div className={css.subject}>
+        <button type="button" className={css.wholeFile} onClick={() => goTo({ path })}>
+          The whole file
+        </button>
+        <span className={css.pin} style={{ background: kindColor.file }} aria-hidden="true" />
+      </div>
+    );
+  }
   const detail = !symbolId
-    ? withFile
-      ? folderOf(path)
-      : 'The whole file'
+    ? folderOf(path) || 'Top of the project'
     : `${kindWord[kind]}${withFile ? ` in ${baseName(path)}` : symbol ? `, line ${symbol.nameRange.start.line}` : ''}`;
   return (
     <div className={css.subject}>
@@ -345,30 +356,36 @@ function Subject({ row, withFile }: { row: Row; withFile: boolean }) {
   );
 }
 
-const art = `
-          ▂▂▂▂
-     ┌────────────────┐
-  ●──┤ why it's like  │
-     │ this           │
-     └────────────────┘`;
+/** A part, a line, and an empty sheet waiting for words. */
+const Drawing = () => (
+  <svg width="216" height="96" viewBox="0 0 216 96" fill="none" aria-hidden="true">
+    <path d="M38 40.5H78" stroke="var(--ink-3)" />
+    <rect x="0.5" y="28.5" width="32" height="24" rx="4" fill="var(--box-function)" />
+    <circle cx="38" cy="40.5" r="4" fill="var(--box-function)" />
+    <rect x="78.5" y="12.5" width="137" height="76" rx="2" fill="var(--panel-2)" stroke="var(--line-2)" />
+    <rect x="92" y="7" width="30" height="9" fill="var(--accent)" transform="rotate(-2 107 11)" />
+    <path d="M94 34h72M94 50h104M94 62h88" stroke="var(--line-2)" strokeWidth="3" />
+  </svg>
+);
 
 function NothingYet() {
   const off = useSettings((s) => s.agents.notes === 'off');
   const { name } = useActor({ kind: 'you' });
   return (
-    <Empty
-      art={art}
-      title={`Nothing written down yet${name === 'You' ? '' : `, ${name}`}`}
-      text={
-        off
+    <section className={css.nothing} aria-label="Notes">
+      <Drawing />
+      <h2>Nothing written down yet{name === 'You' ? '' : `, ${name}`}</h2>
+      <p>
+        {off
           ? 'Agents are set to leave no notes. You can change that in the settings, or write one yourself about any function or file.'
-          : 'When an agent builds something, it leaves a note here: why it did it that way, how it works, and what to be careful with. You can write your own about any function or file.'
-      }
-    >
-      <Button look="primary" onClick={() => writeNote(null)}>
-        Write the first one
-      </Button>
-      <Button onClick={() => togglePanel('right', 'chat', true)}>Chat with your agents</Button>
-    </Empty>
+          : 'When an agent builds something, it leaves a note here: why it did it that way, how it works, and what to be careful with. You can write your own about any function or file.'}
+      </p>
+      <div>
+        <Button look="primary" onClick={() => writeNote(null)}>
+          Write the first one
+        </Button>
+        <Button onClick={() => togglePanel('right', 'chat', true)}>Chat with your agents</Button>
+      </div>
+    </section>
   );
 }

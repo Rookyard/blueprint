@@ -5,6 +5,7 @@
   container: notes / inline-size;
 }
 .tools {
+  position: relative;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -190,11 +191,11 @@
   gap: 14px;
   min-width: 0;
 }
-.sheets li {
+.sheets > li {
   position: relative;
   padding-left: 26px;
 }
-.sheets li::before {
+.sheets > li::before {
   position: absolute;
   top: var(--y);
   left: 0;
@@ -203,11 +204,11 @@
   background: var(--wire);
   content: '';
 }
-.sheets li:not(:first-child)::before {
+.sheets > li:not(:first-child)::before {
   left: 12px;
   width: 14px;
 }
-.sheets li:not(:last-child)::after {
+.sheets > li:not(:last-child)::after {
   position: absolute;
   top: var(--y);
   bottom: calc(-14px - var(--y));
@@ -216,11 +217,77 @@
   background: var(--wire);
   content: '';
 }
-.sheets li[data-marked='true'] > article {
+.sheets > li[data-marked='true'] > article {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.wholeFile {
+  color: var(--ink-2);
+}
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-5);
+  text-align: center;
+}
+.nothing h2 {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.nothing p {
+  max-width: 46ch;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.nothing svg {
+  margin-bottom: var(--space-3);
+}
+.nothing > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
 @container notes (max-width: 620px) {
+  .tools {
+    padding: var(--space-3) var(--space-3) 4px;
+  }
+  .search {
+    flex-basis: 0;
+  }
+  /* The button keeps its name for screen readers and shrinks to its icon. */
+  .write {
+    order: 1;
+    width: var(--control);
+    padding: 0;
+  }
+  .write > span,
+  .wide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: pre;
+  }
+  .tools > [role='radiogroup'] {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .tools > [role='radiogroup'] > * {
+    flex: 1;
+  }
+  .filters {
+    order: 3;
+  }
+  .sections {
+    padding: var(--space-3) var(--space-3) var(--space-6);
+  }
   .row {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
@@ -237,11 +304,11 @@
     max-width: 100%;
     padding: 0;
   }
-  .sheets li {
+  .sheets > li {
     padding-left: 0;
   }
-  .sheets li::before,
-  .sheets li::after {
+  .sheets > li::before,
+  .sheets > li::after {
     display: none;
   }
 }
