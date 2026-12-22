@@ -59,6 +59,10 @@
   align-items: center;
   gap: 6px;
 }
+.already {
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
 .pin {
   display: grid;
   flex: none;

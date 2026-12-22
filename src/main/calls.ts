@@ -74,6 +74,7 @@ const METHODS: { [D in Domain]: Record<keyof Api[D], true> } = {
     writeHeld: true,
     storage: true,
     compare: true,
+    likeNow: true,
   },
   notes: { list: true, add: true, edit: true, reply: true, remove: true, restore: true },
   agents: {

@@ -44,12 +44,14 @@ import { setFilter, useTimeline } from './store';
 export function Detail({
   moment,
   isLatest,
+  isNow,
   onBack,
   menu,
 }: {
   moment: Moment;
-  /** Nothing has changed since, so there's nothing to go back to. */
   isLatest: boolean;
+  /** The project is just like it was after this, so there's nothing to go back to. */
+  isNow: boolean;
   /** Set when the line isn't next to it. */
   onBack?: () => void;
   menu: (moment: Moment) => MenuItem[];
@@ -121,7 +123,7 @@ export function Detail({
                 </Button>
               </Tooltip>
             )}
-            <GoBackButton moment={moment} isLatest={isLatest} />
+            <GoBackButton moment={moment} isLatest={isLatest} isNow={isNow} />
             <Menu items={() => menu(moment)} align="end">
               <button type="button" className={css.pin} aria-label="More for this point">
                 <DotsThree size={18} weight="bold" aria-hidden="true" />
@@ -166,24 +168,25 @@ export function Detail({
   );
 }
 
-/** Going back to the newest point means nothing, so there it's one step further. */
-function GoBackButton({ moment, isLatest }: { moment: Moment; isLatest: boolean }) {
-  if (isLatest && moment.files.length === 0) return null;
-  if (isLatest && moment.kind === 'went-back') {
+/** Going back to how things are already means nothing, so there it's one step further. */
+function GoBackButton({ moment, isLatest, isNow }: { moment: Moment; isLatest: boolean; isNow: boolean }) {
+  if (isNow && moment.files.length === 0)
+    return <span className={css.already}>The project is like this now</span>;
+  if (isLatest && isNow && moment.kind === 'went-back') {
     return (
       <Button look="primary" icon={ArrowUUpLeft} onClick={() => void undoGoingBack(moment)}>
         Undo this
       </Button>
     );
   }
-  const side = isLatest ? 'before' : 'after';
+  const side = isNow ? 'before' : 'after';
   return (
     <Button
       look="primary"
       icon={ArrowUUpLeft}
       onClick={() => void goBackTo({ momentId: moment.id, side, scope: { kind: 'project' } })}
     >
-      {isLatest ? 'Go back to before this' : 'Go back to here'}
+      {isNow ? 'Go back to before this' : 'Go back to here'}
     </Button>
   );
 }

@@ -82,6 +82,29 @@ test('shows who changed what, and goes back with an undo', async () => {
   await waitFor(async () => expect((await client.files.read(steep)).text).toContain('1.4'));
 });
 
+test('offers going back only to points that are different from now', async () => {
+  await save(steep, (t) => t.replace('1.2', '1.4'));
+  await save(steep, (t) => t.replace('1.4', '1.2'));
+  show();
+  await reload();
+  await userEvent.click(await stop(/Opened the project/));
+  expect(await screen.findByText('The project is like this now')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Go back to/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'More for this point' }));
+  expect(screen.queryByRole('menuitem', { name: 'Go back to here' })).toBeNull();
+});
+
+test('says so when an agent was working while another program changed something', async () => {
+  const actor: Actor = { kind: 'outside', while: [{ agentId: 'a', name: 'Ada' }] };
+  const { hash, text } = await client.files.read(steep);
+  await client.files.save({ path: steep, text: `${text}\n`, baseHash: hash });
+  const [mine] = (await client.history.list({})).moments as [Moment];
+  show();
+  act(() => useTimeline.setState({ moments: [{ ...mine, kind: 'outside', actor }], status: 'ready' }));
+  expect(await stop(/by another program while Ada was working/)).toBeTruthy();
+  expect(screen.getAllByText('while Ada was working')).toHaveLength(2);
+});
+
 test('staying here changes nothing', async () => {
   await save(steep, (t) => t.replace('1.2', '1.4'));
   show();
