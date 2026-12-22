@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { readHere } from './analysis/service';
 import { Emitter } from './emitter';
 import { type FileStat, sha256, toBytes } from './platform';
@@ -57,6 +57,36 @@ it('shows a big project while the timeline still reads it, and holds every chang
   const first = moments.at(-1);
   expect(first?.kind).toBe('start');
   expect((await project.history.fileAt(first?.id ?? '', 'a.ts', 'after')).text).toBe(FILES['a.ts']);
+  await project.stop();
+});
+
+it('saves without the names of functions when the code reader is stuck', async () => {
+  const folder = new MemoryFolder('test', FILES);
+  const here = readHere(folder);
+  const project = new OpenProject(
+    {
+      id: 'test',
+      root: null,
+      isSample: false,
+      folder,
+      data: new MemoryFolder('data'),
+      readGraph: (...input) => Object.assign(here(...input), { touched: () => new Promise(() => {}) }),
+      hide: () => [],
+      trash: async () => {},
+    },
+    new Emitter(),
+  );
+  await project.start();
+  const baseHash = await sha256(toBytes(FILES['a.ts']));
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  let saved = false;
+  void project.files.save({ path: 'a.ts', text: 'export const a = 2;\n', baseHash }).then(() => {
+    saved = true;
+  });
+  await vi.waitFor(() => expect(saved).toBe(true), { timeout: 10_000, interval: 100 });
+  vi.useRealTimers();
+  const [newest] = (await project.history.list({})).moments;
+  expect(newest?.files[0]).toMatchObject({ path: 'a.ts', plus: 1, minus: 1, symbols: [] });
   await project.stop();
 });
 

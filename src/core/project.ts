@@ -29,6 +29,8 @@ export interface OpenProjectOptions {
   /** Where notes are kept. Later changes come through the `settings:changed` event. */
   keepNotesIn?: () => Settings['notes']['keepIn'];
 }
+/** After this long, a change goes on the timeline without the names of the functions it touched. */
+const PATIENCE = 4000;
 /** Notes kept inside the project aren't code: they stay out of the timeline and the blueprint. */
 const isOurs = (path: string) => isInside(path, PRODUCT.projectFolder);
 
@@ -68,7 +70,12 @@ export class OpenProject {
       settings: options.history,
       entries: (folder) => this.files.list(folder),
       symbols: (path, text) => this.graph.parseText(path, text),
-      touched: (path, before, after) => this.graph.touched(path, before, after),
+      // Saving waits for the timeline, so it can't wait forever for a reader that got stuck.
+      touched: (path, before, after) =>
+        Promise.race([
+          this.graph.touched(path, before, after),
+          new Promise<[]>((resolve) => setTimeout(resolve, PATIENCE, [])),
+        ]),
       changed: (changes) => this.changed(changes),
     });
     this.notes = new NotesService({
