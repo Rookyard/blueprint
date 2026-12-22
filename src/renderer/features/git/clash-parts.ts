@@ -9,8 +9,11 @@ const BASE = /^\|{7}(?: .*)?\r?$/;
 const MIDDLE = /^={7}\r?$/;
 const END = /^>{7}(?: (.*?))?\r?$/;
 
-/** Null when the marks don't add up, for example because someone took out half of them. */
-export function clashParts(text: string): ClashPart[] | null {
+/**
+ * Null when the marks don't add up, for example because someone took out half of them. While commits are
+ * being moved, git writes the person's own side last: `mineLast` turns that around.
+ */
+export function clashParts(text: string, mineLast = false): ClashPart[] | null {
   const parts: ClashPart[] = [];
   let same: string[] = [];
   let index = 0;
@@ -32,7 +35,11 @@ export function clashParts(text: string): ClashPart[] | null {
     if (end) {
       if (open.side !== 'theirs') return null;
       const { ours, theirs, here } = open;
-      parts.push({ kind: 'clash', index: index++, ours, theirs, here, there: end[1] ?? '' });
+      const there = end[1] ?? '';
+      const sides = mineLast
+        ? { ours: theirs, theirs: ours, here: there, there: here }
+        : { ours, theirs, here, there };
+      parts.push({ kind: 'clash', index: index++, ...sides });
       open = null;
     } else if (open.side === 'ours' && BASE.test(line)) open.side = 'base';
     else if (open.side !== 'theirs' && MIDDLE.test(line)) open.side = 'theirs';
