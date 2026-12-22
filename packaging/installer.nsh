@@ -66,6 +66,18 @@
   RMDir "$INSTDIR"
 !macroend
 
+; The installer keeps a copy of itself for smaller updates. We don't make those, so it's 100 MB for nothing.
+!macro customInstall
+  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+!macroend
+
+; Downloaded new versions wait here until they go in. Not while one goes in: that installer runs from there.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    RMDir /r "$LOCALAPPDATA\${APP_PACKAGE_NAME}-updater"
+  ${endIf}
+!macroend
+
 ; Off unless ticked. A silent uninstall keeps everything too.
 !macro customUnInstallSection
   Section /o "un.My settings, timeline, notes and agent keys"
