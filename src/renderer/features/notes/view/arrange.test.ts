@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Note, ProjectGraph } from '../../../../shared';
-import { arrange, matches, noFilter, sayDay } from './arrange';
+import { arrange, linesOf, matches, noFilter, sayDay } from './arrange';
 
 const graph = {
   symbols: {
@@ -44,6 +44,16 @@ test('by file: folders in order, and inside a file from top to bottom with lost 
     'src/b.ts#early',
     'src/b.ts#late',
     'src/b.ts#gone',
+  ]);
+});
+test('a function with two notes has one name and one line that branches', () => {
+  const second = note({ symbolId: 'src/b.ts#late' });
+  const lines = linesOf(arrange([late, second, early], 'file', graph));
+  expect(lines.map((l) => (l.kind === 'heading' ? 'heading' : [l.note.id, l.first, l.last]))).toEqual([
+    'heading',
+    [early.id, true, true],
+    [second.id, true, false],
+    [late.id, false, true],
   ]);
 });
 test('newest first, a section for each day', () => {

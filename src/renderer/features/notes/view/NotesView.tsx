@@ -1,6 +1,7 @@
 /** Every note in the project, drawn like remarks on a plan: the part on the left, a line to its notes. */
 import { CaretDown, MagnifyingGlass, NotePencil, X } from '@phosphor-icons/react';
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { Note } from '../../../../shared';
 import { baseName, folderOf, nameOfSymbol } from '../../../../shared';
@@ -22,6 +23,8 @@ import {
   type Arrange,
   arrange,
   isFiltered,
+  type Line,
+  linesOf,
   matches,
   type NoteFilter,
   noFilter,
@@ -52,8 +55,8 @@ function setArrange(by: Arrange) {
   localStorage.setItem(ARRANGE, by);
   useNotesView.setState({ by });
 }
-/** How many sheets are drawn at first, and with every scroll to the end. */
-const PAGE = 40;
+/** More lines than this and only the ones in sight are drawn. */
+const PLENTY = 60;
 
 export function NotesView({ params }: ViewProps<NotesParams>) {
   const all = useNotes((s) => s.notes);
@@ -73,28 +76,20 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
     if (useNotesView.getState().project !== project) useNotesView.setState({ project, filter: noFilter });
   }, [project]);
 
-  const [limit, setLimit] = useState(PAGE);
-  const [marked, setMarked] = useState<string | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const lines = useMemo(() => linesOf(sections), [sections]);
+  const [marked, setMarked] = useState<{ id: string } | null>(null);
   const total = Object.keys(all).length;
-  const count = sections.reduce((n, s) => n + s.count, 0);
 
-  // Asked to show one note: nothing may hide it, and it has to be drawn before it can be scrolled to.
+  // Asked to show one note: nothing that was picked before may hide it.
   const asked = params.noteId && all[params.noteId] ? params : null;
   const handled = useRef<NotesParams | null>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!asked?.noteId || handled.current === asked) return;
-    const element = scroller.current?.querySelector(`[data-note="${CSS.escape(asked.noteId)}"]`);
-    if (!element) {
-      if (isFiltered(filter) && !sections.some((s) => hasNote(s, asked.noteId ?? ''))) {
-        useNotesView.setState({ filter: noFilter });
-      } else setLimit(Number.POSITIVE_INFINITY);
-      return;
-    }
-    handled.current = asked;
-    element.scrollIntoView({ block: 'center' });
-    setMarked(asked.noteId);
-  });
+    if (lines.some((line) => line.kind === 'note' && line.note.id === asked.noteId)) {
+      handled.current = asked;
+      setMarked({ id: asked.noteId });
+    } else if (isFiltered(filter)) useNotesView.setState({ filter: noFilter });
+  }, [asked, lines, filter]);
   useEffect(() => {
     if (!marked) return;
     const timer = setTimeout(() => setMarked(null), 1800);
@@ -113,59 +108,72 @@ export function NotesView({ params }: ViewProps<NotesParams>) {
       }}
     >
       <Tools notes={Object.values(all)} />
-      {count === 0 ? (
+      {lines.length === 0 ? (
         <Empty title="No notes like that" text="Nothing matches what you typed and picked above.">
           <Button onClick={() => useNotesView.setState({ filter: noFilter })}>Show all {total} notes</Button>
         </Empty>
       ) : (
-        <div className={css.scroll} ref={scroller}>
-          <div className={css.sections}>
-            {cutOff(sections, limit).map((section) => (
-              <SectionView key={section.key} section={section} by={by} marked={marked} />
-            ))}
-            {count > limit && <More onSeen={() => setLimit((n) => n + PAGE)} />}
-          </div>
-        </div>
+        <Lines key={by} lines={lines} by={by} marked={marked?.id ?? null} />
       )}
     </section>
   );
 }
-const hasNote = (section: Section, id: string) => section.rows.some((r) => r.notes.some((n) => n.id === id));
 
-/** The first `limit` notes, without cutting a row in half. */
-function cutOff(sections: Section[], limit: number): Section[] {
-  const result: Section[] = [];
-  let left = limit;
-  for (const section of sections) {
-    if (left <= 0) break;
-    const rows: Row[] = [];
-    for (const row of section.rows) {
-      if (left <= 0) break;
-      rows.push(row);
-      left -= row.notes.length;
-    }
-    result.push({ ...section, rows });
-  }
-  return result;
-}
-function More({ onSeen }: { onSeen: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const seen = useRef(onSeen);
+function Lines({ lines, by, marked }: { lines: Line[]; by: Arrange; marked: string | null }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const many = lines.length > PLENTY;
+  const virtual = useVirtualizer({
+    enabled: many,
+    count: lines.length,
+    getScrollElement: () => scroller.current,
+    getItemKey: (i) => lines[i]?.key ?? i,
+    estimateSize: (i) => (lines[i]?.kind === 'heading' ? 64 : 124),
+    overscan: 5,
+  });
+
+  const latest = useRef({ lines, virtual, many });
   useEffect(() => {
-    seen.current = onSeen;
+    latest.current = { lines, virtual, many };
   });
   useEffect(() => {
-    if (!ref.current) return;
-    const watch = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && seen.current(), {
-      rootMargin: '600px',
-    });
-    watch.observe(ref.current);
-    return () => watch.disconnect();
-  }, []);
+    if (!marked) return;
+    const now = latest.current;
+    const index = now.lines.findIndex((line) => line.kind === 'note' && line.note.id === marked);
+    if (now.many) now.virtual.scrollToIndex(index, { align: 'center' });
+    else scroller.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'center' });
+  }, [marked]);
+
   return (
-    <Button ref={ref} look="quiet" onClick={onSeen}>
-      Show more
-    </Button>
+    <div className={css.scroll} ref={scroller}>
+      {many ? (
+        <div className={css.sheet} style={{ height: virtual.getTotalSize() + 40 }}>
+          {virtual.getVirtualItems().map((item) => {
+            const line = lines[item.index];
+            return (
+              line && (
+                <div
+                  key={item.key}
+                  ref={virtual.measureElement}
+                  data-index={item.index}
+                  className={css.placed}
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  <LineView line={line} by={by} marked={marked} />
+                </div>
+              )
+            );
+          })}
+        </div>
+      ) : (
+        <div className={css.sheet}>
+          {lines.map((line, index) => (
+            <div key={line.key} data-index={index}>
+              <LineView line={line} by={by} marked={marked} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -291,28 +299,37 @@ function Tools({ notes }: { notes: Note[] }) {
   );
 }
 
-function SectionView({ section, by, marked }: { section: Section; by: Arrange; marked: string | null }) {
-  return (
-    <section className={css.section}>
+const LineView = memo(function LineView({
+  line,
+  by,
+  marked,
+}: {
+  line: Line;
+  by: Arrange;
+  marked: string | null;
+}) {
+  if (line.kind === 'heading') {
+    return (
       <h3 className={css.heading}>
-        <Heading heading={section.heading} />
-        <span className={css.count}>{section.count}</span>
+        <Heading heading={line.section.heading} />
+        <span className={css.count}>{line.section.count}</span>
       </h3>
-      {section.rows.map((row) => (
-        <div key={row.key} className={css.row}>
-          <Subject row={row} withFile={by !== 'file'} />
-          <ul className={css.sheets}>
-            {row.notes.map((note) => (
-              <li key={note.id} data-note={note.id} data-marked={marked === note.id}>
-                <NoteSheet note={note} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </section>
+    );
+  }
+  return (
+    <div
+      className={css.row}
+      data-first={line.first}
+      data-last={line.last}
+      data-marked={marked === line.note.id}
+    >
+      {line.first ? <Subject row={line.row} withFile={by !== 'file'} /> : <span />}
+      <div className={css.branch}>
+        <NoteSheet note={line.note} />
+      </div>
+    </div>
   );
-}
+});
 
 function Heading({ heading }: { heading: Section['heading'] }) {
   if (heading.kind === 'day') return <span>{sayDay(heading.date)}</span>;
