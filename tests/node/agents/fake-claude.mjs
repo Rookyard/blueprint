@@ -2,10 +2,11 @@
  * A pretend `claude` for tests: the documented flags, JSON lines both ways, and permission questions
  * through the MCP tool it's given. The shapes were copied from what version 2.1.355 really prints.
  */
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const mode = process.env.FAKE_MODE ?? '';
@@ -16,6 +17,19 @@ const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const session_id = flag('--resume') ?? '5e0c0000-0000-4000-8000-000000000001';
 const common = { session_id, parent_tool_use_id: null };
+
+// The commands around it, for tests that find and connect it like a person would.
+const signedIn = process.env.FAKE_SIGNED_IN;
+if (args[0] === '--version') {
+  console.log('2.1.355 (Claude Code)');
+  process.exit(0);
+}
+if (args[0] === 'auth') {
+  if (args[1] === 'login') writeFileSync(signedIn, 'yes');
+  const yes = !signedIn || existsSync(signedIn);
+  console.log(JSON.stringify({ loggedIn: yes, authMethod: yes ? 'claude.ai' : 'none' }));
+  process.exit(yes ? 0 : 1);
+}
 
 if (mode === 'dies') {
   process.stderr.write("error: unknown option '--include-partial-messages'\n");
@@ -141,6 +155,52 @@ const scripts = {
       [{ type: 'text', text: decision.behavior === 'allow' ? 'Done.' : 'Fine, I left it.' }],
       'end_turn',
     );
+  },
+  /** What tests/e2e/building.test.ts asks for: writes a function, leaves a note, says so. */
+  async 'Add a total to the cart'() {
+    const file_path = path.join(process.cwd(), 'src', 'cart.ts');
+    const old_string = '// The total goes here.\n';
+    const new_string = `export function total(items: Item[]): number {
+  let sum = 0;
+  for (const item of items) {
+    sum += priceOf(item);
+  }
+  return sum;
+}
+`;
+    const input = { file_path, old_string, new_string };
+    await answer(
+      [
+        { type: 'text', text: 'The cart knows its prices already, so I only add them up.' },
+        { type: 'tool_use', id: 'toolu_5', name: 'Edit', input },
+      ],
+      'tool_use',
+    );
+    const decision = await mayI('Edit', input, 'toolu_5');
+    if (decision.behavior !== 'allow') {
+      back('toolu_5', decision.message, true);
+      return answer([{ type: 'text', text: 'Fine, I left it.' }], 'end_turn');
+    }
+    writeFileSync(file_path, readFileSync(file_path, 'utf8').replace(old_string, new_string));
+    back('toolu_5', `The file ${file_path} has been updated.`);
+    const [name, notes] = Object.entries(config.mcpServers).find(([, one]) => one.type === 'stdio');
+    const note = {
+      path: 'src/cart.ts',
+      function: 'total',
+      kind: 'why',
+      title: 'Prices are added up in cents',
+      body: 'Euros with decimals lose a cent now and then. `priceOf` gives whole cents, so this stays exact.',
+    };
+    await answer(
+      [{ type: 'tool_use', id: 'toolu_6', name: `mcp__${name}__leave_note`, input: note }],
+      'tool_use',
+    );
+    const client = new Client({ name: 'fake-claude', version: '1' });
+    await client.connect(new StdioClientTransport({ ...notes, stderr: 'ignore' }));
+    const left = await client.callTool({ name: 'leave_note', arguments: note });
+    await client.close();
+    back('toolu_6', left.content, left.isError);
+    await answer([{ type: 'text', text: 'The cart has a `total` now.' }], 'end_turn');
   },
   async run() {
     const input = { command: 'npm test && rm -rf dist', description: 'Test' };

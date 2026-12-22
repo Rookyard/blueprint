@@ -56,7 +56,7 @@ export class App {
    * The installed app has the door for test tools locked (`--inspect` is switched off for good), so
    * this comes in through Chromium's own debugging port. It works the same way for both.
    */
-  static async start(home: Home): Promise<App> {
+  static async start(home: Home, env: NodeJS.ProcessEnv = process.env): Promise<App> {
     const port = await freePort();
     const program =
       installed ?? path.join(root, 'node_modules/electron/dist', windows ? 'electron.exe' : 'electron');
@@ -70,7 +70,7 @@ export class App {
       ],
       {
         env: {
-          ...process.env,
+          ...env,
           NODE_OPTIONS: '',
           BLUEPRINT_DATA: home.data,
           BLUEPRINT_DOCUMENTS: home.documents,
