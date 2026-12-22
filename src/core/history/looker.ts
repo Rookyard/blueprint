@@ -3,7 +3,7 @@
  * change, and whose it is, is up to the service.
  */
 import type { FileEntry, ProjectPath } from '../../shared';
-import { AppError, folderOf, joinPath } from '../../shared';
+import { AppError, folderOf, isInside, joinPath, PRODUCT } from '../../shared';
 import { type Folder, sha256 } from '../platform';
 import { each, encodeLines, readLines } from './codec';
 import type { Contents } from './contents';
@@ -21,8 +21,9 @@ export interface LookerOptions {
   biggest: () => number;
 }
 
-/** Whatever the settings say, the project's own git folder is never followed or touched. */
-const allowed = (path: ProjectPath) => path !== '' && !path.toLowerCase().split('/').includes('.git');
+/** Whatever the settings say, the project's own git folder and our own are never followed or touched. */
+const allowed = (path: ProjectPath) =>
+  path !== '' && !isInside(path, PRODUCT.projectFolder) && !path.toLowerCase().split('/').includes('.git');
 
 export class Looker {
   /** Size and time of every file when it was last read, to know which ones to read again. */
