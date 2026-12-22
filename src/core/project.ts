@@ -80,11 +80,22 @@ export class OpenProject {
     await this.history.start();
     await this.notes.start();
   }
+  /** Everything gets to stop, also after something couldn't. The first problem is told at the end. */
   async stop() {
-    for (const stopper of this.stoppers) await stopper();
-    await this.notes.stop();
-    await this.graph.stop?.();
-    await this.history.stop?.();
+    const problems: unknown[] = [];
+    for (const stop of [
+      ...this.stoppers,
+      () => this.notes.stop(),
+      () => this.graph.stop(),
+      () => this.history.stop(),
+    ]) {
+      try {
+        await stop();
+      } catch (error) {
+        problems.push(error);
+      }
+    }
+    if (problems.length > 0) throw problems[0];
   }
   private stoppers = new Set<() => Promise<void>>();
   /** Work to finish while the project is still whole, such as ending agents' turns. */
