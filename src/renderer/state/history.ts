@@ -13,13 +13,6 @@ const PAGE = 200;
 async function reload() {
   useHistory.setState(await api.history.list({ limit: PAGE }));
 }
-export async function loadOlder(): Promise<void> {
-  const { moments, more } = useHistory.getState();
-  const oldest = moments.at(-1);
-  if (!more || !oldest) return;
-  const page = await api.history.list({ before: oldest.seq, limit: PAGE });
-  useHistory.setState({ moments: [...moments, ...page.moments], more: page.more });
-}
 export const lastChangeTo = (moments: Moment[], path: ProjectPath, symbolId?: SymbolId): Moment | undefined =>
   moments.find((m) =>
     m.files.some((f) => f.path === path && (!symbolId || f.symbols.some((s) => s.id === symbolId))),

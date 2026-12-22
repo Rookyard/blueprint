@@ -7,13 +7,16 @@ import {
   FolderOpen,
   GearSix,
   House,
+  ListBullets,
   MagnifyingGlass,
+  Plus,
   SidebarSimple,
 } from '@phosphor-icons/react';
 import { type CSSProperties, useMemo } from 'react';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
+import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
@@ -139,6 +142,8 @@ function ProjectMenu({ name }: { name: string }) {
         keys: keysNow('project.open'),
         run: () => openAnotherFolder().catch(toastError),
       },
+      { label: 'Make a new project', icon: Plus, run: newProject },
+      { label: 'All projects', icon: ListBullets, run: showProjects },
       { label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) },
       'divider',
       {

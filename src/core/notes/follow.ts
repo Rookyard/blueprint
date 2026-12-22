@@ -20,13 +20,6 @@ export interface Seen extends Print {
   line: number;
   lines: number;
 }
-/** Kept with every note about a function. */
-export interface CodeAnchor {
-  /** As it was when the note was written. Decides whether the note is still up to date. */
-  written: Print;
-  /** As it was the last time we looked. Used to find it again. */
-  seen: Seen;
-}
 
 const SAMPLE = 32;
 

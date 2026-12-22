@@ -1,4 +1,4 @@
-/** The settings screen. Owned by the `appearance` area. */
+/** The settings screen. */
 import {
   Binoculars,
   ClockCounterClockwise,
