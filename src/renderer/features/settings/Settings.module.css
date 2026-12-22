@@ -1,0 +1,461 @@
+/* The same screen in a tab and in a dialog, so it goes by its own width, not the window's. */
+.frame {
+  height: 100%;
+  min-height: 0;
+  container: settings / inline-size;
+}
+.settings {
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  height: 100%;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--ink-2);
+  text-align: left;
+}
+.nav button:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.nav button[aria-current] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 560;
+}
+.nav button[aria-current] svg {
+  color: var(--accent-text);
+}
+.jump {
+  display: none;
+}
+.page {
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.column {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.section + .section {
+  margin-top: var(--space-6);
+}
+.section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control);
+  margin-bottom: var(--space-2);
+}
+.section h2 {
+  font-size: var(--text-xl);
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+.section > header button {
+  margin-right: calc(-1 * var(--space-3));
+  color: var(--ink-2);
+}
+.section h3 {
+  font-size: var(--text-s);
+  font-weight: 560;
+  color: var(--ink-2);
+}
+.nothing {
+  padding: var(--space-6) 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* Rows */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  min-height: 52px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3) 0 var(--space-5);
+}
+.label {
+  font-weight: 540;
+}
+.help {
+  max-width: 62ch;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-wrap: pretty;
+}
+.text {
+  width: 220px;
+}
+
+/* The day, midnight to midnight */
+.hours {
+  padding-top: var(--space-4);
+}
+.bar {
+  position: relative;
+  height: 34px;
+  border-radius: var(--radius-s);
+  touch-action: none;
+}
+.stretch {
+  position: absolute;
+  inset-block: 0;
+}
+.stretch:first-child {
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+.post {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 24px;
+  margin-left: -12px;
+  cursor: ew-resize;
+}
+.post::before,
+.post::after {
+  position: absolute;
+  background: var(--ink);
+  content: '';
+}
+/* Drawn like the poles that carry the wires in the town. */
+.post::before {
+  inset: 0 11px;
+}
+.post::after {
+  top: 0;
+  left: 6px;
+  width: 12px;
+  height: 7px;
+  border-radius: 2px;
+}
+.post:hover::after,
+.post:focus-visible::after {
+  background: var(--accent);
+}
+.post:focus-visible {
+  outline-offset: 1px;
+  border-radius: var(--radius-s);
+}
+.now {
+  position: absolute;
+  top: -20px;
+  bottom: 0;
+  padding-left: 5px;
+  border-left: 1px dashed var(--ink);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 14px;
+  pointer-events: none;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-3);
+  color: var(--ink-2);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend time {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.legend li[data-now='true'] {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+/* Code that shows the editor settings */
+.sample {
+  padding: 10px 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  outline: 1px solid var(--line-2);
+}
+.sample > div {
+  display: flex;
+  padding-right: var(--space-3);
+}
+.sample > div[data-here='true'] {
+  background: var(--code-active-line);
+}
+.lineNumber {
+  flex: none;
+  width: 3.4em;
+  padding-right: 1.4em;
+  color: var(--ink-3);
+  text-align: right;
+}
+.long,
+.wrapped {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+.long:first-child,
+.wrapped:first-child {
+  padding-left: var(--space-3);
+}
+.wrapped {
+  white-space: pre-wrap;
+}
+
+/* Timeline storage, one cell per fortieth */
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(40, 1fr);
+  gap: 2px;
+}
+.cells span {
+  height: 14px;
+  border-radius: 2px;
+  background: var(--panel-3);
+}
+.cells span[data-full='true'] {
+  background: var(--accent);
+}
+
+.names ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 3px 0 9px;
+  border-radius: var(--radius-s);
+  background: var(--panel-3);
+}
+.names form {
+  display: flex;
+  gap: var(--space-1);
+  width: 260px;
+}
+.names form > :first-child {
+  flex: 1;
+}
+
+/* Keyboard */
+.keyGroup {
+  margin-top: var(--space-4);
+}
+.keyGroup h3 {
+  margin-bottom: 3px;
+}
+.keyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(116px, auto);
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 34px;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-s);
+}
+.keyRow:hover {
+  background: var(--panel-2);
+}
+.keyTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clash {
+  margin-left: var(--space-2);
+  color: var(--changed);
+  font-size: var(--text-s);
+}
+.keyTools {
+  display: flex;
+  gap: 2px;
+}
+.keyTools button {
+  opacity: 0;
+}
+.keyRow:hover .keyTools button,
+.keyRow:focus-within .keyTools button {
+  opacity: 1;
+}
+.keyValue {
+  display: flex;
+  justify-content: flex-end;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-s);
+}
+.keyValue[data-clash='true'] {
+  color: var(--changed);
+}
+.keyValue kbd {
+  min-width: 20px;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  opacity: 1;
+}
+.noKeys {
+  color: var(--ink-3);
+}
+.pad {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+  color: var(--ink-2);
+}
+.pad:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.pad kbd {
+  min-width: 34px;
+  padding: 0 9px;
+  border-color: var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-l);
+  line-height: 32px;
+  opacity: 1;
+}
+.pad span {
+  gap: var(--space-1);
+}
+.padProblem {
+  color: var(--changed);
+  font-size: var(--text-s);
+}
+.padActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* About */
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0 var(--space-5);
+}
+.product svg {
+  color: var(--accent-text);
+}
+.productName {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.15;
+}
+section.licenses,
+div.licenses {
+  width: min(760px, calc(100vw - 48px));
+}
+.licenses pre {
+  max-height: 60vh;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--text-s);
+}
+
+/* The dialog over the home screen */
+div.dialog {
+  width: min(1000px, calc(100vw - 48px));
+  height: min(740px, calc(100vh - 64px));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+div.dialog > h2 {
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+div.dialog > .frame {
+  flex: 1;
+}
+div.themeDialog {
+  width: min(760px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.themeDialog h2 {
+  margin-bottom: var(--space-2);
+}
+.close {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+}
+
+@container settings (max-width: 680px) {
+  .settings {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .side {
+    flex-direction: row;
+    padding: var(--space-3) var(--space-4);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .side > :first-child {
+    flex: 1;
+  }
+  .nav {
+    display: none;
+  }
+  .jump {
+    display: block;
+  }
+  .column {
+    padding-inline: var(--space-4);
+  }
+}

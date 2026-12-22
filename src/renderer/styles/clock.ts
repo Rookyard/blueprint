@@ -38,3 +38,9 @@ export function nextLook(date: Date, hours: DayHours): number {
   );
   return Math.max(50, Math.min(60_000, wait * 60_000 - intoMinute + 20));
 }
+/** Today at that time, for showing it the way the person's Windows writes times. */
+export function toDate(clock: string): Date {
+  const date = new Date();
+  date.setHours(0, toMinutes(clock), 0, 0);
+  return date;
+}
