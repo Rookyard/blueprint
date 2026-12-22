@@ -184,5 +184,6 @@ export function followScale(contents: WebContents, emitter: Emitter, settings: (
   };
   contents.on('dom-ready', again);
   contents.on('did-finish-load', again);
-  emitter.on('settings:changed', apply);
+  // On a Mac another window can follow this one.
+  contents.once('destroyed', emitter.on('settings:changed', apply));
 }
