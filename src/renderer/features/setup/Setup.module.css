@@ -26,7 +26,8 @@
 /* Ends at the horizon: what doesn't fit scrolls down behind the ground. */
 .sky {
   position: absolute;
-  inset: var(--title-bar) 0 var(--ground);
+  /* Dots are whole, so the ground can start a little below where the numbers say. */
+  inset: var(--title-bar) 0 calc(var(--ground) - 2px);
   overflow: hidden auto;
 }
 .page {
@@ -139,6 +140,8 @@
   color: inherit;
   caret-color: var(--accent);
   letter-spacing: inherit;
+  /* Right after the greeting, also for names that are written from right to left. */
+  text-align: left;
   user-select: text;
 }
 .input:focus-visible {

@@ -44,6 +44,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState(
     () => settingsNow().name || (useProject.getState().app.suggestedName ?? ''),
   );
+  /** Skipping leaves the name as it was before: empty the first time, the old one after that. */
+  const [nameBefore] = useState(() => (settingsNow().setupDone ? settingsNow().name : ''));
   const seenAgents = useRef(false);
   if (place === 'agent') seenAgents.current = true;
 
@@ -143,8 +145,11 @@ export function Setup({ onDone }: { onDone: () => void }) {
     const before = stepBefore(now);
     if (before) go(before);
     // Someone who came back to look around again can simply leave.
-    else if (settingsNow().setupDone) onDone();
-  }, [go, onDone]);
+    else if (settingsNow().setupDone) {
+      if (draft.current !== null) saveName(draft.current).catch(toastError);
+      onDone();
+    }
+  }, [go, onDone, saveName]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
@@ -251,7 +256,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
               name={name}
               onName={write}
               onContinue={() => answerName(tidyName(name), stepAfter('name'))}
-              onSkip={() => answerName('', stepAfter('name'))}
+              onSkip={() => answerName(nameBefore, stepAfter('name'))}
             />
           )}
           {place === 'look' && <LookStep onContinue={() => go(stepAfter('look'))} />}
