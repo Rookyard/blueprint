@@ -43,7 +43,9 @@ around with `goTo()` in `workspace/store.ts`. `renderer/state` mirrors the servi
 Areas use each other only through `public.tsx`.
 
 **Security.** The window is sandboxed, isolated, has no Node, loads only its own files and can't
-navigate away. Paths are checked to stay inside the project, links included.
+navigate away. Paths are checked to stay inside the project, links included. Nothing in a project can make
+the app look at another computer (`main/analysis/outside.ts`, `main/platform/disk.ts`): on Windows, that
+alone would offer the person's sign-in. What the app protects and what it can't is in `docs/SECURITY.md`.
 
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 Output is sent in batches and the program is held back while the window hasn't drawn it yet, so a
@@ -64,7 +66,10 @@ The window (`src/main/locks.ts`):
 - It lives at `app://window/`, served from our own files only. With `file://`, a mistake in the page
   could have read any file on the disk.
 - The content rules (CSP) allow our own scripts, styles, fonts and images. No web addresses, no inline
-  scripts, no frames. The network layer refuses anything else a second time.
+  scripts, no frames, no workers. The network layer refuses anything else a second time.
+- It can only call the methods listed in `src/main/calls.ts`, with plain values. A new method in a
+  contract has to be added there, and the compiler says so. `tests/e2e/locks.test.ts` tries the locks in
+  the real app.
 - It can't navigate, open windows, or get permissions, apart from the clipboard for copy and paste.
 - A web address to load from (`ELECTRON_RENDERER_URL`) only counts while developing.
 - Chromium's habit of fetching a spelling dictionary is switched off. At start the app asks the network
