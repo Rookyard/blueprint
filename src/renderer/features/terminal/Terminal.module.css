@@ -1,0 +1,259 @@
+/*
+ * Recursive with its code letterforms switched on for good. The terminal can draw on a canvas, where
+ * only the family's name counts and --mono doesn't reach.
+ */
+@font-face {
+  font-family: 'Recursive Code';
+  font-weight: 300 1000;
+  font-variation-settings: 'MONO' 1;
+  src: url('@fontsource-variable/recursive/files/recursive-latin-full-normal.woff2') format('woff2');
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Recursive Code';
+  font-weight: 300 1000;
+  font-variation-settings: 'MONO' 1;
+  src: url('@fontsource-variable/recursive/files/recursive-latin-ext-full-normal.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-2BA, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.bar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.list {
+  display: flex;
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 220px;
+  border-right: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.tab:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+/* The tab in front is the same sheet as the terminal below it. */
+.tab[data-active='true'] {
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--panel);
+  background: var(--panel);
+  color: var(--ink);
+}
+.tab button {
+  border: 0;
+  background: none;
+}
+.tab button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 26px 0 var(--space-3);
+}
+.tab button:focus-visible {
+  outline-offset: -3px;
+}
+.tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab small {
+  color: var(--removed);
+  font-size: var(--text-xs);
+}
+.tab .close {
+  position: absolute;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  color: var(--ink-3);
+  opacity: 0;
+}
+.tab:hover .close,
+.tab[data-active='true'] .close {
+  opacity: 1;
+}
+.tab .close:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.rename {
+  flex: none;
+  width: 160px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.new,
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.new {
+  position: sticky;
+  right: 0;
+  padding: 0 var(--space-1);
+  background: var(--panel-2);
+}
+.tools {
+  gap: 2px;
+  padding: 0 var(--space-2);
+}
+.caret,
+.more {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+}
+.caret {
+  width: 16px;
+}
+.more {
+  width: 24px;
+}
+.caret:hover,
+.more:hover,
+.caret[data-state='open'],
+.more[data-state='open'] {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+.screen {
+  --mono: 1;
+
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) 0 var(--space-1) var(--space-3);
+}
+.screen > div {
+  height: 100%;
+}
+/* As slim and round as every other scrollbar here. */
+.screen :global(.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider) {
+  box-sizing: border-box;
+  border: solid transparent;
+  border-width: 3px 3px 3px 6px;
+  border-radius: 8px 6px 6px 8px;
+  background-clip: content-box;
+}
+/* Reversed text: xterm's plain renderer takes the wrong color as the one to keep readable. */
+.screen :global(.xterm-bg-257):not([class*='xterm-fg-']) {
+  /* biome-ignore lint/complexity/noImportantStyles: xterm writes the wrong color inline */
+  color: var(--panel) !important;
+}
+.problem {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.find {
+  position: absolute;
+  z-index: 5;
+  top: 40px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 5px 0 0;
+  border-radius: var(--radius-m);
+  background: var(--panel);
+  box-shadow: var(--lift);
+}
+.find input {
+  width: 190px;
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
+  background: none;
+}
+.find input::placeholder {
+  color: var(--ink-3);
+}
+.find input:focus-visible {
+  outline: none;
+}
+.find:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.find output {
+  min-width: 58px;
+  padding-right: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.exact {
+  height: 22px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.exact:hover {
+  background: var(--panel-3);
+}
+.exact[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.hint {
+  position: fixed;
+  z-index: 60;
+  max-width: 420px;
+  padding: 5px 9px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--panel);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}

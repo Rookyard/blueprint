@@ -59,7 +59,9 @@ export function appService(
     },
     async openExternal(url) {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:')
+      // A development server on this computer is the one address that's fine without https.
+      const local = parsed.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(parsed.hostname);
+      if (parsed.protocol !== 'https:' && !local)
         throw new AppError('not-allowed', 'Only secure web addresses can be opened.');
       await shell.openExternal(parsed.toString());
     },

@@ -6,6 +6,8 @@ import { Emitter } from '../core/emitter';
 import type { Project } from '../shared';
 import { PRODUCT } from '../shared';
 import { createAgentHost } from './agents/host';
+import { CrashLog } from './crash-log';
+import { closeLocks, prepareLocks } from './locks';
 import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
@@ -25,6 +27,28 @@ if (process.env.BLUEPRINT_DOCUMENTS) app.setPath('documents', process.env.BLUEPR
 app.setName(PRODUCT.name);
 app.setAppUserModelId(PRODUCT.appId);
 Menu.setApplicationMenu(null);
+prepareLocks();
+
+const crashes = new CrashLog({
+  folder: path.join(app.getPath('userData'), 'crashes'),
+  version: app.getVersion(),
+});
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  crashes.add('The main program hit a problem nobody caught.', error);
+});
+process.on('unhandledRejection', (error) => {
+  console.error(error);
+  crashes.add('Something in the main program failed quietly.', error);
+});
+app.on('render-process-gone', (_event, _contents, { reason, exitCode }) => {
+  if (reason !== 'clean-exit') crashes.add(`The window stopped: ${reason} (${exitCode}).`);
+});
+app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
+  // Helpers are killed on purpose when the app closes.
+  if (reason !== 'clean-exit' && reason !== 'killed')
+    crashes.add(`A helper process stopped: ${type}, ${reason} (${exitCode}).`);
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -37,6 +61,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start() {
+  closeLocks();
   const dataRoot = app.getPath('userData');
   await fs.mkdir(path.join(dataRoot, 'data'), { recursive: true });
   const data = new DiskFolder(path.join(dataRoot, 'data'));
@@ -57,7 +82,9 @@ async function start() {
   const settings = new SettingsService(data, emitter);
   const projects = new ProjectsService(data, path.join(dataRoot, 'data'), emitter, () => settings.now());
   await Promise.all([settings.load(), projects.load()]);
-  const terminal = createTerminalService(emitter, () => current?.root ?? null);
+  const terminal = createTerminalService(emitter, () => current?.root ?? null, {
+    version: app.getVersion(),
+  });
   const agents = new AgentsService(
     createAgentHost(data),
     emitter,

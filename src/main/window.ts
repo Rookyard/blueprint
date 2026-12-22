@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { BrowserWindow, type BrowserWindowConstructorOptions, shell } from 'electron';
 import { PRODUCT } from '../shared';
+import { startPage } from './locks';
 
 export const TITLE_BAR_HEIGHT = 40;
 
@@ -45,10 +46,7 @@ export function createWindow(
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, decide) => decide(false));
 
-  const page = process.env.ELECTRON_RENDERER_URL;
-  if (page) void window.loadURL(page);
-  else void window.loadFile(path.join(import.meta.dirname, '../renderer/index.html'));
+  void window.loadURL(startPage());
   return window;
 }
