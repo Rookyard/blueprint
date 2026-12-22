@@ -119,6 +119,36 @@ test('shows the function that is being typed, letter by letter', async () => {
   expect(moves).toBe(1);
 });
 
+test('looks at a long draft now and then, and at the finished edit right away', async () => {
+  let looks = 0;
+  connectApi({
+    on: () => () => {},
+    files: { read: async (path: string) => ({ text: disk[path] ?? null }) },
+    graph: {
+      parseText: async (...args: Parameters<typeof readBoxes>) => {
+        looks++;
+        return readBoxes(...args);
+      },
+    },
+  } as unknown as ApiClient);
+  ask('a', 1);
+  const added = `\nexport function cupTimes() {\n${'  steep();\n'.repeat(200)}}\n`;
+  // Out of sight: someone is chatting in the panel meanwhile.
+  focus('a', { path: steep, draft: disk[steep] });
+  togglePanel('right', 'chat', true);
+  for (let i = 0; i < 100; i++) {
+    focus('a', { path: steep, draft: disk[steep] + added.slice(0, i * 20) });
+    await pass(30);
+  }
+  // Three seconds of typing, at thirty updates a second.
+  expect(looks).toBeLessThan(15);
+  // The last piece and the finished edit arrive together, while a look may be going on.
+  focus('a', { path: steep, draft: disk[steep] + added });
+  say('a', edit(steep, disk[steep] + added));
+  await pass(20);
+  expect(useWatch.getState().at.a).toMatchObject({ finished: true, text: disk[steep] + added });
+});
+
 test('opens the panel by itself once per request, and stays closed when closed', async () => {
   ask('a', 1);
   focus('a', { doing: 'read', path: app });
