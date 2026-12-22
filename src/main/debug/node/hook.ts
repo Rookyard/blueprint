@@ -5,7 +5,7 @@
  * leaving a note in a folder only this person can read, and waits until the breakpoints are in place.
  */
 import { randomBytes } from 'node:crypto';
-import { type FSWatcher, promises as fs, watch } from 'node:fs';
+import { type FSWatcher, promises as fs, rmSync, watch } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -52,11 +52,22 @@ export interface Meeting {
   close(): Promise<void>;
 }
 
+/** Taken away in any case, also when the app is closed in the middle of something. */
+const folders = new Set<string>();
+const tidy = () => {
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+};
+
 /** Makes the place where programs say hello. `met` is called once for each. */
 export async function openMeeting(met: (hello: Hello) => void): Promise<Meeting> {
   // The name is asked of the system in full, because Windows may hand out a shortened one.
   const base = await fs.realpath(os.tmpdir());
   const folder = await fs.mkdtemp(path.join(base, `debug-${randomBytes(4).toString('hex')}-`));
+  if (folders.size === 0) {
+    process.off('exit', tidy);
+    process.on('exit', tidy);
+  }
+  folders.add(folder);
   const hook = path.join(folder, 'hook.cjs');
   await fs.writeFile(hook, HOOK.replace('OWNER', String(process.pid)), { mode: 0o600 });
   let open = true;
@@ -90,6 +101,7 @@ export async function openMeeting(met: (hello: Hello) => void): Promise<Meeting>
       clearInterval(timer);
       watcher?.close();
       await fs.rm(folder, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+      folders.delete(folder);
     },
   };
 }

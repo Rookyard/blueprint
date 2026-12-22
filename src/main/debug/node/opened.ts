@@ -51,10 +51,6 @@ const ENTRIES = `function (from, count) {
 }`;
 const GET = 'function (name) { return this[name]; }';
 const SET = 'function (name, value) { this[name] = value; return this[name]; }';
-const SET_ENTRY = `function (at, value) {
-  var i = 0;
-  for (var key of Map.prototype.keys.call(this)) if (i++ === at) { Map.prototype.set.call(this, key, value); return value; }
-}`;
 
 export class OpenedValues {
   private all = new Map<string, Opened>();
@@ -314,4 +310,3 @@ const describeProblem = (details: Protocol.ExceptionDetails) =>
 function part(all: DebugValue[], from: number, count: number) {
   return { values: all.slice(from, from + count), more: from + count < all.length };
 }
-void SET_ENTRY;

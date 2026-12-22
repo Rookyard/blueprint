@@ -97,6 +97,8 @@ export interface DriverSession {
   can: DebugSession['can'];
   /** Replaces the breakpoints of one file. */
   setBreakpoints(file: string, list: DriverBreakpoint[]): Promise<void>;
+  /** The person typed above them. What runs now keeps its places; what's loaded from here on has new lines. */
+  linesMoved?(file: string, list: DriverBreakpoint[]): Promise<void>;
   setStopOnErrors(when: StopOnErrors): Promise<void>;
   pause(): Promise<void>;
   goOn(threadId?: string): Promise<void>;

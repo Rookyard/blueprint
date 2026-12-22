@@ -429,7 +429,9 @@ export class Thread {
             ? 'start'
             : this.asked || ran
               ? 'step'
-              : 'statement';
+              : reasons.some((one) => /^break on start$/i.test(one.reason))
+                ? 'start'
+                : 'statement';
     this.asked = null;
     this.forgetOnce();
     this.paused = {
@@ -449,6 +451,10 @@ export class Thread {
   }
   /** What was thrown, while it's stopped at that. */
   thrown: Remote | null = null;
+  /** Runs code of the project, as far as that's known by now. */
+  hasTheirs(): boolean {
+    return [...this.scripts.values()].some((script) => script.file && !this.options.skip(script.file));
+  }
   private isTheirs(script: Script, map: ScriptMap | null) {
     const files = map ? map.files : [script.file];
     return files.some((file) => file !== null && !this.options.skip(file));
@@ -545,7 +551,7 @@ export class Thread {
       objectGroup: options.group,
       generatePreview: true,
       silent: true,
-      ...(options.look ? { throwOnSideEffect: true } : {}),
+      ...(options.look ? { throwOnSideEffect: true, timeout: 500 } : { includeCommandLineAPI: true }),
     };
     const answer = options.frame
       ? await this.talk.ask('Debugger.evaluateOnCallFrame', {
