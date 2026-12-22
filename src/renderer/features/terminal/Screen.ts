@@ -137,7 +137,7 @@ export class Screen {
       this.term.textarea?.setAttribute('aria-label', 'Terminal');
     }
     if (this.element.parentElement !== host) return;
-    this.useGpu();
+    this.startGpu();
     this.resize();
   }
   leave() {
@@ -146,7 +146,7 @@ export class Screen {
     this.gpu = null;
     this.element.remove();
   }
-  private useGpu() {
+  private startGpu() {
     if (this.gpu) return;
     try {
       const gpu = new WebglAddon();
