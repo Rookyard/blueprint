@@ -36,13 +36,16 @@ const words = () =>
   document.querySelector('[data-turn]:last-child')?.textContent?.replace(/\s+/g, ' ').trim();
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
-// Browsers stay quiet when an animation is cancelled. The test window reports it as an error.
-const animate = Element.prototype.animate;
-Element.prototype.animate = function (...how) {
-  const animation = animate.apply(this, how);
-  animation.finished.catch(() => {});
-  return animation;
-};
+// The test window's own animations report every cancel as an error. These just never finish.
+Element.prototype.animate = () =>
+  Object.assign(new EventTarget(), {
+    finished: new Promise(() => {}),
+    onfinish: null,
+    play() {},
+    pause() {},
+    cancel() {},
+    commitStyles() {},
+  }) as unknown as Animation;
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
