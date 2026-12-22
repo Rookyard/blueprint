@@ -1,4 +1,5 @@
 import { type CSSProperties, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { useClearSky } from '../../app/Backdrop';
 import { Button } from '../../ui';
 import { fitName } from './name';
 import css from './Setup.module.css';
@@ -17,6 +18,9 @@ interface Props {
 export function NameStep({ input, labelledBy, name, onName, onContinue, onSkip }: Props) {
   const line = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLSpanElement>(null);
+  const caption = useRef<HTMLSpanElement>(null);
+  useClearSky(line);
+  useClearSky(caption);
   const [size, setSize] = useState({ fit: 1, written: 0 });
   const greeted = name.trim() !== '';
 
@@ -86,7 +90,7 @@ export function NameStep({ input, labelledBy, name, onName, onContinue, onSkip }
         </svg>
       </div>
       <p className={css.caption}>
-        <span>It's for greetings, and it stays on this computer.</span>
+        <span ref={caption}>It's for greetings, and it stays on this computer.</span>
       </p>
       <div className={css.actions}>
         <div className={css.buttons}>

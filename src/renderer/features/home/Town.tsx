@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type { RecentProject } from '../../../shared';
 import { useBackdrop } from '../../app/Backdrop';
 import type { Field, TownProject } from '../../field';
+import { pictureInks } from '../../field/inks';
 import { TOWN_SIZE } from '../../field/town';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
@@ -86,7 +87,7 @@ function placesFrom(boxes: Box[], width: number): Place[] {
       top: box.y,
       width: box.width,
       ground: box.y + box.height,
-      room: Math.min(190, Math.min(left, right) - 6),
+      room: Math.min(Math.max(190, width * 0.11), Math.min(left, right) - 6),
     };
   });
 }
@@ -174,7 +175,7 @@ export function Town() {
   const x = (value: number) => `${(value / size.width) * 100}%`;
   const y = (value: number) => `${(value / size.height) * 100}%`;
   const { sky } = theme;
-  const inks = { '--sign': sky.town, '--sign-ink': sky.window } as CSSProperties;
+  const inks = { ...pictureInks(theme), '--sign': sky.town, '--sign-ink': sky.window } as CSSProperties;
   const shown = inTown.find((p) => p.id === near);
   const place = places.find((p) => p.id === near);
   // A crane or a flag stands higher than the building the picture tells about.
@@ -198,7 +199,7 @@ export function Town() {
                 left: x(at.left + at.width / 2 - wide / 2),
                 width: x(wide),
                 top: y(at.top),
-                height: `calc(${y(at.ground - at.top)} + 41px)`,
+                height: `calc(${y(at.ground - at.top)} + 9px + var(--board) + var(--legs))`,
               }}
               aria-label={
                 project

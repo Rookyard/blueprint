@@ -1,5 +1,5 @@
 /** Picks an ink from the theme that can be seen on another one. The boxes stand on eight kinds of ground. */
-import type { Theme } from '../../styles/themes';
+import type { Theme } from '../styles/themes';
 
 const channel = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 function light(hex: string): number {
@@ -19,8 +19,13 @@ export function inkOn(background: string, inks: string[], least: number): string
 
 /** The inks for things that stand in the picture, as CSS variables. */
 export function pictureInks({ sky, colors }: Theme): Record<string, string> {
+  const [top = colors.frame, second = top, middle = second] = sky.bands;
   return {
     '--wire': inkOn(sky.ground, [sky.window, colors.frameInk, sky.town, colors.frame, colors.panel], 3),
     '--post': inkOn(sky.ground, [sky.town, colors.line2, colors.frameInk], 1.25),
+    // The sky's own ink where small words stand, at the top and in the middle. It's cut around them,
+    // so that loose dots stay out of the letters.
+    '--print-high': inkOn(colors.frameInk, [top, second, colors.frame], 4.5),
+    '--print-middle': inkOn(colors.frameInk, [middle, second, colors.frame], 4.5),
   };
 }
