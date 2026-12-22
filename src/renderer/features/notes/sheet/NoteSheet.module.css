@@ -1,0 +1,65 @@
+.sheet {
+  position: relative;
+  padding: 11px 12px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+.tape {
+  position: absolute;
+  top: -5px;
+  left: 12px;
+  width: 30px;
+  height: 9px;
+  rotate: -2deg;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.kind[data-kind='careful'] {
+  color: var(--changed);
+}
+.older {
+  color: var(--changed);
+}
+.title {
+  font-size: var(--text-m);
+  font-weight: 640;
+}
+.title button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+}
+.title button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.text {
+  margin-top: 2px;
+  color: var(--ink);
+}
+.sheet[data-small='true'] .text {
+  display: -webkit-box;
+  max-height: 5.8em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.foot time {
+  color: var(--ink-3);
+}

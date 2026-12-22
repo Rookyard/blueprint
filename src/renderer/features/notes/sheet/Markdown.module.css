@@ -1,0 +1,87 @@
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.markdown h4 {
+  margin: 4px 0 0;
+  font-size: inherit;
+  font-weight: 640;
+}
+.markdown ul,
+.markdown ol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 1.5em;
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li::marker {
+  color: var(--ink-3);
+}
+.markdown li:has(> input) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.markdown blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-2);
+  color: var(--ink-2);
+}
+.markdown hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  text-align: left;
+}
+.code,
+.codeLink {
+  --casl: 0;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--panel-3);
+  font-size: 0.94em;
+}
+.codeLink {
+  border: 0;
+  color: var(--accent-text);
+  text-align: inherit;
+}
+.codeLink code {
+  --casl: 0;
+}
+.codeLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.block {
+  --casl: 0;
+  margin: 2px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: var(--radius-s);
+  background: var(--panel-3);
+  font-size: var(--text-s);
+  line-height: 1.5;
+}
+.block code {
+  --casl: 0;
+}
