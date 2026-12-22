@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { AgentDriver, DriverContext, DriverSession, TurnResult } from '../../core/ports';
 import { AppError, type ConnectedAgent, newId, PRODUCT, type PromptInput } from '../../shared';
 import { type ProjectSetup, readProjectSetup } from './claude-setup';
-import { editsOf, fileOf, kindOf, QUIET, resultText, titleOf } from './claude-tools';
+import { editsOf, fileOf, kindOf, QUIET, resultText, searchedIn, titleOf } from './claude-tools';
 import {
   applyReplacement,
   Conversation,
@@ -450,24 +450,35 @@ class ClaudeSession implements DriverSession {
     if (this.stopped.signal.aborted) return no('The person stopped this.');
     await this.queue;
     const kind = kindOf(tool, bridge?.name);
-    const file = fileOf(input);
-    const outside = file !== '' && talk.path(file) === null;
+    const files = [fileOf(input), searchedIn(tool, input)].filter(Boolean);
+    const away = files.filter((file) => talk.path(file) === null);
+    const outside = away.length > 0;
     // The end of planning is a question for the person, whatever the rules on asking say.
     const planned = tool === 'ExitPlanMode';
-    const calm = ['read', 'edit', 'note', 'think', 'search'].includes(kind) && !outside;
+    // It never asks about reading in the project by itself, so when it does, a rule of the person's own
+    // or something unusual is behind it.
+    const ours = Boolean(bridge && tool.startsWith(`mcp__${bridge.name}__`));
+    const calm = ours || (['edit', 'think'].includes(kind) && !outside);
+    // A yes to the command itself isn't one to running it with less protection.
+    const command =
+      typeof input.command === 'string'
+        ? `${input.command}${input.dangerouslyDisableSandbox === true ? ' (outside its sandbox)' : ''}`
+        : undefined;
+    const all =
+      kind === 'other' && Object.keys(input).length > 0 ? JSON.stringify(input, null, 2) : undefined;
     const title = titleOf(tool, input, talk, bridge?.name);
     const step =
       toolUseId && !QUIET.has(tool) ? talk.step(toolUseId, { kind, title, status: 'waiting' }) : undefined;
     const detail =
-      typeof input.command === 'string'
-        ? input.command
+      command !== undefined
+        ? command
         : typeof input.plan === 'string'
           ? input.plan
           : outside
-            ? `${file} is outside the project.`
+            ? `${away.join(', ')} is outside the project.`
             : typeof input.url === 'string'
               ? input.url
-              : undefined;
+              : all;
     const choice = await talk.ask(
       {
         title,
@@ -478,9 +489,12 @@ class ClaudeSession implements DriverSession {
               toolId: step?.id,
               about: {
                 kind,
-                ...(file ? { paths: talk.reach([file]) } : {}),
-                ...(typeof input.command === 'string' ? { command: input.command } : {}),
+                ...(files.length > 0 ? { paths: talk.reach(files) } : {}),
+                ...(command !== undefined ? { command } : {}),
                 ...(typeof input.url === 'string' ? { address: input.url } : {}),
+                // A tool of a tool server has a name of its own to say yes to. For the rest, a title
+                // is a few words about something longer.
+                ...(tool.startsWith('mcp__') ? {} : { exact: JSON.stringify(input) }),
               },
             }),
         risk: calm ? 'low' : 'high',
