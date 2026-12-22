@@ -31,6 +31,7 @@ const RULES: Omit<Rules, 'opened' | 'tell'> = {
     { item: /\|(menuitem|option)\|(Open a project|Open another folder|Open a folder)/, because: picker },
   ],
   quiet: [
+    { item: /^section Notes\|button\|Practice agent/, because: 'Its conversation is next to it already.' },
     { item: /button\|Press the new keys/, because: 'The field listens from the start.' },
     { item: /button\|Fit to screen/, because: 'It fits already.' },
     { item: /button\|> commands/, because: 'They are showing already.' },

@@ -269,7 +269,8 @@ export class Crawler {
         const x = box.left + (e.matches('[data-box]') ? 40 : box.width / 2);
         const y = box.top + Math.min(box.height / 2, 14);
         const top = document.elementFromPoint(x, y);
-        if (!top || !(target.contains(top) || top.contains(target))) return [];
+        // Boxes at the edge of the blueprint can be half out of sight.
+        if (!top || !(target.contains(top) || top === target.parentElement)) return [];
         if (seen.has(key)) return [];
         seen.add(key);
         const chosen =
