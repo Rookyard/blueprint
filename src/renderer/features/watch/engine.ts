@@ -107,9 +107,11 @@ class Eye {
   look(sight: Sight) {
     this.waiting = sight;
     if (!this.busy) void this.work();
-    // More of the same file can wait a little. Anything else is worth seeing right away.
-    else if (sight.finished || sight.draft === undefined || sight.path !== this.typing) this.wake?.();
+    else if (this.isNews(sight)) this.wake?.();
   }
+  /** More of the same file can wait a little. Anything else is worth seeing right away. */
+  private isNews = ({ finished, draft, path }: Sight) =>
+    Boolean(finished) || draft === undefined || path !== this.typing;
   stop() {
     this.waiting = null;
     this.wake?.();
@@ -127,7 +129,8 @@ class Eye {
       this.last = { sessionId: this.sessionId, key: this.keyFor(scene), value: scene };
       useWatch.setState((s) => ({ at: { ...s.at, [this.sessionId]: scene } }));
       follower.see(this.last);
-      if (this.typing) await this.rest(performance.now() - began);
+      const isNext = this.waiting !== null && this.isNews(this.waiting);
+      if (this.typing && !isNext) await this.rest(performance.now() - began);
     }
     this.busy = false;
   }
