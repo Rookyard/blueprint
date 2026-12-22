@@ -78,8 +78,8 @@ const command = (c: Omit<Command, 'group'>): Command => ({ group: 'Git', ...c })
 
 registerCommands(
   command({
-    id: 'git.open',
-    title: 'Open Git',
+    id: 'git.changes',
+    title: 'See what changed in Git',
     keys: 'Ctrl+Shift+G',
     icon: Branch,
     anywhere: true,

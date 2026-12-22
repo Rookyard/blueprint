@@ -7,6 +7,7 @@ import type { ApiClient, GitReady } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import { connectApi } from '../../api';
 import { startGit, useGit } from '../../state/git';
+import { useSettings } from '../../state/settings';
 import { pluggedIn } from '../editor/plug';
 import { kindOf } from './hunks';
 import { goToChange, marksField } from './in-editor';
@@ -70,4 +71,23 @@ test('a file git does not know yet has no bars', async () => {
   const view = await open('tools/import_teas.py');
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(view.state.field(marksField)).toMatchObject({ base: null, list: [] });
+});
+
+test('says who wrote the line the cursor is on, and nothing about a line that is not in a commit', async () => {
+  const before = useSettings.getState();
+  useSettings.setState({ git: { ...before.git, blame: true } });
+  const view = await open('src/lib/steep.ts');
+  await waitFor(() => expect(marks(view).length).toBeGreaterThan(0));
+  view.focus();
+  const by = () => view.dom.querySelector('.cm-gitBy')?.textContent;
+  view.dispatch({ selection: { anchor: 0 } });
+  await waitFor(() => expect(by()).toMatch(/^(Sam|Noor), .+: .+/), { timeout: 3000 });
+  view.dispatch({ selection: { anchor: marks(view)[0]!.from } });
+  expect(by()).toBeUndefined();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(by()).toBeUndefined();
+  view.dispatch({ selection: { anchor: 0 } });
+  await waitFor(() => expect(by()).toBeTruthy(), { timeout: 3000 });
+  useSettings.setState({ git: { ...before.git, blame: false } });
+  expect(by()).toBeUndefined();
 });

@@ -319,7 +319,11 @@ const follow = (path: ProjectPath) =>
       constructor(private view: EditorView) {
         this.stops = [
           useGit.subscribe(() => this.look()),
-          useSettings.subscribe((now, before) => now.git.blame !== before.git.blame && this.rest()),
+          useSettings.subscribe((now, before) => {
+            if (now.git.blame === before.git.blame) return;
+            if (now.git.blame) this.rest();
+            else view.dispatch({ effects: showBy.of(null) });
+          }),
         ];
         // An editor that's still being made can't be written to.
         queueMicrotask(() => {
@@ -340,11 +344,7 @@ const follow = (path: ProjectPath) =>
       }
       private rest() {
         clearTimeout(this.resting);
-        if (this.gone) return;
-        if (!useSettings.getState().git.blame) {
-          if (this.view.state.field(blameField).at !== null) this.view.dispatch({ effects: showBy.of(null) });
-          return;
-        }
+        if (this.gone || !useSettings.getState().git.blame) return;
         this.resting = setTimeout(() => void this.sayWho(), 350);
       }
       private async sayWho() {

@@ -382,6 +382,15 @@ give them one.
 | Previous search result | `Shift+F4` | `⇧F4` |
 | Search in files | `Ctrl+Shift+F` | `⇧⌘F` |
 
+### Git
+
+| | Windows | Mac |
+| --- | --- | --- |
+| Change before this one since the last commit | `Alt+Shift+F5` | `⌥⇧F5` |
+| Next change since the last commit | `Alt+F5` | `⌥F5` |
+| See what changed in Git | `Ctrl+Shift+G` | `⇧⌘G` |
+| Switch to another branch | `Ctrl+Shift+B` | `⇧⌘B` |
+
 ### Go
 
 | | Windows | Mac |
@@ -459,7 +468,8 @@ give them one.
 | Focus mode: only the tab in front | `Shift+F11` | `⇧F11` |
 | Fold this part | `Ctrl+Shift+[` | `⇧⌘[` |
 | Full screen | `F11` | `F11` |
-| Go to Agents | `Alt+5` | `⌥5` |
+| Go to Agents | `Alt+6` | `⌥6` |
+| Go to Git | `Alt+5` | `⌥5` |
 | Go to Search in files | `Alt+4` | `⌥4` |
 | Go to the left side | `Ctrl+1` | `⌘1` |
 | Go to the right side | `Ctrl+2` | `⌘2` |
