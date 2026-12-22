@@ -60,20 +60,25 @@ function Items({ kit, items }: { kit: Kit; items: MenuItem[] }) {
   });
 }
 
-export function Menu({
-  items,
-  children,
-  align = 'start',
-  side,
-  under,
-}: {
+/** Drawn when the menu opens and not before, so what's in it and how wide it is are always of now. */
+function Fresh({ kit, items, under }: { kit: Kit; items: MenuProps['items']; under?: MenuProps['under'] }) {
+  const now = typeof items === 'function' ? items() : items;
+  const inside = <Items kit={kit} items={now} />;
+  const wide = under?.current?.offsetWidth;
+  return wide ? <div style={{ minWidth: wide - PADDING * 2 }}>{inside}</div> : inside;
+}
+/** Around the items, in Surface.module.css. */
+const PADDING = 5;
+
+interface MenuProps {
   items: MenuItem[] | (() => MenuItem[]);
   children: ReactElement;
   align?: 'start' | 'center' | 'end';
   side?: 'top' | 'bottom' | 'left' | 'right';
   /** The menu is at least as wide as this. For a small button at the end of a bigger one. */
   under?: RefObject<HTMLElement | null>;
-}) {
+}
+export function Menu({ items, children, align = 'start', side, under }: MenuProps) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
@@ -84,9 +89,8 @@ export function Menu({
           side={side}
           sideOffset={5}
           collisionPadding={8}
-          style={under?.current ? { minWidth: under.current.offsetWidth } : undefined}
         >
-          <Items kit={DropdownMenu} items={typeof items === 'function' ? items() : items} />
+          <Fresh kit={DropdownMenu} items={items} under={under} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -105,7 +109,7 @@ export function RightClickMenu({
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className={css.menu} collisionPadding={8}>
-          <Items kit={ContextMenu} items={typeof items === 'function' ? items() : items} />
+          <Fresh kit={ContextMenu} items={items} />
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
