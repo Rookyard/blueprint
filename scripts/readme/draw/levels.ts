@@ -50,19 +50,19 @@ export function levels(theme: Theme): string {
   const read = at(one, 'readStore', 'function', 58, 408);
 
   // Looking closer: from the edges of a box to the edges of the next sheet.
-  const looks: Array<[BoxPlan, Room, { y: number; h: number }]> = [
-    [library, part, { y: library.y, h: measure(library).height }],
-    [file, one, { y: file.y + measure(file).head + measure(file).row + 5, h: measure(file).row }],
-    [tea, steps, { y: tea.y, h: measure(tea).height }],
+  const looks: Array<[BoxPlan, Room, { x: number; y: number; h: number }]> = [
+    [library, part, { x: 6.5, y: library.y - 5, h: measure(library).height + 10 }],
+    [file, one, { x: -3.5, y: file.y + measure(file).head + measure(file).row + 5, h: measure(file).row }],
+    [tea, steps, { x: 6.5, y: tea.y - 5, h: measure(tea).height + 10 }],
   ];
   const bottom = HEIGHT - 40;
   const closer = (i: number) => {
     const look = looks[i];
     if (!look) return '';
     const [box, room, from] = look;
-    const x = box.x + box.w;
-    const name = sheet.enter({ from: `opacity:0;transform:scaleX(.02)`, ms: 500, delay: 500 + i * 1100 });
-    return `<g class="${name}" style="transform-origin:${num(x)}px 0"><path d="M${num(x)} ${num(from.y + 3)}L${room.x} ${TOP}V${bottom}L${num(x)} ${num(from.y + from.h - 3)}z" fill="${c.accentSoft}"/><path d="M${num(x)} ${num(from.y + 3)}L${room.x} ${TOP}M${num(x)} ${num(from.y + from.h - 3)}L${room.x} ${bottom}" stroke="${c.accent}" stroke-width="2.5" stroke-dasharray="9 7" fill="none"/></g>`;
+    const x = box.x + box.w + from.x;
+    const name = sheet.enter({ from: 'opacity:0;transform:scaleX(.02)', ms: 500, delay: 500 + i * 1100 });
+    return `<g class="${name}" style="transform-origin:${num(x)}px 0"><path d="M${num(x)} ${num(from.y + 9)}L${room.x} ${TOP}V${bottom}L${num(x)} ${num(from.y + from.h - 9)}z" fill="${c.accentSoft}"/><path d="M${num(x)} ${num(from.y + 9)}L${room.x} ${TOP}M${num(x)} ${num(from.y + from.h - 9)}L${room.x} ${bottom}" stroke="${c.accent}" stroke-width="2.5" stroke-dasharray="9 7" fill="none"/></g>`;
   };
   for (const [i, room] of sheets.entries()) {
     const paper =

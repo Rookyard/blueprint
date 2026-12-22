@@ -6,7 +6,7 @@ import { DOT, street } from './street';
 import { num, widthOf } from './type';
 
 const [WIDTH, HEIGHT] = [1280, 600];
-const GROUND = 86;
+const GROUND = 95;
 
 export function timeline(theme: Theme): string {
   const sheet = new Sheet(
@@ -36,7 +36,6 @@ export function timeline(theme: Theme): string {
     theme,
     plots.map((house, i) => ({ house, delay: delays[i] ?? 0, lit: dark ? 0.5 : 0.2 })),
     GROUND,
-    [],
   );
 
   // The way back goes over the roofs.
@@ -44,17 +43,17 @@ export function timeline(theme: Theme): string {
   const over = (from: Point, to: Point, top: number) =>
     `M${from.x} ${num(from.y)}C${from.x} ${top} ${from.x + 30} ${top} ${from.x + 90} ${top}H${to.x - 90}C${to.x - 30} ${top} ${to.x} ${top} ${to.x} ${num(to.y)}`;
   const jumps = [
-    { from: 1, to: 3, top: 92, text: 'Go back to here', delay: 1900, lift: 40 },
-    { from: 2, to: 4, top: 152, text: 'And undo that', delay: 3500, lift: 22 },
+    { from: 1, to: 3, top: 60, text: 'Go back to here', delay: 1900, lift: 40, tag: 0.5 },
+    { from: 2, to: 4, top: 122, text: 'Undo that', delay: 3500, lift: 18, tag: 0.73 },
   ];
-  for (const { from, to, top, text, delay, lift } of jumps) {
+  for (const { from, to, top, text, delay, lift, tag } of jumps) {
     const [a, b] = [roof(from), roof(to)];
     a.y -= lift;
     b.y -= lift;
     const line = c.frameInk;
     sheet.add(sheet.wire(over(a, b, top), { color: line, width: 4, delay, ms: 700 }));
     const wide = widthOf(text, { size: 28, weight: 640 }) + 44;
-    const middle = (a.x + b.x) / 2;
+    const middle = a.x + (b.x - a.x) * tag;
     const name = sheet.enter({ from: 'opacity:0', ms: 250, delay: delay + 250 });
     const land = sheet.enter({ from: 'opacity:0', ms: 200, delay: delay + 600 });
     sheet.add(
@@ -77,9 +76,7 @@ export function timeline(theme: Theme): string {
   sheet.add(`<path d="M0 ${y}H${WIDTH}" stroke="${ink}" stroke-width="4"/>`);
   for (const [i, { who, what, color }] of marks.entries()) {
     const x = places[i] ?? 0;
-    const words = theme.sky.window;
     const inks = dark ? c.frameInk : c.panel;
-    void words;
     const name = sheet.enter({ from: 'opacity:0', ms: 250, delay: (delays[i] ?? 0) + 250 });
     sheet.add(
       `<g class="${name}"><rect x="${x - 14}" y="${y - 14}" width="28" height="28" rx="7" fill="${color}" stroke="${theme.sky.town}" stroke-width="5"/>` +
