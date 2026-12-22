@@ -213,7 +213,9 @@ export class Buffer {
       this.edit(editsBetween(draft.baseText, draft.text), 'restore');
       this.takeIn(file, { kind: 'outside' });
     }
-    this.tell({ restored: this.dirty || this.info.clash ? { at: draft.at } : null });
+    this.tell({
+      restored: !draft.moving && (this.dirty || this.info.clash) ? { at: draft.at } : null,
+    });
   }
 
   // Views
@@ -375,7 +377,7 @@ export class Buffer {
     if (this.dirty && this.info.status === 'ready') {
       const draft = { projectId: this.projectId, path, text: this.text, at: new Date().toISOString() };
       void drafts.store
-        .write({ ...draft, baseText: this.savedText, baseHash: this.savedHash })
+        .write({ ...draft, baseText: this.savedText, baseHash: this.savedHash, moving: true })
         .then(() => drafts.store.remove(this.projectId, this.path))
         .catch(() => {});
     }
