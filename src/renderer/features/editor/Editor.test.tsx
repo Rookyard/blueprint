@@ -176,6 +176,8 @@ it('lets the person choose when both changed one line, and saves the choice', as
 it('finds, counts and replaces', async () => {
   const user = userEvent.setup();
   const { view } = await openTab();
+  // A file opens where the cursor was, and looking for something starts there.
+  act(() => view.dispatch({ selection: { anchor: 0 } }));
   view.focus();
   await user.keyboard('{Control>}h{/Control}');
   await user.type(await screen.findByRole('textbox', { name: 'Find in this file' }), 'pour');
