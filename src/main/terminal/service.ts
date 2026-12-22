@@ -89,17 +89,18 @@ export function createTerminalService(
       for (const name of Object.keys(env)) if (name.toLowerCase() === 'path') delete env[name];
       env[windows ? 'Path' : 'PATH'] = fresh;
     }
-    let pty: IPty;
-    try {
-      pty = spawn(shell.path, shell.args, {
+    const open = (options: object) =>
+      spawn(shell.path, shell.args, {
         name: 'xterm-256color',
         cols: terminal.columns,
         rows: terminal.rows,
         cwd: terminal.info.cwd,
         env,
-        // The newer console engine that comes with the app: better resizing and closing than Windows 10's own.
-        ...(windows ? { useConptyDll: true } : {}),
+        ...options,
       });
+    let pty: IPty;
+    try {
+      pty = windows ? openOnWindows(open) : open({});
     } catch (error) {
       console.error('[terminal]', error);
       throw new AppError(
@@ -274,6 +275,19 @@ async function loadPty(): Promise<typeof spawnPty> {
       "The terminal's Windows part didn't load.",
       'Installing the app again usually fixes this.',
     );
+  }
+}
+
+/**
+ * The newer console engine that comes with the app resizes and closes better than the one in Windows
+ * 10. Where it can't start, for example because a company blocks unknown programs, Windows' own does.
+ */
+function openOnWindows(open: (options: object) => IPty): IPty {
+  try {
+    return open({ useConptyDll: true });
+  } catch (error) {
+    console.warn("[terminal] using Windows' own console engine", error);
+    return open({});
   }
 }
 

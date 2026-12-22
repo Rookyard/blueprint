@@ -21,7 +21,9 @@ const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1).padStart(7)} MB`;
 const exe = path.join(app, `${own.productName}.exe`);
 const resources = NtExecutableResource.from(NtExecutable.from(readFileSync(exe), { ignoreCert: true }));
 const [version] = Resource.VersionInfo.fromEntries(resources.entries);
-const words = version?.getStringValues(version.getAllLanguagesForStringValues()[0] ?? { lang: 1033, codepage: 1200 }) ?? {};
+const words =
+  version?.getStringValues(version.getAllLanguagesForStringValues()[0] ?? { lang: 1033, codepage: 1200 }) ??
+  {};
 need(words.ProductName === own.productName, `The program calls itself "${words.ProductName}".`);
 need(words.FileDescription === own.productName, `Task Manager would show "${words.FileDescription}".`);
 need(words.ProductVersion?.startsWith(own.version), `Its version says ${words.ProductVersion}.`);

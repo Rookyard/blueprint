@@ -7,6 +7,8 @@
     "src/core",
     "src/shared",
     "electron.vite.config.ts",
+    "electron-builder.config.ts",
+    "packaging",
     "vitest.config.ts",
     "playwright.config.ts",
     "tests/node",

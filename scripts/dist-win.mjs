@@ -2,6 +2,7 @@
  * Makes the Windows installer and the portable zip, on Windows or on Linux.
  *
  *   npm run dist:win                 installer and zip in release/
+ *   npm run dist:win -- --installer  only the installer
  *   npm run dist:win -- --folder     only the app's folder, quicker while working on it
  *   npm run dist:win -- --quick      less squeezing: bigger files, much faster
  *   npm run dist:win -- --arm64      for Windows on Arm
@@ -14,6 +15,7 @@ import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({
   options: {
+    installer: { type: 'boolean', default: false },
     folder: { type: 'boolean', default: false },
     quick: { type: 'boolean', default: false },
     arm64: { type: 'boolean', default: false },
@@ -30,7 +32,7 @@ try {
   rmSync(path.join(root, 'release'), { recursive: true, force: true });
   run(
     'node_modules/electron-builder/cli.js',
-    ...['--win', values.arm64 ? '--arm64' : '--x64'],
+    ...['--win', ...(values.installer ? ['nsis'] : []), values.arm64 ? '--arm64' : '--x64'],
     ...['--config', 'electron-builder.config.ts', '--publish', 'never'],
     ...(values.folder ? ['--dir'] : []),
     ...(values.quick ? ['-c.compression=store'] : []),
