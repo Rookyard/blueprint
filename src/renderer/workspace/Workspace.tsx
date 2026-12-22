@@ -9,7 +9,7 @@ import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
 import { Switcher } from './Switcher';
-import { activeTab, togglePanel, toggleSidebar, useWorkspace } from './store';
+import { activeTab, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
 import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
@@ -58,6 +58,17 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
   const aside = useRef<HTMLElement>(null);
   const [peeking, peek] = usePeek(aside, !sidebarOpen);
   const bottomOpen = bottom.open && !focusMode;
+
+  // The two buttons at the side of a mouse, as in a browser.
+  useEffect(() => {
+    const press = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      retrace(e.button === 3 ? -1 : 1);
+    };
+    addEventListener('mouseup', press);
+    return () => removeEventListener('mouseup', press);
+  }, []);
 
   return (
     <motion.div

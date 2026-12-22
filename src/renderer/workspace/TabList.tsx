@@ -10,6 +10,7 @@ import { useAgents } from '../state/agents';
 import { cx, type MenuItem, RightClickMenu, Tooltip, toast, toastError } from '../ui';
 import { moveToOtherSide } from './commands';
 import { useDrag, useTabDrag } from './drag';
+import { keysNow } from './keys';
 import { hintsFor, titleOf } from './names';
 import { openView, patchTab, pathOfTab, reopenTab, showTab, type Tab, useWorkspace } from './store';
 import { TabIcon } from './TabIcon';
@@ -154,7 +155,7 @@ function Row({ tab, paneId, hint, shown, front, ...rest }: RowProps & LiHTMLAttr
         {path && <EditedBy path={path} />}
         <Tooltip
           text={tab.dirty ? 'Not saved yet. Close tab' : 'Close tab'}
-          keys={front ? 'Ctrl+W' : undefined}
+          keys={front ? keysNow('tab.close') : undefined}
         >
           <button
             type="button"
@@ -205,12 +206,12 @@ function menuFor(tab: Tab, paneId: string): MenuItem[] {
   const below = pane?.tabs.slice(pane.tabs.indexOf(tab.id) + 1) ?? [];
   const path = pathOfTab(tab);
   const items: Array<MenuItem | false> = [
-    { label: 'Close', keys: 'Ctrl+W', run: () => void closeTabsSafely([tab.id]) },
+    { label: 'Close', keys: keysNow('tab.close'), run: () => void closeTabsSafely([tab.id]) },
     others.length > 0 && { label: 'Close others', run: () => void closeTabsSafely(others) },
     below.length > 0 && { label: 'Close the ones below', run: () => void closeTabsSafely(below) },
     closed.length > 0 && {
       label: 'Open last closed tab again',
-      keys: 'Ctrl+Shift+T',
+      keys: keysNow('tab.reopen'),
       run: () => void reopenTab(),
     },
     'divider',

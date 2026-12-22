@@ -20,7 +20,7 @@ import { useSettings } from '../state/settings';
 import { IconButton, Keys, Menu, type MenuItem, Tooltip, toastError } from '../ui';
 import { useCommandBox } from './box-state';
 import { openAnotherFolder } from './commands';
-import { useKeysOf, useKeysTo } from './keys';
+import { keysNow, useKeysOf, useKeysTo } from './keys';
 import { allPanels, type PanelType } from './registry';
 import {
   canGoBack,
@@ -136,12 +136,17 @@ function ProjectMenu({ name }: { name: string }) {
       {
         label: 'Open another folder',
         icon: FolderOpen,
-        keys: 'Ctrl+O',
+        keys: keysNow('project.open'),
         run: () => openAnotherFolder().catch(toastError),
       },
       { label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) },
       'divider',
-      { label: 'Close project and go home', icon: House, keys: 'Ctrl+Shift+W', run: () => void goHome() },
+      {
+        label: 'Close project and go home',
+        icon: House,
+        keys: keysNow('project.close'),
+        run: () => void goHome(),
+      },
     ];
   };
   return (

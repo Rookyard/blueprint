@@ -123,6 +123,11 @@ export const STAND_IN = 'frame.';
 export const ownCommandFor = (name: string): Command | undefined =>
   ['show', 'open', 'toggle'].map((verb) => commandById(`${name}.${verb}`)).find((c) => c !== undefined);
 
+/** For menus, which are made fresh each time they open. */
+export function keysNow(id: string): string | undefined {
+  const command = commandById(id);
+  return command ? (keysOf(command) ?? undefined) : undefined;
+}
 /** Keeps the shortcut next to a button right after someone changes it. */
 export function useKeysOf(id: string): string | undefined {
   return useSettings(
