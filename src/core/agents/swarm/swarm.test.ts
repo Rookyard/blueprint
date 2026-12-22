@@ -444,6 +444,31 @@ describe('own copies', () => {
     expect(names[1]).toContain('.env');
   });
 
+  it('asks about private files git was never told about, and brings changes to them back', async () => {
+    const seen: string[] = [];
+    const world = await agentWorld({
+      files: { '.env': 'KEY=secret', 'certs/site.pem': 'secret', 'a.ts': 'a', 'secrets.ts': 'code' },
+      scripts: {
+        a: async ({ context }) => {
+          const env = await context.folder.read('.env');
+          seen.push(env ? new TextDecoder().decode(env) : 'none');
+          expect(await context.folder.read('secrets.ts')).not.toBeNull();
+          if (env) await context.writeFile('.env', 'KEY=new');
+          await context.writeFile('made/.env', 'KEY=made');
+        },
+      },
+    });
+    expect((await world.service.planCopy()).leftOut).toEqual(['.env', 'certs/site.pem']);
+    const first = await over(world, (await start(world, ['a'])).id);
+    const merged = await world.service.mergeMember(first.id, first.members[0]?.sessionId ?? '');
+    expect(merged).toEqual({ merged: ['made/.env'], conflicts: [] });
+    expect(await world.text('.env')).toBe('KEY=secret');
+    const second = await over(world, (await start(world, ['a'], { alsoCopy: ['.env'] })).id);
+    await world.service.mergeMember(second.id, second.members[0]?.sessionId ?? '');
+    expect(await world.text('.env')).toBe('KEY=new');
+    expect(seen).toEqual(['none', 'KEY=secret']);
+  });
+
   it('keeps finished work through a restart, and clears the copy afterwards', async () => {
     const world = await agentWorld({
       files: { 'x.txt': 'a' },
