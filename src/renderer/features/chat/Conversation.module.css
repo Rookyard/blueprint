@@ -11,6 +11,9 @@
   overflow-anchor: none;
   scrollbar-gutter: stable;
 }
+:global([data-system='mac']) .scroller {
+  padding-right: var(--space-3);
+}
 .scroller:focus-visible {
   outline-offset: -3px;
 }

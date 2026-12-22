@@ -1,11 +1,26 @@
 /** What the keyboard settings need to know about shortcuts, on top of `workspace/keys.ts`. */
+
+import { isMac } from '../../../shared';
 import { keysOf } from '../../workspace/keys';
+import { takenByMac, writesOnMac } from '../../workspace/keys-mac';
 import type { Command } from '../../workspace/registry';
 
 export type OwnKeys = Record<string, string | null>;
 
 /** Why some keys can't be a shortcut, in words for the person. Null when they're fine. */
 export function whyNot(keys: string): string | null {
+  return isMac ? whyNotOnMac(keys) : whyNotOnWindows(keys);
+}
+function whyNotOnMac(keys: string): string | null {
+  if (takenByMac(keys)) return 'macOS keeps those keys for itself.';
+  if (/^F([1-9]|1\d|2[0-4])$/.test(keys.replace(/^Shift\+/, ''))) return null;
+  if (writesOnMac(keys)) return 'Option writes characters with that key. Add Command or Control.';
+  if (!/^(Ctrl|Control|Alt)\+/.test(keys))
+    return 'Add Command or Control, so you can still type with that key.';
+  if (/^Ctrl\+([ACVXZ]|Shift\+Z)$/.test(keys)) return 'Those keys copy, paste and undo everywhere on a Mac.';
+  return null;
+}
+function whyNotOnWindows(keys: string): string | null {
   if (/^F([1-9]|1\d|2[0-4])$/.test(keys.replace(/^Shift\+/, ''))) return null;
   if (!/^(Ctrl|Alt)\+/.test(keys)) return 'Add Ctrl or Alt, so you can still type with that key.';
   if (/^Ctrl\+[ACVXYZ]$/.test(keys)) return 'Those keys copy, paste and undo everywhere in Windows.';

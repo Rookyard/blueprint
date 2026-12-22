@@ -1,13 +1,15 @@
 /**
  * Finds the programs people installed. Windows gives an app the PATH it had when it was started, so a
- * program installed five minutes ago is missing from it. This reads the PATH a new program would get,
- * adds the folders installers use, and only ever returns absolute paths: starting something by its
- * bare name would let a file inside the open project run in its place.
+ * program installed five minutes ago is missing from it. A Mac gives an app from the Dock almost no
+ * PATH at all. This reads the PATH a new program would get (`login-shell.ts` for a Mac), adds the
+ * folders installers use, and only ever returns absolute paths: starting something by its bare name
+ * would let a file inside the open project run in its place.
  */
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { shellEnvironment } from '../login-shell';
 
 type Env = Record<string, string | undefined>;
 
@@ -19,6 +21,10 @@ export interface Computer {
   /** The PATH values stored in the Windows registry, for the computer and for this person. */
   storedPaths(): Promise<string[]>;
   exists(file: string): Promise<boolean>;
+  /** What's in a folder, or nothing when it isn't there. */
+  list?(folder: string): Promise<string[]>;
+  /** Looks again at what may have changed since the app started. */
+  refresh?(): Promise<void>;
 }
 
 /** Windows ignores case in names, a copied environment doesn't. */
@@ -61,7 +67,11 @@ export const thisComputer: Computer = {
   env: process.env,
   home: os.homedir(),
   storedPaths: async () => {
-    if (process.platform !== 'win32') return [];
+    if (process.platform !== 'win32') {
+      // On a Mac this fills in our own environment, the PATH with it, so there's nothing to add here.
+      await shellEnvironment();
+      return [];
+    }
     // Starting an agent and looking for others often happen together. Once is enough for both.
     if (!stored || Date.now() - stored.at > 5000) {
       stored = { at: Date.now(), paths: Promise.all(PATH_KEYS.map(readStoredPath)) };
@@ -81,16 +91,26 @@ export const thisComputer: Computer = {
       return false;
     }
   },
+  list: (folder) => fs.readdir(folder).catch(() => []),
+  refresh: () => shellEnvironment({ again: true }),
 };
 
 /** Where installers put programs, whether or not they managed to update the PATH. */
 function usualFolders({ platform, env, home }: Computer): string[] {
   if (platform !== 'win32') {
+    const { join } = path.posix;
+    const at = (...folders: string[]) => folders.map((folder) => join(home, folder));
     return [
-      path.posix.join(home, '.local/bin'),
-      path.posix.join(home, '.opencode/bin'),
+      ...at('.local/bin', '.opencode/bin', '.grok/bin', '.claude/local', '.npm-global/bin', '.bun/bin'),
+      // Programs that keep several versions of Node side by side.
+      ...at('.volta/bin', '.asdf/shims', '.local/share/mise/shims', '.nodenv/shims'),
+      ...(platform === 'darwin'
+        ? at('Library/pnpm', 'Library/Application Support/fnm/aliases/default/bin')
+        : at('.local/share/pnpm')),
+      ...at('.local/share/fnm/aliases/default/bin'),
       '/opt/homebrew/bin',
       '/usr/local/bin',
+      ...(platform === 'darwin' ? ['/opt/local/bin'] : []),
       '/usr/bin',
     ];
   }
@@ -116,6 +136,24 @@ function usualFolders({ platform, env, home }: Computer): string[] {
 }
 
 /**
+ * nvm puts each version of Node in a folder of its own, with the programs npm installed for it, and
+ * only a shell knows which one is in use. Newest first is the best guess when the shell can't say.
+ */
+async function nvmFolders({ platform, env, home, list }: Computer): Promise<string[]> {
+  if (platform === 'win32' || !list) return [];
+  const versions = path.posix.join(env.NVM_DIR ?? path.posix.join(home, '.nvm'), 'versions/node');
+  const numbers = (name: string) => name.replace(/^v/, '').split('.').map(Number);
+  const newestFirst = (a: string, b: string) => {
+    const [x, y] = [numbers(a), numbers(b)];
+    return (y[0] ?? 0) - (x[0] ?? 0) || (y[1] ?? 0) - (x[1] ?? 0) || (y[2] ?? 0) - (x[2] ?? 0);
+  };
+  return (await list(versions))
+    .filter((name) => /^v\d+\.\d+\.\d+$/.test(name))
+    .sort(newestFirst)
+    .map((name) => path.posix.join(versions, name, 'bin'));
+}
+
+/**
  * Every folder worth looking in, in order, without repeats. Relative ones are dropped on purpose.
  * `strict` leaves out the usual folders, for what a terminal would find by name.
  */
@@ -123,6 +161,7 @@ export async function searchFolders(computer: Computer = thisComputer, strict = 
   const windows = computer.platform === 'win32';
   const kit = windows ? path.win32 : path.posix;
   const stored = await computer.storedPaths().catch(() => []);
+  const usual = strict ? [] : [...usualFolders(computer), ...(await nvmFolders(computer))];
   const expand = (text: string) =>
     windows
       ? text.replace(/%([^%]+)%/g, (whole, name: string) => readEnv(computer.env, name) ?? whole)
@@ -130,7 +169,7 @@ export async function searchFolders(computer: Computer = thisComputer, strict = 
   const lists = [readEnv(computer.env, 'PATH') ?? '', ...stored].flatMap((list) => list.split(kit.delimiter));
   const seen = new Set<string>();
   const folders: string[] = [];
-  for (const raw of [...lists, ...(strict ? [] : usualFolders(computer))]) {
+  for (const raw of [...lists, ...usual]) {
     const folder = expand(raw.trim().replace(/^"(.*)"$/, '$1'));
     // On Windows `\tools` is "absolute" but depends on the current drive.
     if (!kit.isAbsolute(folder) || (windows && !/^([a-z]:|\\\\)/i.test(folder))) continue;

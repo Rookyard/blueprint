@@ -5,6 +5,7 @@ export { dateFormat } from './dates';
 export { Empty } from './Empty';
 export { Choice, Select, Slider, Switch, TextField } from './Fields';
 export { Keys } from './Keys';
+export { CTRL_CLICK, keysInWords } from './key-names';
 export { Menu, type MenuItem, RightClickMenu } from './Menu';
 export { Plain } from './Plain';
 export { Splitter } from './Splitter';

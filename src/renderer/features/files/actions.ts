@@ -1,6 +1,6 @@
 /** What a person can do with files in the organizer, with the words for when it doesn't work. */
 import type { FileEntry, ProjectPath } from '../../../shared';
-import { baseName, folderOf, isInside, joinPath } from '../../../shared';
+import { baseName, folderOf, isInside, joinPath, system } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
@@ -193,12 +193,12 @@ export async function trash(sources: readonly ProjectPath[]): Promise<void> {
         `${users.slice(0, 2).map(baseName).join(' and ')}${
           users.length > 2 ? ` and ${users.length - 2} more` : ''
         } ${users.length === 1 ? 'uses' : 'use'} ${paths.length === 1 ? 'it' : 'them'}.`,
-      'You can bring it back from the timeline or the Recycle Bin.',
+      `You can bring it back from the timeline or the ${system.trash}.`,
     ];
     const answer = await askPerson({
-      title: `Move ${some(paths, 'things')} to the Recycle Bin?`,
+      title: `Move ${some(paths, 'things')} to the ${system.trash}?`,
       text: lines.filter(Boolean).join(' '),
-      yes: 'Move to Recycle Bin',
+      yes: `Move to ${system.trash}`,
       danger: unsaved.length > 0,
     });
     if (answer !== 'yes') return;
@@ -207,7 +207,7 @@ export async function trash(sources: readonly ProjectPath[]): Promise<void> {
   try {
     await api.files.trash(paths);
     selectOnly(null);
-    toast(`${some(paths, 'things')} ${paths.length === 1 ? 'is' : 'are'} in the Recycle Bin.`, {
+    toast(`${some(paths, 'things')} ${paths.length === 1 ? 'is' : 'are'} in the ${system.trash}.`, {
       action: { label: 'Undo', run: () => void bringBack(paths, kept) },
     });
   } catch (error) {
@@ -260,7 +260,7 @@ async function bringBack(paths: readonly ProjectPath[], kept: Kept): Promise<voi
     if (missing.length > 0) {
       toast(`${some(missing)} isn't on the timeline.`, {
         tone: 'problem',
-        hint: 'You can still bring it back from the Recycle Bin.',
+        hint: `You can still bring it back from the ${system.trash}.`,
       });
     }
     selectMany(paths.filter((path) => !missing.includes(path)));
