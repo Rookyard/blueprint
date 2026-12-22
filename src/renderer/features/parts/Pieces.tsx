@@ -122,6 +122,12 @@ function Sequence({
   root?: boolean;
 }) {
   const ordered = inOrder(around.subject, parts) || !root;
+  const symbols = useGraph((s) => s.graph.symbols);
+  // The only function in a file is what someone came for, so it's open already.
+  const deep = parts.filter((p) => {
+    const own = ownBox(p, symbols, around.subject.path);
+    return p.children.length === 0 && own && own.id !== around.subject.id && canGoDeeper(own, around.chain);
+  });
   return (
     <ul
       role={root ? 'tree' : 'group'}
@@ -132,7 +138,14 @@ function Sequence({
       onKeyDown={root ? onTreeKey : undefined}
     >
       {parts.map((part, index) => (
-        <Piece key={part.id} part={part} around={around} index={index} count={parts.length} />
+        <Piece
+          key={part.id}
+          part={part}
+          around={around}
+          index={index}
+          count={parts.length}
+          only={root && deep.length === 1 && deep[0] === part}
+        />
       ))}
     </ul>
   );
@@ -144,12 +157,15 @@ function Piece({
   index,
   count,
   branch,
+  only,
 }: {
   part: Part;
   around: Around;
   index: number;
   count: number;
   branch?: boolean;
+  /** Nothing beside it can be opened. */
+  only?: boolean;
 }) {
   const tree = useTree();
   const { calm } = useMotion();
@@ -166,7 +182,13 @@ function Piece({
   // A member that is a function of its own opens into that function's parts.
   const ownDeeper = !inner && own && own.id !== subject.id && canGoDeeper(own, chain) ? own : null;
   const opens = inner || Boolean(ownDeeper);
-  const open = tree.is('open', key, inner && (tree.openAll || opensAtFirst(part, depth)));
+  const open = tree.is(
+    'open',
+    key,
+    inner
+      ? tree.openAll || opensAtFirst(part, depth)
+      : Boolean(ownDeeper) && level === 1 && (tree.openAll || only),
+  );
   const uses = ownDeeper && open ? [] : usesOf(part, symbols, subject.path, subject.id, inner && open);
   const codeOpen = tree.is('code', key);
   const first = tree.focus === null && level === 1 && index === 0;
