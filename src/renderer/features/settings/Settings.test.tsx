@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, type SettingsPatch } from '../../../shared';
@@ -12,7 +12,7 @@ import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { allCommands, commandById, registerCommands, registerSettings } from '../../workspace/registry';
 import './index';
-import { openSettings, SettingsDialog, ThemePicker } from './public';
+import { openSettings, SettingsDialog, ThemePicker, zoomInterface } from './public';
 import { Settings } from './Settings';
 import { closeSettingsDialog } from './store';
 
@@ -124,6 +124,17 @@ describe('settings', () => {
     await waitFor(() => expect(settingsNow().name).toBe('Samira'));
   });
 
+  it('zooms in steps and stops at the ends', async () => {
+    await start();
+    expect(await zoomInterface('in')).toBe(1.1);
+    expect(await zoomInterface('in')).toBe(1.25);
+    expect(await zoomInterface('in')).toBe(1.4);
+    expect(await zoomInterface('in')).toBe(1.4);
+    expect(await zoomInterface('reset')).toBe(1);
+    expect(await zoomInterface('out')).toBe(0.9);
+    expect(settingsNow().appearance.uiScale).toBe(0.9);
+  });
+
   it('opens as a dialog on the home screen and closes with Escape', async () => {
     await start();
     usePhase.setState({ phase: 'home' });
@@ -161,6 +172,24 @@ describe('theme picker', () => {
     await userEvent.keyboard('{ArrowRight>}');
     await waitFor(() => expect(settingsNow().appearance.theme).toBe('sunset'));
     await userEvent.keyboard('{/ArrowRight}');
+  });
+  it('shows a theme while the mouse rests on it, but not when the mouse was there already', async () => {
+    await start({ appearance: { theme: 'day' } });
+    draw(<ThemePicker />);
+    const night = screen.getByRole('radio', { name: 'Night' });
+    document.elementFromPoint = () => night;
+    const move = (clientX: number) =>
+      fireEvent.pointerMove(night, { clientX, clientY: 9, pointerType: 'mouse' });
+    move(40);
+    move(40);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(document.documentElement.dataset.theme).toBe('day');
+    move(44);
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('night'));
+    expect(settingsNow().appearance.theme).toBe('day');
+    document.elementFromPoint = () => document.body;
+    fireEvent.pointerOut(night, { relatedTarget: document.body, pointerType: 'mouse' });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('day'));
   });
   it('has a command for the samples and one for each theme', async () => {
     await start();

@@ -1,4 +1,6 @@
 .picker {
+  /* How tall the strip with the whole day is. */
+  --strip: 120px;
   container: picker / inline-size;
 }
 .grid {
@@ -80,7 +82,7 @@
   grid-column: 1 / -1;
 }
 .day .window {
-  height: 120px;
+  height: var(--strip);
   aspect-ratio: auto;
 }
 .parts {
@@ -94,12 +96,12 @@
   overflow: hidden;
 }
 .part .app {
-  top: 74px;
+  top: calc(var(--strip) * 0.62);
   width: max(88%, 118px);
   transition: translate var(--slow) var(--ease-out);
 }
 .part[data-now='true'] .app {
-  translate: 0 -34px;
+  translate: 0 calc(var(--strip) * -0.28);
 }
 .times {
   display: grid;
@@ -150,8 +152,8 @@
   border-radius: 0;
   outline: 0;
 }
-.large .day .window {
-  height: 144px;
+.large {
+  --strip: 144px;
 }
 .large .words {
   padding: 8px 11px 11px;
@@ -177,5 +179,17 @@
   .large .grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: var(--space-4) var(--space-3);
+  }
+}
+/* Short windows: flatter pictures, so more of them are in view at once. */
+@media (max-height: 760px) {
+  .large {
+    --strip: 92px;
+  }
+  .large .choice:not(.day) .window {
+    aspect-ratio: 5 / 2;
+  }
+  .large .choice:not(.day) .app {
+    top: 20%;
   }
 }

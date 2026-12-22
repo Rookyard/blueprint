@@ -4,6 +4,8 @@ import { openView } from '../../workspace/store';
 import { useSettingsDialog } from './store';
 
 export { SettingsDialog } from './SettingsDialog';
+/** For zoom commands: changes the "Size of everything" setting by one step. */
+export { zoomInterface } from './scale';
 /** Theme choice with live samples. Used in setup and in settings. */
 export { ThemePicker } from './ThemePicker';
 

@@ -13,6 +13,7 @@ import { HoursBar } from './HoursBar';
 import { NameList } from './NameList';
 import { ChoiceRow, NumberRow, Row, SliderRow, SwitchRow, save } from './Row';
 import css from './Settings.module.css';
+import { SCALES } from './scale';
 import { ThemePicker } from './ThemePicker';
 
 export function You() {
@@ -41,7 +42,6 @@ export function You() {
   );
 }
 
-const SCALES = [0.85, 0.9, 1, 1.1, 1.25, 1.4];
 export function Appearance() {
   const { theme, motion, liveArt, opening, uiScale } = useSettings((s) => s.appearance);
   const { calm } = useMotion();

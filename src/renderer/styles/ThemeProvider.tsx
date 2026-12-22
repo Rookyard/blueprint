@@ -161,6 +161,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const background =
       phase === 'workspace' ? theme.colors.frame : (theme.sky.bands[0] ?? theme.colors.frame);
     fadeTitleBar({ background, symbols: theme.colors.frameInk }, calm ? 0 : pace);
+    pace = PICKED_MS;
   }, [theme, phase, calm]);
   useEffect(() => {
     document.documentElement.dataset.motion = calm ? 'calm' : 'full';
