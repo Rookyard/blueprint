@@ -43,7 +43,7 @@ export type Wipe = 'print' | 'rise' | 'spread' | 'fade' | 'none';
 export interface SkyChange {
   wipe?: Wipe;
   ms?: number;
-  /** Where a `spread` starts, as shares of the width and height. */
+  /** Where a `spread` starts, as shares of the width and height. Without it, at the new sun. */
   origin?: { x: number; y: number };
 }
 
@@ -201,10 +201,11 @@ export class Field {
   setSky(sky: Sky, change: SkyChange = {}) {
     const wipe = change.wipe ?? 'none';
     const visible = this.blank !== null || (this.sky !== null && this.drawn);
+    const same = this.sky === sky;
+    this.sky = sky;
     if (visible && wipe !== 'none') this.beginWipe(this.calm ? { ...change, wipe: 'fade', ms: 260 } : change);
     this.blank = null;
-    if (this.sky !== sky) {
-      this.sky = sky;
+    if (!same) {
       this.inks = skyInks(sky);
       this.paint();
     }
@@ -506,8 +507,9 @@ export class Field {
     this.change = { at: this.time, ms: change.ms ?? 900 };
     this.progress = 0;
     if (this.moments.length !== before.length) this.moments = new Uint8Array(before.length);
-    const ox = (change.origin?.x ?? 0.5) * width;
-    const oy = (change.origin?.y ?? 0.5) * height;
+    const sun = this.sunSpot();
+    const ox = change.origin ? change.origin.x * width : sun.x;
+    const oy = change.origin ? change.origin.y * height : sun.y;
     const reach = Math.hypot(Math.max(ox, width - ox), Math.max(oy, height - oy));
     // How much of the time dots at the same place are apart from each other.
     const soft = wipe === 'fade' ? 1 : wipe === 'print' ? 0.4 : 0.24;
