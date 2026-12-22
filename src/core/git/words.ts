@@ -78,15 +78,6 @@ export function explain(text: string, trying: Trying = {}): AppError {
     return new AppError('sign-in', `${there[0]?.toUpperCase()}${there.slice(1)} wants you to sign in.`, once);
   }
   if (
-    has(/returned error: 403|Write access to repository not granted|Permission to .* denied to|access rights/)
-  ) {
-    return new AppError(
-      'not-allowed',
-      `You're signed in, but not allowed to do that on ${there}.`,
-      'Ask whoever owns it for access, or sign in with another account in the terminal.',
-    );
-  }
-  if (
     has(
       /Repository not found|returned error: 404|does not appear to be a git repository|repository '.*' not found/i,
     )
@@ -95,6 +86,15 @@ export function explain(text: string, trying: Trying = {}): AppError {
       'no-such-server',
       `There's no repository at that address, or you can't see it.`,
       'Check the address, and that you are signed in with the right account.',
+    );
+  }
+  if (
+    has(/returned error: 403|Write access to repository not granted|Permission to .* denied to|access rights/)
+  ) {
+    return new AppError(
+      'not-allowed',
+      `You're signed in, but not allowed to do that on ${there}.`,
+      'Ask whoever owns it for access, or sign in with another account in the terminal.',
     );
   }
   if (

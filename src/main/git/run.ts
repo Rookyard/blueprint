@@ -43,6 +43,7 @@ const NOT_OURS = [
   'GIT_EXTERNAL_DIFF',
   'GIT_DIFF_OPTS',
   'GIT_REFLOG_ACTION',
+  'GIT_LITERAL_PATHSPECS',
   'GIT_GLOB_PATHSPECS',
   'GIT_NOGLOB_PATHSPECS',
   'GIT_ICASE_PATHSPECS',
@@ -75,7 +76,6 @@ export async function findGit(): Promise<FoundGit> {
         PAGER: 'cat',
         GIT_EDITOR: ':',
         GIT_SEQUENCE_EDITOR: ':',
-        GIT_LITERAL_PATHSPECS: '1',
       },
     },
     undefined,
@@ -123,6 +123,15 @@ export interface RunInput {
 }
 export const LOTS = 256 * 1024 * 1024;
 
+/**
+ * Names are only names here, never patterns. Set just for commands that are given some: a hook, or a
+ * git that git itself starts (`git stash` does), may well use patterns, and would find nothing.
+ */
+function takesNames(args: string[]): boolean {
+  const dashes = args.indexOf('--');
+  return args.includes('--pathspec-file-nul') || (dashes !== -1 && dashes < args.length - 1);
+}
+
 export class Git {
   constructor(
     readonly program: GitProgram,
@@ -142,7 +151,12 @@ export class Git {
       args: [...ALWAYS, ...(input.acts ? [] : LOOKING), ...args],
       cwd: this.cwd,
       // A repository further up isn't this one.
-      env: { ...this.program.env, GIT_CEILING_DIRECTORIES: path.dirname(this.cwd), ...input.env },
+      env: {
+        ...this.program.env,
+        GIT_CEILING_DIRECTORIES: path.dirname(this.cwd),
+        ...(takesNames(args) ? { GIT_LITERAL_PATHSPECS: '1' } : {}),
+        ...input.env,
+      },
       onBytes: (bytes) => {
         if (cut) return;
         if (onBytes) cut = onBytes(bytes) === true;
