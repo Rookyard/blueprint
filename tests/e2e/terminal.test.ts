@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   });
   await app.page.reload();
   await app.call('projects', 'openSample');
-  await expect(app.page.locator('header')).toBeVisible();
+  await expect(terminal(app.page).toggle).toBeVisible();
 });
 test.afterAll(async () => {
   await app?.stop();
