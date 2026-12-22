@@ -132,7 +132,10 @@ function focusQuestion(sessionId: string, tries = 20) {
   setTimeout(() => {
     const question = document.querySelector<HTMLElement>(`[data-asks="${CSS.escape(sessionId)}"]`);
     if (question?.getClientRects().length) question.focus({ preventScroll: true });
-    else if (tries > 0) focusQuestion(sessionId, tries - 1);
+    // Answered in the meantime, in Watch for example: then there's nothing to go to anymore.
+    else if (tries > 0 && useAgents.getState().sessions[sessionId]?.status === 'asking') {
+      focusQuestion(sessionId, tries - 1);
+    }
   }, 50);
 }
 
