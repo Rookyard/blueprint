@@ -1,6 +1,7 @@
 /** The first run: three questions on the same sky as the opening, then straight on to home. */
 import { usePresence } from 'motion/react';
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useBackdrop } from '../../app/Backdrop';
 import { beforeClosing } from '../../app/closing';
 import { useMotion } from '../../app/motion';
 import { useAgents } from '../../state/agents';
@@ -143,6 +144,23 @@ export function Setup({ onDone }: { onDone: () => void }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [back]);
+
+  /* A new sky starts printing at the choice that was made, instead of in the middle. */
+  const { field } = useBackdrop();
+  const shown = useRef(theme);
+  useEffect(() => {
+    if (shown.current === theme) return;
+    shown.current = theme;
+    const spot = document.activeElement?.getBoundingClientRect();
+    if (!field || !spot || target.current !== 'look') return;
+    field.setSky(theme.sky, {
+      wipe: 'spread',
+      origin: {
+        x: (spot.left + spot.width / 2) / window.innerWidth,
+        y: (spot.top + spot.height / 2) / window.innerHeight,
+      },
+    });
+  }, [theme, field]);
 
   /* The goodbye. Any key or click goes on sooner. */
   useEffect(() => {
