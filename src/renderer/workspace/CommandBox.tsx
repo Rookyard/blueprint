@@ -112,8 +112,16 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
   const id = useId();
   const inProject = usePhase((s) => s.phase === 'workspace');
   // On the home screen there are no files yet, so everything typed looks for a command.
-  const later = useDeferredValue(inProject || query.startsWith('>') ? query : `>${query}`);
+  const wanted = inProject || query.startsWith('>') ? query : `>${query}`;
+  const later = useDeferredValue(wanted);
   const { rows, nothing, hint } = useAnswer(later);
+  /** Enter came before the answer did. The rows are still those of fewer letters, so it waits for its own. */
+  const [early, setEarly] = useState<{ beside: boolean } | null>(null);
+  useEffect(() => {
+    if (!early || later !== wanted) return;
+    setEarly(null);
+    if (rows[0]) onPick(rows[0], early.beside);
+  }, [early, later, wanted, rows, onPick]);
   const chosen = Math.min(at, rows.length - 1);
 
   useLayoutEffect(() => {
@@ -144,8 +152,10 @@ function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
       setAt(Math.abs(step) === 1 ? (next + rows.length) % rows.length : Math.max(0, Math.min(last, next)));
     } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
+      const beside = e.ctrlKey || e.metaKey;
+      if (later !== wanted) return setEarly({ beside });
       const row = rows[chosen];
-      if (row) onPick(row, e.ctrlKey || e.metaKey);
+      if (row) onPick(row, beside);
     }
   };
   return (
