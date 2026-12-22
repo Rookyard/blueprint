@@ -8,43 +8,33 @@ import css from './EmptyPane.module.css';
 import { useKeysOf } from './keys';
 import { openView, togglePanel } from './store';
 
+/** Plain keyboard characters, because the app's typeface has no line-drawing ones. */
 const DONE = [
-  '┌──────────┐                  ',
-  '│ ▪▪▪▪▪    │                  ',
-  '│       ■──┼─────╮            ',
-  '│          │     │  ┌╌╌╌╌╌╌╌╌╌┐',
-  '└──────────┘     │  ╎         ╎',
-  '                 ╰──□         ╎',
-  '                    ╎         ╎',
-  '                    └╌╌╌╌╌╌╌╌╌┘',
+  '+----------+                   ',
+  '| ::::     |                   ',
+  '| ::::::   o-----.             ',
+  '| :::      |     |  . - - - - .',
+  '+----------+     |  :         :',
+  '                 |  :         :',
+  "                 '--o         :",
+  '                    :         :',
+  "                    ' - - - - '",
 ];
 /** The wire, in the order a pen would draw it: [row, column]. */
 const WIRE: Array<[number, number]> = [
-  [2, 9],
-  [2, 10],
-  [2, 11],
-  [2, 12],
-  [2, 13],
-  [2, 14],
-  [2, 15],
-  [2, 16],
-  [2, 17],
-  [3, 17],
-  [4, 17],
-  [5, 17],
-  [5, 18],
-  [5, 19],
-  [5, 20],
+  ...[12, 13, 14, 15, 16, 17].map((column): [number, number] => [2, column]),
+  ...[3, 4, 5, 6].map((row): [number, number] => [row, 17]),
+  ...[18, 19, 20].map((column): [number, number] => [6, column]),
 ];
 
 function drawing(steps: number): string {
   const rows = DONE.map((row) => [...row]);
-  WIRE.slice(steps).forEach(([row, column]) => {
+  WIRE.forEach(([row, column], index) => {
     const line = rows[row];
-    if (line) line[column] = row === 2 && column === 11 ? '│' : row === 5 && column === 20 ? '╎' : ' ';
+    if (!line || index < steps) return;
+    // Until the wire gets there, the second box has a plain edge.
+    line[column] = index === steps ? '*' : column === 20 ? ':' : ' ';
   });
-  const tip = WIRE[steps - 1];
-  if (tip && steps < WIRE.length) (rows[tip[0]] ?? [])[tip[1]] = '▪';
   return rows.map((row) => row.join('')).join('\n');
 }
 

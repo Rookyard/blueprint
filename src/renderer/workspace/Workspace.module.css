@@ -69,9 +69,8 @@
 .right[data-floats='true'] {
   right: 8px;
   border-radius: var(--radius-l);
-  box-shadow:
-    0 0 0 1px var(--line-2),
-    0 0 0 8px var(--frame);
+  /* A strip of frame on its left, like the gap between docked cards. */
+  box-shadow: -8px 0 0 var(--frame);
 }
 @keyframes settle {
   from {
