@@ -1,21 +1,350 @@
-/** v0. Owned by the `terminal` area. */
+/** Real terminals: one pseudo terminal per tab, in the project's folder. */
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { IPty, spawn as spawnPty } from 'node-pty';
 import type { Emitter } from '../../core/emitter';
-import { AppError, type TerminalApi } from '../../shared';
+import { AppError, newId, type TerminalApi, type TerminalInfo } from '../../shared';
+import { cleanEnvironment, freshPath } from './environment';
+import { Flow, Output } from './output';
+import { type Computer, findShells, type Shell, thisComputer } from './shells';
+
+const MOST = 24;
+
+export interface StartInput {
+  shell?: string;
+  /** Typed into the shell once it's ready, where the person can see it. */
+  command?: string;
+  title?: string;
+  columns?: number;
+  rows?: number;
+  /** Only for callers in the main process, such as signing in to a second account. */
+  env?: Record<string, string>;
+  cwd?: string;
+}
+export interface TerminalService extends Required<TerminalApi> {
+  /** Like `create`, with an environment and a folder. Not reachable from the window. */
+  start(input?: StartInput): Promise<TerminalInfo>;
+  closeAll(): void;
+}
+export interface TerminalParts {
+  spawn?: typeof spawnPty;
+  computer?: Computer;
+  version?: string;
+}
+
+interface Terminal {
+  info: TerminalInfo;
+  input: StartInput;
+  shell: Shell;
+  columns: number;
+  rows: number;
+  pty: IPty | null;
+  output: Output;
+  flow: Flow;
+  end: number;
+}
 
 export function createTerminalService(
-  _emitter: Emitter,
-  _cwd: () => string | null,
-): TerminalApi & { closeAll(): void } {
+  emitter: Emitter,
+  projectFolder: () => string | null,
+  parts: TerminalParts = {},
+): TerminalService {
+  const computer = parts.computer ?? thisComputer;
+  const terminals = new Map<string, Terminal>();
+  const windows = computer.platform === 'win32';
+
+  let found: { at: number; shells: Promise<Shell[]> } | null = null;
+  const shells = () => {
+    // Looked up again after a while, so a shell installed meanwhile shows up without a restart.
+    if (!found || Date.now() - found.at > 20_000) found = { at: Date.now(), shells: findShells(computer) };
+    return found.shells;
+  };
+  const need = (id: string): Terminal => {
+    const terminal = typeof id === 'string' ? terminals.get(id) : undefined;
+    if (!terminal) throw new AppError('no-terminal', 'That terminal is closed.');
+    return terminal;
+  };
+  const tell = (terminal: Terminal, patch: Partial<TerminalInfo> = {}) => {
+    terminal.info = { ...terminal.info, ...patch };
+    emitter.emit('terminal:changed', { ...terminal.info });
+    return { ...terminal.info };
+  };
+  const freeTitle = (name: string, except?: string) => {
+    const taken = new Set([...terminals.values()].filter((t) => t.info.id !== except).map((t) => t.info.title));
+    for (let n = 1; ; n++) {
+      const title = n === 1 ? name : `${name} ${n}`;
+      if (!taken.has(title)) return title;
+    }
+  };
+
+  async function run(terminal: Terminal) {
+    const { input, shell } = terminal;
+    const spawn = parts.spawn ?? (await loadPty());
+    const env = cleanEnvironment(computer.env, parts.version ?? '', input.env);
+    const fresh = await freshPath(computer);
+    if (fresh !== undefined) {
+      for (const name of Object.keys(env)) if (name.toLowerCase() === 'path') delete env[name];
+      env[windows ? 'Path' : 'PATH'] = fresh;
+    }
+    let pty: IPty;
+    try {
+      pty = spawn(shell.path, shell.args, {
+        name: 'xterm-256color',
+        cols: terminal.columns,
+        rows: terminal.rows,
+        cwd: terminal.info.cwd,
+        env,
+        // The newer console engine that comes with the app: better resizing and closing than Windows 10's own.
+        ...(windows ? { useConptyDll: true } : {}),
+      });
+    } catch (error) {
+      console.error('[terminal]', error);
+      throw new AppError(
+        'no-shell',
+        `${shell.name} didn't start.`,
+        'Try another shell from the arrow beside the plus.',
+      );
+    }
+    terminal.pty = pty;
+    terminal.flow = new Flow(
+      (text) => {
+        terminal.output.add(text);
+        terminal.end += text.length;
+        emitter.emit('terminal:data', { id: terminal.info.id, data: text, end: terminal.end });
+      },
+      (on) => {
+        // Ended programs can't be held, and don't need to be.
+        if (terminal.pty === pty) on ? pty.pause() : pty.resume();
+      },
+    );
+    const { flow } = terminal;
+    pty.onData((text) => flow.push(text));
+    pty.onExit(({ exitCode }) => {
+      if (terminal.pty !== pty) return;
+      flow.flush();
+      flow.stop();
+      terminal.pty = null;
+      if (terminals.has(terminal.info.id)) tell(terminal, { running: false, exitCode });
+    });
+    if (input.command) typeWhenReady(pty, input.command);
+  }
+
+  async function start(input: StartInput = {}) {
+    if (terminals.size >= MOST) {
+      throw new AppError('too-many', `${MOST} terminals are open already.`, 'Close one you no longer need.');
+    }
+    const all = await shells();
+    const shell = all.find((s) => s.id === input.shell) ?? all[0];
+    if (!shell) {
+      throw new AppError(
+        'no-shell',
+        'No shell was found on this computer.',
+        'Install PowerShell, then open a terminal again.',
+      );
+    }
+    const title = cleanTitle(input.title);
+    const terminal: Terminal = {
+      info: {
+        id: newId('term'),
+        title: title || freeTitle(shell.name),
+        named: Boolean(title),
+        shell: shell.id,
+        cwd: await startFolder(input.cwd ?? projectFolder()),
+        running: true,
+      },
+      input: { command: oneLine(input.command), env: input.env },
+      shell,
+      columns: size(input.columns, 80, 2, 1000),
+      rows: size(input.rows, 24, 1, 500),
+      pty: null,
+      output: new Output(),
+      flow: new Flow(
+        () => {},
+        () => {},
+      ),
+      end: 0,
+    };
+    // On the list before it starts, so two at once don't get the same name.
+    terminals.set(terminal.info.id, terminal);
+    try {
+      await run(terminal);
+    } catch (error) {
+      terminals.delete(terminal.info.id);
+      throw error;
+    }
+    return tell(terminal);
+  }
+
+  function end(terminal: Terminal) {
+    const { pty } = terminal;
+    terminal.pty = null;
+    terminal.flow.stop();
+    if (pty) endPrograms(pty, windows);
+  }
+
+  // A terminal belongs to the project it was opened in.
+  emitter.on('projects:closed', () => {
+    for (const terminal of [...terminals.values()]) {
+      terminals.delete(terminal.info.id);
+      end(terminal);
+      tell(terminal, { running: false, closed: true });
+    }
+  });
+
   return {
-    shells: async () => [],
-    list: async () => [],
-    create: async () => {
-      throw new AppError('not-built', "The terminal isn't built yet.");
+    shells: async () => (await shells()).map(({ id, name, path: file }) => ({ id, name, path: file })),
+    list: async () => [...terminals.values()].map((t) => ({ ...t.info })),
+    start,
+    create: (input = {}) =>
+      start({
+        shell: input.shell,
+        command: input.command,
+        title: input.title,
+        columns: input.columns,
+        rows: input.rows,
+      }),
+    history: async (id) => need(id).output.text(),
+    async replay(id) {
+      const terminal = need(id);
+      terminal.flow.flush();
+      terminal.flow.reset();
+      return { text: terminal.output.text(), end: terminal.end };
     },
-    history: async () => '',
-    write: async () => {},
-    resize: async () => {},
-    close: async () => {},
-    closeAll: () => {},
+    async write(id, data) {
+      if (typeof data === 'string') need(id).pty?.write(data);
+    },
+    async received(id, characters) {
+      if (Number.isFinite(characters)) terminals.get(id)?.flow.received(characters);
+    },
+    async resize(id, columns, rows) {
+      const terminal = terminals.get(id);
+      if (!terminal) return;
+      const next = { columns: size(columns, 80, 2, 1000), rows: size(rows, 24, 1, 500) };
+      if (next.columns === terminal.columns && next.rows === terminal.rows) return;
+      Object.assign(terminal, next);
+      try {
+        terminal.pty?.resize(next.columns, next.rows);
+      } catch {
+        // It ended a moment ago. The end is on its way.
+      }
+    },
+    async rename(id, title) {
+      const terminal = need(id);
+      const clean = cleanTitle(title);
+      return tell(terminal, { title: clean || freeTitle(terminal.shell.name, id), named: Boolean(clean) });
+    },
+    async restart(id) {
+      const terminal = need(id);
+      if (terminal.info.running) return { ...terminal.info };
+      terminal.info = { ...terminal.info, running: true, cwd: await startFolder(terminal.info.cwd) };
+      delete terminal.info.exitCode;
+      try {
+        await run(terminal);
+      } catch (error) {
+        terminal.info.running = false;
+        throw error;
+      }
+      return tell(terminal);
+    },
+    async close(id) {
+      const terminal = terminals.get(id);
+      if (!terminal) return;
+      terminals.delete(id);
+      end(terminal);
+      tell(terminal, { running: false, closed: true });
+    },
+    closeAll() {
+      for (const terminal of terminals.values()) end(terminal);
+      terminals.clear();
+    },
   };
 }
+
+/** Loaded on first use, so the rest of the app still opens if this native part can't. */
+async function loadPty(): Promise<typeof spawnPty> {
+  try {
+    return (await import('node-pty')).spawn;
+  } catch (error) {
+    console.error('[terminal] node-pty', error);
+    throw new AppError(
+      'terminal-broken',
+      "The terminal's Windows part didn't load.",
+      'Installing the app again usually fixes this.',
+    );
+  }
+}
+
+/** Ends the shell and everything still running in it. Windows opened from it stay open. */
+function endPrograms(pty: IPty, windows: boolean) {
+  const { pid } = pty;
+  try {
+    // On Windows this closes the console, which ends every program attached to it.
+    pty.kill();
+  } catch {
+    // Already gone.
+  }
+  if (!windows) {
+    try {
+      process.kill(-pid, 'SIGHUP');
+    } catch {
+      // Already gone.
+    }
+    setTimeout(() => {
+      for (const target of [-pid, pid]) {
+        try {
+          process.kill(target, 'SIGKILL');
+        } catch {
+          // Already gone.
+        }
+      }
+    }, 1500).unref();
+  }
+}
+
+/** Waits for the prompt before typing, so nothing gets lost while the shell starts. */
+function typeWhenReady(pty: IPty, command: string) {
+  let typed = false;
+  let quiet: NodeJS.Timeout | undefined;
+  const type = () => {
+    if (typed) return;
+    typed = true;
+    clearTimeout(quiet);
+    clearTimeout(late);
+    listener.dispose();
+    try {
+      pty.write(`${command}\r`);
+    } catch {
+      // It ended before it was ready.
+    }
+  };
+  const late = setTimeout(type, 6000);
+  const listener = pty.onData(() => {
+    clearTimeout(quiet);
+    quiet = setTimeout(type, 250);
+  });
+  pty.onExit(() => {
+    typed = true;
+    clearTimeout(quiet);
+    clearTimeout(late);
+  });
+}
+
+async function startFolder(wanted: string | null | undefined): Promise<string> {
+  if (wanted && path.isAbsolute(wanted)) {
+    const stat = await fs.stat(wanted).catch(() => null);
+    if (stat?.isDirectory()) return wanted;
+  }
+  return os.homedir();
+}
+const size = (value: unknown, otherwise: number, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(min, Math.min(max, Math.floor(value)))
+    : otherwise;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: taking control characters out is the point
+const control = /[\x00-\x1f\x7f-\x9f]+/g;
+const cleanTitle = (title: unknown) =>
+  typeof title === 'string' ? title.replace(control, ' ').trim().slice(0, 60) : '';
+/** One command is one line. A second line would run by itself. */
+const oneLine = (command: unknown) =>
+  typeof command === 'string' ? command.replace(control, ' ').trim() || undefined : undefined;
