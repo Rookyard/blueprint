@@ -7,6 +7,8 @@ export interface FileStat {
   size: number;
   modifiedAt: number;
   isLink: boolean;
+  /** Marked read-only, so writing would fail. */
+  readonly?: boolean;
 }
 
 /** A folder on disk (or in memory). All paths are relative with forward slashes. */
@@ -15,8 +17,8 @@ export interface Folder {
   readonly label: string;
   stat(path: string): Promise<FileStat | null>;
   list(path: string): Promise<Array<{ name: string; kind: 'file' | 'folder'; isLink: boolean }>>;
-  /** Null when there is no such file. */
-  read(path: string): Promise<Uint8Array | null>;
+  /** Null when there is no such file, or when it has more than `most` bytes and that was given. */
+  read(path: string, most?: number): Promise<Uint8Array | null>;
   /** Writes a temporary file next to it and renames, so a crash never leaves half a file. */
   write(path: string, bytes: Uint8Array): Promise<void>;
   /** Adds to the end of a file, creating it when needed. */
