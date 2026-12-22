@@ -130,7 +130,7 @@ export function TitleBar({ sidebarFloats }: { sidebarFloats: boolean }) {
 
 function ProjectMenu({ name }: { name: string }) {
   const items = (): MenuItem[] => {
-    const { current, recent } = useProject.getState();
+    const { app, current, recent } = useProject.getState();
     const others = recent.filter((p) => p.id !== current?.id && p.exists).slice(0, RECENT);
     return [
       ...(others.length > 0 ? [{ heading: 'Switch to' }] : []),
@@ -144,7 +144,9 @@ function ProjectMenu({ name }: { name: string }) {
       },
       { label: 'Make a new project', icon: Plus, run: newProject },
       { label: 'All projects', icon: ListBullets, run: showProjects },
-      { label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) },
+      ...(app.platform === 'web'
+        ? []
+        : [{ label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) }]),
       'divider',
       {
         label: 'Close project and go home',

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient, FileEntry } from '../../../shared';
@@ -10,8 +10,9 @@ import { startProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
-import { resetWorkspace, useWorkspace } from '../../workspace/store';
+import { openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../editor';
+import '../parts';
 import './index';
 import { commandById, viewType } from '../../workspace/registry';
 import { Organizer } from './Organizer';
@@ -96,6 +97,7 @@ describe('the organizer', () => {
   });
   it('renames in place and checks the name while typing', async () => {
     const user = userEvent.setup();
+    act(() => openView('parts', { symbolId: 'src/main.tsx#start' }));
     await user.click(item('main.tsx'));
     await user.keyboard('{F2}');
     const field = await screen.findByRole('textbox', { name: 'New name for main.tsx' });
@@ -111,6 +113,12 @@ describe('the organizer', () => {
     await waitFor(() => expect(document.activeElement).toBe(item('start.tsx')));
     expect(await names('src')).toContain('start.tsx');
     expect(openPath()?.path).toBe('src/start.tsx');
+    // The same goes for something in it that's taken apart.
+    const apart = Object.values(useWorkspace.getState().tabs).find((tab) => tab.type === 'parts');
+    expect(apart).toMatchObject({
+      params: { symbolId: 'src/start.tsx#start' },
+      key: 'parts:src/start.tsx#start',
+    });
   });
   it('makes a file next to the one in focus, folders included', async () => {
     const user = userEvent.setup();

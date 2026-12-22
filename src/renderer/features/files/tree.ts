@@ -1,8 +1,8 @@
 /** What the organizer knows and remembers: folders that were read, which are open, what's selected. */
 import { create } from 'zustand';
 import { RULES_FILE } from '../../../core/files/ignore';
-import type { FileChange, FileEntry, ProjectPath } from '../../../shared';
-import { AppError, baseName, folderOf, isInside } from '../../../shared';
+import type { FileChange, FileEntry, ProjectPath, SymbolId } from '../../../shared';
+import { AppError, baseName, folderOf, isInside, pathOfSymbol } from '../../../shared';
 import { api } from '../../api';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
@@ -182,12 +182,25 @@ function follow(moved: ReadonlyMap<ProjectPath, ProjectPath>): void {
   const next: Record<string, Tab> = {};
   let changes = false;
   for (const [id, tab] of Object.entries(tabs)) {
-    const params = tab.params as { path?: ProjectPath } | null;
-    const to = tab.type === 'editor' && !tab.dirty && params?.path ? moved.get(params.path) : undefined;
-    next[id] = to ? { ...tab, params: { ...params, path: to }, key: `editor:${to}` } : tab;
-    changes ||= to !== undefined;
+    next[id] = movedTab(tab, moved);
+    changes ||= next[id] !== tab;
   }
   if (changes) useWorkspace.setState({ tabs: next });
+}
+
+/** An open file, or one that's taken apart, under its new name. */
+function movedTab(tab: Tab, moved: ReadonlyMap<ProjectPath, ProjectPath>): Tab {
+  const params = tab.params as { path?: ProjectPath; symbolId?: SymbolId } | null;
+  if (tab.type === 'editor' && !tab.dirty && params?.path) {
+    const to = moved.get(params.path);
+    if (to) return { ...tab, params: { ...params, path: to }, key: `editor:${to}` };
+  }
+  if (tab.type === 'parts' && params?.symbolId) {
+    const from = pathOfSymbol(params.symbolId);
+    const symbolId = (moved.get(from) ?? from) + params.symbolId.slice(from.length);
+    if (moved.has(from)) return { ...tab, params: { ...params, symbolId }, key: `parts:${symbolId}` };
+  }
+  return tab;
 }
 
 // Opening, closing, arranging
