@@ -56,15 +56,15 @@ sent anywhere. You can read it, delete it or attach it to an issue.
 
 ## How it's put together
 
-| Folder         | What's in it                                                                     |
-| -------------- | -------------------------------------------------------------------------------- |
-| `src/core`     | What Blueprint knows: files, boxes and wires, the timeline, notes, agents        |
-| `src/main`     | The desktop side: windows, real files, programs, the terminal, secure storage    |
-| `src/renderer` | Everything you see                                                               |
-| `src/shared`   | The promises between those three                                                 |
-| `src/web`      | The same app in a browser, with files in memory. For tests and pictures          |
-| `resources`    | The practice project, icons and license notices                                  |
-| `packaging`    | The installer                                                                    |
+| Folder         | What's in it                                                                  |
+| -------------- | ----------------------------------------------------------------------------- |
+| `src/core`     | What Blueprint knows: files, boxes and wires, the timeline, notes, agents     |
+| `src/main`     | The desktop side: windows, real files, programs, the terminal, secure storage |
+| `src/renderer` | Everything you see                                                            |
+| `src/shared`   | The promises between those three                                              |
+| `src/web`      | The same app in a browser, with files in memory. For tests and pictures       |
+| `resources`    | The practice project, icons and license notices                               |
+| `packaging`    | The installer                                                                 |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the choices, and
 [docs/DESIGN.md](docs/DESIGN.md) how it should look and sound.
