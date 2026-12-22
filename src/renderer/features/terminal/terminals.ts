@@ -7,7 +7,7 @@ import { useProject } from '../../state/project';
 import { settingsNow } from '../../state/settings';
 import { askPerson, toastError } from '../../ui';
 import { togglePanel, useWorkspace } from '../../workspace/store';
-import { type Hint, Screen } from './Screen';
+import type { Hint, Screen } from './Screen';
 import { programTitle } from './titles';
 
 interface TerminalsState {
@@ -32,6 +32,8 @@ export const useTerminals = create<TerminalsState>(() => ({
 }));
 const { getState: get, setState: set } = useTerminals;
 
+/** Set before the first terminal is made. */
+let ScreenHere: typeof Screen;
 const screens = new Map<string, Screen>();
 export const screenOf = (id: string) => screens.get(id);
 export const activeScreen = () => screens.get(get().active ?? '');
@@ -62,7 +64,7 @@ function hasFile(path: string): boolean {
 function addScreen(info: TerminalInfo): Screen {
   const known = screens.get(info.id);
   if (known) return known;
-  const screen = new Screen(info.id, {
+  const screen = new ScreenHere(info.id, {
     ...look,
     windows: useProject.getState().app.platform === 'win32',
     root: () => useProject.getState().current?.root ?? null,
@@ -118,6 +120,7 @@ let started: Promise<void> | null = null;
 /** Starts listening the first time anything needs a terminal. */
 export function startTerminals(): Promise<void> {
   started ??= (async () => {
+    ({ Screen: ScreenHere } = await import('./Screen'));
     api.on('terminal:data', (event) => {
       const screen = screens.get(event.id);
       if (screen) screen.add(event);

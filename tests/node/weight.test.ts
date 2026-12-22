@@ -45,3 +45,12 @@ it('starts the program without the TypeScript compiler, which only the code read
   // The check itself works: the code reader does load it.
   expect(loadedWith('main/analysis/reader.ts').has('typescript-api')).toBe(true);
 });
+
+it('starts the window without what only a project needs', () => {
+  const packages = loadedWith('renderer/main.tsx');
+  expect(packages.has('react-dom/client')).toBe(true);
+  // Let a new screen in with `later()` from `workspace/later.tsx`, and it stays this way.
+  for (const heavy of ['@xterm/xterm', '@xterm/addon-webgl', '@xyflow/react']) {
+    expect(packages.get(heavy), heavy).toBeUndefined();
+  }
+});

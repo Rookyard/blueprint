@@ -28,7 +28,10 @@ const art = [
 ].join('\n');
 
 export function SwarmView(_props: ViewProps<unknown>) {
-  const { swarms, sessions, connected } = useAgents();
+  // Not the whole store: that changes with every word an agent writes.
+  const swarms = useAgents((s) => s.swarms);
+  const sessions = useAgents((s) => s.sessions);
+  const connected = useAgents((s) => s.connected);
   const planning = usePlan((s) => s.planning);
   const [opened, setOpened] = useState<string | null>(null);
   const all = Object.values(swarms).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
