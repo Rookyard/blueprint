@@ -34,7 +34,8 @@ export class SubFolder implements Folder {
   stat = (path: string) => this.parent.stat(this.in(path));
   list = (path: string) => this.parent.list(this.in(path));
   read = (...[path, ...more]: Parameters<Folder['read']>) => this.parent.read(this.in(path), ...more);
-  write = (path: string, bytes: Uint8Array) => this.parent.write(this.in(path), bytes);
+  write = (path: string, bytes: Uint8Array, over?: Uint8Array | null) =>
+    this.parent.write(this.in(path), bytes, over);
   append = (path: string, bytes: Uint8Array) => this.parent.append(this.in(path), bytes);
   makeFolder = (path: string) => this.parent.makeFolder(this.in(path));
   move = (from: string, to: string) => this.parent.move(this.in(from), this.in(to));
@@ -271,7 +272,7 @@ export class OwnCopy {
             conflicts.push(path);
             continue;
           }
-          await put(path, bytes);
+          await put(path, bytes, today);
           if (bytes) await folder.write(path, bytes);
           await this.remember(path, bytes);
           merged.push(path);
@@ -295,7 +296,9 @@ export class OwnCopy {
     actor: Actor,
     title: string,
     detail: string,
-    work: (put: (path: ProjectPath, bytes: Uint8Array | null) => Promise<void>) => Promise<void>,
+    work: (
+      put: (path: ProjectPath, bytes: Uint8Array | null, over?: Uint8Array | null) => Promise<void>,
+    ) => Promise<void>,
   ): Promise<string | undefined> {
     const { project } = this;
     // The timeline groups changes by conversation, so this one gets a name of its own.
@@ -303,10 +306,11 @@ export class OwnCopy {
     await project.history.beginTurn({ sessionId, actor, title, detail });
     let problem: unknown;
     try {
-      await work(async (path, bytes) => {
+      await work(async (path, bytes, over) => {
+        await project.history.lookBefore([path]);
         const was = await project.folder.stat(path);
         project.attribution.expect(path, actor);
-        if (bytes) await project.folder.write(path, bytes);
+        if (bytes) await project.folder.write(path, bytes, over);
         else await project.folder.remove(path);
         await project.changed([
           { path, type: !bytes ? 'removed' : was ? 'changed' : 'added', kind: 'file', actor },

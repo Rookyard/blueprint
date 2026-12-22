@@ -108,6 +108,8 @@ export class Talk {
   /** Paths written through Blueprint this turn. */
   private wrote = new Set<ProjectPath>();
   private lastDiskChange = 0;
+  /** When it last ran a command, which can change files without saying so. */
+  private lastCommand = 0;
   private closed = false;
 
   constructor(
@@ -323,6 +325,7 @@ export class Talk {
       } catch (error) {
         console.error('[chats] The timeline could not close a turn.', error);
       }
+      project.attribution.setRunning(this.id, null);
       project.attribution.setWorking(this.id, null);
     }
     this.announced.clear();
@@ -361,7 +364,8 @@ export class Talk {
 
   /** Programs that write files themselves are heard through the folder watcher, a little later. */
   private async untilQuiet() {
-    if (this.announced.size === 0 && this.lastDiskChange === 0) return;
+    const ranCommand = Date.now() - this.lastCommand < 1500;
+    if (this.announced.size === 0 && this.lastDiskChange === 0 && !ranCommand) return;
     const { project } = this.home;
     for (const path of this.announced) await this.tellProject(path);
     if (project.root === null) return;
@@ -372,6 +376,7 @@ export class Talk {
       if (this.lastDiskChange > since) since = this.lastDiskChange;
     }
     this.lastDiskChange = 0;
+    this.lastCommand = 0;
   }
   /** Someone noticed a change on disk that belongs to this conversation. */
   noticed(path: ProjectPath) {
@@ -542,7 +547,11 @@ export class Talk {
         mustBeOpen();
         const path = toProjectPath(input);
         this.wrote.add(path);
-        if (this.shared) project.attribution.expect(path, this.actor);
+        if (this.shared) {
+          await project.history.lookBefore([path]);
+          mustBeOpen();
+          project.attribution.expect(path, this.actor);
+        }
         await this.folder.remove(path);
         this.seen.delete(path);
         if (this.shared) await project.changed([{ path, type: 'removed', kind: 'file', actor: this.actor }]);
@@ -588,6 +597,11 @@ export class Talk {
    */
   private follow(item: Tool) {
     const { attribution } = this.home.project;
+    if (item.kind === 'run') {
+      const isRunning = item.status === 'running';
+      attribution.setRunning(this.id, isRunning ? this.actor : null);
+      this.lastCommand = isRunning || item.status !== 'waiting' ? Date.now() : this.lastCommand;
+    }
     for (const { path } of item.edits) {
       if (this.wrote.has(path) || this.announced.has(path) || leaves(path, null)) continue;
       if (item.status === 'failed') continue;
@@ -619,12 +633,23 @@ export class Talk {
   }
 
   private async write(path: ProjectPath, text: string) {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await this.writeOnce(path, text);
+      } catch (error) {
+        // The person saved in that very moment. Look again, and bring both together.
+        if (!(error instanceof AppError && error.code === 'changed-on-disk') || tries === 5) throw error;
+      }
+    }
+  }
+  private async writeOnce(path: ProjectPath, text: string) {
     const { project } = this.home;
     const { folder } = this;
     if (!this.shared) {
       await folder.write(path, rewrite(text, await folder.read(path)));
       return;
     }
+    await project.history.lookBefore([path]);
     const bytes = await folder.read(path);
     const current = bytes ? (textOf(bytes) ?? toText(bytes)) : null;
     const seen = this.seen.get(path);
@@ -646,7 +671,7 @@ export class Talk {
       next = merged.text;
     }
     project.attribution.expect(path, this.actor);
-    await folder.write(path, rewrite(mark + next, bytes));
+    await folder.write(path, rewrite(mark + next, bytes), bytes);
     this.seen.set(path, mine);
     this.wrote.add(path);
     this.announced.delete(path);

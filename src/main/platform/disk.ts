@@ -4,7 +4,7 @@ import { promises as fs, lstat, readFile, realpath } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { problemWithName, temporaryName } from '../../core/files/names';
-import type { FileStat, Folder } from '../../core/platform';
+import { type FileStat, type Folder, overtaken, sameBytes } from '../../core/platform';
 import { AppError, baseName, PRODUCT, toProjectPath } from '../../shared';
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code ?? '';
@@ -110,7 +110,7 @@ export class DiskFolder implements Folder {
 
   // Changing
 
-  async write(relative: string, bytes: Uint8Array): Promise<void> {
+  async write(relative: string, bytes: Uint8Array, over?: Uint8Array | null): Promise<void> {
     const full = await this.placeFor(relative, 'through');
     let temporary: string | null = null;
     try {
@@ -135,6 +135,8 @@ export class DiskFolder implements Folder {
       } finally {
         await handle.close();
       }
+      // Getting everything onto the disk took a moment, and an agent may have used it.
+      if (over !== undefined && !sameBytes(await this.now(full), over)) throw overtaken(relative);
       try {
         await this.patiently(() => this.rename(name, full));
       } catch (error) {
@@ -151,6 +153,14 @@ export class DiskFolder implements Folder {
     } catch (error) {
       if (temporary) await fs.rm(temporary, { force: true }).catch(() => {});
       throw this.explain(error, relative);
+    }
+  }
+  private async now(full: string): Promise<Uint8Array | null> {
+    try {
+      return await this.patiently(() => quickRead(full));
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
     }
   }
   async append(relative: string, bytes: Uint8Array): Promise<void> {

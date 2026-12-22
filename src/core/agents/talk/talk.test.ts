@@ -582,6 +582,26 @@ describe('programs that write by themselves', () => {
     );
   });
 
+  it('credits what a command did to the agent that ran it, while another one works too', async () => {
+    const base = { id: 'run', at: '', type: 'tool' as const, kind: 'run' as const, title: 'Run it' };
+    const run: Script = async ({ context }) => {
+      context.say({ ...base, status: 'running', places: [], edits: [] });
+      await world.folder.write('made.txt', new TextEncoder().encode('by the command'));
+      context.say({ ...base, status: 'done', places: [], edits: [] });
+      // The folder watcher is always a little late, and nothing more was said in this turn.
+      setTimeout(() => void world.project.noticed([{ path: 'made.txt', type: 'added', kind: 'file' }]), 60);
+    };
+    const world = await agentWorld({
+      scripts: { a: run, b: async () => sleep(500) },
+      root: '/somewhere',
+    });
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => world.service.start({ agentId: id })));
+    await Promise.all([a, b].map((s) => world.service.send(s!.id, { text: 'Go' })));
+    await Promise.all([a, b].map((s) => world.idle(s!.id)));
+    const { moments } = await world.project.history.list({});
+    expect(moments[0]).toMatchObject({ kind: 'agent-turn', sessionId: a?.id, files: [{ path: 'made.txt' }] });
+  });
+
   it('starts again with a new key, and not in the middle of a turn', async () => {
     const world = await agentWorld({ scripts: { a: say } });
     const { id } = await world.service.start({ agentId: 'a' });
@@ -615,6 +635,51 @@ describe('writing', () => {
     await world.service.send(id, { text: 'Go' });
     await world.idle(id);
     expect(await world.text('x.txt')).toBe('A by hand\nb\nc\nd\ne\nf\nG by agent\n');
+  });
+
+  it('keeps what the person saved in the very moment the agent wrote', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'a\nb\nc\nd\ne\n' },
+      scripts: {
+        a: async ({ context }) => {
+          await context.folder.read('x.txt');
+          const write = world.folder.write.bind(world.folder);
+          world.folder.write = async (path, bytes, over) => {
+            world.folder.write = write;
+            await write(path, new TextEncoder().encode('a by hand\nb\nc\nd\ne\n'));
+            await write(path, bytes, over);
+          };
+          await context.writeFile('x.txt', 'a\nb\nc\nd\ne by agent\n');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect(await world.text('x.txt')).toBe('a by hand\nb\nc\nd\ne by agent\n');
+  });
+
+  it('puts what was there on the timeline before writing over it, even when nobody noticed it yet', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'one\n', 'y.txt': 'one\n' },
+      scripts: {
+        a: async ({ context }) => {
+          await world.folder.write('x.txt', new TextEncoder().encode('written elsewhere\n'));
+          await world.folder.write('y.txt', new TextEncoder().encode('this one too\n'));
+          await context.writeFile('x.txt', 'by agent\n');
+          await context.removeFile('y.txt');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    const { history } = world.project;
+    const { moments } = await history.list({ filter: { actor: 'outside' } });
+    const found = await Promise.all(
+      moments.flatMap((m) => m.files.map((f) => history.fileAt(m.id, f.path, 'after'))),
+    );
+    expect(found.map((f) => f.text).sort()).toEqual(['this one too\n', 'written elsewhere\n']);
   });
 
   it('refuses to write over a clash, and the agent can read again', async () => {

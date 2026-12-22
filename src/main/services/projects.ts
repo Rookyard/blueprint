@@ -335,7 +335,7 @@ export class ProjectsService implements ProjectsApi {
         root,
         () => this.settings().files.hide,
         async (changes) => {
-          await project.changed(changes.map((c) => ({ ...c, actor: project.attribution.actorFor(c.path) })));
+          await project.noticed(changes);
         },
       );
     } catch (error) {

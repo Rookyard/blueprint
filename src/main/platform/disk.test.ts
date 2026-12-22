@@ -72,6 +72,18 @@ describe('writing', () => {
     await expect(disk.write('fixed.txt', toBytes('x'))).rejects.toMatchObject({ code: 'read-only' });
     await expect(disk.write('folder', toBytes('x'))).rejects.toMatchObject({ code: 'is-folder' });
   });
+  it('writes only over what the caller saw, right up to the last moment', async () => {
+    const disk = new DiskFolder(root);
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    await disk.write('a.txt', bytes('one'), null);
+    await expect(disk.write('a.txt', bytes('two'), null)).rejects.toMatchObject({ code: 'changed-on-disk' });
+    await expect(disk.write('a.txt', bytes('two'), bytes('other'))).rejects.toMatchObject({
+      code: 'changed-on-disk',
+    });
+    expect(await fs.readdir(root)).toEqual(['a.txt']);
+    await disk.write('a.txt', bytes('two'), bytes('one'));
+    expect(await fs.readFile(path.join(root, 'a.txt'), 'utf8')).toBe('two');
+  });
   it('survives many writes to one file at the same time', async () => {
     await Promise.all(
       Array.from({ length: 30 }, (_, i) => disk.write('a.txt', toBytes(`${i}`.repeat(5000)))),

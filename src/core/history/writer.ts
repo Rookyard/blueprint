@@ -58,9 +58,9 @@ export class Writer {
     try {
       for (const group of inSafeOrder(ops)) {
         await each(group, AT_ONCE, async (op) => {
-          await this.check(op);
+          const disk = await this.check(op);
           done.push(op);
-          await this.put(op.path, op.goal);
+          await this.put(op.path, op.goal, disk);
         });
       }
     } catch (error) {
@@ -75,7 +75,7 @@ export class Writer {
           'Nothing is lost: go back to "Saved before going back", at the top of the timeline.',
         );
       }
-      if (error instanceof AppError && error.code === 'plan-outdated') throw error;
+      if (isOutdated(error)) throw error;
       throw new AppError(
         'write-failed',
         "One of the files couldn't be changed, so everything was put back as it was.",
@@ -93,15 +93,16 @@ export class Writer {
         if (key === op.now) continue;
         // Somebody else wrote here in the meantime. Theirs is newer than ours, so it stays.
         if (key !== op.goal && key !== null) continue;
-        await this.put(op.path, op.now);
-      } catch {
-        stuck.push(op.path);
+        await this.put(op.path, op.now, disk);
+      } catch (error) {
+        if (!isOutdated(error)) stuck.push(op.path);
       }
     }
     return stuck;
   }
 
-  private async put(path: ProjectPath, key: Key) {
+  /** `over` is what's there right now. When that turns out not to be true, nothing is written. */
+  private async put(path: ProjectPath, key: Key, over: Uint8Array | null) {
     this.attribution?.expect(path, you);
     this.looker.forget(path);
     if (key === null) return this.folder.remove(path);
@@ -109,7 +110,9 @@ export class Writer {
     if (!bytes) throw new Error(`No contents for ${path}`);
     await this.makeWay(path);
     await this.spell(folderOf(path));
-    await this.folder.write(path, bytes);
+    await this.folder.write(path, bytes, over).catch((error) => {
+      throw error instanceof AppError && error.code === 'changed-on-disk' ? outdated() : error;
+    });
   }
   /**
    * On Windows a file for `src` ends up in `Src` when that's there. Once everything in it has left,
@@ -154,6 +157,7 @@ export class Writer {
   }
 }
 
+const isOutdated = (error: unknown) => error instanceof AppError && error.code === 'plan-outdated';
 export const outdated = () =>
   new AppError('plan-outdated', 'The project changed since you looked.', 'Look again and confirm.');
 

@@ -323,9 +323,9 @@ class FailingFolder implements Folder {
     this.step();
     return this.inside.read(path);
   };
-  write = async (path: string, bytes: Uint8Array) => {
+  write = async (path: string, bytes: Uint8Array, over?: Uint8Array | null) => {
     this.step();
-    return this.inside.write(path, bytes);
+    return this.inside.write(path, bytes, over);
   };
   append = async (path: string, bytes: Uint8Array) => {
     try {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError, type FileChange } from '../../shared';
 import { ChangeAttribution } from '../attribution';
-import { toBytes } from '../platform';
+import { sha256, toBytes } from '../platform';
 import { MemoryFolder } from '../platform/memory';
 import { openMemoryProject } from '../testing/project';
 import { copyName, problemWithName, splitName } from './names';
@@ -157,6 +157,35 @@ describe('reading and saving', () => {
       diskHash: null,
     });
     expect(told).toEqual([]);
+  });
+  it('writes nothing when someone changes the file during the save itself', async () => {
+    const { files, folder, told, text } = open({ 'a.txt': 'one' });
+    const { hash } = await files.read('a.txt');
+    const write = folder.write.bind(folder);
+    folder.write = async (path, bytes, over) => {
+      await write('a.txt', toBytes('an agent was here'));
+      return write(path, bytes, over);
+    };
+    const theirs = await sha256(toBytes('an agent was here'));
+    expect(await files.save({ path: 'a.txt', text: 'mine', baseHash: hash })).toEqual({
+      ok: false,
+      reason: 'changed-on-disk',
+      diskHash: theirs,
+    });
+    expect(await text('a.txt')).toBe('an agent was here');
+    expect(told).toEqual([]);
+  });
+  it('puts a version nobody noticed on the timeline before saving over it', async () => {
+    const { project, folder } = await openMemoryProject({ 'a.txt': 'one' });
+    await folder.write('a.txt', toBytes('from another program'));
+    const { hash } = await project.files.read('a.txt');
+    await project.files.save({ path: 'a.txt', text: 'mine', baseHash: hash });
+    const { moments } = await project.history.list({});
+    expect(moments.map((m) => m.actor.kind)).toEqual(['you', 'outside', 'app']);
+    const [mine] = moments;
+    expect((await project.history.fileAt(mine?.id ?? '', 'a.txt', 'before')).text).toBe(
+      'from another program',
+    );
   });
   it('lets only one of many saves from the same start win', async () => {
     const { files, told } = open({ 'a.txt': 'start' });

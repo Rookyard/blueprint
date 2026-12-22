@@ -1,4 +1,4 @@
-import type { FileStat, Folder } from './index';
+import { type FileStat, type Folder, overtaken, sameBytes } from './index';
 
 /** A folder that lives in memory, for tests and the browser preview. */
 export class MemoryFolder implements Folder {
@@ -58,7 +58,8 @@ export class MemoryFolder implements Folder {
   async read(path: string) {
     return this.files.get(path)?.bytes.slice() ?? null;
   }
-  async write(path: string, bytes: Uint8Array) {
+  async write(path: string, bytes: Uint8Array, over?: Uint8Array | null) {
+    if (over !== undefined && !sameBytes(this.files.get(path)?.bytes ?? null, over)) throw overtaken(path);
     this.put(path, bytes);
   }
   async append(path: string, bytes: Uint8Array) {
