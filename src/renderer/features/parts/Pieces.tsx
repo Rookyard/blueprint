@@ -28,6 +28,7 @@ import {
   askToSplit,
   canGoDeeper,
   codeOf,
+  hasBranches,
   inOrder,
   linesOf,
   opensAtFirst,
@@ -37,8 +38,10 @@ import {
   showsMarkup,
   usesOf,
   wholeLines,
+  wordsFor,
 } from './slices';
 import { useParts } from './use-parts';
+import { Words } from './Words';
 
 /** The piece that's being dragged out, so the view can show where to drop it. */
 export const useDragged = create<{ part: Part; subject: Subject } | { part: null; subject: null }>(() => ({
@@ -154,7 +157,11 @@ function Piece({
   const { subject, chain, level, depth, prefix } = around;
   const key = `${prefix}/${part.id}`;
   const own = ownBox(part, symbols, subject.path);
-  const look = lookOf(part.kind, own?.kind);
+  const isMember = level === 1 && (subject.kind === 'file' || subject.kind === 'class');
+  const look = lookOf(part.kind, own?.kind, isMember);
+  const branches = hasBranches(part, branch);
+  // One `if` on its own: its steps, or a way around them.
+  const maybe = part.kind === 'choice' && !branch && !branches;
   const inner = part.children.length > 0;
   // A member that is a function of its own opens into that function's parts.
   const ownDeeper = !inner && own && own.id !== subject.id && canGoDeeper(own, chain) ? own : null;
@@ -230,7 +237,7 @@ function Piece({
                     <look.icon size={15} aria-hidden="true" />
                   </span>
                 </Tooltip>
-                <span className={css.label}>{part.label}</span>
+                <Words {...wordsFor(part, own, isMember)} />
                 {inner && !open && (
                   <span className={css.inside}>
                     {part.children.length} {part.children.length === 1 ? 'part' : 'parts'}
@@ -287,14 +294,15 @@ function Piece({
                   around={{ ...around, level: level + 1, depth: depth + 1, prefix: key }}
                   bare
                 />
-              ) : part.kind === 'choice' ? (
+              ) : branches ? (
                 <Branches part={part} around={inside} />
               ) : showsMarkup(part) ? (
                 <Markup parts={part.children} around={inside} />
               ) : (
-                <div className={part.kind === 'loop' ? css.loop : css.nest}>
+                <div className={part.kind === 'loop' ? css.loop : maybe ? css.maybe : css.nest}>
                   <Sequence parts={part.children} around={inside} />
                   {part.kind === 'loop' && <span className={css.again}>then the next one</span>}
+                  {maybe && <span className={css.again}>otherwise it goes straight on</span>}
                 </div>
               )}
             </Fold>
@@ -443,11 +451,6 @@ function Branches({ part, around }: { part: Part; around: Around }) {
       {children.map((child, index) => (
         <Piece key={child.id} part={child} around={around} index={index} count={children.length} branch />
       ))}
-      {children.length === 1 && (
-        <li className={css.bypass} role="none">
-          <span>otherwise it goes straight on</span>
-        </li>
-      )}
     </ul>
   );
 }

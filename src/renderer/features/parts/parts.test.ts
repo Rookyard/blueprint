@@ -4,6 +4,7 @@ import {
   askToSplit,
   canGoDeeper,
   codeOf,
+  hasBranches,
   inOrder,
   isWorthIt,
   opensAtFirst,
@@ -12,6 +13,7 @@ import {
   slicesOf,
   usesOf,
   wholeLines,
+  wordsFor,
 } from './slices';
 
 const range = (from: number, to: number) => ({
@@ -65,6 +67,10 @@ test('a part knows the box inside it and the boxes outside it', () => {
   const handler = part('h', 10, 14, { uses: ['a.ts#App.finish', 'b.ts#save', 'b.ts#save', 'gone.ts#x'] });
   expect(ownBox(handler, symbols, 'a.ts')?.name).toBe('finish');
   expect(usesOf(handler, symbols, 'a.ts', 'a.ts#App').map((b) => b.name)).toEqual(['save']);
+  // Something small inside a part is neither the part itself nor something it reaches for.
+  const wide = part('w', 8, 30, { uses: ['a.ts#App.finish'] });
+  expect(ownBox(wide, symbols, 'a.ts')).toBeNull();
+  expect(usesOf(wide, symbols, 'a.ts', 'a.ts#App')).toEqual([]);
   // Same lines in another file don't make it the part's own.
   expect(ownBox(part('x', 9, 13, { uses: ['b.ts#save'] }), symbols, 'a.ts')).toBeNull();
   // A function that calls itself doesn't list itself.
@@ -98,6 +104,32 @@ test('decisions, loops and markup show their inside from the start', () => {
   const shown = part('o', 1, 3, { kind: 'output', children: [part('m', 2, 2, { kind: 'markup' })] });
   expect(showsMarkup(shown)).toBe(true);
   expect(showsMarkup(part('o', 1, 3, { kind: 'output' }))).toBe(false);
+});
+
+test('tells the ways a choice can go from the steps of a single if', () => {
+  const way = (label: string, children: Part[] = []) =>
+    part(label, 2, 2, { kind: 'choice', label, children });
+  const fork = way('Depending on whether it is strong', [way('If it is strong'), way('Otherwise')]);
+  expect(hasBranches(fork)).toBe(true);
+  expect(hasBranches(way('If it is late', [part('a', 2, 2), part('b', 3, 3)]))).toBe(false);
+  expect(hasBranches(way('If it is late', [way('If it rains'), way('If it snows')]))).toBe(false);
+  expect(hasBranches(way('Otherwise', [way('x'), way('y')]), true)).toBe(false);
+});
+
+test('a name and a sentence never say the same thing twice', () => {
+  const own = box('a.ts#countToday', 1, 3);
+  const p = (label: string) => part('p', 1, 3, { label });
+  expect(wordsFor(p('Count today'), own, true)).toEqual({
+    name: 'countToday',
+    label: undefined,
+    nameFirst: true,
+  });
+  expect(wordsFor(p('How many so far'), own, true)).toMatchObject({
+    name: 'countToday',
+    label: 'How many so far',
+  });
+  expect(wordsFor(p('Count today'), own, false)).toMatchObject({ name: undefined, label: 'Count today' });
+  expect(wordsFor(p('Save it'), null, true)).toEqual({ label: 'Save it', nameFirst: false });
 });
 
 test('members sit side by side, steps follow each other', () => {

@@ -69,9 +69,9 @@ const kindIcons: Record<SymbolKind, Icon> = {
   value: Equals,
   file: Cube,
 };
-/** A member looks like what it is: a function, a type, a value. */
-export function lookOf(kind: PartKind, own: SymbolKind | undefined): Look {
-  if (kind !== 'member' || !own) return looks[kind];
+/** In a file or a class, a piece looks like what it is: a function, a type, a value. */
+export function lookOf(kind: PartKind, own: SymbolKind | undefined, isMember = kind === 'member'): Look {
+  if (!isMember || !own) return looks[kind];
   const word = kindWord[own];
   return { icon: kindIcons[own], word: word.charAt(0).toUpperCase() + word.slice(1), color: boxColor(own) };
 }

@@ -459,6 +459,9 @@
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
+.stop[aria-current='true'] .stopSide {
+  color: var(--ink-2);
+}
 
 /* A question from the agent. */
 .ask {

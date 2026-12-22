@@ -1,7 +1,7 @@
 /** One place at a time: what's happening, the code, and the small blueprint around it. */
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
-import type { Range } from '../../../shared';
+import type { Range, SymbolNode } from '../../../shared';
 import { folderOf } from '../../../shared';
 import { useMotion } from '../../app/motion';
 import { useGraph } from '../../state/graph';
@@ -184,12 +184,15 @@ export function Around({
   place,
   from,
   text,
+  boxes,
   color,
   extra,
 }: {
   place: Place | null;
   from?: Place | null;
   text?: string;
+  /** Everything in that text. */
+  boxes?: SymbolNode[];
   color: string;
   /** More boxes to mark. */
   extra?: Record<string, string>;
@@ -200,7 +203,7 @@ export function Around({
   if (!known) {
     return text === undefined ? null : (
       <section className={css.around} aria-label="Blueprint around it">
-        <DraftBlueprint place={place} text={text} color={color} />
+        <DraftBlueprint place={place} text={text} boxes={boxes} color={color} />
       </section>
     );
   }

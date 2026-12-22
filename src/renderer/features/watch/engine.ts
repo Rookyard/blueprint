@@ -27,6 +27,8 @@ export interface Scene {
   /** The file as the agent is writing it. Missing means: as it's saved. */
   text?: string;
   before?: string | null;
+  /** Everything in that text, also what isn't saved yet. */
+  boxes?: SymbolNode[];
   /** The edit is in, so nothing more gets typed here. */
   finished: boolean;
   /** It came in one go: this agent doesn't show its typing. */
@@ -161,7 +163,7 @@ class Eye {
     this.before = sight.finished ? { path, text: draft, boxes: afterBoxes } : before;
     const whole = Boolean(sight.finished) && this.typing !== path;
     this.typing = sight.finished ? null : path;
-    return { ...base, place, text: draft, before: before.text, whole };
+    return { ...base, place, text: draft, before: before.text, boxes: afterBoxes, whole };
   }
 
   private keyFor(scene: Scene): string {

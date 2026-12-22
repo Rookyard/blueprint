@@ -12,7 +12,7 @@ import { craneFrame, STILL } from './crane';
 import css from './Watch.module.css';
 
 const PRACTICE = 'practice';
-const REQUEST = 'Add a longer steep for the second cup';
+const REQUEST = 'Add a second cup with a longer steep';
 
 /** Uses a practice conversation that's free, or starts one. */
 async function startPractice(agentId: string) {
