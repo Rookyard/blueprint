@@ -68,6 +68,14 @@ export interface Layer {
   draw: (frame: LayerFrame) => void;
 }
 
+/** A part of the picture, in CSS pixels. */
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface Growth {
   state: 'up' | 'hidden' | 'growing';
   at: number;
@@ -91,6 +99,8 @@ const LONGEST_STEP = 100;
 const MOST_DOTS = 430_000;
 const RIPPLE = 950;
 const SUN_DRESSES = 500;
+/** How long a cloud or the sun takes to make room for words, or to come back. */
+const MAKES_ROOM = 420;
 const POLE = 22;
 /** Poles closer than this would be a fence. */
 const MIN_SPAN = 34;
@@ -113,6 +123,10 @@ export class Field {
   private stars: Array<{ x: number; y: number; phase: number; big: boolean }> = [];
   private clouds: Cloud[] = [];
   private haze: Array<{ x: number; y: number; stamp: Stamp }> = [];
+  /** Where words stand, in dots. */
+  private words: Area[] = [];
+  /** How much of each cloud is there, and of the sun or moon. */
+  private here = new Map<Cloud | 'sun', number>();
   private disc: Stamp | null = null;
   private sunShape: Shape | null = null;
   private sunHomeAt = Number.NEGATIVE_INFINITY;
@@ -143,6 +157,7 @@ export class Field {
   private drawn = false;
   private drawing = false;
   private time = 0;
+  private delta = 0;
   private lastNow = 0;
   private frame = 0;
   private timer = 0;
@@ -287,6 +302,20 @@ export class Field {
     const near = (r: Ripple) => Math.hypot(r.x - spot.x, r.y - spot.y) < 3 && spot.at - r.at < 500;
     if (this.ripples.some(near)) return;
     this.ripples = [...this.ripples.slice(-3), spot];
+    this.wake();
+  }
+
+  /**
+   * Words stand here, in CSS pixels. No star shows between their letters, a cloud that would drift
+   * behind them dissolves, and so does a sun that's covered.
+   */
+  keepClear(areas: Area[]) {
+    this.words = areas.map(({ x, y, width, height }) => ({
+      x: x / this.size,
+      y: y / this.size,
+      width: width / this.size,
+      height: height / this.size,
+    }));
     this.wake();
   }
 
@@ -471,6 +500,9 @@ export class Field {
     this.disc = moon ? moonStamp(r, inks, moonPhase(new Date())) : sunStamp(r, inks);
     this.haze = !moon && sky.sunHeight < 0.35 ? makeHaze(r, inks) : [];
     this.clouds = makeClouds(width, ground, inks, sky.sunHeight >= 0.35);
+    // New clouds are there or not from the start.
+    const sun = this.here.get('sun');
+    this.here = new Map(sun === undefined ? [] : [['sun', sun]]);
   }
   /** Far hills, near hills, and a bit of life in the field in front. */
   private paintLand(picture: Dots, inks: SkyInks, ground: number) {
@@ -550,6 +582,7 @@ export class Field {
   }
   private drawFrame(delta: number) {
     this.time += delta;
+    this.delta = delta;
     this.layer?.move?.(delta);
     const { dots, inks } = this;
     if (!inks && this.blank === null) return;
@@ -602,7 +635,7 @@ export class Field {
     if (sky.star) {
       for (const star of this.stars) {
         const glint = Math.sin(time / 900 + star.phase);
-        if (glint < -0.55) continue;
+        if (glint < -0.55 || this.behindWords(star.x - 2, star.y - 2, 5, 5)) continue;
         dots.set(star.x, star.y, inks.star);
         if (star.big && glint > 0.5) {
           dots.set(star.x - 1, star.y, inks.star);
@@ -617,11 +650,33 @@ export class Field {
     for (const cloud of this.clouds) {
       const span = dots.width + cloud.stamp.width * 2;
       const x = ((cloud.x * span + (time / 1000) * cloud.speed) % span) - cloud.stamp.width;
-      cloud.stamp.draw(dots, x, cloud.y * ground, this.land);
+      const { width, height } = cloud.stamp;
+      const share = this.shareOf(cloud, this.behindWords(x, cloud.y * ground, width, height));
+      if (share > 0) cloud.stamp.draw(dots, x, cloud.y * ground, this.land, share);
     }
     if (!sky.star && !this.calm) this.drawFlock(inks, time, ground);
     for (const ripple of this.ripples) this.drawRipple(ripple, inks, ground);
     if (this.ripples.length) this.ripples = this.ripples.filter((r) => this.time - r.at < RIPPLE);
+  }
+  private behindWords(x: number, y: number, width: number, height: number) {
+    return this.words.some(
+      (area) =>
+        x < area.x + area.width && x + width > area.x && y < area.y + area.height && y + height > area.y,
+    );
+  }
+  /** Dissolves something that's in the way, and brings it back afterwards. */
+  private shareOf(what: Cloud | 'sun', away: boolean) {
+    const goal = away ? 0 : 1;
+    const was = this.here.get(what);
+    const step = this.delta / MAKES_ROOM;
+    const share =
+      was === undefined || this.calm
+        ? goal
+        : was < goal
+          ? Math.min(goal, was + step)
+          : Math.max(goal, was - step);
+    this.here.set(what, share);
+    return share;
   }
   private drawSun(inks: SkyInks) {
     const { dots, land } = this;
@@ -631,6 +686,11 @@ export class Field {
     }
     if (!this.disc) return;
     const { x, y, r } = this.sunSpot();
+    const share = this.shareOf('sun', this.behindWords(x, y, 1, 1));
+    if (share < 1) {
+      if (share > 0) this.disc.draw(dots, x - r, y - r, land, share);
+      return;
+    }
     const dressed = (this.time - this.sunHomeAt) / SUN_DRESSES;
     if (dressed < 1) {
       dots.block({ x, y, w: r, h: r, round: 1 }, inks.sun, (_x, _y, i) => !land[i]);
