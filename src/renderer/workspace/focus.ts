@@ -58,9 +58,29 @@ export function focusNextPart(by: 1 | -1) {
     const next = parts[(start + by * step + parts.length * 2) % parts.length];
     if (!next) continue;
     if (next.dataset.part === 'stage') return focusFront(0);
-    const wanted =
-      next.querySelector<HTMLElement>('[data-first-focus], [aria-current="page"], [tabindex="0"]') ??
-      next.querySelector<HTMLElement>(FOCUSABLE);
+    const wanted = firstIn(next);
     if (wanted) return wanted.focus();
   }
+}
+const firstIn = (part: Element | null | undefined) =>
+  part?.querySelector<HTMLElement>('[data-first-focus], [aria-current="page"], [tabindex="0"]') ??
+  part?.querySelector<HTMLElement>(FOCUSABLE);
+
+/**
+ * After a side was opened, closed or changed. The keyboard doesn't stay behind in something that's
+ * out of sight now, or in the work under a panel that lies on top of it.
+ */
+export function focusSettles(covering: HTMLElement | null) {
+  const at = document.activeElement;
+  const gone = at?.closest('[hidden]');
+  const covered = covering !== null && at?.closest('[data-stage]');
+  if (!gone && !covered) return;
+  const part = covering ?? at?.closest<HTMLElement>('[data-part="right"], [data-part="bottom"]');
+  if (!part || part.hidden) return focusFront();
+  requestAnimationFrame(() => {
+    // It may have taken the keyboard by itself, like the chat does.
+    const now = document.activeElement;
+    if (now && now !== at && now !== document.body) return;
+    firstIn(part.querySelector('section:not([hidden])') ?? part)?.focus();
+  });
 }
