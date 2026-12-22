@@ -1,6 +1,7 @@
 import { ipcMain, type WebContents } from 'electron';
 import type { Api, ApiEvents, Domain, EventName, RpcReply } from '../shared';
 import { AppError } from '../shared';
+import { checkCall } from './calls';
 
 export type Handlers = { [D in Domain]: Api[D] };
 
@@ -12,15 +13,13 @@ export function serveApi(handlers: Handlers, trusted: () => WebContents | null) 
       if (event.sender !== trusted() || !frame || frame !== event.sender.mainFrame) {
         throw new AppError('not-allowed', 'That call came from somewhere unexpected.');
       }
-      if (typeof domain !== 'string' || typeof method !== 'string' || !Array.isArray(args)) {
-        throw new AppError('bad-call', 'That call was malformed.');
+      const call = checkCall(domain, method, args);
+      const target = handlers[call.domain];
+      const fn = (target as unknown as Record<string, unknown>)[call.method];
+      if (typeof fn !== 'function') {
+        throw new AppError('no-method', `There's no ${call.domain}.${call.method}.`);
       }
-      const target = Object.hasOwn(handlers, domain) ? handlers[domain as Domain] : undefined;
-      const fn = (target as Record<string, unknown> | undefined)?.[method];
-      if (typeof fn !== 'function' || method.startsWith('_') || method in Object.prototype) {
-        throw new AppError('no-method', `There's no ${domain}.${method}.`);
-      }
-      return { ok: true, value: await (fn as (...a: unknown[]) => unknown).apply(target, args) };
+      return { ok: true, value: await (fn as (...a: unknown[]) => unknown).apply(target, call.args) };
     } catch (error) {
       if (error instanceof AppError) {
         return { ok: false, error: { code: error.code, message: error.message, hint: error.hint } };

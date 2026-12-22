@@ -2,6 +2,7 @@
  * Agents the person connected, and what's said to them. Conversations live in `talk`, several
  * agents on one goal in `swarm`. Nothing here knows how any one provider works.
  */
+import { z } from 'zod';
 import type {
   AgentKind,
   AgentsApi,
@@ -18,9 +19,36 @@ import type { Emitter } from '../emitter';
 import type { AgentDriver } from '../ports';
 import type { OpenProject } from '../project';
 import { agentCatalog } from './catalog';
+import { isElsewhere } from './drivers/key/providers';
 import { type CopyHost, planCopy } from './swarm/copies';
 import { suggestSplit } from './swarm/split';
 import { Conversations } from './talk/conversations';
+
+const words = (most: number) => z.string().max(most);
+const connectShape = z.object({
+  kind: words(80),
+  name: words(200).optional(),
+  auth: z.enum(['own-sign-in', 'api-key', 'none']),
+  provider: words(80).optional(),
+  address: words(4000).optional(),
+  model: words(400).optional(),
+  key: words(8000).optional(),
+  separateProfile: z.boolean().optional(),
+});
+/** Only these can change later. Where a sign-in is kept, for example, is never the window's to say. */
+const updateShape = z.object({
+  name: words(200).optional(),
+  color: z.number().int().min(0).max(7).optional(),
+  model: words(400).optional(),
+  address: words(4000).optional(),
+  key: words(8000).optional(),
+});
+function checked<T extends z.ZodType>(shape: T, given: unknown): z.output<T> {
+  const result = shape.safeParse(given);
+  // Never says what was given: it can be a key.
+  if (!result.success) throw new AppError('bad-call', "Something about that agent doesn't fit.");
+  return result.data;
+}
 
 /** The desktop part: programs on this computer, keys and saved agents. */
 export interface AgentHost {
@@ -97,7 +125,8 @@ export class AgentsService implements AgentsApi {
     await this.host.save(agents);
     this.emitter.emit('agents:connected-changed', agents);
   }
-  async connect(input: ConnectInput) {
+  async connect(given: ConnectInput) {
+    const input = checked(connectShape, given);
     const info = agentCatalog.find((a) => a.kind === input.kind);
     if (!info) throw new AppError('no-agent', "Blueprint doesn't know that agent.");
     const agents = await this.connected();
@@ -134,8 +163,17 @@ export class AgentsService implements AgentsApi {
     const agent = await this.agent(agentId);
     return this.driverFor(agent).check(agent, () => this.host.key(agentId));
   }
-  async update(agentId: string, { key, ...patch }: Parameters<AgentsApi['update']>[1]) {
-    const agent = { ...(await this.agent(agentId)), ...patch };
+  async update(agentId: string, given: Parameters<AgentsApi['update']>[1]) {
+    const { key, ...patch } = checked(updateShape, given);
+    const before = await this.agent(agentId);
+    if (patch.address !== undefined && !key && before.hasKey && isElsewhere(before.address, patch.address)) {
+      throw new AppError(
+        'key-is-for-another',
+        'The saved key belongs to the old address, so it stays there.',
+        'Type the key for the new address too.',
+      );
+    }
+    const agent = { ...before, ...patch };
     if (key !== undefined) {
       await this.host.setKey(agentId, key || null);
       agent.hasKey = Boolean(key);
