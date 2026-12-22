@@ -32,6 +32,7 @@ import {
   scopeKey,
   settle,
 } from './model/scope';
+import { type OpenBlueprint, openBlueprint } from './open';
 import { allPicked, makeHot, type Sheet, type SheetActions, SheetContext } from './sheet';
 import { TitleBlock } from './TitleBlock';
 import { Toolbar } from './Toolbar';
@@ -40,15 +41,6 @@ export interface BlueprintParams {
   /** A box, a file or an area (`area:src/lib`) to look at. Null shows the whole project. */
   focus: string | null;
 }
-
-/** What commands such as "Find a box" talk to: the blueprint that was used last. */
-export interface OpenBlueprint {
-  find: () => void;
-  out: () => void;
-  fit: () => void;
-  toggleList: () => void;
-}
-export const openBlueprint: { current: OpenBlueprint | null } = { current: null };
 
 const nobody: ReadonlySet<string> = new Set();
 /** A wire that waits for its second box. */

@@ -1,6 +1,6 @@
 /** Keeps one broken screen from taking the rest of the app with it. */
 import { ArrowClockwise, Copy } from '@phosphor-icons/react';
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode, Suspense } from 'react';
 import { PRODUCT } from '../../shared';
 import { useProject } from '../state/project';
 import { Button, toast } from '../ui';
@@ -43,7 +43,8 @@ export class Safe extends Component<Props, State> {
   }
   override render() {
     const { error } = this.state;
-    if (!error) return this.props.children;
+    // Some screens arrive a moment after the app does. See `later.tsx`.
+    if (!error) return <Suspense fallback={null}>{this.props.children}</Suspense>;
     const { name, onClose } = this.props;
     return (
       <div className={css.trouble} role="alert">

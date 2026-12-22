@@ -1,7 +1,9 @@
 import { CrosshairSimple, ListBullets, MagnifyingGlass, TreeStructure } from '@phosphor-icons/react';
+import { later } from '../../workspace/later';
 import { registerCommands, registerView } from '../../workspace/registry';
 import { openView, useWorkspace } from '../../workspace/store';
-import { Blueprint, type BlueprintParams, openBlueprint } from './Blueprint';
+import type { BlueprintParams } from './Blueprint';
+import { openBlueprint } from './open';
 
 export type { BlueprintParams } from './Blueprint';
 
@@ -10,7 +12,7 @@ registerView<BlueprintParams>({
   icon: TreeStructure,
   title: () => 'Blueprint',
   key: () => 'blueprint',
-  component: Blueprint,
+  component: later(() => import('./Blueprint').then((m) => m.Blueprint)),
   tile: { order: 1, params: { focus: null }, label: 'Blueprint' },
 });
 

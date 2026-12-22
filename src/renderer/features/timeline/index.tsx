@@ -2,12 +2,13 @@
 import { ClockCounterClockwise, FloppyDisk } from '@phosphor-icons/react';
 import { baseName } from '../../../shared';
 import { useProject } from '../../state/project';
+import { later } from '../../workspace/later';
 import { registerCommands, registerView } from '../../workspace/registry';
 import { openView } from '../../workspace/store';
 import { savePoint } from './actions';
 import { nameMoment } from './NamePoint';
-import { OldVersion, type OldVersionParams } from './OldVersion';
-import { Timeline, type TimelineParams } from './Timeline';
+import type { OldVersionParams } from './OldVersion';
+import type { TimelineParams } from './Timeline';
 
 const hasProject = () => useProject.getState().current !== null;
 
@@ -16,7 +17,7 @@ registerView<TimelineParams>({
   icon: ClockCounterClockwise,
   title: () => 'Timeline',
   key: () => 'timeline',
-  component: Timeline,
+  component: later(() => import('./Timeline').then((m) => m.Timeline)),
   tile: { order: 2, params: {}, label: 'Timeline' },
 });
 registerView<OldVersionParams>({
@@ -24,7 +25,7 @@ registerView<OldVersionParams>({
   icon: ClockCounterClockwise,
   title: ({ path }) => `${baseName(path)}, earlier`,
   key: ({ momentId, path, side }) => `${momentId}:${side}:${path}`,
-  component: OldVersion,
+  component: later(() => import('./OldVersion').then((m) => m.OldVersion)),
 });
 registerCommands(
   {
