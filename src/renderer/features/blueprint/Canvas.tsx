@@ -329,7 +329,7 @@ export function Canvas(props: CanvasProps) {
             size,
             fresh: shown.arrived.has(box.id),
             live: live.boxes.get(box.id),
-            liveRows: live.rows,
+            liveRows: box.rows.length > 0 && live.rows.size > 0 ? live.rows : undefined,
             tabStop: box.id === tabStop,
             tools: box.id === selected && !isDoor(box) ? tools(box) : null,
           },

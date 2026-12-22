@@ -97,31 +97,27 @@ function ProjectBlueprint({ params, visible }: Pick<ViewProps<BlueprintParams>, 
   const live = useLive(scene, atlas);
   const shape = `${reach} ${[...opened].join()} ${[...extra].join()}`;
 
-  const go = useCallback(
-    (to: Scope, select: string | null = null, options: { back?: boolean } = {}) => {
-      setPlace((from) => {
-        if (scopeKey(from) !== scopeKey(to)) {
-          if (!options.back) setTrail((t) => [...t.slice(-30), from]);
-          setReach(1);
-          setOpened(nobody);
-          setExtra(nobody);
-        }
-        return to;
-      });
-      hot.setState({
-        selected: select ?? (to.at === 'box' ? to.id : null),
-        others: nobody,
-        hovered: null,
-        pin: null,
-      });
-      landing.current = select ?? (to.at === 'box' ? to.id : null);
-      setDrawer((d) => (d?.kind === 'wire' ? null : d));
-    },
-    [hot],
-  );
   const now = useRef({ atlas, scope, scene });
   now.current = { atlas, scope, scene };
 
+  const go = useCallback(
+    (to: Scope, select: string | null = null, options: { back?: boolean } = {}) => {
+      const from = now.current.scope;
+      if (scopeKey(from) !== scopeKey(to)) {
+        if (!options.back) setTrail((t) => [...t.slice(-30), from]);
+        setReach(1);
+        setOpened(nobody);
+        setExtra(nobody);
+      }
+      setPlace(to);
+      const pick = select ?? (to.at === 'box' ? to.id : null);
+      hot.setState({ selected: pick, others: nobody, hovered: null, pin: null });
+      landing.current = pick;
+      // The code beside the picture goes along to the new box, or closes when there's none.
+      setDrawer((d) => (d && pick?.includes('#') ? { kind: 'box', id: pick } : null));
+    },
+    [hot],
+  );
   const goOut = useCallback(() => {
     const at = now.current;
     const out = outOf(at.scope, at.atlas);
