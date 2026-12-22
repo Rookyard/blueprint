@@ -160,11 +160,16 @@ test("a note's writer leads to the conversation, and what it's about leads to th
     state: 'fresh',
     done: false,
   };
-  const { rerender } = render(<NoteSheet note={note} small showName />);
+  const view = () => (
+    <UiProvider>
+      <NoteSheet note={note} small showName />
+    </UiProvider>
+  );
+  const { rerender } = render(view());
   // The conversation was removed: then it's only a name.
   expect(screen.queryByRole('button', { name: 'Ada' })).toBeNull();
   act(() => useAgents.setState({ sessions: { s1: { id: 's1' } as AgentSession } }));
-  rerender(<NoteSheet note={note} small showName />);
+  rerender(view());
   await user.click(screen.getByRole('button', { name: 'Ada' }));
   expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
   await user.click(screen.getByRole('button', { name: 'steepSeconds' }));

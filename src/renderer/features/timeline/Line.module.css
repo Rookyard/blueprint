@@ -312,6 +312,11 @@
 .stop[data-kind='safety'][data-picked='true'] .title {
   color: var(--ink-2);
 }
+.files [data-path]:hover,
+.symbols [data-path]:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .counts {
   display: flex;
   flex: none;
