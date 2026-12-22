@@ -31,6 +31,10 @@ let home: Home;
 let app: App;
 let server: http.Server;
 const asked: http.IncomingMessage[] = [];
+/** Every other computer the app tried to reach. On Linux it goes through whatever these names point to. */
+const elsewhere: string[] = [];
+const PROXY = ['https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY'];
+const before = PROXY.map((name) => [name, process.env[name]] as const);
 
 test.beforeAll(async () => {
   server = http.createServer((request, response) => {
@@ -38,8 +42,14 @@ test.beforeAll(async () => {
     const isFeed = /\/latest(-\w+)*\.yml/.test(request.url ?? '');
     response.end(isFeed ? feed : setup);
   });
+  server.on('connect', (request, socket) => {
+    elsewhere.push(request.url ?? '');
+    socket.end('HTTP/1.1 403 No\r\n\r\n');
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  process.env.BLUEPRINT_UPDATES_FROM = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const here = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  process.env.BLUEPRINT_UPDATES_FROM = here;
+  for (const name of PROXY) process.env[name] = here;
   home = await makeHome();
   app = await App.start(home);
   await app.call('settings', 'update', {
@@ -53,6 +63,10 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   delete process.env.BLUEPRINT_UPDATES_FROM;
+  for (const [name, value] of before) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   await app?.stop();
   server.close();
   if (home) await dropHome(home);
@@ -65,14 +79,20 @@ test('switched off, nobody is asked anything', async () => {
   expect(await app.call('updates', 'state')).toEqual({ kind: 'off' });
   // By itself it would have looked after 15 seconds.
   await app.page.waitForTimeout(18_000);
-  expect(asked).toEqual([]);
+  expect(asked.map((a) => a.url)).toEqual([]);
+  expect(elsewhere).toEqual([]);
 });
 
 test('switched on, it gets the new version and tells nobody who it is for', async () => {
   await app.call('projects', 'openSample');
   await app.call('settings', 'update', { updates: { mode: 'auto' } });
   await expect.poll(() => app.call('updates', 'state')).toMatchObject({ kind: 'ready', version: '9.0.0' });
-  expect(asked).toHaveLength(2);
+  expect(asked.map((a) => a.url?.replace(/\?.*/, ''))).toEqual([
+    expect.stringMatching(/^\/latest/),
+    `/${FILE}.blockmap`,
+    `/${FILE}`,
+  ]);
+  expect(elsewhere).toEqual([]);
   for (const { headers } of asked) {
     expect(headers['user-agent']).toBe('Blueprint');
     expect(headers['accept-language']).toBe('en');
