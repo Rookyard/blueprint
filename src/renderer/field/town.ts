@@ -280,11 +280,12 @@ const chance = (a: number, b: number) => {
   const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return n - Math.floor(n);
 };
+const blinks = (light: Light, index: number) => Math.floor(light.time / 420 + index * 1.7) % 5 < 2;
 function isLit(b: Building, index: number, lit: number, light: Light): boolean {
   if (light.hovered) return true;
   // The town is still growing, and nobody is in yet.
   if (light.share <= 0) return false;
-  if (b.project?.busy) return Math.floor(light.time / 420 + index * 1.7) % 5 < 2;
+  if (b.project?.busy) return blinks(light, index);
   // Now and then someone turns a light on or off.
   const turn = Math.floor(light.time / 14_000 + lit * 9);
   return chance(index + b.x, turn) < 0.12 ? lit >= light.share : lit < light.share;
@@ -384,7 +385,7 @@ const paints: Record<Shape, Paint> = {
     for (let up = 2; up < gateHigh; up += 2) pen.rect(at, up, gate, 1, inks.town);
     door(pen, b, w * 0.68, inks);
   },
-  tank(pen, b, inks) {
+  tank(pen, b, inks, light) {
     const { width: w, height: h } = b;
     const cap = u(b, 4);
     const drum = u(b, 9);
@@ -409,7 +410,8 @@ const paints: Record<Shape, Paint> = {
     pen.rect(0, legs, w, drum, inks.town);
     pen.rect(-1, legs, w + 2, 1, inks.town);
     pen.rect(0, legs + Math.round(drum * 0.72), w, 1, inks.ground);
-    lettering(pen, b, 2, legs + Math.round(drum * 0.28), w - 4, Math.max(1, u(b, 2)), inks.window);
+    const name = b.project?.busy && !blinks(light, 0) ? inks.ground : inks.window;
+    lettering(pen, b, 2, legs + Math.round(drum * 0.28), w - 4, Math.max(1, u(b, 2)), name);
     for (let i = 0; i < cap; i++) {
       const inset = Math.round((i / cap) * (w / 2 - 1));
       pen.rect(inset - (i === 0 ? 1 : 0), legs + drum + i, w - 2 * inset + (i === 0 ? 2 : 0), 1, inks.town);
@@ -442,11 +444,13 @@ const paints: Record<Shape, Paint> = {
       Math.round(h * (0.52 + 0.48 * Math.sqrt(Math.max(0, 1 - ((2 * x + 1) / w - 1) ** 2))));
     const step = Math.max(4, u(b, 4));
     const bar = Math.round(h * 0.5);
+    const bright = light.hovered || (b.project?.busy && blinks(light, 0));
+    const glass = bright ? 1 : light.dark ? 0.5 : 0.62;
     for (let x = 0; x < w; x++) {
       const top = curve(x);
       pen.rect(x, 0, 1, top, inks.town);
       if (x === 0 || x === w - 1) continue;
-      pen.tone(x, 2, 1, top - 3, inks.window, light.hovered ? 1 : light.dark ? 0.5 : 0.62);
+      pen.tone(x, 2, 1, top - 3, inks.window, glass);
       const leaf = 2 + Math.round((Math.sin(x * 1.3 + (b.dice[3] ?? 0) * 9) + 1) * 1.4 * b.scale);
       pen.rect(x, 2, 1, Math.min(leaf, top - 4), inks.ground);
       if (x % step === Math.floor(step / 2)) pen.rect(x, 0, 1, top, inks.town);

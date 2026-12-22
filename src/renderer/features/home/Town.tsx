@@ -112,10 +112,10 @@ export function Town() {
     () => recent.slice(0, TOWN_SIZE).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     [recent],
   );
+  // Agents belong to the project that was open last. If one is still at it, its lights show it.
+  const busy = working ? (lastProject(recent)?.id ?? null) : null;
   const town = useMemo((): TownProject[] => {
     if (inTown.length === 0) return [FREE];
-    // Agents belong to the project that was open last. If one is still at it, its lights show it.
-    const busy = working ? lastProject(inTown)?.id : null;
     const now = new Date();
     return inTown.map((p) => ({
       id: p.id,
@@ -126,7 +126,7 @@ export function Town() {
       pinned: p.pinned,
       lot: p.exists ? undefined : 'moved',
     }));
-  }, [inTown, working]);
+  }, [inTown, busy]);
 
   useEffect(() => setProjects(town), [town, setProjects]);
   useLayoutEffect(() => {
@@ -233,6 +233,7 @@ export function Town() {
           }}
         >
           <strong>{shown.name}</strong>
+          {crowned?.busy && <span className={css.busy}>An agent is working here</span>}
           <span className={css.folder}>{shown.root}</span>
           <span>
             {whatHappened(shown)}
