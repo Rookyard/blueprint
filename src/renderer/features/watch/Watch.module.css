@@ -64,8 +64,9 @@
   font-weight: 400;
 }
 .agentDoing {
-  flex: 1 0 auto;
+  flex: none;
   max-width: 55%;
+  margin-left: auto;
   color: var(--ink-2);
   font-size: var(--text-s);
   text-align: right;
@@ -97,6 +98,7 @@
   }
   .agentDoing {
     max-width: none;
+    margin-left: 0;
     text-align: left;
   }
 }
@@ -514,6 +516,12 @@
   border-radius: var(--radius-m);
   background: var(--changed-soft);
 }
+/* With a line for each agent and a question there's no room for the blueprint as well. */
+@container watch (max-height: 1000px) {
+  .agents ~ .ask ~ .body .around {
+    display: none;
+  }
+}
 /* Whose question it is, and everyone else who has one. */
 .askers {
   display: flex;
@@ -541,7 +549,7 @@
   border: 0;
 }
 .askers fieldset button {
-  max-width: 100%;
+  max-width: 172px;
   height: 26px;
   padding: 0 8px;
   border: 1px solid transparent;

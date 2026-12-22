@@ -279,7 +279,10 @@ test('two agents ask at once: both questions are there, and one press never answ
   act(() =>
     useAgents.setState((s) => ({
       sessions: { ...s.sessions, b: session('b', 'working') },
-      items: { ...s.items, b: [you, { ...question('qb', 'Run the tests?', '05'), answer: 'go' } as ChatItem] },
+      items: {
+        ...s.items,
+        b: [you, { ...question('qb', 'Run the tests?', '05'), answer: 'go' } as ChatItem],
+      },
     })),
   );
   const next = screen.getByRole('region', { name: 'Gemini CLI is asking' });
