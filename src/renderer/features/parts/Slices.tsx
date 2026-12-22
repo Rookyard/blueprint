@@ -6,10 +6,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Part } from '../../../shared';
 import { useGraph } from '../../state/graph';
+import { useSettings } from '../../state/settings';
 import { CodeBox } from '../editor/public';
 import { lookOf } from './kinds';
 import css from './Parts.module.css';
-import { ownBox, type Slice, type Subject, slicesOf, wholeLines, wordsFor } from './slices';
+import { indentOf, ownBox, type Slice, type Subject, slicesOf, wholeLines, wordsFor } from './slices';
 import { Words } from './Words';
 
 const BOTH = 'cubic-bezier(0.65, 0, 0.25, 1)';
@@ -48,7 +49,9 @@ export function Slices({
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const tab = useSettings((s) => s.editor.tabSize);
   const slices = slicesOf(subject.range, parts);
+  const outer = indentOf(text, subject.range, tab);
   // biome-ignore lint/correctness/useExhaustiveDependencies: plays once, when it appears
   useLayoutEffect(() => {
     const box = root.current;
@@ -57,6 +60,8 @@ export function Slices({
       strip,
       name: strip.querySelector<HTMLElement>('[data-name]'),
       code: strip.querySelector<HTMLElement>('[data-code]'),
+      /** Small pieces of code lose the indent they share, so each strip also moves in a little. */
+      indent: Number(strip.dataset.indent ?? 0),
       /** How far it is from where it sits when the code is in one piece. */
       gap: 0,
     }));
@@ -77,6 +82,16 @@ export function Slices({
     const move = (el: HTMLElement | null, from: number, to: number, duration: number) =>
       el &&
       running.push(el.animate([{ transform: shift(from) }, { transform: shift(to) }], timing(duration)));
+    // The code moves in and out, its line numbers stay in their column.
+    const indent = (s: (typeof strips)[number], from: number, to: number, duration: number) => {
+      if (from === to) return;
+      for (const row of s.code?.querySelectorAll('[data-line]') ?? []) {
+        if (row.childElementCount < 2) continue;
+        const frames = [from, to].map((n) => ({ transform: `translateX(${n}ch)` }));
+        const one = row.lastElementChild?.animate(frames, timing(duration));
+        if (one) running.push(one);
+      }
+    };
     const fade = (el: HTMLElement | null, to: 0 | 1, duration: number, delay = 0) =>
       el && running.push(el.animate([{ opacity: 1 - to }, { opacity: to }], { ...timing(duration), delay }));
     const rest = () => Promise.all(running.map((a) => a.finished));
@@ -84,6 +99,7 @@ export function Slices({
       if (way === 'apart') {
         for (const s of strips) {
           move(s.strip, s.gap, 0, 420);
+          indent(s, s.indent, 0, 420);
           fade(s.name, 1, 200, 220);
         }
       } else {
@@ -95,6 +111,7 @@ export function Slices({
         await rest();
         for (const s of strips) {
           move(s.strip, 0, s.gap, 380);
+          indent(s, 0, s.indent, 380);
           fade(s.name, 0, 110);
         }
       }
@@ -110,21 +127,40 @@ export function Slices({
   return (
     <div ref={root} className={css.slices} aria-hidden="true">
       {slices.map((slice) => (
-        <Strip key={slice.from} slice={slice} subject={subject} text={text} />
+        <Strip
+          key={slice.from}
+          slice={slice}
+          subject={subject}
+          text={text}
+          indent={indentOf(text, linesAs(slice), tab) - outer}
+        />
       ))}
     </div>
   );
 }
 
-function Strip({ slice, subject, text }: { slice: Slice; subject: Subject; text: string }) {
-  const { part, from, to } = slice;
+const linesAs = ({ from, to }: Slice) =>
+  wholeLines({ start: { line: from, column: 0 }, end: { line: to, column: 0 } });
+
+function Strip({
+  slice,
+  subject,
+  text,
+  indent,
+}: {
+  slice: Slice;
+  subject: Subject;
+  text: string;
+  indent: number;
+}) {
+  const { part } = slice;
   const symbols = useGraph((s) => s.graph.symbols);
   const own = part && ownBox(part, symbols, subject.path);
   const isMember = subject.kind === 'file' || subject.kind === 'class';
   const look = part && lookOf(part.kind, own?.kind, isMember);
-  const range = wholeLines({ start: { line: from, column: 0 }, end: { line: to, column: 0 } });
+  const range = linesAs(slice);
   return (
-    <div className={css.strip} data-strip data-piece={part?.id}>
+    <div className={css.strip} data-strip data-piece={part?.id} data-indent={indent}>
       {part && look && (
         <div className={css.stripName} data-name>
           <span className={css.tab} style={{ background: look.color }}>
@@ -133,7 +169,7 @@ function Strip({ slice, subject, text }: { slice: Slice; subject: Subject; text:
           <Words {...wordsFor(part, own, isMember)} />
         </div>
       )}
-      <div data-code>
+      <div data-code className={css.stripCode}>
         <CodeBox path={subject.path} range={range} text={text} fit />
       </div>
     </div>

@@ -164,6 +164,14 @@ export const wholeLines = (range: Range): Range => ({
   start: { line: range.start.line, column: 0 },
   end: { line: range.end.line, column: 10_000 },
 });
+/** How many columns every line of a range starts with, tabs counted at their width. */
+export function indentOf(text: string, range: Range, tab = 2): number {
+  const lines = text.split('\n').slice(range.start.line - 1, range.end.line);
+  const widths = lines
+    .filter((l) => l.trim())
+    .map((l) => (/^\s*/.exec(l)?.[0] ?? '').replace(/\t/g, ' '.repeat(tab)).length);
+  return widths.length > 0 ? Math.min(...widths) : 0;
+}
 /** The code of a range with the shared indent taken off. */
 export function codeOf(text: string, range: Range): string {
   const lines = text.split('\n').slice(range.start.line - 1, range.end.line);
