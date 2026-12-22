@@ -114,8 +114,8 @@ describe('Go', () => {
     }).service.get();
     const said = Object.values(graph.files).map((f) => [f.path, f.language]);
     expect(said).toEqual([
-      ['a.go', 'go'],
       ['B.java', 'java'],
+      ['a.go', 'go'],
     ]);
   });
   it('finds boxes', async () => {
