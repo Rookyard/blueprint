@@ -652,9 +652,15 @@ describe('stopped in the middle of going back', () => {
       scope: { kind: 'project' },
     });
     const write = t.folder.write.bind(t.folder);
-    t.folder.write = (at, bytes, over) => (at === path ? new Promise(() => {}) : write(at, bytes, over));
-    void t.history.goBack(plan.id);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    const reached = new Promise<void>((resolve) => {
+      t.folder.write = (at, bytes, over) => {
+        if (at !== path) return write(at, bytes, over);
+        resolve();
+        return new Promise(() => {});
+      };
+    });
+    await Promise.race([reached, t.history.goBack(plan.id)]);
+    await vi.waitFor(async () => expect(await t.read('a.txt')).toBe('1\n'));
     t.folder.write = write;
     return t;
   };
