@@ -78,6 +78,8 @@ export interface DriverContext {
   /** For programs that write to disk themselves: "I'm about to change this path". */
   willChange(path: ProjectPath): void;
   addNote(draft: NoteDraft): Promise<Note>;
+  /** Every note in the project, so an agent can read what others left. */
+  notes?(): Promise<Note[]>;
   graph(): Promise<ProjectGraph>;
   /** What the settings say about notes. */
   wantsNotes(): 'always' | 'when-asked' | 'off';
