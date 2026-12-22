@@ -22,14 +22,24 @@ import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
 import { isTestFile, makeAreas } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
-import { isMadeByTools, isScript, languageOf, tooMuch } from './languages';
-import { pythonParts, scriptParts } from './parts';
+import { GoProject } from './go/links';
+import { type GoModule, readGo } from './go/read';
+import {
+  isGoSettings,
+  isMadeByTools,
+  isScript,
+  languageOf,
+  listedAs,
+  type Readable,
+  tooMuch,
+} from './languages';
+import { goParts, pythonParts, scriptParts } from './parts';
 import { PythonProject } from './python/links';
-import { readPython } from './python/read';
-import { loadPython, type ReadPython } from './python/tree';
+import { type PyModule, readPython } from './python/read';
 import { Slice } from './slices';
 import { GraphStore } from './store';
 import { contains, sameRange } from './text';
+import { loadTree, type ReadTree, type TreeLanguage } from './tree';
 import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
@@ -71,7 +81,8 @@ export class GraphService implements GraphReader {
   private scripts: ScriptProject;
   private helpers: ScriptHelpers;
   private python = new PythonProject();
-  private parsePython: ReadPython | undefined;
+  private go = new GoProject();
+  private parsers = new Map<TreeLanguage, ReadTree>();
   private configs = new Map<ProjectPath, string>();
   private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
   private assets: AnalysisAssets;
@@ -176,12 +187,13 @@ export class GraphService implements GraphReader {
     this.store.setAreas(makeAreas(paths));
 
     this.configs.clear();
-    const settings = listed.filter((path) => isConfigFile(path) && !isMadeByTools(path));
+    const settings = listed.filter((path) => isSettings(path) && !isMadeByTools(path));
     for await (const [path, bytes] of this.readAhead(settings.slice(0, 2000))) {
       if (bytes) this.configs.set(path, toText(bytes));
     }
     this.scripts.resolver.setFiles(listed);
     this.scripts.resolver.setConfigs(this.configs);
+    this.go.setRoots(this.configs);
     const libraries = this.assets.typeLibraries().catch(() => new Map<string, string>());
 
     paths.sort((a, b) => Number(isTestFile(a)) - Number(isTestFile(b)));
@@ -189,7 +201,9 @@ export class GraphService implements GraphReader {
     const slice = new Slice();
     let done = 0;
     this.say('reading', { done: 0, total });
-    if (paths.some((path) => languageOf(path) === 'python')) await this.preparePython();
+    for (const language of TREE_LANGUAGES) {
+      if (paths.some((path) => languageOf(path) === language)) await this.prepare(language);
+    }
     for await (const [path, bytes] of this.readAhead(paths)) {
       if (this.stopped) return;
       this.takeBytes(path, bytes);
@@ -207,11 +221,13 @@ export class GraphService implements GraphReader {
     await this.link('reading');
   }
 
-  private async preparePython() {
+  /** Python and Go have parsers that are loaded when they're first needed. */
+  private async prepare(language: Readable) {
+    if (!isTree(language) || this.parsers.has(language)) return;
     try {
-      this.parsePython ??= await loadPython(this.assets);
+      this.parsers.set(language, await loadTree(language, this.assets));
     } catch (error) {
-      console.error('[analysis] The Python reader could not start.', error);
+      console.error(`[analysis] The reader for ${language} could not start.`, error);
     }
   }
 
@@ -222,6 +238,9 @@ export class GraphService implements GraphReader {
       const all = await Promise.all(some.map((path) => this.folder.read(path).catch(() => null)));
       for (const [index, path] of some.entries()) yield [path, all[index] ?? null] as const;
     }
+  }
+  private moduleOf(path: ProjectPath): PyModule | GoModule | undefined {
+    return this.python.modules.get(path) ?? this.go.modules.get(path);
   }
   private takeBytes(path: ProjectPath, bytes: Uint8Array | null): 'nothing' | 'inside' | 'outside' {
     if (!bytes || looksBinary(bytes)) return this.forget(path) ? 'outside' : 'nothing';
@@ -235,28 +254,31 @@ export class GraphService implements GraphReader {
     if (skip) {
       this.scripts.remove(path);
       this.python.remove(path);
+      this.go.remove(path);
       this.store.setLinks(path, { wires: [], through: [], gives: [] });
       const lines = text.split('\n').length;
       this.store.setFile(
-        { path, language, lines, symbols: [], imports: [], packages: [], problem: skip },
+        { path, language: listedAs(language), lines, symbols: [], imports: [], packages: [], problem: skip },
         [],
       );
       return known && !known.problem ? 'outside' : 'inside';
     }
     try {
-      if (language === 'python') {
-        if (!this.parsePython) throw new Error('The Python reader is missing.');
-        const before = this.python.modules.get(path);
-        const module = readPython(path, this.parsePython(text));
+      if (isTree(language)) {
+        const parse = this.parsers.get(language);
+        if (!parse) throw new Error(`The reader for ${language} is missing.`);
+        const before = this.moduleOf(path);
+        const module = language === 'go' ? readGo(path, parse(text)) : readPython(path, parse(text));
         if (module.problem && before && !before.problem) {
           this.note(path, module.problem);
           return 'nothing';
         }
-        this.python.set(module);
+        if ('package' in module) this.go.set(module);
+        else this.python.set(module);
         this.store.setFile(
           {
             path,
-            language,
+            language: listedAs(language),
             lines: module.lines,
             symbols: module.symbols.map((s) => s.id),
             imports: known?.imports ?? [],
@@ -279,7 +301,7 @@ export class GraphService implements GraphReader {
       this.store.setFile(
         {
           path,
-          language: singleOf(file.source)?.language ?? language,
+          language: singleOf(file.source)?.language ?? listedAs(language),
           lines: file.outline.lines,
           symbols: file.outline.symbols.map((s) => s.id),
           imports: known?.imports ?? [],
@@ -293,12 +315,15 @@ export class GraphService implements GraphReader {
       console.error(`[analysis] ${path}`, error);
       const lines = text.split('\n').length;
       const problem = "Blueprint couldn't read this file.";
-      this.store.setFile({ path, language, lines, symbols: [], imports: [], packages: [], problem }, []);
+      this.store.setFile(
+        { path, language: listedAs(language), lines, symbols: [], imports: [], packages: [], problem },
+        [],
+      );
       return 'outside';
     }
   }
   private noRoomFor(path: ProjectPath, text: string): string | undefined {
-    const size = languageOf(path) === 'python' ? text.length / 10 : text.length;
+    const size = isTree(languageOf(path)) ? text.length / 10 : text.length;
     const others = this.total - (this.sizes.get(path) ?? 0);
     if (others + size > this.mostText) return 'This project is very big, so this file is only listed.';
     this.sizes.set(path, size);
@@ -315,6 +340,7 @@ export class GraphService implements GraphReader {
   private forget(path: ProjectPath): boolean {
     this.scripts.remove(path);
     this.python.remove(path);
+    this.go.remove(path);
     const known = this.store.files.has(path);
     this.store.removeFile(path);
     this.toLink.delete(path);
@@ -340,7 +366,7 @@ export class GraphService implements GraphReader {
         return;
       }
       const bytes = await this.folder.read(path).catch(() => null);
-      if (isConfigFile(path) && !isMadeByTools(path)) {
+      if (isSettings(path) && !isMadeByTools(path)) {
         const text = bytes ? toText(bytes) : undefined;
         if (text === this.configs.get(path)) continue;
         if (text === undefined) this.configs.delete(path);
@@ -353,7 +379,7 @@ export class GraphService implements GraphReader {
     const parsed = new Map<ProjectPath, ParsedScript>();
     const before = new Map<ProjectPath, Map<string, string>>();
     for (const [path, bytes] of texts) {
-      if (languageOf(path) === 'python') await this.preparePython();
+      await this.prepare(languageOf(path));
       if (!bytes || !this.scripts.files.has(path) || looksBinary(bytes)) continue;
       const text = toText(bytes);
       if (tooMuch(text)) continue;
@@ -382,7 +408,10 @@ export class GraphService implements GraphReader {
     if (filesChanged || configChanged) {
       const all = await this.listFiles();
       this.scripts.resolver.setFiles(all);
-      if (configChanged) this.scripts.resolver.setConfigs(this.configs);
+      if (configChanged) {
+        this.scripts.resolver.setConfigs(this.configs);
+        this.go.setRoots(this.configs);
+      }
       this.scripts.forgetImports();
       this.store.setAreas(makeAreas([...this.store.files.keys()]));
     }
@@ -434,7 +463,7 @@ export class GraphService implements GraphReader {
   private async unfold(paths: ProjectPath[]): Promise<ProjectPath[]> {
     const found = new Set<ProjectPath>();
     for (const path of paths) {
-      if (this.store.files.has(path) || languageOf(path) !== 'other' || isConfigFile(path)) {
+      if (this.store.files.has(path) || languageOf(path) !== 'other' || isSettings(path)) {
         found.add(path);
         continue;
       }
@@ -454,7 +483,7 @@ export class GraphService implements GraphReader {
       const path = joinPath(folder, item.name);
       if (item.isLink || isMadeByTools(`${path}/x`)) continue;
       if (item.kind === 'folder') await this.walk(path, found);
-      else if (languageOf(path) !== 'other' || isConfigFile(path)) found.add(path);
+      else if (languageOf(path) !== 'other' || isSettings(path)) found.add(path);
     }
   }
 
@@ -465,12 +494,10 @@ export class GraphService implements GraphReader {
       const file = this.store.files.get(path);
       if (!file) continue;
       const script = this.scripts.files.get(path);
-      const module = this.python.modules.get(path);
+      const module = this.moduleOf(path);
       const found = script
         ? this.scripts.importsOf(script)
-        : module
-          ? this.python.importsOf(module)
-          : undefined;
+        : module && ('package' in module ? this.go.importsOf(module) : this.python.importsOf(module));
       if (!found) continue;
       const imports = found.imports.filter((target) => this.store.files.has(target));
       const isSame =
@@ -498,9 +525,14 @@ export class GraphService implements GraphReader {
     const found = new Set<ProjectPath>();
     for (const path of paths) for (const user of users.get(path) ?? []) found.add(user);
     for (const path of found) for (const user of users.get(path) ?? []) found.add(user);
-    // Calls that were matched by name can change when any class does.
-    if (paths.some((path) => languageOf(path) === 'python')) {
-      for (const path of this.python.modules.keys()) found.add(path);
+    // Calls that were matched by name can change when any class does, and in Go the files of one
+    // package see each other without a word about it.
+    for (const { modules, language } of [
+      { modules: this.python.modules, language: 'python' },
+      { modules: this.go.modules, language: 'go' },
+    ]) {
+      if (paths.some((path) => languageOf(path) === language))
+        for (const path of modules.keys()) found.add(path);
     }
     return [...found];
   }
@@ -517,6 +549,7 @@ export class GraphService implements GraphReader {
       try {
         if (this.scripts.files.has(path)) this.store.setLinks(path, readLinks(this.scripts, path));
         else if (this.python.modules.has(path)) this.store.setLinks(path, this.python.links(path));
+        else if (this.go.modules.has(path)) this.store.setLinks(path, this.go.links(path));
       } catch (error) {
         // The rest of the project is still worth showing.
         console.error(`[analysis] ${path}`, error);
@@ -574,9 +607,11 @@ export class GraphService implements GraphReader {
     };
     const script = this.scripts.files.get(path);
     if (script) return scriptParts(id, script.source, script.outline, around);
-    const text = this.python.modules.get(path) && (await this.folder.read(path));
-    if (text && this.parsePython) return pythonParts(id, this.parsePython(toText(text)), around);
-    return [];
+    const language = languageOf(path);
+    const parse = isTree(language) ? this.parsers.get(language) : undefined;
+    const bytes = parse && this.moduleOf(path) && (await this.folder.read(path));
+    if (!parse || !bytes) return [];
+    return (language === 'go' ? goParts : pythonParts)(id, parse(toText(bytes)), around);
   }
 
   async symbolAt(path: ProjectPath, line: number, column: number): Promise<SymbolId | null> {
@@ -594,9 +629,12 @@ export class GraphService implements GraphReader {
   async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
     if (tooMuch(text)) return [];
     if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
-    if (languageOf(path) === 'python') {
-      await this.preparePython();
-      return this.parsePython ? readPython(path, this.parsePython(text)).symbols : [];
+    const language = languageOf(path);
+    if (isTree(language)) {
+      await this.prepare(language);
+      const parse = this.parsers.get(language);
+      if (!parse) return [];
+      return (language === 'go' ? readGo(path, parse(text)) : readPython(path, parse(text))).symbols;
     }
     return [];
   }
@@ -684,7 +722,7 @@ export class GraphService implements GraphReader {
         range,
         severity: 'error',
         message: problem.replace(/^Line \d+: /, ''),
-        source: languageOf(path) === 'python' ? 'Python' : 'Blueprint',
+        source: { python: 'Python', go: 'Go' }[languageOf(path) as string] ?? 'Blueprint',
       },
     ];
   }
@@ -728,6 +766,10 @@ export class GraphService implements GraphReader {
     return { start: { line: site.end.line, column: site.end.column - name.length }, end: site.end };
   }
 }
+
+const TREE_LANGUAGES: TreeLanguage[] = ['python', 'go'];
+const isTree = (language: Readable): language is TreeLanguage => language === 'python' || language === 'go';
+const isSettings = (path: ProjectPath) => isConfigFile(path) || isGoSettings(path);
 
 /** Vue and Svelte get their answers from the graph, like Python. Their markup needs tools of its own. */
 const hasHelpers = (path: ProjectPath) => isScript(path) && !isSingleFile(path);

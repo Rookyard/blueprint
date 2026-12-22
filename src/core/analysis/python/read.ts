@@ -5,7 +5,7 @@
 import type { Param, ProjectPath, Range, SymbolId, SymbolKind, SymbolNode, WireKind } from '../../../shared';
 import { symbolId } from '../../../shared';
 import { firstSentence, hashText, Names } from '../text';
-import { field, isDocumentation, type PyNode, type PyTree, pyBare } from './tree';
+import { type CodeNode, type CodeTree, field, isDocumentation, pyBare } from '../tree';
 
 /** An expression, reduced to what can be followed. */
 export type Ref =
@@ -72,7 +72,7 @@ export interface PyModule {
   problem?: string;
 }
 
-export function readPython(path: ProjectPath, tree: PyTree): PyModule {
+export function readPython(path: ProjectPath, tree: CodeTree): PyModule {
   return new Reader(path, tree).read();
 }
 
@@ -86,7 +86,7 @@ class Reader {
 
   constructor(
     private path: ProjectPath,
-    private tree: PyTree,
+    private tree: CodeTree,
   ) {
     this.text = tree.text;
     this.module = {
@@ -125,13 +125,13 @@ class Reader {
     return module;
   }
 
-  private say(node: PyNode) {
+  private say(node: CodeNode) {
     return this.text.slice(node.start, node.end);
   }
-  private flat(node: PyNode) {
+  private flat(node: CodeNode) {
     return this.say(node).replace(/\s+/g, ' ').trim();
   }
-  private range(node: PyNode): Range {
+  private range(node: CodeNode): Range {
     return this.tree.lines.range(node.start, node.end);
   }
   /** `__all__ = ['a', 'b']` */
@@ -150,11 +150,11 @@ class Reader {
   // Boxes and scopes
 
   /** Goes through a body and writes down every name it makes. */
-  private declare(node: PyNode, scope: Scope, owner: SymbolNode | undefined) {
+  private declare(node: CodeNode, scope: Scope, owner: SymbolNode | undefined) {
     for (const child of node.children) this.statement(child, scope, owner);
   }
 
-  private statement(node: PyNode, scope: Scope, owner: SymbolNode | undefined) {
+  private statement(node: CodeNode, scope: Scope, owner: SymbolNode | undefined) {
     switch (node.type) {
       case 'decorated_definition': {
         const definition = field(node, 'definition');
@@ -203,7 +203,7 @@ class Reader {
     for (const child of node.children) this.statement(child, scope, owner);
   }
 
-  private targets(node: PyNode): string[] {
+  private targets(node: CodeNode): string[] {
     if (node.type === 'identifier') return [this.say(node)];
     if (/^(pattern_list|tuple_pattern|list_pattern|list_splat_pattern|tuple|list)$/.test(node.type)) {
       return node.children.flatMap((child) => this.targets(child));
@@ -220,11 +220,11 @@ class Reader {
   }
 
   private add(input: {
-    whole: PyNode;
-    name: PyNode;
+    whole: CodeNode;
+    name: CodeNode;
     kind: SymbolKind;
     owner?: SymbolNode;
-    body?: PyNode;
+    body?: CodeNode;
     params?: Param[];
     signature: string;
     returns?: string;
@@ -256,7 +256,7 @@ class Reader {
     return symbol;
   }
 
-  private hash(node: PyNode, ownName: string): string {
+  private hash(node: CodeNode, ownName: string): string {
     const { tokens } = this.tree;
     let low = 0;
     let high = tokens.length;
@@ -275,7 +275,7 @@ class Reader {
     return hashText(parts.join(' '));
   }
 
-  private documentation(body: PyNode | undefined): string | undefined {
+  private documentation(body: CodeNode | undefined): string | undefined {
     const statement = body?.children.find((child) => child.type !== 'comment');
     const string = statement?.children[0];
     if (!string || !isDocumentation(string)) return undefined;
@@ -284,7 +284,7 @@ class Reader {
       .replace(/("""|'''|"|')$/, '');
     return firstSentence(said.replace(/\n\s*(:param|:return|Args:|Returns:|Parameters\s*\n)[\s\S]*/, ''));
   }
-  private commentAbove(input: PyNode): string | undefined {
+  private commentAbove(input: CodeNode): string | undefined {
     const node = input.parent?.type === 'expression_statement' ? input.parent : input;
     const siblings = node.parent?.children ?? [];
     let line = this.tree.lines.at(node.start).line;
@@ -304,7 +304,7 @@ class Reader {
     return firstSentence(text);
   }
 
-  private definition(node: PyNode, whole: PyNode, scope: Scope, owner: SymbolNode | undefined) {
+  private definition(node: CodeNode, whole: CodeNode, scope: Scope, owner: SymbolNode | undefined) {
     const nameNode = field(node, 'name');
     const body = field(node, 'body');
     if (!nameNode || nameNode.end === nameNode.start) return;
@@ -411,7 +411,7 @@ class Reader {
     if (known?.k !== 'box') scope.names.set(name, { k: 'box', id });
   }
 
-  private param(node: PyNode): Param {
+  private param(node: CodeNode): Param {
     const type = field(node, 'type');
     const nameNode =
       node.type === 'identifier' || node.type.endsWith('_splat_pattern')
@@ -426,7 +426,7 @@ class Reader {
     };
   }
 
-  private assignment(node: PyNode, scope: Scope, owner: SymbolNode | undefined) {
+  private assignment(node: CodeNode, scope: Scope, owner: SymbolNode | undefined) {
     const left = field(node, 'left');
     const right = field(node, 'right');
     const type = field(node, 'type');
@@ -483,7 +483,7 @@ class Reader {
     if (!known || (!says(known.bind) && says(bind))) attributes.set(name, { bind, scope });
   }
 
-  private imported(node: PyNode, scope: Scope) {
+  private imported(node: CodeNode, scope: Scope) {
     const from = field(node, 'module_name');
     const module = from ? this.say(from).replace(/\s/g, '') : undefined;
     const taken: string[] = [];
@@ -519,7 +519,7 @@ class Reader {
 
   // Expressions
 
-  private ref(input: PyNode): Ref {
+  private ref(input: CodeNode): Ref {
     const node = pyBare(input);
     switch (node.type) {
       case 'identifier':
@@ -552,7 +552,7 @@ class Reader {
     }
   }
   /** The class in a type: `Shop`, `"Shop"`, `Optional[Shop]`, `Shop | None`. */
-  private typeRef(node: PyNode): Ref {
+  private typeRef(node: CodeNode): Ref {
     const at = node.type === 'type' ? (node.children[0] ?? node) : node;
     if (at.type === 'string') {
       const said = this.say(at).replace(/^['"]+|['"]+$/g, '');
@@ -575,8 +575,8 @@ class Reader {
   // Uses
 
   /** Goes through the code again, now that every name is known, and writes down what it uses. */
-  private follow(node: PyNode, scope: Scope, from: SymbolId) {
-    const use = (at: PyNode, kind: PyUse['kind'], ref = this.ref(at)) => {
+  private follow(node: CodeNode, scope: Scope, from: SymbolId) {
+    const use = (at: CodeNode, kind: PyUse['kind'], ref = this.ref(at)) => {
       if (ref.k !== 'unknown') this.module.uses.push({ from, ref, kind, site: this.range(at), scope });
     };
     switch (node.type) {
@@ -699,7 +699,7 @@ class Reader {
     for (const child of node.children) this.follow(child, scope, from);
   }
   /** What stands before a dot. `shop` in `shop.add()` is only worth a wire when `shop` isn't followed. */
-  private object(node: PyNode, scope: Scope, from: SymbolId) {
+  private object(node: CodeNode, scope: Scope, from: SymbolId) {
     const at = pyBare(node);
     if (at.type === 'identifier') {
       const ref: Ref = { k: 'name', name: this.say(at) };
@@ -707,7 +707,7 @@ class Reader {
     } else this.follow(at, scope, from);
   }
 
-  private boxAt(definition: PyNode): SymbolNode | undefined {
+  private boxAt(definition: CodeNode): SymbolNode | undefined {
     const name = field(definition, 'name');
     if (!name) return undefined;
     const at = this.tree.lines.at(name.start);
@@ -720,14 +720,14 @@ class Reader {
     );
     return this.index;
   }
-  private isAt(symbol: SymbolNode, node: PyNode) {
+  private isAt(symbol: SymbolNode, node: CodeNode) {
     const at = this.tree.lines.at(node.start);
     return symbol.range.start.line === at.line && symbol.range.start.column === at.column;
   }
 }
 
 /** Values given back by a function itself, not by functions inside it. */
-function returned(node: PyNode): PyNode[] {
+function returned(node: CodeNode): CodeNode[] {
   if (node.type === 'return_statement') {
     const value = node.children.find((child) => child.type !== 'comment');
     return value ? [value] : [];

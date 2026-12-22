@@ -1,77 +1,87 @@
-/** Python source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
+/** Python and Go source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
 import type { Language, Parser, TreeCursor } from 'web-tree-sitter';
-import type { AnalysisAssets } from '../assets';
-import { Lines } from '../text';
+import type { AnalysisAssets } from './assets';
+import { Lines } from './text';
 
-export interface PyNode {
+export interface CodeNode {
   type: string;
   /** What it is to its parent: `name`, `body`, `left`. */
   field?: string;
   start: number;
   end: number;
   /** Named children only. Brackets and keywords are left out. */
-  children: PyNode[];
-  parent?: PyNode;
+  children: CodeNode[];
+  parent?: CodeNode;
 }
-export interface PyToken {
+export interface CodeToken {
   start: number;
   text: string;
 }
-export interface PyTree {
-  root: PyNode;
+export interface CodeTree {
+  root: CodeNode;
   text: string;
   lines: Lines;
   /** The code without comments, documentation and layout, for comparing. */
-  tokens: PyToken[];
+  tokens: CodeToken[];
   problem?: string;
 }
 
-export type ReadPython = (text: string) => PyTree;
+export type ReadTree = (text: string) => CodeTree;
 
-let loading: Promise<ReadPython> | undefined;
+export type TreeLanguage = 'python' | 'go';
+const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go' };
 
-/** Loads the parser the first time a project has Python in it. */
-export function loadPython(assets: AnalysisAssets): Promise<ReadPython> {
-  loading ??= load(assets).catch((error) => {
-    loading = undefined;
-    throw error;
-  });
-  return loading;
+const loading = new Map<TreeLanguage, Promise<ReadTree>>();
+let starting: Promise<void> | undefined;
+
+/** Loads a parser the first time a project has a file in that language. */
+export function loadTree(language: TreeLanguage, assets: AnalysisAssets): Promise<ReadTree> {
+  let promise = loading.get(language);
+  if (!promise) {
+    promise = load(language, assets).catch((error) => {
+      loading.delete(language);
+      throw error;
+    });
+    loading.set(language, promise);
+  }
+  return promise;
 }
 
-async function load(assets: AnalysisAssets): Promise<ReadPython> {
-  const [{ Parser, Language }, { engine, grammar }] = await Promise.all([
+async function load(name: TreeLanguage, assets: AnalysisAssets): Promise<ReadTree> {
+  const [{ Parser, Language }, engine, grammar] = await Promise.all([
     import('web-tree-sitter'),
-    assets.python(),
+    assets.engine(),
+    assets.grammar(name),
   ]);
-  await Parser.init({ wasmBinary: engine });
+  starting ??= Parser.init({ wasmBinary: engine });
+  await starting;
   const language: Language = await Language.load(grammar);
   const parser: Parser = new Parser();
   parser.setLanguage(language);
   return (text) => {
     // Old Windows line ends confuse nothing here, but a tab-only file still needs its real columns.
     const tree = parser.parse(text);
-    if (!tree) throw new Error('The Python parser gave no answer.');
+    if (!tree) throw new Error(`The ${TITLE[name]} parser gave no answer.`);
     try {
-      return plain(tree.walk(), text);
+      return plain(tree.walk(), text, name);
     } finally {
       tree.delete();
     }
   };
 }
 
-function plain(cursor: TreeCursor, text: string): PyTree {
+function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTree {
   const lines = new Lines(text);
-  const tokens: PyToken[] = [];
+  const tokens: CodeToken[] = [];
   let problem: string | undefined;
-  const root: PyNode = { type: cursor.nodeType, start: 0, end: text.length, children: [] };
+  const root: CodeNode = { type: cursor.nodeType, start: 0, end: text.length, children: [] };
 
-  const enter = (parent: PyNode) => {
+  const enter = (parent: CodeNode) => {
     if (!cursor.gotoFirstChild()) return;
     do {
       const { nodeType: type, startIndex: start, endIndex: end } = cursor;
       if (cursor.nodeIsMissing || type === 'ERROR') {
-        problem ??= `Line ${lines.at(start).line}: this doesn't read as Python.`;
+        problem ??= `Line ${lines.at(start).line}: this doesn't read as ${TITLE[language]}.`;
       }
       if (type === 'comment') {
         parent.children.push({ type, start, end, children: [], parent });
@@ -81,7 +91,7 @@ function plain(cursor: TreeCursor, text: string): PyTree {
         if (end > start) tokens.push({ start, text: text.slice(start, end) });
         continue;
       }
-      const node: PyNode = {
+      const node: CodeNode = {
         type,
         field: cursor.currentFieldName ?? undefined,
         start,
@@ -101,13 +111,19 @@ function plain(cursor: TreeCursor, text: string): PyTree {
         }
         continue;
       }
-      if (type === 'block') tokens.push({ start, text: '{' });
+      if (/^(interpreted_string|raw_string|rune)_literal$/.test(type)) {
+        tokens.push({ start, text: text.slice(start, end) });
+        continue;
+      }
+      // Python's blocks are only indented.
+      const isIndented = type === 'block' && language === 'python';
+      if (isIndented) tokens.push({ start, text: '{' });
       const before = tokens.length;
       enter(node);
       if (tokens.length === before && node.children.length === 0 && end > start) {
         tokens.push({ start, text: text.slice(start, end) });
       }
-      if (type === 'block') tokens.push({ start: end - 1, text: '}' });
+      if (isIndented) tokens.push({ start: end - 1, text: '}' });
     } while (cursor.gotoNextSibling());
     cursor.gotoParent();
   };
@@ -120,7 +136,7 @@ function plain(cursor: TreeCursor, text: string): PyTree {
 }
 
 /** The first statement of a module, class or function, when it's only a string. */
-export function isDocumentation(node: PyNode): boolean {
+export function isDocumentation(node: CodeNode): boolean {
   const statement = node.parent;
   if (node.type !== 'string' || statement?.type !== 'expression_statement') return false;
   const block = statement.parent;
@@ -129,12 +145,12 @@ export function isDocumentation(node: PyNode): boolean {
   return block.children.find((child) => child.type !== 'comment') === statement;
 }
 
-export const field = (node: PyNode | undefined, name: string) =>
+export const field = (node: CodeNode | undefined, name: string) =>
   node?.children.find((child) => child.field === name);
-export const fields = (node: PyNode, name: string) => node.children.filter((child) => child.field === name);
+export const fields = (node: CodeNode, name: string) => node.children.filter((child) => child.field === name);
 
 /** Takes off what doesn't change which value it is: `(x)`, `await x`. */
-export function pyBare(node: PyNode): PyNode {
+export function pyBare(node: CodeNode): CodeNode {
   let at = node;
   while (at.type === 'parenthesized_expression' || at.type === 'await') {
     const inner = at.children.find((child) => child.type !== 'comment');

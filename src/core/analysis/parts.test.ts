@@ -292,7 +292,6 @@ class Shop:
       'step: Work out total',
       'step: Save',
       'error: If that fails, say no',
-      '  output: Say no',
       'output: Give back r name for each r where r cost is more than 3',
     ]);
   });

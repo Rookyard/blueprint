@@ -1,12 +1,13 @@
 /** Taking a box or a file apart into named parts. */
 import ts from 'typescript-api';
 import type { Part, PartKind, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
-import { field, type PyNode, type PyTree } from '../python/tree';
 import { contains, isBefore, shorten } from '../text';
+import { type CodeNode, type CodeTree, field } from '../tree';
 import { type BoxSyntax, type Outline, vueOptions } from '../typescript/outline';
 import { type SingleFile, singleOf } from '../typescript/single';
 import { bare, functionIn, isInlineFunction, staticName } from '../typescript/syntax';
 import { buildParts } from './build';
+import { GoSteps } from './go';
 import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
@@ -318,12 +319,12 @@ function objectIn(input: ts.Expression): ts.ObjectLiteralExpression | undefined 
   return undefined;
 }
 
-export function pythonParts(id: SymbolId, tree: PyTree, around: Around): Part[] {
+export function pythonParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
   const steps = new PythonSteps(tree);
   const usesIn = connections(around, id);
   const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
   const starts = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
-  const isBox = (node: PyNode) => {
+  const isBox = (node: CodeNode) => {
     const { start } = steps.range(node);
     return starts.has(`${start.line}:${start.column}`);
   };
@@ -371,7 +372,7 @@ export function pythonParts(id: SymbolId, tree: PyTree, around: Around): Part[] 
     usesIn,
   );
 }
-function definitionAt(node: PyNode, nameStart: number): PyNode | undefined {
+function definitionAt(node: CodeNode, nameStart: number): CodeNode | undefined {
   for (const child of node.children) {
     if (nameStart < child.start || nameStart >= child.end) continue;
     if (/^(function|class)_definition$/.test(child.type) && field(child, 'name')?.start === nameStart)
@@ -383,4 +384,47 @@ function definitionAt(node: PyNode, nameStart: number): PyNode | undefined {
     return definitionAt(child, nameStart);
   }
   return undefined;
+}
+
+export function goParts(id: SymbolId, tree: CodeTree, around: Around): Part[] {
+  const steps = new GoSteps(tree);
+  const usesIn = connections(around, id);
+  const own = around.symbols.filter((s) => (id.includes('#') ? s.parentId === id : !s.parentId));
+  const box = around.symbols.find((s) => s.id === id);
+  if (!id.includes('#')) return members(id, own, [], usesIn);
+  const at = box && tree.lines.offset(box.nameRange.start);
+  if (!box || at === undefined) return [];
+  let node: CodeNode | undefined = tree.root;
+  while (node && field(node, 'name')?.start !== at) {
+    node = node.children.find((child) => child.start <= at && at < child.end);
+  }
+  if (!node) return [];
+  const list = field(node, 'parameters');
+  if (list) {
+    const receiver = field(node, 'receiver')?.children.find((child) => field(child, 'name'));
+    const self = field(receiver, 'name');
+    if (self) steps.self = tree.text.slice(self.start, self.end);
+    const names = steps.params(node);
+    const params = names.length > 0 ? { names, range: steps.range(list) } : null;
+    const body = steps.body(field(node, 'body'));
+    return buildParts(id, { kind: 'function', name: box.name, params, body }, usesIn);
+  }
+  // A type: what it holds, then what it can do.
+  const type = field(node, 'type');
+  const inside = type?.type === 'struct_type' ? (type.children[0]?.children ?? []) : (type?.children ?? []);
+  const held = inside.flatMap((child) => {
+    const names = child.children
+      .filter((c) => c.field === 'name')
+      .map((c) => words(tree.text.slice(c.start, c.end)));
+    if (names.length === 0) return [];
+    const isMethod = child.type === 'method_elem';
+    return [
+      {
+        kind: isMethod ? ('member' as const) : ('state' as const),
+        label: isMethod ? capital(names[0] ?? '') : `Remember ${listed(names)}`,
+        range: steps.range(child),
+      },
+    ];
+  });
+  return members(id, own, held, usesIn);
 }
