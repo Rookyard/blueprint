@@ -9,6 +9,7 @@
 import { history, isolateHistory, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
 import {
   Annotation,
+  type ChangeSet,
   EditorState,
   StateEffect,
   Text,
@@ -72,6 +73,23 @@ const TELL_HELPERS_AFTER = 180;
 const AUTOSAVE_AFTER = 900;
 const HISTORY = [history({ newGroupDelay: 500 }), EditorState.allowMultipleSelections.of(true)];
 const toDoc = (text: string) => Text.of(text.split('\n'));
+
+/** Text above can grow or shrink while the person reads on: the line they're at stays where it is. */
+function holdStill(view: EditorView, changes: ChangeSet): () => void {
+  const { scrollDOM } = view;
+  const { scrollTop, clientHeight } = scrollDOM;
+  if (clientHeight === 0) return () => {};
+  const cursor = view.lineBlockAt(view.state.selection.main.head);
+  const inSight = cursor.top >= scrollTop && cursor.bottom <= scrollTop + clientHeight;
+  const line = inSight && view.hasFocus ? cursor : view.lineBlockAtHeight(scrollTop + 1);
+  // The first line of the file stays on top when text goes in above it and nobody is anywhere else.
+  if (line.from === 0 && !view.hasFocus) return () => {};
+  const offset = line.top - scrollTop;
+  return () => {
+    const now = view.lineBlockAt(changes.mapPos(line.from, 1)).top - scrollDOM.scrollTop;
+    if (Math.abs(now - offset) > 0.5) scrollDOM.scrollTop += now - offset;
+  };
+}
 
 export class Buffer {
   private state = EditorState.create({ extensions: HISTORY });
@@ -279,7 +297,9 @@ export class Buffer {
     const edits = editsBetween(this.text, text);
     if (edits.length === 0) return;
     const tr = this.state.update({ changes: edits, annotations: Transaction.addToHistory.of(false) });
+    const back = [...this.views].map((view) => holdStill(view, tr.changes));
     this.spread(tr, null, { effects: changedByOther.of({ actor, at: Date.now(), edits }) });
+    for (const restore of back) restore();
   }
 
   private changed() {

@@ -239,16 +239,22 @@ const lens = EditorView.decorations.compute(
   (state) => {
     const session = sessionOf(state);
     if (!session) return Decoration.none;
-    const wanted = new Map<SymbolId, Placed>();
-    const here = around(state, state.selection.main.head).filter(isShown).at(-1);
-    if (here) wanted.set(here.node.id, here);
+    const wanted = new Map<SymbolId, { placed: Placed; facts: Facts }>();
+    /** The innermost function that has something to say. */
+    const add = (list: Placed[]) => {
+      for (const placed of list.filter(isShown).reverse()) {
+        const facts = factsAbout(placed.node.id, session.path);
+        if (facts.usedBy + facts.uses + facts.notes.length === 0) continue;
+        wanted.set(placed.node.id, { placed, facts });
+        return;
+      }
+    };
+    add(around(state, state.selection.main.head));
     const hovered = state.field(hoveredField);
     const over = hovered && symbolsIn(state).find((p) => p.node.id === hovered);
-    if (over) wanted.set(over.node.id, over);
+    if (over) add(around(state, over.nameFrom));
     const list = [];
-    for (const placed of wanted.values()) {
-      const facts = factsAbout(placed.node.id, session.path);
-      if (facts.usedBy + facts.uses + facts.notes.length === 0) continue;
+    for (const { placed, facts } of wanted.values()) {
       const { at, beside } = lensSpot(state, placed);
       const blank = state.doc.lineAt(at);
       const wide = state.doc.lineAt(placed.from).text;

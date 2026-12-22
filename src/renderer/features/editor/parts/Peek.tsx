@@ -27,7 +27,9 @@ async function linesOf(places: Location[]): Promise<Map<Location, TokenLine>> {
         const line = all[start.line - 1] ?? [];
         const text = line.map((t) => t.text).join('');
         const indent = text.length - text.trimStart().length;
-        const stop = end.line === start.line ? end.column : text.length;
+        // A use can span a whole call. The name at its start is the part to look at.
+        const named = /^<?[\w$.]+/.exec(text.slice(start.column))?.[0].length ?? 1;
+        const stop = Math.min(end.line === start.line ? end.column : text.length, start.column + named);
         const marked = markInside(line, stop > start.column ? [[start.column, stop]] : [], css.found ?? '');
         let left = indent;
         found.set(

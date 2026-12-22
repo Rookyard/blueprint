@@ -123,7 +123,7 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
       ) : (
         <Header session={session} />
       )}
-      <Notices session={session} info={info} />
+      {!(comparing && info.clash) && <Notices session={session} info={info} />}
       <div className={css.body}>
         <RightClickMenu items={() => menuFor(session)}>
           <div

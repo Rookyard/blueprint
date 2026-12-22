@@ -101,10 +101,10 @@
   border-radius: 2px;
 }
 .added .word {
-  background: color-mix(in srgb, var(--added) 26%, var(--added-soft));
+  background: color-mix(in srgb, var(--added) 19%, var(--added-soft));
 }
 .removed .word {
-  background: color-mix(in srgb, var(--removed) 26%, var(--removed-soft));
+  background: color-mix(in srgb, var(--removed) 19%, var(--removed-soft));
 }
 .caret {
   display: inline-block;
@@ -194,4 +194,28 @@
 }
 .empty {
   background: var(--panel-2);
+}
+
+.live {
+  height: 100%;
+  --code-size: 12px;
+}
+.live[data-fit='true'] {
+  height: auto;
+}
+.unsaved {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-s);
+  font-weight: 560;
+}
+.unsaved:hover {
+  background: var(--accent-hover);
 }

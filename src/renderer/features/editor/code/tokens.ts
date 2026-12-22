@@ -33,7 +33,23 @@ export interface Parsed {
   tree: Tree;
   fragments: readonly TreeFragment[];
 }
+/** Many boxes often show parts of one file, so the last few readings are kept. */
+const lately = new Map<string, { support: LanguageSupport; parsed: Parsed }>();
+const KEPT = 24;
+
 export function parse(text: string, support: LanguageSupport, earlier?: Parsed | null): Parsed {
+  const known = lately.get(text);
+  if (known?.support === support) return known.parsed;
+  const parsed = read(text, support, earlier);
+  // Text that's being typed is read in small steps and never asked for twice.
+  if (!earlier && text.length > 400 && text.length < 400_000) {
+    lately.set(text, { support, parsed });
+    const [oldest] = lately.keys();
+    if (lately.size > KEPT && oldest !== undefined) lately.delete(oldest);
+  }
+  return parsed;
+}
+function read(text: string, support: LanguageSupport, earlier?: Parsed | null): Parsed {
   let fragments: readonly TreeFragment[] = [];
   if (earlier) {
     const span = changedSpan(earlier.text, text);
