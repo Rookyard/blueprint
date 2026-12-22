@@ -54,6 +54,9 @@ statistics.
 If it crashes, a short report without code or keys is kept in `%APPDATA%\Blueprint\crashes`. It's never
 sent anywhere. You can read it, delete it or attach it to an issue.
 
+[docs/SECURITY.md](docs/SECURITY.md) says what the app protects, what it can't, and how to report a
+problem.
+
 ## How it's put together
 
 | Folder         | What's in it                                                                  |
