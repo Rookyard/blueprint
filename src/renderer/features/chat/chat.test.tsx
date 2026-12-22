@@ -147,6 +147,10 @@ describe('the panel', () => {
     useChat.setState({ projectId: null, drafts: {} });
     enterProject('one');
     expect(draftOf(useChat.getState(), NEW).text).toBe('A longer one');
+    window.dispatchEvent(new Event('pagehide'));
+    useChat.setState({ projectId: null, drafts: { [NEW]: { text: 'From home', attach: [], pictures: [] } } });
+    enterProject('one');
+    expect(draftOf(useChat.getState(), NEW).text).toBe('A longer one\n\nFrom home');
     clearDraft(NEW);
     enterProject('two');
     enterProject('one');

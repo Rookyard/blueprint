@@ -48,7 +48,14 @@ export function enterProject(projectId: string) {
   useChat.setState((s) => {
     if (s.projectId === projectId) return s;
     const drafts = keptDrafts(projectId);
-    if (s.projectId === null) return { projectId, drafts: { ...drafts, ...s.drafts } };
+    if (s.projectId === null) {
+      // Something may be waiting already, such as a message from the home screen. It goes below.
+      for (const [key, draft] of Object.entries(s.drafts)) {
+        const text = [drafts[key]?.text.trimEnd(), draft.text].filter(Boolean).join('\n\n');
+        drafts[key] = { ...draft, text, attach: [...(drafts[key]?.attach ?? []), ...draft.attach] };
+      }
+      return { projectId, drafts };
+    }
     return { projectId, open: NEW, listing: false, drafts, jump: null };
   });
 }
