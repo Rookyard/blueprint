@@ -92,6 +92,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
   private queue = new Queue();
   private turns = new Map<string, Turn>();
   private plans = new Map<string, Prepared>();
+  /** Points someone asked to go back to. They stay as they were seen, so nothing joins them. */
+  private targets = new Set<string>();
   private looker: Looker;
   private now: () => number;
   private read = (key: string) => this.contents.read(key);
@@ -278,7 +280,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       const entry = entries[i] as Entry;
       const { moment } = entry;
       // Other people's changes in between are fine. A saved point or going back is not.
-      if (!['edit', 'outside', 'agent-turn'].includes(moment.kind)) return null;
+      if (!['edit', 'outside', 'agent-turn'].includes(moment.kind) || this.targets.has(moment.id))
+        return null;
       if (moment.kind !== kind || !sameActor(moment.actor, actor) || moment.open) continue;
       if (moment.pinned || moment.label) continue;
       const quiet = this.now() - (steps[entry.to - 1]?.at ?? 0);
@@ -461,6 +464,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
     return this.queue.run(async () => {
       const { scope } = input;
       this.need(input.momentId);
+      this.targets.add(input.momentId);
       if (scope.kind === 'symbol' && scope.symbolId.includes('#')) return this.planFunction(input, scope);
       const paths =
         scope.kind === 'symbol' ? [scope.symbolId] : scope.kind === 'files' ? scope.paths : undefined;

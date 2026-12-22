@@ -396,6 +396,19 @@ describe('going back', () => {
     expect(await t.read('b.txt')).toBe('b\n');
   });
 
+  test('a point somebody asked to go back to stays the way they saw it', async () => {
+    const t = await open({ 'a.txt': 'one\n', 'b.txt': 'b\n' });
+    const seen = await edit(t, 'a.txt', 'two\n');
+    await edit(t, 'b.txt', 'bb\n', agent(), 1000);
+    const input = { momentId: seen.id, side: 'after', scope: { kind: 'project' } } as const;
+    await t.history.planGoBack(input);
+    // Saved a moment later, which would otherwise be the same edit as the one gone back to.
+    const later = await edit(t, 'a.txt', 'three\n', you, 1000);
+    expect(later.id).not.toBe(seen.id);
+    await t.history.goBack((await t.history.planGoBack(input)).id);
+    expect(await t.read('a.txt')).toBe('two\n');
+    expect(await t.read('b.txt')).toBe('b\n');
+  });
   test('refuses while an agent is working, unless told otherwise', async () => {
     const t = await open({ 'a.txt': 'one\n' });
     const first = await edit(t, 'a.txt', 'two\n');
