@@ -5,39 +5,33 @@
   container: watch / size;
 }
 
-/* Agents at work, when there are several. */
+/* Agents at work, when there are several: a line each in the panel, side by side on the big stage. */
 .agents {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 136px;
-  padding: 8px 10px;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(212px, 36cqh);
+  padding: 6px;
   overflow-y: auto;
   border-bottom: 1px solid var(--line);
 }
 .agent,
 .latest {
+  display: flex;
   flex: none;
-  height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
   background: transparent;
   text-align: left;
 }
 .latest {
-  max-width: 92px;
   color: var(--ink-2);
-  font-size: var(--text-s);
-  line-height: 1.25;
-}
-.agent {
-  display: grid;
-  flex: 1 1 122px;
-  align-content: center;
-  min-width: 0;
-  max-width: 230px;
 }
 .agent:hover,
 .latest:hover {
@@ -59,11 +53,52 @@
   white-space: nowrap;
 }
 .agentName {
+  flex: 0 1 auto;
+  max-width: 100%;
   font-weight: 560;
 }
-.agentDoing {
+.agentName small {
+  margin-left: 8px;
   color: var(--ink-2);
-  font-size: var(--text-xs);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+.agentDoing {
+  flex: 1 0 auto;
+  max-width: 55%;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-align: right;
+}
+.agent[data-asking] .agentDoing {
+  color: var(--ink);
+  font-weight: 600;
+}
+@container watch (min-width: 640px) {
+  .agents {
+    flex-flow: row wrap;
+    gap: 6px;
+    max-height: 164px;
+    padding: 8px 10px;
+  }
+  .agent,
+  .latest {
+    height: 44px;
+    padding: 0 10px;
+    border-color: var(--line);
+    border-radius: var(--radius-m);
+  }
+  .agent {
+    display: grid;
+    flex: 1 1 168px;
+    align-content: center;
+    gap: 0;
+    max-width: 260px;
+  }
+  .agentDoing {
+    max-width: none;
+    text-align: left;
+  }
 }
 
 /* Bars that explain why the view isn't live. */
@@ -469,22 +504,82 @@
 
 /* A question from the agent. */
 .ask {
-  display: grid;
+  display: flex;
   flex: none;
-  gap: var(--space-2);
+  flex-direction: column;
   max-height: 45%;
   margin: 10px 10px 0;
-  padding: 11px 13px 13px;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--changed) 45%, var(--changed-soft));
   border-radius: var(--radius-m);
   background: var(--changed-soft);
 }
-.ask p:first-child {
+/* Whose question it is, and everyone else who has one. */
+.askers {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 4px 4px 0 13px;
+}
+.askers > span {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.askers fieldset {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+  margin: 0 0 0 -9px;
+  padding: 0;
+  border: 0;
+}
+.askers fieldset button {
+  max-width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+}
+.askers fieldset button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.askers fieldset button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--changed) 45%, var(--changed-soft));
+  background: var(--panel);
+}
+.askers fieldset .agentName {
+  display: block;
+}
+.askers > button {
+  flex: none;
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--text-s);
+}
+.question {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 11px 13px 13px;
+  overflow: auto;
+}
+.askers + .question {
+  padding-top: 7px;
+}
+.question p:first-child {
   font-weight: 600;
   text-wrap: pretty;
 }
-.ask pre {
+.question pre {
   margin: 0;
   padding: 6px 8px;
   border-radius: var(--radius-s);
