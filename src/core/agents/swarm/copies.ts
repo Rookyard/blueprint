@@ -273,7 +273,14 @@ export class OwnCopy {
             conflicts.push(path);
             continue;
           }
-          await put(path, bytes, today);
+          try {
+            await put(path, bytes, today);
+          } catch (error) {
+            project.attribution.forget(path);
+            if (!(error instanceof AppError && error.code === 'changed-on-disk')) throw error;
+            conflicts.push(path);
+            continue;
+          }
           if (bytes) await folder.write(path, bytes);
           await this.remember(path, bytes);
           merged.push(path);

@@ -399,6 +399,22 @@ describe('own copies', () => {
     });
     expect(await three.world.text('x.txt')).toBe('both\nb\n');
   });
+  it('leaves a file alone that the person saves at the very moment it comes in', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'a\nb\n', 'y.txt': 'y\n' },
+      scripts: { a: edit('x.txt', () => 'agent\nb\n') },
+    });
+    const { id } = await start(world, ['a']);
+    const session = (await over(world, id)).members[0]?.sessionId ?? '';
+    const write = world.folder.write.bind(world.folder);
+    world.folder.write = async (path, bytes, over) => {
+      world.folder.write = write;
+      await write(path, new TextEncoder().encode('hand\nb\n'));
+      await write(path, bytes, over);
+    };
+    expect(await world.service.mergeMember(id, session)).toEqual({ merged: [], conflicts: ['x.txt'] });
+    expect(await world.text('x.txt')).toBe('hand\nb\n');
+  });
 
   it('counts a file the person removed as a clash, and one both removed as settled', async () => {
     const world = await agentWorld({
