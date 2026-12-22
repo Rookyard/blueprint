@@ -133,7 +133,8 @@ class Reader {
         from = close;
       }
       pieces.push(this.compact.slice(from, end));
-      return hashText(pieces.join('\u0000'));
+      // Nothing between two holes is nothing: a new function next to others changes only itself.
+      return hashText(pieces.filter(Boolean).join('\u0000'));
     };
     const spanOf = (symbol: SymbolNode): [number, number] => {
       const { whole } = this.syntax.get(symbol.id)!;

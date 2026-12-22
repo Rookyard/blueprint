@@ -24,9 +24,10 @@ export class ScriptSteps {
   docOf(node: ts.Node): string | undefined {
     const { comment } = this.above(node);
     if (comment) return comment;
-    // `{ /** In Celsius. */ heat: number }`
-    const said = ts.getJSDocCommentsAndTags(node).find(ts.isJSDoc)?.comment;
-    return typeof said === 'string' ? firstSentence(said) : undefined;
+    // `{ name: string; /** In Celsius. */ heat: number }`
+    const range = ts.getTrailingCommentRanges(this.source.text, node.getFullStart())?.at(-1);
+    const text = range ? this.source.text.slice(range.pos, range.end) : '';
+    return text.startsWith('/**') ? firstSentence(text.slice(3, -2)) : undefined;
   }
 
   body(fn: Fn): Step[] {

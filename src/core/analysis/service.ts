@@ -20,7 +20,7 @@ import { baseName, folderOf, joinPath, pathOfSymbol } from '../../shared';
 import type { Emitter } from '../emitter';
 import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
-import { makeAreas } from './areas';
+import { isTestFile, makeAreas } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
 import { isMadeByTools, isScript, languageOf, tooMuch } from './languages';
 import { pythonParts, scriptParts } from './parts';
@@ -52,7 +52,15 @@ export interface GraphOptions {
   /** Reads installed packages, for types. Left out where there is no disk. */
   outside?: OutsideFiles;
   assets?: AnalysisAssets;
+  /** How much text to read with types before files are only listed. */
+  mostText?: number;
 }
+
+/**
+ * Reading with types takes about a hundred times the size of the text in memory. Past this many
+ * letters, files are listed but not taken apart, tests first.
+ */
+const MOST_TEXT = 24_000_000;
 
 /** How often an update goes out while a project is read for the first time. */
 const BEAT = 120;
@@ -66,7 +74,12 @@ export class GraphService implements GraphReader {
   private configs = new Map<ProjectPath, string>();
   private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
   private assets: AnalysisAssets;
+  private mostText: number;
   private draftBoxes = new Map<ProjectPath, SymbolNode[]>();
+
+  /** Letters read so far, by file, and which files there was no room for. */
+  private sizes = new Map<ProjectPath, number>();
+  private total = 0;
 
   /** Set when everything has to be read from the start. */
   private fromStart = true;
@@ -88,6 +101,7 @@ export class GraphService implements GraphReader {
     options: GraphOptions = {},
   ) {
     this.assets = options.assets ?? builtInAssets;
+    this.mostText = options.mostText ?? MOST_TEXT;
     this.scripts = new ScriptProject(options.root ?? '/project', options.outside);
     this.helpers = new ScriptHelpers(this.scripts);
     this.allRead = new Promise((resolve) => {
@@ -169,6 +183,7 @@ export class GraphService implements GraphReader {
     this.scripts.resolver.setConfigs(this.configs);
     const libraries = this.assets.typeLibraries().catch(() => new Map<string, string>());
 
+    paths.sort((a, b) => Number(isTestFile(a)) - Number(isTestFile(b)));
     const total = paths.length;
     const slice = new Slice();
     let done = 0;
@@ -215,7 +230,7 @@ export class GraphService implements GraphReader {
   private takeText(path: ProjectPath, text: string, ready?: ParsedScript): 'nothing' | 'inside' | 'outside' {
     const language = languageOf(path);
     const known = this.store.files.get(path);
-    const skip = tooMuch(text);
+    const skip = tooMuch(text) ?? this.noRoomFor(path, text);
     if (skip) {
       this.scripts.remove(path);
       this.python.remove(path);
@@ -281,6 +296,14 @@ export class GraphService implements GraphReader {
       return 'outside';
     }
   }
+  private noRoomFor(path: ProjectPath, text: string): string | undefined {
+    const size = languageOf(path) === 'python' ? text.length / 10 : text.length;
+    const others = this.total - (this.sizes.get(path) ?? 0);
+    if (others + size > this.mostText) return 'This project is very big, so this file is only listed.';
+    this.sizes.set(path, size);
+    this.total = others + size;
+    return undefined;
+  }
   /** The new text doesn't read well, so the last good reading stays, with a word about it. */
   private note(path: ProjectPath, problem: string) {
     const file = this.store.files.get(path);
@@ -294,6 +317,8 @@ export class GraphService implements GraphReader {
     const known = this.store.files.has(path);
     this.store.removeFile(path);
     this.toLink.delete(path);
+    this.total -= this.sizes.get(path) ?? 0;
+    this.sizes.delete(path);
     return known;
   }
 

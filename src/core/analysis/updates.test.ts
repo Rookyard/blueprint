@@ -140,6 +140,19 @@ describe('following changes', () => {
     });
     expect(await p.write({ 'dist/b.js': 'var b = 2;', 'generated/d.ts': 'export const d = 1;' })).toEqual([]);
   });
+  it('lists what there is no room for, tests first', async () => {
+    const text = `export const x = '${'a'.repeat(900)}';`;
+    const p = readProject(
+      { 'a.test.ts': text, 'b.ts': text, 'c.ts': "import { x } from './b';\nexport const c = x;" },
+      { mostText: 1200 },
+    );
+    const graph = await p.service.get();
+    expect(Object.keys(graph.symbols).sort()).toEqual(['b.ts#x', 'c.ts#c']);
+    expect(graph.files['a.test.ts']?.problem).toContain('only listed');
+    await p.write({ 'b.ts': 'export const x = 1;' });
+    await p.write({ 'a.test.ts': `${text}\n` });
+    expect((await p.service.get()).symbols['a.test.ts#x']).toBeDefined();
+  });
   it('says how far it is, early', async () => {
     const many = Object.fromEntries(
       Array.from({ length: 400 }, (_, i) => [
