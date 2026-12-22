@@ -79,6 +79,7 @@ export class OpenProject {
 
   async start() {
     await this.history.start();
+    void this.files.tidy();
     await this.notes.start();
   }
   async stop() {
