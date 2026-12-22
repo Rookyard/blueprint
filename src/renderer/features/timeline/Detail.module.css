@@ -429,6 +429,10 @@
   .path {
     visibility: hidden;
   }
+  /* It's in the menu as well. */
+  .fileActions > .bringBack {
+    display: none;
+  }
 }
 /* Both are in the menu as well. */
 @container detail (width < 380px) {

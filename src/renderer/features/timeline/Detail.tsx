@@ -161,7 +161,7 @@ export function Detail({
               <span className={css.path} title={file.path}>
                 {show === 'changes' && file.path}
               </span>
-              {show === 'changes' && <FileActions moment={moment} file={file} symbolId={symbolId} />}
+              {show === 'changes' && <FileActions {...{ moment, file, symbolId, isNow }} />}
             </div>
             <div className={css.stage}>
               {show === 'changes' ? (
@@ -222,10 +222,12 @@ function FileActions({
   moment,
   file,
   symbolId,
+  isNow,
 }: {
   moment: Moment;
   file: FileEdit;
   symbolId: string | null;
+  isNow: boolean;
 }) {
   const symbol = file.symbols.find((s) => s.id === symbolId);
   const back = (side: 'before' | 'after', id?: SymbolId) =>
@@ -283,8 +285,8 @@ function FileActions({
   ];
   return (
     <span className={css.fileActions}>
-      {symbol && symbol.change !== 'removed' && (
-        <Button look="quiet" onClick={() => back('after', symbol.id)}>
+      {symbol && symbol.change !== 'removed' && !isNow && (
+        <Button look="quiet" className={css.bringBack} onClick={() => back('after', symbol.id)}>
           Bring back {symbol.name}
         </Button>
       )}
