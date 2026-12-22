@@ -26,6 +26,7 @@ import {
   type MenuItem,
   Tooltip,
   useActor,
+  useDuring,
   Who,
   Working,
 } from '../../ui';
@@ -60,6 +61,7 @@ export function Detail({
   const { plus, minus } = totals(moment);
   const kind = stopKind(moment);
   const { color } = useActor(moment.actor);
+  const during = useDuring(moment.actor);
   const read = useCallback<ReadSide>(
     (at, side, run) => api.history.fileAt(moment.id, at, side, run),
     [moment.id],
@@ -88,6 +90,7 @@ export function Detail({
                   <time dateTime={moment.at}>{sayMoment(moment.at)}</time>
                 </Tooltip>
               )}
+              {during && <span>{during}</span>}
               {moment.files.length > 0 && (
                 <span>
                   {moment.files.length === 1 ? '1 file' : `${moment.files.length} files`}

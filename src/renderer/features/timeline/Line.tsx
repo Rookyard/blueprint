@@ -17,7 +17,7 @@ import {
 import type { Moment } from '../../../shared';
 import { baseName } from '../../../shared';
 import { useAgents } from '../../state/agents';
-import { type MenuItem, RightClickMenu, useActor, Who, Working } from '../../ui';
+import { type MenuItem, RightClickMenu, useActor, useDuring, Who, Working } from '../../ui';
 import { showSession } from '../chat/public';
 import { About } from '../notes/public';
 import { GUTTER, NodeMark, TRUNK } from './drawing';
@@ -375,6 +375,7 @@ function Stop({
     f.symbols.map(({ id, name }) => ({ name, path: f.path, symbolId: id })),
   );
   const { color } = useActor(moment.actor);
+  const during = useDuring(moment.actor);
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the list itself takes the keys
     <div
@@ -386,7 +387,7 @@ function Stop({
       data-kind={kind}
       data-picked={picked}
       data-new={isNew}
-      aria-label={spoken(moment, name)}
+      aria-label={spoken(moment, name, during)}
       onClick={(e) => {
         if (e.shiftKey) compareWith(moment.id);
         else pick(moment.id);
@@ -413,6 +414,11 @@ function Stop({
               <time dateTime={moment.at}>{sayClock(moment.at)}</time>
             )}
             {kind === 'start' && <span>This is where the line begins</span>}
+            {during && (
+              <span className={css.symbols} title={during}>
+                {during}
+              </span>
+            )}
             {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
               <span className={css.symbols}>
                 <Names of={symbols} />
@@ -447,12 +453,12 @@ function Stop({
 }
 
 /** What a screen reader says for a stop. The day above it is only drawn. */
-function spoken(moment: Moment, name: string): string {
+function spoken(moment: Moment, name: string, during: string): string {
   const { plus, minus } = totals(moment);
   const who = {
     you: 'by you',
     agent: moment.actor.kind === 'agent' ? `by ${moment.actor.name}` : '',
-    outside: 'by another program',
+    outside: during ? `by another program ${during}` : 'by another program',
     app: '',
   };
   const count = moment.files.length;

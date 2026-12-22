@@ -20,7 +20,11 @@ export type Actor =
   | { kind: 'you' }
   | { kind: 'agent'; agentId: string; sessionId: string; name: string }
   /** Something other than Blueprint touched the file: another editor, a script, git. */
-  | { kind: 'outside' }
+  | {
+      kind: 'outside';
+      /** Agents that were working then, when nothing shows that it was one of them. */
+      while?: Array<{ agentId: string; name: string }>;
+    }
   /** Blueprint itself, for example the safety copy made before going back. */
   | { kind: 'app' };
 

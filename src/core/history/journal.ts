@@ -350,4 +350,6 @@ export class Journal {
 }
 
 export const sameActor = (a: Actor, b: Actor): boolean =>
-  a.kind === b.kind && (a.kind !== 'agent' || (b.kind === 'agent' && a.sessionId === b.sessionId));
+  a.kind === b.kind &&
+  (a.kind !== 'agent' || (b.kind === 'agent' && a.sessionId === b.sessionId)) &&
+  (a.kind !== 'outside' || JSON.stringify(a) === JSON.stringify(b));
