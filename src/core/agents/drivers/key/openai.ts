@@ -73,7 +73,6 @@ function toApi(message: Message, own: string): unknown[] {
 export const openai: Provider = {
   id: ID,
   name: NAME,
-  keysPage: 'https://platform.openai.com/api-keys',
   customAddress: false,
   needsKey: true,
   address: 'https://api.openai.com/v1',

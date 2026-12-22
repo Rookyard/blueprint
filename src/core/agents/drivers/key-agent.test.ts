@@ -291,6 +291,16 @@ describe('trouble', () => {
     expect(JSON.stringify(provider.asked[1]?.body)).toContain('cut off');
   });
 
+  it('copes with an answer that has nothing in it', async () => {
+    const t = await setUp('anthropic');
+    provider.anthropic({ thought: 'Nothing to add.' }, { text: 'Hello.' });
+    expect((await t.session.send({ text: 'Hi' })).reason).toBe('done');
+    await t.session.send({ text: 'Are you there?' });
+    for (const { content } of provider.asked[1]?.body.messages ?? [])
+      expect(content.length).toBeGreaterThan(0);
+    expect(t.words()).toBe('Hello.');
+  });
+
   it('stops something that goes in circles', async () => {
     const t = await setUp('ollama');
     const again = { calls: [{ name: 'read_file', input: { path: 'src/nothing.ts' } }] };

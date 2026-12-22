@@ -99,7 +99,6 @@ function toApi(message: Message, own: string): { role: 'user' | 'assistant'; con
 export const anthropic: Provider = {
   id: ID,
   name: NAME,
-  keysPage: 'https://platform.claude.com/keys/api-keys',
   customAddress: false,
   needsKey: true,
   address: 'https://api.anthropic.com',

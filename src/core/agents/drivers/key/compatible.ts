@@ -43,7 +43,6 @@ interface ApiModel {
 interface Options {
   id: string;
   name: string;
-  keysPage: string;
   address: string;
   customAddress: boolean;
   needsKey: boolean;
@@ -77,7 +76,7 @@ function callTo(
 }
 
 function compatible(options: Options): Provider {
-  const { id, name, keysPage, address, customAddress, needsKey } = options;
+  const { id, name, address, customAddress, needsKey } = options;
 
   const toApi = (message: Message, own: string): unknown[] => {
     if (message.role === 'person') return [{ role: 'user', content: message.text }];
@@ -110,7 +109,6 @@ function compatible(options: Options): Provider {
   return {
     id,
     name,
-    keysPage,
     customAddress,
     needsKey,
     address,
@@ -285,7 +283,6 @@ const forCode = (models: Model[]) =>
 export const openrouter = compatible({
   id: 'openrouter',
   name: 'OpenRouter',
-  keysPage: 'https://openrouter.ai/settings/keys',
   address: 'https://openrouter.ai/api/v1',
   customAddress: false,
   needsKey: true,
@@ -298,7 +295,6 @@ export const openrouter = compatible({
 export const google = compatible({
   id: 'google',
   name: 'Google Gemini',
-  keysPage: 'https://aistudio.google.com/apikey',
   address: 'https://generativelanguage.googleapis.com/v1beta/openai',
   customAddress: false,
   needsKey: true,
@@ -311,7 +307,6 @@ export const google = compatible({
 export const ollama = compatible({
   id: 'ollama',
   name: 'Ollama',
-  keysPage: 'https://docs.ollama.com',
   address: 'http://localhost:11434/v1',
   customAddress: true,
   needsKey: false,
@@ -320,7 +315,6 @@ export const ollama = compatible({
 export const lmstudio = compatible({
   id: 'lmstudio',
   name: 'LM Studio',
-  keysPage: 'https://lmstudio.ai/docs/developer',
   address: 'http://localhost:1234/v1',
   customAddress: true,
   needsKey: false,
@@ -329,7 +323,6 @@ export const lmstudio = compatible({
 export const custom = compatible({
   id: 'custom',
   name: 'Another server',
-  keysPage: '',
   address: '',
   customAddress: true,
   needsKey: false,
