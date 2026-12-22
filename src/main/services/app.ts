@@ -11,6 +11,21 @@ export function appService(
   project: () => Project | null,
   allowClose: () => void,
 ): AppApi {
+  /** What the title bar looks like now. Parts that a call leaves out stay as they were. */
+  const bar = { background: '#0E1628', symbols: '#C9D5EC', height: TITLE_BAR_HEIGHT, seeThrough: false };
+  const paintBar = () => {
+    const w = window();
+    if (!w) return;
+    w.setBackgroundColor(bar.background);
+    if (process.platform === 'darwin') return;
+    // The buttons don't grow with zoom, but the bar they sit in does.
+    const height = Math.round(bar.height * w.webContents.getZoomFactor());
+    w.setTitleBarOverlay({
+      color: bar.seeThrough ? '#00000000' : bar.background,
+      symbolColor: bar.symbols,
+      height,
+    });
+  };
   return {
     async info() {
       let suggestedName: string | null = null;
@@ -37,14 +52,14 @@ export function appService(
         focused: w?.isFocused() ?? false,
       };
     },
-    async setTitleBar({ background, symbols }) {
+    async setTitleBar({ background, symbols, height, seeThrough }) {
       const color = /^#[0-9a-fA-F]{6}$/;
       if (!color.test(background) || !color.test(symbols)) return;
-      const w = window();
-      w?.setBackgroundColor(background);
-      if (process.platform === 'win32') {
-        w?.setTitleBarOverlay({ color: background, symbolColor: symbols, height: TITLE_BAR_HEIGHT });
-      }
+      bar.background = background;
+      bar.symbols = symbols;
+      if (typeof height === 'number' && height >= 24 && height <= 120) bar.height = height;
+      if (typeof seeThrough === 'boolean') bar.seeThrough = seeThrough;
+      paintBar();
     },
     async toggleFullscreen() {
       const w = window();
@@ -55,6 +70,7 @@ export function appService(
       if (!contents) return 1;
       const level = direction === 'reset' ? 0 : contents.getZoomLevel() + (direction === 'in' ? 0.5 : -0.5);
       contents.setZoomLevel(Math.max(-2, Math.min(3, level)));
+      paintBar();
       return contents.getZoomFactor();
     },
     async openExternal(url) {

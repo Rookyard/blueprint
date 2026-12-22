@@ -1,13 +1,21 @@
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { PRODUCT } from '../../shared';
 import { api } from '../api';
 import { Home } from '../features/home';
 import { Opening, shouldPlayOpening } from '../features/opening';
 import { Setup } from '../features/setup';
 import { useProject } from '../state/project';
 import { settingsNow, useSettings } from '../state/settings';
+import { useTheme } from '../styles/ThemeProvider';
 import { Toasts } from '../ui/Toasts';
 import { UiProvider } from '../ui/UiProvider';
+import { CommandBox } from '../workspace/CommandBox';
+import { registerFrameCommands } from '../workspace/commands';
+import { startFileList } from '../workspace/file-list';
+import { startKeys } from '../workspace/keys';
+import { startRemembering } from '../workspace/remember';
+import { Safe } from '../workspace/Safe';
 import { Workspace } from '../workspace/Workspace';
 import { Backdrop } from './Backdrop';
 import { closeSafely } from './closing';
@@ -20,33 +28,75 @@ const next = () => {
 };
 if (typeof window !== 'undefined') Object.assign(window, { blueprintEnter: enter });
 
+/** Everything that listens for as long as the app runs. */
+function useStartup() {
+  useEffect(() => {
+    registerFrameCommands();
+    const stops = [
+      startRemembering(),
+      startFileList(),
+      startKeys((command) => usePhase.getState().phase === 'workspace' || Boolean(command.home)),
+      api.on('app:before-close', () => void closeSafely()),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, []);
+}
+/** The native window buttons sit on the sky in every room but the workspace. */
+function useTitleBar(onSky: boolean) {
+  const { theme } = useTheme();
+  const scale = useSettings((s) => s.appearance.uiScale);
+  const { frame, frameInk } = theme.colors;
+  useEffect(() => {
+    const height = Math.round(40 * scale);
+    void api.app
+      .setTitleBar({ background: frame, symbols: frameInk, height, seeThrough: onSky })
+      .catch(() => {});
+  }, [frame, frameInk, scale, onSky]);
+}
+
 export function App() {
   const phase = usePhase((s) => s.phase);
+  const leaving = usePhase((s) => s.leaving);
   const project = useProject((s) => s.current);
   const setupDone = useSettings((s) => s.setupDone);
   const { calm } = useMotion();
+  /** The workspace covers the whole window, so the sky behind it can rest. */
+  const [covered, setCovered] = useState(false);
+  const arrived = useCallback(() => setCovered(true), []);
 
-  useEffect(() => api.on('app:before-close', () => void closeSafely()), []);
+  useStartup();
+  useTitleBar(phase !== 'workspace');
   useEffect(() => {
     if (phase === 'opening' && !shouldPlayOpening()) enter(next());
   }, [phase]);
   useEffect(() => {
-    if (phase === 'home' && project) enter('workspace');
+    if (phase === 'home' && project && project.id !== leaving) enter('workspace');
     if (phase === 'workspace' && !project) enter('home');
     if (phase !== 'opening' && phase !== 'setup' && !setupDone) enter('setup');
-  }, [phase, project, setupDone]);
+  }, [phase, project, leaving, setupDone]);
+  useEffect(() => {
+    if (phase !== 'workspace') setCovered(false);
+    document.title = phase === 'workspace' && project ? `${project.name} - ${PRODUCT.name}` : PRODUCT.name;
+  }, [phase, project]);
 
   return (
     <MotionConfig reducedMotion={calm ? 'always' : 'never'}>
       <UiProvider>
-        <Backdrop showing={phase !== 'workspace'}>
-          <AnimatePresence mode="popLayout">
-            {phase === 'opening' && <Opening key="opening" onDone={() => enter(next())} />}
-            {phase === 'setup' && <Setup key="setup" onDone={() => enter('home')} />}
-            {phase === 'home' && <Home key="home" />}
-            {phase === 'workspace' && project && <Workspace key={`workspace-${project.id}`} />}
-          </AnimatePresence>
-        </Backdrop>
+        <Safe name={PRODUCT.name}>
+          <Backdrop showing={phase !== 'workspace' || !covered}>
+            <AnimatePresence mode="sync">
+              {phase === 'opening' && <Opening key="opening" onDone={() => enter(next())} />}
+              {phase === 'setup' && <Setup key="setup" onDone={() => enter('home')} />}
+              {phase === 'home' && <Home key="home" />}
+              {phase === 'workspace' && project && (
+                <Workspace key={`workspace-${project.id}`} onArrived={arrived} />
+              )}
+            </AnimatePresence>
+          </Backdrop>
+          <CommandBox />
+        </Safe>
         <Toasts />
       </UiProvider>
     </MotionConfig>

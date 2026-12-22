@@ -1,0 +1,434 @@
+/** The frame's own commands: tabs, sides, panels, zoom and getting around. */
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowsLeftRight,
+  ArrowUDownLeft,
+  Columns,
+  CornersOut,
+  FolderOpen,
+  FrameCorners,
+  House,
+  MagnifyingGlass,
+  MagnifyingGlassMinus,
+  MagnifyingGlassPlus,
+  SidebarSimple,
+  X,
+} from '@phosphor-icons/react';
+import { api } from '../api';
+import { closeTabsSafely, goHome, switchProject } from '../app/closing';
+import { usePhase } from '../app/phase';
+import { showInFiles } from '../features/files/public';
+import { toast } from '../ui';
+import { useCommandBox } from './box-state';
+import { focusNextPart, focusSide } from './focus';
+import { allPanels, allTiles, type Command, registerCommands } from './registry';
+import { switchTab } from './Switcher';
+import {
+  activeTab,
+  canGoBack,
+  canGoForward,
+  moveTab,
+  nudgeTab,
+  openView,
+  patchTab,
+  pathOfTab,
+  reopenTab,
+  retrace,
+  stepTab,
+  toggleFocusMode,
+  togglePanel,
+  toggleSidebar,
+  useWorkspace,
+} from './store';
+
+const state = useWorkspace.getState;
+const inProject = () => usePhase.getState().phase === 'workspace';
+const withTab = () => inProject() && activeTab() !== undefined;
+const withTwoSides = () => inProject() && state().panes.length > 1;
+
+export async function openAnotherFolder() {
+  const root = await api.projects.pickFolder();
+  if (root) await switchProject(root);
+}
+const zoom = async (direction: 'in' | 'out' | 'reset') => {
+  const factor = await api.app.zoom(direction);
+  toast(`Zoom ${Math.round(factor * 100)}%`);
+};
+
+export const frameCommands: Command[] = [
+  {
+    id: 'go.anywhere',
+    title: 'Go to a file or function',
+    group: 'Go',
+    keys: 'Ctrl+P',
+    icon: MagnifyingGlass,
+    anywhere: true,
+    when: inProject,
+    run: () => useCommandBox.getState().show(''),
+  },
+  {
+    id: 'go.command',
+    title: 'Run a command',
+    group: 'Go',
+    keys: 'Ctrl+Shift+P',
+    anywhere: true,
+    home: true,
+    run: () => useCommandBox.getState().show('>'),
+  },
+  {
+    id: 'go.inFile',
+    title: 'Go to a function in this file',
+    group: 'Go',
+    keys: 'Ctrl+Shift+O',
+    when: () => inProject() && pathOfTab(activeTab()) !== null,
+    run: () => useCommandBox.getState().show('@'),
+  },
+  {
+    id: 'go.line',
+    title: 'Go to a line',
+    group: 'Go',
+    keys: 'Ctrl+G',
+    when: () => inProject() && pathOfTab(activeTab()) !== null,
+    run: () => useCommandBox.getState().show(':'),
+  },
+  {
+    id: 'go.back',
+    title: 'Back to where you were',
+    group: 'Go',
+    keys: 'Alt+Left',
+    icon: ArrowLeft,
+    anywhere: true,
+    when: () => inProject() && canGoBack(),
+    run: () => retrace(-1),
+  },
+  {
+    id: 'go.forward',
+    title: 'Forward again',
+    group: 'Go',
+    keys: 'Alt+Right',
+    icon: ArrowRight,
+    anywhere: true,
+    when: () => inProject() && canGoForward(),
+    run: () => retrace(1),
+  },
+
+  {
+    id: 'tab.close',
+    title: 'Close tab',
+    group: 'Tabs',
+    keys: 'Ctrl+W',
+    icon: X,
+    when: withTab,
+    run: async () => {
+      const tab = activeTab();
+      if (tab) await closeTabsSafely([tab.id]);
+    },
+  },
+  {
+    id: 'tab.closeOthers',
+    title: 'Close the other tabs',
+    group: 'Tabs',
+    when: () => withTab() && Object.keys(state().tabs).length > 1,
+    run: async () => {
+      const tab = activeTab();
+      if (tab) await closeTabsSafely(Object.keys(state().tabs).filter((id) => id !== tab.id));
+    },
+  },
+  {
+    id: 'tab.closeAll',
+    title: 'Close all tabs',
+    group: 'Tabs',
+    when: withTab,
+    run: async () => void (await closeTabsSafely(Object.keys(state().tabs))),
+  },
+  {
+    id: 'tab.reopen',
+    title: 'Open the last closed tab again',
+    group: 'Tabs',
+    keys: 'Ctrl+Shift+T',
+    icon: ArrowUDownLeft,
+    anywhere: true,
+    when: () => inProject() && state().closed.length > 0,
+    run: () => void reopenTab(),
+  },
+  {
+    id: 'tab.keep',
+    title: 'Keep this tab open',
+    group: 'Tabs',
+    when: () => inProject() && activeTab()?.preview === true,
+    run: () => {
+      const tab = activeTab();
+      if (tab) patchTab(tab.id, { preview: false });
+    },
+  },
+  {
+    id: 'tab.recent',
+    title: 'Switch to the last used tab',
+    group: 'Tabs',
+    keys: 'Ctrl+Tab',
+    anywhere: true,
+    repeats: true,
+    when: inProject,
+    run: () => switchTab(1),
+  },
+  {
+    id: 'tab.recentBack',
+    title: 'Switch tabs the other way',
+    group: 'Tabs',
+    keys: 'Ctrl+Shift+Tab',
+    anywhere: true,
+    repeats: true,
+    when: inProject,
+    run: () => switchTab(-1),
+  },
+  {
+    id: 'tab.next',
+    title: 'Next tab',
+    group: 'Tabs',
+    keys: 'Ctrl+PageDown',
+    anywhere: true,
+    repeats: true,
+    when: withTab,
+    run: () => stepTab(1),
+  },
+  {
+    id: 'tab.previous',
+    title: 'Previous tab',
+    group: 'Tabs',
+    keys: 'Ctrl+PageUp',
+    anywhere: true,
+    repeats: true,
+    when: withTab,
+    run: () => stepTab(-1),
+  },
+  {
+    id: 'tab.down',
+    title: 'Move tab down',
+    group: 'Tabs',
+    keys: 'Ctrl+Shift+PageDown',
+    repeats: true,
+    when: withTab,
+    run: () => nudgeTab(1),
+  },
+  {
+    id: 'tab.up',
+    title: 'Move tab up',
+    group: 'Tabs',
+    keys: 'Ctrl+Shift+PageUp',
+    repeats: true,
+    when: withTab,
+    run: () => nudgeTab(-1),
+  },
+  {
+    id: 'tab.showInFiles',
+    title: 'Show this file in the sidebar',
+    group: 'Tabs',
+    when: () => inProject() && pathOfTab(activeTab()) !== null,
+    run: () => {
+      const path = pathOfTab(activeTab());
+      if (!path) return;
+      if (!state().sidebar.open || state().focusMode) toggleSidebar();
+      showInFiles(path);
+    },
+  },
+
+  {
+    id: 'side.split',
+    title: 'Open side by side',
+    group: 'View',
+    keys: 'Ctrl+\\',
+    icon: Columns,
+    when: withTab,
+    run: () => {
+      const tab = activeTab();
+      if (tab) openView(tab.type, tab.params, { beside: true });
+    },
+  },
+  {
+    id: 'side.move',
+    title: 'Move tab to the other side',
+    group: 'View',
+    icon: ArrowsLeftRight,
+    when: () => withTab() && (state().panes.length > 1 || Object.keys(state().tabs).length > 1),
+    run: () => {
+      const tab = activeTab();
+      if (tab) moveToOtherSide(tab.id);
+    },
+  },
+  {
+    id: 'side.left',
+    title: 'Go to the left side',
+    group: 'View',
+    keys: 'Ctrl+1',
+    anywhere: true,
+    when: inProject,
+    run: () => focusSide(0),
+  },
+  {
+    id: 'side.right',
+    title: 'Go to the right side',
+    group: 'View',
+    keys: 'Ctrl+2',
+    anywhere: true,
+    when: withTwoSides,
+    run: () => focusSide(1),
+  },
+  {
+    id: 'side.next',
+    title: 'Next part of the window',
+    group: 'View',
+    keys: 'F6',
+    anywhere: true,
+    when: inProject,
+    run: () => focusNextPart(1),
+  },
+  {
+    id: 'side.previous',
+    title: 'Previous part of the window',
+    group: 'View',
+    keys: 'Shift+F6',
+    anywhere: true,
+    when: inProject,
+    run: () => focusNextPart(-1),
+  },
+  {
+    id: 'view.sidebar',
+    title: 'Show or hide the sidebar',
+    group: 'View',
+    keys: 'Ctrl+B',
+    icon: SidebarSimple,
+    anywhere: true,
+    when: inProject,
+    run: toggleSidebar,
+  },
+  {
+    id: 'view.right',
+    title: 'Show or hide the right panel',
+    group: 'View',
+    keys: 'Ctrl+J',
+    anywhere: true,
+    when: inProject,
+    run: () => togglePanel('right'),
+  },
+  {
+    id: 'view.focus',
+    title: 'Focus mode: only the tab in front',
+    group: 'View',
+    keys: 'Shift+F11',
+    icon: FrameCorners,
+    anywhere: true,
+    when: inProject,
+    run: toggleFocusMode,
+  },
+  {
+    id: 'view.fullscreen',
+    title: 'Full screen',
+    group: 'View',
+    keys: 'F11',
+    icon: CornersOut,
+    anywhere: true,
+    home: true,
+    run: () => api.app.toggleFullscreen(),
+  },
+  {
+    id: 'view.zoomIn',
+    title: 'Zoom in',
+    group: 'View',
+    keys: 'Ctrl+=',
+    icon: MagnifyingGlassPlus,
+    anywhere: true,
+    home: true,
+    repeats: true,
+    run: () => zoom('in'),
+  },
+  {
+    id: 'view.zoomOut',
+    title: 'Zoom out',
+    group: 'View',
+    keys: 'Ctrl+-',
+    icon: MagnifyingGlassMinus,
+    anywhere: true,
+    home: true,
+    repeats: true,
+    run: () => zoom('out'),
+  },
+  {
+    id: 'view.zoomReset',
+    title: 'Normal zoom',
+    group: 'View',
+    keys: 'Ctrl+0',
+    anywhere: true,
+    home: true,
+    run: () => zoom('reset'),
+  },
+
+  {
+    id: 'project.open',
+    title: 'Open another folder',
+    group: 'Project',
+    keys: 'Ctrl+O',
+    icon: FolderOpen,
+    when: inProject,
+    run: openAnotherFolder,
+  },
+  {
+    id: 'project.close',
+    title: 'Close project and go home',
+    group: 'Project',
+    keys: 'Ctrl+Shift+W',
+    icon: House,
+    when: inProject,
+    run: goHome,
+  },
+];
+
+export function moveToOtherSide(id: string) {
+  const { panes } = state();
+  const other = panes.find((p) => !p.tabs.includes(id));
+  if (other) moveTab(id, other.id);
+  else moveTab(id, { beside: 'right' });
+}
+
+/** Commands for the views and panels that areas registered: made here so every one has a shortcut. */
+export function commandsForAreas(): Command[] {
+  const views = allTiles().map(
+    (view, index): Command => ({
+      id: `${STAND_IN}${view.type}`,
+      title: `Go to ${view.tile?.label ?? view.type}`,
+      group: 'View',
+      keys: index < 9 ? `Alt+${index + 1}` : undefined,
+      icon: view.icon,
+      when: inProject,
+      run: () => void openView(view.type, view.tile?.params),
+    }),
+  );
+  const panels = [...allPanels('right'), ...allPanels('bottom')].map(
+    (panel): Command => ({
+      id: `${STAND_IN}${panel.id}`,
+      title: panel.title,
+      group: 'View',
+      keys: PANEL_KEYS[panel.id],
+      icon: panel.icon,
+      anywhere: panel.id in PANEL_KEYS,
+      when: inProject,
+      run: () => togglePanel(panel.side, panel.id),
+    }),
+  );
+  return [...views, ...panels];
+}
+/** An area's own command for the same keys wins over the one made here. */
+export const STAND_IN = 'frame.';
+const PANEL_KEYS: Record<string, string> = {
+  terminal: 'Ctrl+`',
+  chat: 'Ctrl+Shift+J',
+  watch: 'Ctrl+Shift+B',
+};
+
+let registered = false;
+/** Called once every area has registered its views and panels. */
+export function registerFrameCommands() {
+  if (registered) return;
+  registered = true;
+  registerCommands(...frameCommands, ...commandsForAreas());
+}
