@@ -42,7 +42,7 @@ export interface Rules {
 
 /** How many of a row to press: enough to notice a broken kind, few enough to finish today. */
 const OF_A_KIND: Record<string, number> = { option: 3, treeitem: 3, box: 2, link: 3 };
-const PATIENCE = 1500;
+const PATIENCE = 2500;
 
 export class Crawler {
   readonly findings: Finding[] = [];
