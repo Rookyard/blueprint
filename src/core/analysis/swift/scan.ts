@@ -156,6 +156,12 @@ export function scanSwift(text: string): ScannedBox[] {
         at = skipSpace(Math.max(end, at + 1));
         continue;
       }
+      if (word === 'operator') {
+        // `infix operator +++` ends like a sum that goes on.
+        const line = code.indexOf('\n', at);
+        at = line === -1 ? to : skipSpace(line);
+        continue;
+      }
       at = skipSpace(Math.max(finish(at, to, true).end, at + 1));
     }
   };
