@@ -314,7 +314,10 @@ describe('a file that gets another name', () => {
     const there = await openBuffer(next);
     expect(there.text).toBe(start.replace('two', 'TWO'));
     expect(there.info.dirty).toBe(true);
-    await settle();
+    // They're in the middle of typing it, so it isn't text "from last time".
+    expect(there.info.restored).toBeNull();
+    await settle(350);
+    expect([...store.kept.values()].map((d) => d.moving)).toEqual([undefined]);
     expect([...store.kept.keys()]).toEqual([`p1\n${next}`]);
   });
 });

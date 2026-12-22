@@ -13,6 +13,8 @@ export interface Draft {
   baseHash: string | null;
   /** ISO time of the last edit. */
   at: string;
+  /** On its way to another name while the person is typing, so it isn't news to them. */
+  moving?: boolean;
 }
 export interface DraftStore {
   read(projectId: string, path: ProjectPath): Promise<Draft | null>;

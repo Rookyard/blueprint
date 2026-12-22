@@ -24,8 +24,16 @@ attribution that says who changed what. Every change on disk comes in through `p
 whoever made it, and hearing about the same change twice does nothing.
 
 **Who did it.** Whoever is about to write a file says so first (`attribution.expect(path, actor)`).
-When the change shows up, that decides whose it is. An unannounced change while exactly one agent is
-working counts as that agent's. Everything else is "another program".
+When the change shows up, that decides whose it is. The person's own announcement is used up by one
+change, so what happens to the file next is somebody else's. An unannounced change while one agent runs
+a command, or while exactly one agent is working, counts as that agent's. Everything else is "another
+program".
+
+**Writing over something.** Blueprint only writes over what it has seen. Right before, the timeline
+takes in whatever is in the file that nobody noticed yet (`history.lookBefore`), and the write itself
+(`folder.write(path, bytes, over)`) checks at the very last moment that the file is still the same.
+What the timeline can't bring back (ignored and very big files) goes to the Recycle Bin instead of being
+removed.
 
 **Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A
 driver (`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has
@@ -35,7 +43,9 @@ accounts to get around a limit: more accounts are for keeping work and personal 
 
 **Timeline.** Blueprint keeps its own copies of files by content, in the app's data folder. It
 doesn't need git and never touches the project's git. Going back first saves a safety moment, so
-going back can itself be undone.
+going back can itself be undone. What it's about to do is on disk until it's done, so a crash in the
+middle is noticed at the next start. When the disk refuses the timeline, `history:held` says so and
+closing asks first. `tests/node/crash.test.ts` kills all of this at any moment and looks for losses.
 
 **Screens.** `renderer/app` moves between four rooms: opening, setup, home, workspace. Inside the
 workspace, areas register views, panels, commands and settings in `workspace/registry.ts`, and jump
