@@ -106,7 +106,12 @@ export function Town() {
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [near, setNear] = useState<string | null>(null);
 
-  const inTown = useMemo(() => recent.slice(0, TOWN_SIZE), [recent]);
+  // The nine that matter most, in an order that has nothing to do with time. A building stays where
+  // it is, however often its neighbors are opened.
+  const inTown = useMemo(
+    () => recent.slice(0, TOWN_SIZE).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    [recent],
+  );
   const town = useMemo((): TownProject[] => {
     if (inTown.length === 0) return [FREE];
     // Agents belong to the project that was open last. If one is still at it, its lights show it.
@@ -172,6 +177,9 @@ export function Town() {
   const inks = { '--sign': sky.town, '--sign-ink': sky.window } as CSSProperties;
   const shown = inTown.find((p) => p.id === near);
   const place = places.find((p) => p.id === near);
+  // A crane or a flag stands higher than the building the picture tells about.
+  const crowned = town.find((p) => p.id === near);
+  const above = crowned?.lot ? 0 : crowned?.today ? size.height * 0.035 : crowned?.pinned ? 12 : 0;
 
   return (
     <nav ref={host} className={cx(css.town, 'on-frame')} style={inks} aria-label="Your projects">
@@ -221,7 +229,7 @@ export function Town() {
           aria-hidden="true"
           style={{
             left: `clamp(156px, ${x(place.left + place.width / 2)}, calc(100% - 156px))`,
-            bottom: `calc(${y(size.height - place.top)} + 14px)`,
+            bottom: `calc(${y(size.height - place.top + above)} + 12px)`,
           }}
         >
           <strong>{shown.name}</strong>
