@@ -140,7 +140,7 @@ export class Field {
   private lastNow = 0;
   private frame = 0;
   private timer = 0;
-  private observer: ResizeObserver;
+  private observers: ResizeObserver[];
   private wanted: number;
   private horizon: number;
   private withTown: boolean;
@@ -160,13 +160,12 @@ export class Field {
     this.calm = options.calm ?? false;
     this.box = options.frame ?? canvas;
     canvas.style.imageRendering = 'pixelated';
-    this.observer = new ResizeObserver((entries) => this.resize(entries[0]));
-    try {
-      // Real screen pixels, so dots stay whole at 125% and 150% scaling.
-      this.observer.observe(this.box, { box: 'device-pixel-content-box' });
-    } catch {
-      this.observer.observe(this.box);
-    }
+    // Two watchers: Windows scaling changes the screen pixels, the interface scale the CSS pixels.
+    this.observers = (['content-box', 'device-pixel-content-box'] as const).map((box) => {
+      const observer = new ResizeObserver((entries) => this.resize(entries[0]));
+      observer.observe(this.box, { box });
+      return observer;
+    });
     document.addEventListener('visibilitychange', this.wake);
     this.resize();
   }
@@ -174,7 +173,7 @@ export class Field {
   destroy() {
     this.stop();
     this.layer = null;
-    this.observer.disconnect();
+    for (const observer of this.observers) observer.disconnect();
     document.removeEventListener('visibilitychange', this.wake);
   }
   start() {
@@ -305,6 +304,13 @@ export class Field {
       y: Math.round(ground - r * 0.2 - (this.sky?.sunHeight ?? 0.5) * (ground - r * 1.6)),
       r,
     };
+  }
+  /** A point in the window (as events give it) as a point in the picture, in CSS pixels. */
+  pointFrom(clientX: number, clientY: number): { x: number; y: number } {
+    const box = this.box.getBoundingClientRect();
+    // With the interface scale turned up, window pixels and CSS pixels differ.
+    const scale = box.width > 0 ? this.box.clientWidth / box.width : 1;
+    return { x: (clientX - box.x) * scale, y: (clientY - box.y) * scale };
   }
   /** The picture's size, in dots, and how many CSS pixels a dot takes. */
   measure() {
@@ -631,18 +637,22 @@ export class Field {
     const { dots, sky } = this;
     const color = sky?.star ? inks.star : inks.cloud;
     for (const [late, far] of [
-      [0, 46],
-      [130, 30],
+      [0, 30],
+      [150, 17],
     ] as const) {
       const t = (this.time - at - late) / (RIPPLE - late);
       if (t <= 0 || t >= 1) continue;
-      const r = 3 + far * settle(t);
-      const steps = Math.ceil(r * 6.4);
-      for (let i = 0; i < steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        const px = Math.round(x + Math.cos(a) * r);
-        const py = Math.round(y + Math.sin(a) * r);
-        if (py < ground && threshold(px, py) < 1.15 - t * 1.2) dots.set(px, py, color);
+      // A band of loose dots that gets thinner as it grows, like a print running out of ink.
+      const outer = 2 + far * settle(t);
+      const inner = Math.max(0, outer - 3.2 + t * 1.4);
+      const share = 0.62 * (1 - t) ** 0.8;
+      const reach = Math.ceil(outer);
+      for (let dy = -reach; dy <= reach; dy++) {
+        if (y + dy >= ground) break;
+        for (let dx = -reach; dx <= reach; dx++) {
+          const d = Math.hypot(dx, dy);
+          if (d <= outer && d > inner && threshold(x + dx, y + dy) < share) dots.set(x + dx, y + dy, color);
+        }
       }
     }
   }

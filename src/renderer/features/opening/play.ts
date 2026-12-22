@@ -38,7 +38,7 @@ export interface Options {
   onGone: () => void;
 }
 export interface Playing {
-  /** Goes to the end quickly, from a point in the window if there is one. */
+  /** Goes to the end quickly, from a point in the picture (in CSS pixels) if there is one. */
   skip: (point?: { x: number; y: number }) => void;
   stop: () => void;
 }
