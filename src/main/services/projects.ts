@@ -108,6 +108,7 @@ export class ProjectsService implements ProjectsApi {
         trash: async (paths) => {
           for (const p of paths) await shell.trashItem(path.join(root, ...p.split('/')));
         },
+        keepNotesIn: () => this.settings().notes.keepIn,
       },
       this.emitter,
     );
