@@ -24,6 +24,10 @@ const nothing = () => {};
 
 // What a parent sees in its layout effect is what the browser is about to paint.
 
+function OpeningRoom({ field, look }: { field: Field; look: () => void }) {
+  useLayoutEffect(look, [look]);
+  return <Show field={field} from="#0e1628" onDone={nothing} onGone={nothing} />;
+}
 it('covers the finished sky before anyone sees it', () => {
   const { field, last } = screen.field();
   field.setSky(themes.day.sky);
@@ -32,33 +36,33 @@ it('covers the finished sky before anyone sees it', () => {
   const empty = () => last().filter((dot) => dot === ink('#0e1628')).length > last().length * 0.98;
   expect(empty()).toBe(false);
   let atFirstPaint = false;
-  function Room() {
-    useLayoutEffect(() => {
-      atFirstPaint = empty();
-    }, []);
-    return <Show field={field} from="#0e1628" onDone={nothing} onGone={nothing} />;
-  }
-  render(<Room />);
+  render(
+    <OpeningRoom
+      field={field}
+      look={() => {
+        atFirstPaint = empty();
+      }}
+    />,
+  );
   expect(atFirstPaint).toBe(true);
 });
 
+function SkyRoom({ look }: { look: (field: Field | null) => void }) {
+  const made = useRef<Field>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only what's there at the first picture counts
+  useLayoutEffect(() => look(made.current), []);
+  return (
+    <FieldView
+      onReady={(field) => {
+        made.current ??= field;
+      }}
+    />
+  );
+}
 it('has the sky ready with the first picture of a room, not an empty window', () => {
   const pen = { putImageData: nothing } as unknown as CanvasRenderingContext2D;
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never);
-  let atFirstPaint: Field | null = null;
-  function Room() {
-    const made = useRef<Field>(null);
-    useLayoutEffect(() => {
-      atFirstPaint = made.current;
-    }, []);
-    return (
-      <FieldView
-        onReady={(field) => {
-          made.current ??= field;
-        }}
-      />
-    );
-  }
-  render(<Room />);
-  expect(atFirstPaint).not.toBeNull();
+  const look = vi.fn();
+  render(<SkyRoom look={look} />);
+  expect(look.mock.calls[0]?.[0]).not.toBeNull();
 });
