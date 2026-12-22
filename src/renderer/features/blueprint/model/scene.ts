@@ -46,6 +46,8 @@ export interface Row {
   wiredIn?: boolean;
   wiredOut?: boolean;
   more?: number;
+  /** A method, under the class it belongs to. */
+  inner?: boolean;
 }
 export interface SceneBox {
   id: string;
@@ -260,7 +262,10 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
     if (box) {
       if (box.look !== 'file') return { box: box.id, pin: null };
       const top = topOf(atlas, id);
-      const row = box.rows.find((r) => r.id === top) ?? box.rows.find((r) => r.more);
+      const row =
+        box.rows.find((r) => r.id === id) ??
+        box.rows.find((r) => r.id === top) ??
+        box.rows.find((r) => r.more);
       return { box: box.id, pin: id === path ? null : (row?.id ?? null) };
     }
     const other = atlas.areaOf(path);
@@ -315,10 +320,19 @@ function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number):
     return (quiet(s) ? 0 : 1000) + (s.exported ? 100 : 0) + Math.min(far, 99);
   };
   const best = keepBest(tops, most, reach);
-  const rows: Row[] = best.map((s) => ({ id: s.id, name: s.name, kind: s.kind }));
-  if (tops.length > best.length) {
-    rows.push({ id: `${path}…`, name: '', kind: 'file', more: tops.length - best.length });
-  }
+  // One class in a file is all the file is about, so there's room for what it can do.
+  const room = most - tops.length;
+  const methods = new Map(tops.map((s) => [s.id, room > 0 ? atlas.methodsOf(s.id) : []]));
+  const all = [...methods.values()].flat();
+  const shown = new Set(keepBest(all, room, (s) => atlas.degree(s.id)));
+  const rows: Row[] = best.flatMap((s) => [
+    { id: s.id, name: s.name, kind: s.kind },
+    ...(methods.get(s.id) ?? [])
+      .filter((m) => shown.has(m))
+      .map((m): Row => ({ id: m.id, name: m.name, kind: m.kind, inner: true })),
+  ]);
+  const left = tops.length - best.length + (room > 0 ? all.length - shown.size : 0);
+  if (left > 0) rows.push({ id: `${path}…`, name: '', kind: 'file', more: left });
   const file = atlas.graph.files[path];
   const at = path.lastIndexOf('/');
   const home = at === -1 ? '' : path.slice(0, at);
