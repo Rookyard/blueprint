@@ -190,6 +190,9 @@ describe('a swarm in one folder', () => {
     ]);
     expect(heard).toHaveLength(2);
     expect(heard[1]).toBe(overlapMessage([{ path: 'shop.ts', name: 'add', who: ['a'] }]));
+    // Its way back to what it did stays, though the check itself changed nothing.
+    const moment = await world.project.history.get(second?.momentId ?? '');
+    expect(moment?.files.map((f) => f.path)).toEqual(['shop.ts']);
     const items = await world.service.transcript(second?.sessionId ?? '');
     expect(items.filter((i) => i.type === 'you' && i.from === 'app')).toHaveLength(1);
   });

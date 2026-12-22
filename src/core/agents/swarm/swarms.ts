@@ -273,6 +273,8 @@ export class Swarms {
       const changed = await this.copies.get(talk.id)?.changed();
       this.updateMember(swarm.id, mine, { changed });
     }
+    // Also when another turn follows right away, to check an overlap for example.
+    if (momentId) this.updateMember(swarm.id, mine, { momentId });
     const news = [...(this.news.get(talk.id)?.values() ?? [])];
     this.news.delete(talk.id);
     if (result.reason === 'done' && news.length > 0 && this.list.get(swarm.id)?.status === 'working') {
@@ -294,7 +296,6 @@ export class Swarms {
         result.reason === 'done' || result.reason === 'stopped'
           ? undefined
           : [result.message, result.hint].filter(Boolean).join(' ') || undefined,
-      ...(momentId ? { momentId } : {}),
     });
     this.wrapUp(swarm.id);
     this.fill();
