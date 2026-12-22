@@ -22,8 +22,11 @@ import type { Folder } from './platform';
 export interface Attribution {
   /** "The next change to this path in the coming moments is mine." */
   expect(path: ProjectPath, actor: Actor): void;
-  /** It didn't happen after all, so whatever changes there next is somebody else's. */
-  forget(path: ProjectPath): void;
+  /**
+   * It didn't happen after all, or it's done, so whatever changes there next is somebody else's. With
+   * an `actor`, only when nobody else said something about this path since.
+   */
+  forget(path: ProjectPath, actor?: Actor): void;
   /**
    * Falls back to the only agent running a command, then to `outside`. An agent that's working but
    * showed no sign that it did this is only mentioned: the person may be using another editor.
