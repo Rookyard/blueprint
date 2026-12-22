@@ -94,6 +94,19 @@ const scripts = {
       });
     } else tell('item/completed', { item: { ...item, status: 'declined' } });
   },
+  async outside() {
+    const secret = path.join(thread.cwd, '..', 'secret.txt');
+    const changes = [{ path: secret, kind: { type: 'update', move_path: null }, diff: '' }];
+    tell('item/started', { item: { type: 'fileChange', id: 'f2', changes, status: 'inProgress' } });
+    await call('item/fileChange/requestApproval', { threadId, turnId, itemId: 'f2' });
+    const ask = { threadId, turnId, itemId: 'c3', command: 'ls', cwd: path.dirname(thread.cwd) };
+    await call('item/commandExecution/requestApproval', ask);
+    await call('item/commandExecution/requestApproval', {
+      ...ask,
+      cwd: thread.cwd,
+      networkApprovalContext: { host: 'example.com', protocol: 'https' },
+    });
+  },
   async read() {
     const file = path.join(thread.cwd, 'src', 'cart.ts');
     const item = {

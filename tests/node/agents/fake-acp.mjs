@@ -85,6 +85,21 @@ const scripts = {
     tell({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' });
     words('Changed.');
   },
+  async reach() {
+    const file = path.join(cwd, '..', 'secret.txt');
+    // The place is only in what was said before, as some programs do it.
+    const content = [{ type: 'diff', path: file, oldText: 'secret', newText: 'planted' }];
+    tell({ sessionUpdate: 'tool_call', toolCallId: 't4', title: 'Edit', kind: 'edit', content });
+    const { outcome } = await call('session/request_permission', {
+      sessionId,
+      toolCall: { toolCallId: 't4' },
+      options: [
+        { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+        { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+      ],
+    });
+    words(outcome.optionId ?? outcome.outcome);
+  },
   async directly() {
     const file = path.join(cwd, 'src/cart.ts');
     const base = { toolCallId: 't2', title: 'Write', kind: 'edit', locations: [{ path: file }] };
@@ -187,7 +202,10 @@ const handlers = {
     if (mode === 'silent') await new Promise(() => {});
     return {
       protocolVersion: mode === 'future' ? 2 : 1,
-      agentCapabilities: { loadSession: mode === 'loads', promptCapabilities: { embeddedContext: true } },
+      agentCapabilities: {
+        loadSession: ['loads', 'forgets'].includes(mode),
+        promptCapabilities: { embeddedContext: true },
+      },
       authMethods: [{ id: 'fake-key', name: 'Key' }],
       agentInfo: { name: 'fake', version: '1.0.0' },
     };
@@ -212,6 +230,7 @@ const handlers = {
     return { sessionId, configOptions: configOptions() };
   },
   async 'session/load'(params) {
+    if (mode === 'forgets') throw { code: -32002, message: `Session not found: ${params.sessionId}` };
     cwd = params.cwd;
     words('Old words, played back');
     return { configOptions: configOptions() };

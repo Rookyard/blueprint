@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { DriverSession } from '../../../src/core/ports';
+import type { DriverContext, DriverSession } from '../../../src/core/ports';
 import { type CodexParts, codexDriver, patched, plainCommand } from '../../../src/main/agents/codex';
 import { sayHello } from '../../../src/main/agents/hello';
 import { programEnv } from '../../../src/main/agents/launch';
@@ -28,9 +28,14 @@ const parts = (mode = '', more: Partial<CodexParts> = {}): CodexParts => ({
   ...more,
 });
 async function begin(
-  options: { mode?: string; agent?: Partial<ConnectedAgent>; more?: Partial<CodexParts> } = {},
+  options: {
+    mode?: string;
+    agent?: Partial<ConnectedAgent>;
+    more?: Partial<CodexParts>;
+    extra?: Partial<DriverContext>;
+  } = {},
 ) {
-  const b = await bench({ name: 'Codex', ...options.agent });
+  const b = await bench({ name: 'Codex', ...options.agent }, options.extra);
   open.push(b);
   const session = await codexDriver(parts(options.mode, options.more)).start(b.context);
   open.push(session);
@@ -52,7 +57,13 @@ describe('Codex', () => {
   test('an edit shows whole files, waits for a yes, and is announced as its own', async () => {
     const { b, say } = await begin();
     await say('edit');
-    expect(b.asked).toMatchObject([{ title: 'Edit cart.ts, new.ts', risk: 'low' }]);
+    expect(b.asked).toMatchObject([
+      {
+        title: 'Edit cart.ts, new.ts',
+        risk: 'low',
+        about: { kind: 'edit', paths: ['src/cart.ts', 'new.ts'] },
+      },
+    ]);
     expect(b.announced).toEqual(expect.arrayContaining(['src/cart.ts', 'new.ts']));
     const [plan, step] = b.items();
     expect(plan).toMatchObject({ type: 'plan', steps: [{ text: 'Fix it', status: 'doing' }] });
@@ -82,11 +93,27 @@ describe('Codex', () => {
     await say('run');
     await say('read');
     expect(b.asked).toMatchObject([
-      { risk: 'high', title: 'Run echo "hi"', detail: 'echo "hi"\n\nTo greet' },
+      {
+        risk: 'high',
+        title: 'Run echo "hi"',
+        detail: 'echo "hi"\n\nTo greet',
+        about: { kind: 'run', command: 'echo "hi"', paths: [] },
+      },
     ]);
     expect(b.items()).toMatchObject([
       { kind: 'run', title: 'Run echo "hi"', output: 'hi\n', status: 'done' },
       { kind: 'read', title: 'Read cart.ts', places: [{ path: 'src/cart.ts' }] },
+    ]);
+  });
+  test('files, places and hosts outside the project are named, so the rules can see them', async () => {
+    const { b, say } = await begin();
+    await say('outside');
+    const secret = path.join(b.root, '..', 'secret.txt');
+    const above = path.dirname(b.root);
+    expect(b.asked).toMatchObject([
+      { risk: 'high', about: { kind: 'edit', paths: [secret] } },
+      { risk: 'high', about: { kind: 'run', command: 'ls', paths: [above] } },
+      { risk: 'high', about: { kind: 'fetch', address: 'example.com' } },
     ]);
   });
   test('questions we do not know are refused instead of left hanging', async () => {
@@ -112,7 +139,8 @@ describe('Codex', () => {
     expect(thread).toMatchObject({
       cwd: b.root,
       approvalPolicy: 'untrusted',
-      sandbox: 'workspace-write',
+      // Anything more would make Codex trust the project's own settings without asking the person.
+      sandbox: 'read-only',
       developerInstructions: 'Leave notes.',
       config: { 'mcp_servers.blueprint': { command: 'node', args: ['b'], env: { S: 'x' } } },
     });
@@ -142,6 +170,17 @@ describe('Codex', () => {
       reason: 'done',
       message: expect.stringContaining('started again'),
     });
+  });
+  test('a conversation from another day goes on, or starts fresh', async () => {
+    const kept: string[] = [];
+    const extra = { resume: 'thr_1', remember: (id: string) => void kept.push(id) };
+    const one = await begin({ extra });
+    expect(one.session.resumed).toBe(true);
+    await one.say('hello');
+    expect(kept).toEqual(['thr_1']);
+    const other = await begin({ mode: 'forgets', extra });
+    expect(other.session.resumed).toBe(false);
+    expect(await other.say('hello')).not.toHaveProperty('message');
   });
   test('limits and sign-ins', async () => {
     const { say } = await begin();

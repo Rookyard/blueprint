@@ -154,6 +154,10 @@ const scripts = {
     );
     await answer([{ type: 'text', text: decision.behavior }], 'end_turn');
   },
+  async plan() {
+    const { behavior } = await mayI('ExitPlanMode', { plan: 'First this, then that.' }, 'toolu_4');
+    await answer([{ type: 'text', text: behavior }], 'end_turn');
+  },
   async tasks() {
     const use = async (id, name, input, content) => {
       await answer([{ type: 'tool_use', id, name, input }], 'tool_use');
