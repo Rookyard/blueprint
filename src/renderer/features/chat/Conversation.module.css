@@ -5,7 +5,8 @@
 }
 .scroller {
   height: 100%;
-  padding: 0 var(--space-3) var(--space-3);
+  /* The scrollbar's own 11px make up the rest of the right side. */
+  padding: 0 1px var(--space-3) var(--space-3);
   overflow: hidden auto;
   overflow-anchor: none;
   scrollbar-gutter: stable;

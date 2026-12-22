@@ -60,13 +60,13 @@ export function ChatPanel({ visible }: { visible: boolean }) {
       ) : (
         <>
           {session ? (
-            <Conversation key={session.id} session={session} visible={visible} />
+            <Conversation key={`read-${session.id}`} session={session} visible={visible} />
           ) : (
             <Beginning agent={agent} project={project} />
           )}
           {session?.problem && <Problem session={session} />}
           {agent ? (
-            <Composer key={session?.id ?? NEW} session={session} agent={agent} />
+            <Composer key={`write-${session?.id ?? NEW}`} session={session} agent={agent} />
           ) : (
             <NotConnected />
           )}
