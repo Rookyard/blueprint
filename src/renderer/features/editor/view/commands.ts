@@ -19,10 +19,13 @@ import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search
 import type { EditorView, KeyBinding } from '@codemirror/view';
 import type { Settings } from '../../../../shared';
 import { changeSettings, settingsNow } from '../../../state/settings';
+import { toast } from '../../../ui';
 import { goTo, useWorkspace } from '../../../workspace/store';
 import { saveAll, saveFile } from '../buffers';
 import { findNext, findPrevious } from './find';
+import { showCard } from './hover';
 import { goToDefinition, showUsesAt } from './jump';
+import { factsAbout } from './margins';
 import { nextProblem } from './problems';
 import type { Session } from './session';
 import { around, isShown } from './symbols';
@@ -96,6 +99,25 @@ export const editorCommands: EditorCommand[] = [
     group: 'Go',
     keys: 'Shift+F12',
     run: (view) => showUsesAt(view),
+  },
+  {
+    id: 'editor.about',
+    title: 'Show what this is',
+    group: 'Go',
+    keys: 'Alt+Enter',
+    run: (view) => showCard(view),
+  },
+  {
+    id: 'editor.notes',
+    title: 'Read the notes about this function',
+    group: 'Go',
+    run: (view, s) => {
+      const here = functionAt(view);
+      const [note] = here ? factsAbout(here.node.id, s.path).notes : [];
+      if (note) goTo({ noteId: note.id });
+      else
+        toast(here ? `Nobody wrote a note about ${here.node.name} yet.` : "The cursor isn't in a function.");
+    },
   },
   {
     id: 'editor.inBlueprint',

@@ -1,12 +1,13 @@
 /** The card under the pointer: what's wrong, what it is, what it connects to and who wrote about it. */
-import { type EditorView, hoverTooltip, type Tooltip } from '@codemirror/view';
+import { Prec, StateEffect, StateField } from '@codemirror/state';
+import { type EditorView, hoverTooltip, keymap, showTooltip, type Tooltip } from '@codemirror/view';
 import type { Diagnostic, HoverInfo, SymbolId } from '../../../../shared';
 import { api } from '../../../api';
 import { useGraph } from '../../../state/graph';
 import { HoverCard } from '../parts/HoverCard';
 import { positionOf, spanOf } from './position';
 import { problemsAt } from './problems';
-import { sessionOf } from './session';
+import { type Session, sessionOf } from './session';
 import { isShown, namedAt, wiredAt } from './symbols';
 
 /** Boxes that have something to say about themselves. */
@@ -46,29 +47,48 @@ export async function whatIsAt(
   return { from: span.from, to: Math.max(span.to, span.from), info, symbolId, problems };
 }
 
-export const hoverCards = hoverTooltip(
+type Found = NonNullable<Awaited<ReturnType<typeof whatIsAt>>>;
+const cardFor = (session: Session, found: Found): Tooltip => ({
+  pos: found.from,
+  end: found.to,
+  above: true,
+  create() {
+    const dom = document.createElement('div');
+    const destroy = session.mount(
+      dom,
+      <HoverCard path={session.path} info={found.info} symbolId={found.symbolId} problems={found.problems} />,
+    );
+    return { dom, destroy };
+  },
+});
+const hovering = hoverTooltip(
   async (view, offset): Promise<Tooltip | null> => {
     const found = await whatIsAt(view, offset);
     const session = sessionOf(view.state);
-    if (!found || !session) return null;
-    return {
-      pos: found.from,
-      end: found.to,
-      above: true,
-      create() {
-        const dom = document.createElement('div');
-        const away = session.mount(
-          dom,
-          <HoverCard
-            path={session.path}
-            info={found.info}
-            symbolId={found.symbolId}
-            problems={found.problems}
-          />,
-        );
-        return { dom, destroy: away };
-      },
-    };
+    return found && session ? cardFor(session, found) : null;
   },
   { hoverTime: 380, hideOnChange: true },
 );
+
+// The same card for the keyboard. It goes away with the next move, or with Escape.
+
+const setCard = StateEffect.define<Tooltip | null>();
+const cardField = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(setCard)) return effect.value;
+    return tr.docChanged || tr.selection ? null : value;
+  },
+  provide: (field) => showTooltip.from(field),
+});
+export async function showCard(view: EditorView) {
+  const found = await whatIsAt(view, view.state.selection.main.head);
+  const session = sessionOf(view.state);
+  if (found && session) view.dispatch({ effects: setCard.of(cardFor(session, found)) });
+}
+const hideCard = (view: EditorView): boolean => {
+  if (!view.state.field(cardField, false)) return false;
+  view.dispatch({ effects: setCard.of(null) });
+  return true;
+};
+export const hoverCards = [hovering, cardField, Prec.high(keymap.of([{ key: 'Escape', run: hideCard }]))];
