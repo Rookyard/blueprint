@@ -1,0 +1,853 @@
+/* The view: a drawing on drafting paper. */
+.view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: apart / inline-size;
+}
+.top {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 16px 13px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.title {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.title h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--text-xl);
+  font-weight: 660;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.titleKind {
+  flex: none;
+  width: 5px;
+  height: 18px;
+  border-radius: 1px;
+}
+.title p {
+  display: flex;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.link {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link:hover,
+.textButton:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-position: 11px 11px;
+  background-size: 22px 22px;
+}
+.sheet {
+  width: min(1040px, 100%);
+  min-height: 100%;
+  padding: 26px 22px 64px;
+}
+.none {
+  color: var(--ink-2);
+}
+.wait {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--ink-2);
+}
+
+/* The start: the box itself, in its own color, with what it takes in. */
+.start {
+  display: block;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: var(--radius-m);
+  color: var(--box-ink);
+  font-weight: 560;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.doc {
+  max-width: 66ch;
+  margin-left: 17px;
+  padding: 10px 0 0 26px;
+  border-left: 2px solid var(--line-2);
+  color: var(--ink-2);
+}
+/* The end of the wire. */
+.finish {
+  display: block;
+  width: 2px;
+  height: 22px;
+  margin-left: 17px;
+  background: var(--line-2);
+}
+.finish::after {
+  display: block;
+  width: 16px;
+  height: 2px;
+  background: var(--line-2);
+  content: '';
+  translate: -7px 22px;
+}
+
+/* Pieces in order, on one wire. */
+.sequence {
+  --gap: 22px;
+  min-width: 0;
+}
+.item {
+  position: relative;
+  min-width: 0;
+  padding-top: var(--gap);
+  border-radius: var(--radius-m);
+}
+.item::before {
+  position: absolute;
+  top: 0;
+  left: 17px;
+  width: 2px;
+  height: var(--gap);
+  background: var(--line-2);
+  content: '';
+}
+.sequence:not([data-ordered='true']) > .item {
+  --gap: 10px;
+}
+/* Side by side: a spine instead of a wire. */
+.sequence:not([data-ordered='true']) > .item::before {
+  left: 17px;
+}
+.item:focus-visible {
+  outline: none;
+}
+.item:focus-visible > .pieceRow > .box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The wire goes on beside anything that opens up under a piece. */
+.item:not(:last-child)::after,
+.sequence[data-root='true'][data-ordered='true'] > .item::after {
+  position: absolute;
+  z-index: 0;
+  top: calc(var(--gap) + 30px);
+  bottom: 0;
+  left: 17px;
+  width: 2px;
+  background: var(--line-2);
+  content: '';
+}
+.pieceRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+}
+.box {
+  container: piece / inline-size;
+  flex: 0 1 620px;
+  min-width: 170px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.boxHead {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-right: 4px;
+}
+.boxHead:hover {
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.headMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.tab {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 34px;
+  border-radius: 6px 0 0 6px;
+  color: var(--box-ink);
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quietLabel {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ownName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inside,
+.lines {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.lines {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.caret {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform var(--normal) var(--ease-out);
+}
+.caret[data-open='true'] {
+  transform: rotate(90deg);
+}
+.tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-3);
+}
+.tool:hover,
+.tool[data-state='open'] {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.tool[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+.code {
+  border-top: 1px solid var(--line);
+}
+.nest,
+.loop {
+  padding: 0 12px 14px 12px;
+}
+/* A check can end things right there: the wire has a way out to the side. */
+.item[data-kind='check'] > .pieceRow::before,
+.item[data-kind='check'] > .pieceRow::after {
+  position: absolute;
+  left: -8px;
+  background: var(--box-class);
+  content: '';
+}
+.item[data-kind='check'] > .pieceRow::before {
+  top: 17px;
+  width: 8px;
+  height: 2px;
+}
+.item[data-kind='check'] > .pieceRow::after {
+  top: 12px;
+  width: 2px;
+  height: 12px;
+}
+
+/* Loops go back to their own start. */
+.loop {
+  position: relative;
+  padding: 0 12px 34px 34px;
+}
+.loop::before {
+  position: absolute;
+  top: 10px;
+  bottom: 18px;
+  left: 14px;
+  width: 38px;
+  border: 2px solid var(--box-class);
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  content: '';
+}
+.loop::after {
+  position: absolute;
+  top: 7px;
+  left: 45px;
+  border: 4px solid transparent;
+  border-left: 7px solid var(--box-class);
+  content: '';
+}
+.again {
+  position: absolute;
+  bottom: 9px;
+  left: 58px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  line-height: 18px;
+}
+
+/* One `if` on its own: the wire can go around it. */
+.maybe {
+  position: relative;
+  padding: 0 12px 34px 34px;
+}
+.maybe::before {
+  position: absolute;
+  top: 8px;
+  bottom: 18px;
+  left: 14px;
+  width: 38px;
+  border: 2px dashed var(--line-2);
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  content: '';
+}
+.maybe::after {
+  position: absolute;
+  bottom: 14px;
+  left: 46px;
+  border: 4px solid transparent;
+  border-left: 7px solid var(--line-2);
+  content: '';
+}
+
+/* One way or the other: the wire splits above the branches and comes back together below. */
+.branches {
+  --between: 14px;
+  position: relative;
+  display: grid;
+  gap: 0 var(--between);
+  padding: 12px 12px 14px;
+}
+.branches::before,
+.branches::after {
+  position: absolute;
+  left: 29px;
+  width: 2px;
+  background: var(--line-2);
+  content: '';
+}
+.branches::before {
+  top: 0;
+  height: 14px;
+}
+.branches::after {
+  bottom: 0;
+  height: 14px;
+}
+.branches[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.branches[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.branches > .item {
+  --gap: 18px;
+  padding-bottom: 18px;
+}
+.branches > .item::after {
+  display: none;
+}
+.split,
+.join {
+  position: absolute;
+  right: calc(-17px - var(--between));
+  left: 17px;
+  border: 0 solid var(--line-2);
+  border-left-width: 2px;
+  pointer-events: none;
+}
+.split {
+  top: 0;
+  height: 18px;
+  border-top-width: 2px;
+}
+.join {
+  top: 50px;
+  bottom: 0;
+  border-bottom-width: 2px;
+}
+.branches > .item:last-child > .split,
+.branches > .item:last-child > .join {
+  right: auto;
+}
+.branches .pieceRow {
+  flex-direction: column;
+}
+.branches .box {
+  flex: none;
+  width: 100%;
+}
+/* More than three: one under the other on the same wire. */
+.branches[data-count='many'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.branches[data-count='many'] .split,
+.branches[data-count='many'] .join {
+  right: auto;
+  border-width: 0 0 0 2px;
+}
+
+/* What it reaches for, on leader lines. */
+.uses {
+  display: flex;
+  flex: none;
+  max-width: 250px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0 0;
+}
+.use {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 36px;
+}
+.use::before {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  width: 30px;
+  height: 1px;
+  background: var(--ink-3);
+  content: '';
+}
+.use::after {
+  position: absolute;
+  top: 11px;
+  left: 28px;
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--ink-3);
+  content: '';
+}
+/* The next ones hang off the first line. */
+.use:not(:first-child)::before {
+  top: -16px;
+  left: 14px;
+  width: 16px;
+  height: 30px;
+  border-bottom: 1px solid var(--ink-3);
+  border-left: 1px solid var(--ink-3);
+  background: none;
+}
+.useName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-size: var(--text-s);
+}
+.useName .code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.useName:hover {
+  background: var(--panel-3);
+}
+.useKind {
+  flex: none;
+  width: 4px;
+  height: 12px;
+  border-radius: 1px;
+}
+.useOpen {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-3);
+}
+.useOpen:hover {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.useOpen[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+/* In tight places they go under the piece, without lines. */
+.branches .uses {
+  flex-flow: row wrap;
+  max-width: none;
+  padding-left: 28px;
+}
+.branches .use {
+  padding-left: 10px;
+}
+.branches .use::before,
+.branches .use:not(:first-child)::before,
+.branches .use::after {
+  display: none;
+}
+
+/* Another function, taken apart where it's used. */
+.deeper {
+  position: relative;
+  z-index: 1;
+  margin: 10px 0 0 44px;
+  padding: 10px 14px 16px;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: var(--radius-m);
+  background: var(--panel-2);
+}
+.deeper header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.deeperPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.textButton {
+  flex: none;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink-2);
+}
+
+/* What a component shows. */
+.markup {
+  padding: 4px 8px 8px 11px;
+}
+.markup .markup {
+  padding: 0 0 0 14px;
+}
+.mark {
+  position: relative;
+  padding-left: 12px;
+  border-radius: var(--radius-s);
+}
+.mark::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--line-2);
+  content: '';
+}
+.mark:last-child::before {
+  bottom: auto;
+  height: 14px;
+}
+.mark::after {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  width: 9px;
+  height: 1px;
+  background: var(--line-2);
+  content: '';
+}
+.mark:focus-visible {
+  outline: none;
+}
+.mark:focus-visible > .markRow > .markMain {
+  outline: 2px solid var(--accent);
+}
+.markRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.markMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 27px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+}
+.markMain svg {
+  flex: none;
+}
+.markMain:hover {
+  background: var(--panel-2);
+}
+.markMain .label {
+  font-weight: 440;
+}
+.markMain .caret {
+  margin-left: 0;
+}
+.markRow .uses {
+  flex-flow: row wrap;
+  gap: 0;
+  max-width: none;
+  padding: 0;
+}
+.markRow .use {
+  padding-left: 4px;
+}
+.markRow .use::before,
+.markRow .use:not(:first-child)::before,
+.markRow .use::after {
+  display: none;
+}
+.markRow .useName {
+  color: var(--ink-2);
+}
+.markCode {
+  margin: 2px 0 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+/* Coming apart. */
+.strip {
+  will-change: transform;
+}
+/* So that "2ch" is two letters of code. */
+.stripCode {
+  --mono: 1;
+  font-size: var(--code-size, 12px);
+}
+.stripName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(620px, 100%);
+  height: 34px;
+  margin-top: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.whole {
+  max-width: 860px;
+}
+
+/* The drop place for a dragged piece. */
+.drop {
+  position: absolute;
+  z-index: 3;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 64px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  color: var(--accent-text);
+  font-weight: 560;
+}
+.drop[data-over='true'] {
+  border-style: solid;
+  background: var(--accent-soft);
+}
+
+/* The short list for small places. */
+.list {
+  min-width: 0;
+}
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+.listRow:hover {
+  background: var(--panel-3);
+}
+.listRow:focus-visible {
+  outline-offset: -2px;
+}
+.listRow svg {
+  flex: none;
+}
+.listLabel {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.listLabel .label {
+  font-weight: 460;
+}
+.listLines {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.compact .listRow {
+  gap: 7px;
+  height: 21px;
+  font-size: var(--text-s);
+}
+.moreParts {
+  padding: 2px 8px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* A small piece keeps its name before its numbers. */
+@container piece (max-width: 380px) {
+  .lines {
+    display: none;
+  }
+  .boxHead {
+    height: auto;
+    min-height: 34px;
+  }
+  .headMain {
+    min-height: 34px;
+  }
+  .label {
+    padding: 6px 0;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  .caret {
+    margin-left: auto;
+  }
+}
+@container piece (max-width: 260px) {
+  .inside,
+  .tool + .tool {
+    display: none;
+  }
+}
+
+/* Narrow: what a piece uses goes under it, and branches stack. */
+@container apart (max-width: 720px) {
+  .sheet {
+    padding: 18px 14px 56px;
+  }
+  .pieceRow {
+    flex-direction: column;
+  }
+  .box {
+    flex: none;
+    width: 100%;
+  }
+  .pieceRow > .uses {
+    flex-flow: row wrap;
+    max-width: none;
+    padding-left: 32px;
+  }
+  .use,
+  .use:not(:first-child) {
+    padding-left: 10px;
+  }
+  .use::before,
+  .use:not(:first-child)::before,
+  .use::after {
+    display: none;
+  }
+}
+@container apart (max-width: 520px) {
+  .top {
+    padding-left: 14px;
+  }
+  .tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .tools > :first-child {
+    margin-left: -12px;
+  }
+  .branches[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .branches[data-count] .split,
+  .branches[data-count] .join {
+    right: auto;
+    border-width: 0 0 0 2px;
+  }
+}
