@@ -16,8 +16,9 @@
 .head {
   position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 10px;
+  line-height: 19px;
 }
 .head h4 {
   flex: 1;
@@ -29,6 +30,7 @@
   text-wrap: pretty;
 }
 .head h4 button {
+  display: block;
   padding: 0;
   border: 0;
   background: none;
@@ -60,8 +62,8 @@
 
 /* Boxes on a drawing are square. */
 .tick {
+  position: relative;
   flex: none;
-  align-self: flex-start;
   width: 15px;
   height: 15px;
   margin: 2px 0 0;
@@ -69,6 +71,12 @@
   border-radius: 3px;
   appearance: none;
   background: var(--panel);
+}
+/* Easier to hit than it looks. */
+.tick::after {
+  position: absolute;
+  inset: -7px;
+  content: '';
 }
 .tick:hover {
   border-color: var(--ink);

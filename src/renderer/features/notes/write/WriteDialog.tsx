@@ -17,7 +17,7 @@ interface Words {
   title: string;
   body: string;
 }
-/** Closing by accident costs nothing: the words are still there next time, until they're saved. */
+/** Closing by accident costs nothing: the words wait here until they're saved or cancelled. */
 const drafts = new Map<string, Words>();
 const close = () => useWriting.setState({ job: null });
 
@@ -140,7 +140,13 @@ function Form({ job }: { job: WriteJob }) {
         <small>
           Markdown works here, and <code>names</code> in backticks become links.
         </small>
-        <Button look="quiet" onClick={close}>
+        <Button
+          look="quiet"
+          onClick={() => {
+            drafts.delete(key);
+            close();
+          }}
+        >
           Cancel
         </Button>
         <Button look="primary" onClick={() => void save()} disabled={empty || saving}>

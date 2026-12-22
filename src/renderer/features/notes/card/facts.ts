@@ -96,9 +96,7 @@ export function endsOf(
   else {
     list.sort(
       (a, b) =>
-        Number(b.path === home) - Number(a.path === home) ||
-        a.path.localeCompare(b.path) ||
-        a.name.localeCompare(b.name),
+        Number(b.path === home) - Number(a.path === home) || a.path.localeCompare(b.path) || a.at - b.at,
     );
   }
   return list.map(({ at: _at, ...rest }) => rest);
@@ -127,6 +125,13 @@ export function insideOf(graph: ProjectGraph, path: ProjectPath): SymbolNode[] {
     .filter((s): s is SymbolNode => s !== undefined && !s.parentId)
     .sort((a, b) => a.range.start.line - b.range.start.line);
 }
+
+/** What's declared inside a class or function. */
+export const membersOf = (graph: ProjectGraph, symbol: SymbolNode): SymbolNode[] =>
+  (graph.files[symbol.path]?.symbols ?? [])
+    .map((id) => graph.symbols[id])
+    .filter((s): s is SymbolNode => s?.parentId === symbol.id)
+    .sort((a, b) => a.range.start.line - b.range.start.line);
 
 const howWord: Record<Wire['kind'], string> = {
   calls: 'Calls',

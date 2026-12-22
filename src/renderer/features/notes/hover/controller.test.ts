@@ -24,7 +24,7 @@ function anchor(name: string): Anchor {
 }
 const shown = () => {
   const target = useOpenCard.getState().open?.anchor.target;
-  return target && 'symbolId' in target ? target.symbolId.split('#')[1] : null;
+  return target && 'symbolId' in target ? (target.symbolId.split('#')[1] ?? null) : null;
 };
 let one: Anchor;
 let two: Anchor;
