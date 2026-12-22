@@ -1,5 +1,4 @@
 /** What our own agent and the providers say to each other, whichever provider it is. */
-import type { KeyProvider } from '../../../../shared';
 import type { ToolSpec } from '../blueprint-tools';
 import type { Fetch } from './http';
 
@@ -74,7 +73,14 @@ export interface Connection {
   local: boolean;
 }
 
-export interface Provider extends KeyProvider {
+/** One way of talking to a model. The list people choose from is in the catalog, with the same ids. */
+export interface Provider {
+  id: string;
+  /** For messages. */
+  name: string;
+  /** The person says where it is. */
+  customAddress: boolean;
+  needsKey: boolean;
   /** Where it is when the person gave no address. */
   address: string;
   models(connection: Connection, signal: AbortSignal): Promise<Model[]>;

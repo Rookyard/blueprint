@@ -100,7 +100,13 @@ export function keyDriver(options: KeyAgentOptions): AgentDriver {
             : {}),
         };
       } catch (error) {
-        if (signal.aborted) return { ok: false, message: `${agent.name} took too long to answer.` };
+        if (signal.aborted) {
+          return {
+            ok: false,
+            message: `${agent.name} took too long to answer.`,
+            hint: 'If the model runs on this computer, it may still be loading. Try again in a minute.',
+          };
+        }
         if (error instanceof AppError) return { ok: false, message: error.message, hint: error.hint };
         return { ok: false, message: 'Something went wrong while saying hello.' };
       }
@@ -267,7 +273,9 @@ class KeySession implements DriverSession {
         });
         continue;
       }
-      memory.add(message);
+      // Providers don't take an empty answer back.
+      const empty = message.calls.length === 0 && message.text.trim() === '';
+      memory.add(empty ? { role: 'agent', text: '(done)', calls: [] } : message);
       if (message.calls.length === 0) {
         if (askedForNotes || context.wantsNotes() !== 'always') return { reason: 'done' };
         const missing = await this.withoutNotes(before, noted);

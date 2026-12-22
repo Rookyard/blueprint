@@ -1,5 +1,5 @@
 /** The providers our own agent can use, and where each one is. */
-import { AppError, type ConnectedAgent, type KeyProvider } from '../../../../shared';
+import { AppError, type ConnectedAgent } from '../../../../shared';
 import { anthropic } from './anthropic';
 import { custom, google, lmstudio, ollama, openrouter } from './compatible';
 import type { Fetch } from './http';
@@ -7,18 +7,6 @@ import { openai } from './openai';
 import type { Connection, Provider } from './types';
 
 const all: Provider[] = [anthropic, openai, google, openrouter, ollama, lmstudio, custom];
-
-/** For the list of ways to connect. */
-export const keyProviders: KeyProvider[] = all.map(({ id, name, keysPage, customAddress, needsKey }) => ({
-  id,
-  name,
-  keysPage,
-  customAddress,
-  needsKey,
-}));
-/** Where a provider is when the person gives no address. Empty when they have to. */
-export const usualAddress = (providerId: string): string =>
-  all.find((p) => p.id === providerId)?.address ?? '';
 
 /** This computer or the same network: a plain connection is fine and no key is needed. */
 export function isLocal(address: string): boolean {
