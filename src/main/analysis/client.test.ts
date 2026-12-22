@@ -64,6 +64,16 @@ describe('reading code in another process', () => {
     await client.stop();
     await expect(client.get()).rejects.toMatchObject({ code: 'closed' });
   });
+  it('can start its process ahead of the first question, and only once', async () => {
+    const { client, deltas, starts } = together();
+    client.warmUp();
+    client.warmUp();
+    expect(starts()).toBe(1);
+    expect(deltas).toEqual([]);
+    expect((await client.get()).status).toBe('ready');
+    expect(starts()).toBe(1);
+    await client.stop();
+  });
   it('follows changes without making anyone wait', async () => {
     const { client } = together();
     await client.get();

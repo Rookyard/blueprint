@@ -138,6 +138,13 @@ export class GraphClient implements GraphReader {
     const { files, symbols, wires } = this.graph;
     return { ...this.graph, files: { ...files }, symbols: { ...symbols }, wires: { ...wires } };
   }
+  warmUp() {
+    try {
+      if (!this.stopped) this.open();
+    } catch {
+      // Whoever asks the first question hears about it.
+    }
+  }
   async version(): Promise<number> {
     await this.call('get');
     return this.graph.version;
