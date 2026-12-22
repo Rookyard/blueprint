@@ -461,7 +461,10 @@ function Picker({
   useEffect(() => {
     const load = () => void api.files.all().then(setFiles, () => {});
     load();
-    return api.on('files:changed', load);
+    // An agent saving its work changes nothing about which files there are.
+    return api.on('files:changed', (changes) => {
+      if (changes.some((c) => c.type !== 'changed')) load();
+    });
   }, []);
   const all = useMemo(() => candidates(files, graph), [files, graph]);
   const found = useMemo(() => {
