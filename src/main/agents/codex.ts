@@ -748,16 +748,27 @@ const USUAL_SHELL =
 /** It wraps commands in a shell: `bash -lc "npm test"`. The person only wants the last part. */
 export function plainCommand(command: string): string {
   const found = WRAPPED.exec(command.trim());
-  const shell = found?.[1] ?? found?.[2] ?? found?.[3] ?? '';
-  // On Windows it can set the letters of the output first, which nobody asked about.
-  const inner = found?.[4]
-    ?.trim()
-    .replace(/^(["']?)\[Console\]::OutputEncoding=\[System\.Text\.Encoding\]::UTF8;\s*/, '$1');
+  // Between double quotes it writes each \ of a Windows path twice.
+  const shell = found?.[1]?.replaceAll('\\\\', '\\') ?? found?.[2] ?? found?.[3] ?? '';
+  const inner = found?.[4]?.trim();
   if (!inner || !USUAL_SHELL.test(shell) || shell.includes('..')) return command;
-  const quoted = /^(["'])([\s\S]*)\1$/.exec(inner);
-  if (!quoted) return inner;
-  const text = quoted[2] ?? '';
-  return quoted[1] === '"' ? text.replace(/\\(["\\$`])/g, '$1') : text.replaceAll(`'\\''`, "'");
+  // On Windows it can set the letters of the output first, which nobody asked about.
+  return (oneWord(inner) ?? inner).replace(
+    /^\[Console\]::OutputEncoding=\[System\.Text\.Encoding\]::UTF8;\s*/,
+    '',
+  );
+}
+/** What a shell reads in `'one'\''word'`. Null when it isn't in quotes, or is more than one word. */
+function oneWord(text: string): string | null {
+  if (!/^["']/.test(text)) return null;
+  const piece = /'([^']*)'|"((?:[^"\\]|\\[\s\S])*)"|\\(.)/gy;
+  let word = '';
+  while (piece.lastIndex < text.length) {
+    const found = piece.exec(text);
+    if (!found) return null;
+    word += found[1] ?? found[2]?.replace(/\\(["\\$`])/g, '$1') ?? found[3] ?? '';
+  }
+  return word;
 }
 /** Its diffs hold the changed parts only. Works out the whole file, before or after it was written. */
 export function patched(now: string, diff: string): { before: string; after: string } {
