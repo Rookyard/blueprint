@@ -24,9 +24,29 @@ interface ProjectsState {
   over: boolean;
 }
 export const useProjects = create<ProjectsState>(() => ({ opening: null, dialog: null, over: false }));
-export const showDialog = (show: 'list' | 'new' | 'where', arrival: Arrival = {}) =>
+
+/** Where the keyboard was before a dialog opened, so it can go back there. */
+let cameFrom: HTMLElement | null = null;
+function whereKeyboardIs(): HTMLElement | null {
+  const now = document.activeElement as HTMLElement | null;
+  // A menu is gone by the time the dialog closes. The button that opened it isn't.
+  const opener = now?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
+  return opener ? document.getElementById(opener) : now;
+}
+export function showDialog(show: 'list' | 'new' | 'where', arrival: Arrival = {}) {
+  if (!useProjects.getState().dialog) cameFrom = whereKeyboardIs();
   useProjects.setState({ dialog: { show, arrival } });
-export const closeDialog = () => useProjects.setState({ dialog: null });
+}
+export function closeDialog() {
+  if (!useProjects.getState().dialog) return;
+  useProjects.setState({ dialog: null });
+  const back = cameFrom;
+  cameFrom = null;
+  setTimeout(() => {
+    const nowhere = !document.activeElement || document.activeElement === document.body;
+    if (nowhere && back?.isConnected) back.focus({ preventScroll: true });
+  }, 30);
+}
 
 export const lastPartOf = (root: string) => root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
 
@@ -136,7 +156,7 @@ export async function openRecent(project: RecentProject, arrival: Arrival = {}):
 export async function findAgain(project: RecentProject, arrival: Arrival = {}): Promise<void> {
   const drive = project.missing === 'drive';
   const answer = await askPerson({
-    title: drive ? `The drive with ${project.name} isn't connected` : `${project.name} moved`,
+    title: drive ? `The drive with ${project.name} isn't connected` : `${project.name} isn't where it was`,
     text: drive
       ? `It was in ${project.root}. Connect the drive and try again, or show where it is now.`
       : `It was in ${project.root}. Show where it is now, and its timeline and notes come along.`,

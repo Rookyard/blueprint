@@ -120,6 +120,16 @@ test('chatting without a project asks where to work', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
+test('closing a dialog puts the keyboard back where it was', async () => {
+  await atHome();
+  const chat = button('Chat with your agents');
+  chat.focus();
+  fireEvent.click(chat);
+  fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(chat));
+});
+
 test('a folder that is far too big is opened only after a yes', async () => {
   await atHome();
   const open = vi
