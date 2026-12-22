@@ -337,6 +337,7 @@ class FailingFolder implements Folder {
     return this.inside.append(path, bytes);
   };
   makeFolder = async (path: string) => this.inside.makeFolder(path);
+  removeEmpty = async (path: string) => this.inside.removeEmpty(path);
   move = async (from: string, to: string) => {
     this.step();
     return this.inside.move(from, to);

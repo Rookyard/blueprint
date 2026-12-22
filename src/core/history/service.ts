@@ -28,7 +28,7 @@ import { decode, encode, textOf } from '../files/text';
 import { type Folder, looksBinary, toText } from '../platform';
 import type { Attribution, ChangeLog } from '../ports';
 import { forRoom, tooOld } from './cleaning';
-import { Queue } from './codec';
+import { encodeLines, Queue, readLines } from './codec';
 import { Contents } from './contents';
 import { compare, describeFiles, titleFor } from './describe';
 import { matches } from './filter';
@@ -77,6 +77,14 @@ const TRY_AGAIN = 15_000;
 const you: Actor = { kind: 'you' };
 const app: Actor = { kind: 'app' };
 
+/** What going back is about to do, on disk until it's done. */
+const GOING = 'timeline/v1/going';
+interface Going {
+  ops: Change[];
+  title: string;
+  more: Partial<Moment>;
+}
+
 interface Turn {
   actor: Actor;
   title: string;
@@ -109,7 +117,7 @@ export class HistoryService implements HistoryApi, ChangeLog {
 
   constructor(
     private folder: Folder,
-    data: Folder,
+    private data: Folder,
     listFiles: () => Promise<ProjectPath[]>,
     private emitter: Emitter,
     private options: HistoryOptions = {},
@@ -155,13 +163,31 @@ export class HistoryService implements HistoryApi, ChangeLog {
     if (this.log.damaged > 0) {
       console.warn(`[timeline] skipped ${this.log.damaged} damaged lines, everything else is there`);
     }
-    const found = await this.looker.scan();
+    const everything = await this.looker.scan();
+    const found = this.journal.started ? await this.finishGoing(everything) : everything;
     if (this.journal.started) {
       await this.push('outside', { kind: 'outside' }, found, `Changed while ${PRODUCT.name} was closed`);
     } else {
       await this.firstDay(found);
     }
     await this.looker.save();
+  }
+  /**
+   * The app was stopped while it was going back. Says so on the timeline, so it can be undone or done
+   * again. Returns the changes that have nothing to do with it.
+   */
+  private async finishGoing(found: Change[]): Promise<Change[]> {
+    const bytes = await this.data.read(GOING).catch(() => null);
+    const [going] = bytes ? (readLines(bytes).values as Going[]) : [];
+    if (!going) return found;
+    const goals = new Map(going.ops.map(([path, , goal]) => [path, goal]));
+    const isOurs = ([path, , after]: Change) => goals.has(path) && goals.get(path) === after;
+    const ours = found.filter(isOurs);
+    const halfway = ours.length < going.ops.length;
+    const title = halfway ? 'Going back stopped halfway' : going.title;
+    await this.push('went-back', you, ours, title, { ...going.more, ...(halfway ? { halfway } : {}) });
+    await this.data.remove(GOING).catch(() => {});
+    return found.filter((change) => !isOurs(change));
   }
   /** The project as it is right now becomes the bottom of the timeline. */
   private async firstDay(found: Change[]) {
@@ -730,6 +756,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await writer.secure(ops);
       await this.log.settle();
       await this.push('safety', app, [], 'Saved before going back');
+      const steps = ops.map((op): Change => [op.path, op.now, op.goal]);
+      await this.data.write(GOING, encodeLines([{ ops: steps, title, more } satisfies Going]));
     } catch (error) {
       if (error instanceof AppError) throw error;
       console.warn('[timeline] no safety copy', error);
@@ -744,11 +772,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
     } catch (error) {
       // Whatever is on disk now goes on the timeline, so it keeps telling the truth.
       await this.catchUp(ops.map((op) => op.path)).catch(() => {});
+      await this.data.remove(GOING).catch(() => {});
       throw error;
     }
 
     const changes: Change[] = ops.map((op) => [op.path, op.now, op.goal]);
     const moment = (await this.push('went-back', you, changes, title, more)) as Moment;
+    await this.data.remove(GOING).catch(() => {});
     return {
       moment,
       changes: ops.map((op) => ({

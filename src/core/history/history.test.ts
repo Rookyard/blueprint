@@ -537,6 +537,17 @@ test('hundreds of files at once never hold up everyone else for long', { timeout
   expect(longest).toBeLessThan(300);
 });
 
+test('leaves no empty folders behind, and none that hold anything else', async () => {
+  const t = await open({ 'a.txt': '1\n', 'kept/b.txt': '1\n' });
+  const start = await newest(t.history);
+  for (const path of ['new/deep/x.txt', 'new/y.txt', 'kept/z.txt']) await t.write(path, 'x\n');
+  await t.history.record(['new/deep/x.txt', 'new/y.txt', 'kept/z.txt'], you);
+  const { moment } = await goBack(t.history, start.id);
+  expect((await t.folder.list('')).map((item) => item.name).sort()).toEqual(['a.txt', 'kept']);
+  await goBack(t.history, moment.id, 'before');
+  expect(t.folder.paths()).toEqual(['a.txt', 'kept/b.txt', 'kept/z.txt', 'new/deep/x.txt', 'new/y.txt']);
+});
+
 describe('taking out one change', () => {
   const base = 'a\nb\nc\nd\ne\nf\ng\nh\n';
   test('keeps everything after it', async () => {
@@ -610,6 +621,53 @@ describe('taking out one change', () => {
     await edit(t, 'a.txt', base.replace('b\n', 'B\n').replaceAll('\n', '\r\n'));
     expect((await t.history.undoOnly(change.id)).ok).toBe(true);
     expect(await t.read('a.txt')).toBe(base.replaceAll('\n', '\r\n'));
+  });
+});
+
+describe('stopped in the middle of going back', () => {
+  /** Starts going back to the first day, and then the power goes out before `path` was written. */
+  const cutOff = async (path: string) => {
+    const t = await open({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) await t.write(name, '2\n');
+    await t.history.record(['a.txt', 'b.txt', 'c.txt'], you);
+    const start = (await all(t.history)).at(-1) as Moment;
+    const plan = await t.history.planGoBack({
+      momentId: start.id,
+      side: 'after',
+      scope: { kind: 'project' },
+    });
+    const write = t.folder.write.bind(t.folder);
+    t.folder.write = (at, bytes, over) => (at === path ? new Promise(() => {}) : write(at, bytes, over));
+    void t.history.goBack(plan.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.folder.write = write;
+    return t;
+  };
+  test('says so, and can be undone', async () => {
+    const t = await cutOff('b.txt');
+    expect([await t.read('a.txt'), await t.read('b.txt')]).toEqual(['1\n', '2\n']);
+    await t.write('c.txt', 'somebody else, while the app was closed\n');
+    const history = await t.reopen();
+    const [other, went, safety] = await all(history);
+    expect(went).toMatchObject({ kind: 'went-back', halfway: true, title: 'Going back stopped halfway' });
+    expect(went?.files.map((f) => f.path)).toEqual(['a.txt']);
+    expect(other).toMatchObject({ kind: 'outside', files: [{ path: 'c.txt' }] });
+    expect(safety?.kind).toBe('safety');
+    await goBack(history, went?.id ?? '', 'before');
+    expect([await t.read('a.txt'), await t.read('b.txt'), await t.read('c.txt')]).toEqual([
+      '2\n',
+      '2\n',
+      '2\n',
+    ]);
+    // It's only said once.
+    const again = await t.reopen();
+    expect((await all(again)).filter((m) => m.halfway)).toHaveLength(1);
+  });
+  test('says nothing when it had not begun, or had just ended', async () => {
+    const t = await cutOff('nothing.txt');
+    const history = await t.reopen();
+    expect((await all(history)).filter((m) => m.halfway)).toEqual([]);
+    expect((await newest(history)).title).toBe('Went back to "Opened the project"');
   });
 });
 

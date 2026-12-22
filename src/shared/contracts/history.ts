@@ -59,6 +59,8 @@ export interface Moment {
   target?: string;
   /** For a `went-back` made by `undoOnly`: the moment whose change was taken out. */
   undid?: string;
+  /** For a `went-back` that the app was stopped in the middle of. Some files went back, others didn't. */
+  halfway?: boolean;
   label?: string;
   pinned: boolean;
 }

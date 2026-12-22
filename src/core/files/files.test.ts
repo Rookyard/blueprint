@@ -397,6 +397,26 @@ describe('what is left out', () => {
     const { files } = open({ '.~0123456789ab.tmp': 'half', 'a.deadbeef.tmp': 'theirs' });
     expect((await files.list('')).map((e) => e.name)).toEqual(['a.deadbeef.tmp']);
   });
+  it('opens a project with a folder nobody may look into, and takes nothing in it for deleted', async () => {
+    const { project, folder } = await openMemoryProject({ 'a.ts': '1', 'locked/b.ts': '2' });
+    const [list, stat] = [folder.list.bind(folder), folder.stat.bind(folder)];
+    const shut = (path: string) => {
+      if (path.startsWith('locked')) throw new AppError('locked', "locked can't be changed right now.");
+    };
+    folder.list = async (path) => {
+      shut(path);
+      return list(path);
+    };
+    folder.stat = async (path) => {
+      if (path !== 'locked') shut(path);
+      return stat(path);
+    };
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await project.files.all()).toEqual(['a.ts']);
+    await project.history.checkpoint('Here');
+    expect((await project.history.list({})).moments.map((m) => m.kind)).toEqual(['checkpoint', 'start']);
+    quiet.mockRestore();
+  });
   it('says so when the project folder is gone', async () => {
     const { files, folder } = open();
     expect(await files.list('')).toEqual([]);

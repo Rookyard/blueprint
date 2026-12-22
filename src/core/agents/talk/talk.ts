@@ -108,7 +108,8 @@ export class Talk {
   /** Paths written through Blueprint this turn. */
   private wrote = new Set<ProjectPath>();
   private lastDiskChange = 0;
-  /** When it last ran a command, which can change files without saying so. */
+  /** Commands it's running, which can change files without saying so, and when it last did. */
+  private commands = new Set<string>();
   private lastCommand = 0;
   private closed = false;
 
@@ -325,6 +326,7 @@ export class Talk {
       } catch (error) {
         console.error('[chats] The timeline could not close a turn.', error);
       }
+      this.commands.clear();
       project.attribution.setRunning(this.id, null);
       project.attribution.setWorking(this.id, null);
     }
@@ -601,9 +603,10 @@ export class Talk {
   private follow(item: Tool) {
     const { attribution } = this.home.project;
     if (item.kind === 'run') {
-      const isRunning = item.status === 'running';
-      attribution.setRunning(this.id, isRunning ? this.actor : null);
-      this.lastCommand = isRunning || item.status !== 'waiting' ? Date.now() : this.lastCommand;
+      if (item.status === 'running') this.commands.add(item.id);
+      else this.commands.delete(item.id);
+      attribution.setRunning(this.id, this.commands.size > 0 ? this.actor : null);
+      if (item.status !== 'waiting') this.lastCommand = Date.now();
     }
     for (const { path } of item.edits) {
       if (this.wrote.has(path) || this.announced.has(path) || leaves(path, null)) continue;

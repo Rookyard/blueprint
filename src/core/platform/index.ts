@@ -32,6 +32,8 @@ export interface Folder {
   /** Adds to the end of a file, creating it when needed. */
   append(path: string, bytes: Uint8Array): Promise<void>;
   makeFolder(path: string): Promise<void>;
+  /** Removes a folder only while there's nothing in it. False when there was, or it couldn't. */
+  removeEmpty(path: string): Promise<boolean>;
   move(from: string, to: string): Promise<void>;
   /** Permanent. Only for Blueprint's own data, and for going back (which copies first). */
   remove(path: string): Promise<void>;

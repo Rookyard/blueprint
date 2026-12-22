@@ -5,6 +5,7 @@ import { useProject } from '../../state/project';
 import { registerCommands, registerView } from '../../workspace/registry';
 import { openView } from '../../workspace/store';
 import { savePoint } from './actions';
+import './halfway';
 import './held';
 import { nameMoment } from './NamePoint';
 import { OldVersion, type OldVersionParams } from './OldVersion';

@@ -63,6 +63,7 @@ export class Writer {
           await this.put(op.path, op.goal, disk);
         });
       }
+      await this.leaveNoShells(ops);
     } catch (error) {
       console.warn('[timeline] going back stopped, putting everything back', error);
       const stuck = await this.putBack(done);
@@ -125,7 +126,7 @@ export class Writer {
     if (known) return known;
     const work = this.spell(folderOf(path)).then(async () => {
       if ((await this.folder.stat(path))?.kind !== 'folder' || (await this.looker.hasExactName(path))) return;
-      if (await this.isEmpty(path)) await this.folder.remove(path);
+      await this.clear(path);
     });
     this.spelled.set(path, work);
     return work;
@@ -145,16 +146,24 @@ export class Writer {
   private async makeWay(path: ProjectPath) {
     const stat = await this.folder.stat(path);
     if (stat?.kind !== 'folder') return;
-    if (!(await this.isEmpty(path))) throw new Error(`There's a folder with files at ${path}`);
-    await this.folder.remove(path);
+    if (!(await this.clear(path))) throw new Error(`There's a folder with files at ${path}`);
   }
-  /** Nothing in it but other empty folders. */
-  private async isEmpty(folder: ProjectPath): Promise<boolean> {
+  /** Takes a folder away when there's nothing in it but other empty folders. False when it stays. */
+  private async clear(folder: ProjectPath): Promise<boolean> {
     for (const item of await this.folder.list(folder)) {
-      if (item.kind === 'file' || item.isLink || !(await this.isEmpty(joinPath(folder, item.name))))
+      if (item.kind === 'file' || item.isLink || !(await this.clear(joinPath(folder, item.name))))
         return false;
     }
-    return true;
+    return this.folder.removeEmpty(folder);
+  }
+  /** Folders that only held files that went away go with them, like git does it. */
+  private async leaveNoShells(ops: Op[]) {
+    for (const op of ops) {
+      if (op.goal !== null) continue;
+      for (let at = folderOf(op.path); at !== ''; at = folderOf(at)) {
+        if (!(await this.folder.removeEmpty(at).catch(() => false))) break;
+      }
+    }
   }
 }
 
