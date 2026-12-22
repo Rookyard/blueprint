@@ -331,12 +331,24 @@ export class HistoryService implements HistoryApi, ChangeLog {
     });
   }
   lookBefore(paths: ProjectPath[]): Promise<void> {
-    // The agent about to write didn't do this, or it would have gone through here as well.
-    return this.queue.run(() => this.catchUp(paths, true));
+    return this.queue.run(() => this.catchUp(paths));
   }
   /** Whether the timeline already has this file exactly as it is on disk. */
   knows(path: ProjectPath): Promise<boolean> {
     return this.queue.run(async () => (await this.looker.changesAt([path])).length === 0);
+  }
+  /** Who the timeline says changed these last, for those it has exactly as they are on disk. */
+  credited(paths: ProjectPath[]): Promise<Map<ProjectPath, Actor>> {
+    return this.queue.run(async () => {
+      const news = new Set((await this.looker.changesAt(paths)).map(([path]) => path));
+      const known = new Map<ProjectPath, Actor>();
+      for (const path of paths) {
+        const owner = news.has(path) ? null : (this.journal.lastStep(path)?.owner ?? null);
+        const actor = owner === null ? undefined : this.journal.entry(owner)?.moment.actor;
+        if (actor) known.set(path, actor);
+      }
+      return known;
+    });
   }
   /** Whether this file, as it is on disk now, can be brought back once it's gone. */
   isKept(path: ProjectPath): Promise<boolean> {
@@ -354,8 +366,8 @@ export class HistoryService implements HistoryApi, ChangeLog {
       await this.add(await this.looker.changesAt([path]), this.actorFor(path));
     }
   }
-  private actorFor = (path: ProjectPath, certain?: boolean): Actor =>
-    this.options.attribution?.actorFor(path, certain) ?? { kind: 'outside' };
+  private actorFor = (path: ProjectPath): Actor =>
+    this.options.attribution?.actorFor(path) ?? { kind: 'outside' };
 
   /** Puts changes on the timeline: into the agent's open turn, the last edit, or a moment of their own. */
   private async add(changes: Change[], actor: Actor, title?: string): Promise<Moment | null> {
@@ -559,13 +571,13 @@ export class HistoryService implements HistoryApi, ChangeLog {
   // Going back
 
   /** Puts everything the timeline hasn't heard about yet on it, credited as well as we can. */
-  private async catchUp(paths?: ProjectPath[], certain = false) {
+  private async catchUp(paths?: ProjectPath[]) {
     const found = paths
       ? await this.looker.changesAt(await this.looker.filesAt(paths))
       : await this.looker.scan();
     const groups = new Map<string, { actor: Actor; changes: Change[] }>();
     for (const change of found) {
-      const actor = this.actorFor(change[0], certain);
+      const actor = this.actorFor(change[0]);
       const key = JSON.stringify(actor);
       const group = groups.get(key) ?? { actor, changes: [] };
       group.changes.push(change);

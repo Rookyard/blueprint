@@ -25,9 +25,10 @@ whoever made it, and hearing about the same change twice does nothing.
 
 **Who did it.** Whoever is about to write a file says so first (`attribution.expect(path, actor)`).
 When the change shows up, that decides whose it is. The person's own announcement is used up by one
-change, so what happens to the file next is somebody else's. An unannounced change while one agent runs
-a command, or while exactly one agent is working, counts as that agent's. Everything else is "another
-program".
+change, so what happens to the file next is somebody else's. A file an agent is in the middle of changing
+is that agent's, and so is an unannounced change while just one agent runs a command. Everything else is
+"another program", with who was working then (`while`): the person may be using another editor. Such a
+change waits half a second first, because some agents say what they did right after doing it.
 
 **Writing over something.** Blueprint only writes over what it has seen. Right before, the timeline
 takes in whatever is in the file that nobody noticed yet (`history.lookBefore`), and the write itself

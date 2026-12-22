@@ -112,6 +112,9 @@ export class Talk {
   private lastDiskChange = 0;
   /** Commands it's running, which can change files without saying so, and when it last did. */
   private commands = new Set<string>();
+  /** Steps that change files right now, and which ones. */
+  private writing = new Map<string, ProjectPath[]>();
+  private writesItself = false;
   private lastCommand = 0;
   /** Changes on their way to the timeline. The turn can't close before they're on it. */
   private telling = new Set<Promise<void>>();
@@ -335,6 +338,7 @@ export class Talk {
         console.error('[chats] The timeline could not close a turn.', error);
       }
       this.commands.clear();
+      this.writing.clear();
       project.attribution.setRunning(this.id, null);
       project.attribution.setWorking(this.id, null);
     }
@@ -587,6 +591,8 @@ export class Talk {
         if (!door.open || !this.shared || leaves(input, null)) return;
         const path = toProjectPath(input);
         this.announced.add(path);
+        this.writesItself = true;
+        this.tellWriting();
         project.attribution.expect(path, this.actor);
       },
       addNote: async (draft) => {
@@ -624,12 +630,21 @@ export class Talk {
    */
   private follow(item: Tool) {
     const { attribution } = this.home.project;
-    if (item.kind === 'run') {
-      if (item.status === 'running') this.commands.add(item.id);
+    const goesOn = item.status === 'running';
+    const writes = item.kind === 'edit' || item.kind === 'delete' || item.kind === 'move';
+    const named = writes ? [...item.edits, ...item.places].map(({ path }) => path) : [];
+    // A tool of its own can change anything, just like a command.
+    if (item.kind === 'run' || item.kind === 'other') {
+      if (goesOn) this.commands.add(item.id);
       else this.commands.delete(item.id);
       attribution.setRunning(this.id, this.commands.size > 0 ? this.actor : null);
-      if (item.status !== 'waiting') this.lastCommand = Date.now();
     }
+    if (writes) {
+      if (goesOn) this.writing.set(item.id, named);
+      else this.writing.delete(item.id);
+      this.tellWriting();
+    }
+    if (item.kind === 'run' && item.status !== 'waiting') this.lastCommand = Date.now();
     for (const { path } of item.edits) {
       if (this.wrote.has(path) || this.announced.has(path) || leaves(path, null)) continue;
       if (item.status === 'failed') continue;
@@ -645,6 +660,15 @@ export class Talk {
         .finally(() => this.telling.delete(told));
       this.telling.add(told);
     }
+  }
+
+  /**
+   * Only for programs that write files themselves. Every write of the others goes through here, so
+   * whatever else changes while they're at it isn't theirs.
+   */
+  private tellWriting() {
+    if (!this.writesItself) return;
+    this.home.project.attribution.setWriting(this.id, this.actor, [...this.writing.values()].flat());
   }
 
   /** The project folder, remembering which version of each file this agent has read. */
