@@ -3,10 +3,11 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, ChatItem } from '../../../shared';
 import { loadTranscript, useAgents } from '../../state/agents';
-import { Button, toastError, Working } from '../../ui';
+import { Button, toastError } from '../../ui';
 import css from './Conversation.module.css';
-import { agentName, OnWire, RowView, whoColor } from './Rows';
-import { guessHeight, toRows } from './row-list';
+import { useNewest } from './newest';
+import { agentName, Elapsed, OnWire, RowView, whoColor } from './Rows';
+import { guessHeight, saysItself, toRows } from './row-list';
 import { useChat } from './store';
 import { focusWords, markFor } from './words';
 
@@ -41,10 +42,10 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     getItemKey: (index) => rows[index]?.key ?? index,
     overscan: 8,
     paddingStart: 4,
-    // Stays at the newest entry while the person is there, and stays put when they scrolled up.
+    // Stays put when the person scrolled up. Staying at the newest entry is `useNewest`'s work.
     anchorTo: reading > 0 ? 'start' : 'end',
     followOnAppend: true,
-    scrollEndThreshold: 48,
+    scrollEndThreshold: 1,
     initialOffset: Number.MAX_SAFE_INTEGER,
     onChange: (self) => {
       const next = !self.isAtEnd(120);
@@ -58,6 +59,15 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
     list.scrollToEnd();
   }, [rows.length, list]);
 
+  const newest = useNewest(scroller);
+  const sent = useChat((s) => s.sent);
+  const sentBefore = useRef(sent);
+  useEffect(() => {
+    if (sentBefore.current === sent) return;
+    sentBefore.current = sent;
+    newest.stay();
+  }, [sent, newest]);
+
   // A search result: go to it, and mark it for a moment.
   const jump = useChat((s) => (s.jump?.sessionId === session.id ? s.jump : null));
   const [marked, setMarked] = useState<string | null>(null);
@@ -67,6 +77,7 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
   useEffect(() => {
     if (!jump || target === -1) return;
     first.current = false;
+    newest.leave();
     list.scrollToIndex(target, { align: 'center' });
     setMarked(jump.itemId);
     useChat.setState({ jump: null });
@@ -76,15 +87,18 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
 
   const busy = session.status === 'working' || session.status === 'starting';
   const last = rows.at(-1);
-  // A step that's still going on says it already.
-  const said = last?.type === 'step' && (last.item.status === 'running' || last.item.status === 'waiting');
+  const said = useMemo(() => saysItself(rows), [rows]);
+  const asked = useMemo(() => items.findLast((i) => i.type === 'you')?.at, [items]);
   return (
     <div className={css.conversation} style={whoColor(agent)}>
       <div
         ref={scroller}
         onClickCapture={(e) => {
-          if ((e.target as Element).closest('[aria-expanded]')) setReading((n) => n + 1);
+          if (!(e.target as Element).closest('[aria-expanded]')) return;
+          setReading((n) => n + 1);
+          newest.leave();
         }}
+        onScroll={newest.onScroll}
         className={css.scroller}
         role="log"
         aria-label={session.title}
@@ -122,13 +136,22 @@ export function Conversation({ session, visible }: { session: AgentSession; visi
             named={last !== undefined && last.type !== 'you'}
             writing={last?.type === 'said' && last.item.streaming}
             name={agentName(agent)}
+            since={asked}
           />
         )}
       </div>
       {away && (
         <div className={css.newest}>
-          <Button icon={ArrowDown} onClick={() => list.scrollToEnd({ behavior: 'smooth' })}>
-            {busy ? 'See what it is doing now' : 'To the newest'}
+          <Button
+            icon={ArrowDown}
+            look={session.status === 'asking' ? 'primary' : 'plain'}
+            onClick={() => list.scrollToEnd({ behavior: 'smooth' })}
+          >
+            {session.status === 'asking'
+              ? 'It needs your answer'
+              : busy
+                ? 'See what it is doing now'
+                : 'To the newest'}
           </Button>
         </div>
       )}
@@ -142,13 +165,16 @@ const Now = memo(function Now({
   named,
   writing,
   name,
+  since,
 }: {
   session: AgentSession;
   named: boolean;
   writing: boolean;
   name: string;
+  since?: string;
 }) {
   const focus = useAgents((s) => s.focus[session.id]);
+  const answering = writing && !focus;
   return (
     <>
       {!named && (
@@ -156,17 +182,10 @@ const Now = memo(function Now({
           <strong className={css.name}>{name}</strong>
         </OnWire>
       )}
-      <OnWire mark="busy" tail>
+      <OnWire mark="busy" working={answering ? 'write' : focus ? markFor(focus.doing) : 'think'} tail>
         <p className={css.now}>
-          {writing && !focus ? (
-            <Working kind="write" label="Answering" quiet />
-          ) : (
-            <Working
-              kind={focus ? markFor(focus.doing) : 'think'}
-              label={focusWords(focus, session.status)}
-              quiet
-            />
-          )}
+          <span>{answering ? 'Answering' : focusWords(focus, session.status)}</span>
+          {since && <Elapsed since={since} />}
         </p>
       </OnWire>
     </>

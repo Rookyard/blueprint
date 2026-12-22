@@ -207,6 +207,8 @@ export function Organizer() {
               const row = rowOf(event.target);
               if (row?.kind === 'file' && !event.shiftKey && !event.ctrlKey) openRow(row, 'stay');
             }}
+            // Windows starts scrolling with the middle button, and then there's no click.
+            onMouseDown={(event) => event.button === 1 && event.preventDefault()}
             onAuxClick={(event) => {
               const row = rowOf(event.target);
               if (event.button === 1 && row?.kind === 'file') openRow(row, 'stay');

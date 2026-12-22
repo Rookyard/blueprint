@@ -241,6 +241,8 @@ function Tab({
               takeFocus();
             }}
             onDoubleClick={onRename}
+            // Windows starts scrolling with the middle button, and then there's no click.
+            onMouseDown={(event) => event.button === 1 && event.preventDefault()}
             onAuxClick={(event) => event.button === 1 && void closeTerminal(info.id)}
           >
             <span>{name}</span>

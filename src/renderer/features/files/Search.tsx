@@ -316,6 +316,7 @@ function Result({
         } else jumpTo(row, event.ctrlKey ? 'beside' : 'glance');
       }}
       onDoubleClick={() => jumpTo(row, 'stay')}
+      onMouseDown={(event) => event.button === 1 && event.preventDefault()}
       onAuxClick={(event) => event.button === 1 && jumpTo(row, 'beside')}
     >
       {isFile ? (

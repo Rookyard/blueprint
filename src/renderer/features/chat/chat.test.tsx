@@ -117,6 +117,26 @@ describe('the panel', () => {
     expect(writingBox().value).toBe('');
   });
 
+  it('stays with a new conversation when the news about it comes late', async () => {
+    await begin([agent('practice', 'Practice agent', 0)]);
+    show();
+    const send = vi.spyOn(api.agents, 'send').mockResolvedValue();
+    vi.spyOn(api.agents, 'start').mockResolvedValue({
+      id: 'late',
+      agentId: 'practice',
+      title: 'Teapots',
+      status: 'starting',
+      startedAt: at,
+      lastActiveAt: at,
+      workspace: 'shared',
+    });
+    await userEvent.type(writingBox(), 'Hello{Enter}');
+    await waitFor(() => expect(send).toHaveBeenCalledWith('late', { text: 'Hello' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(useChat.getState().open).toBe('late');
+    expect(screen.getByRole('button', { name: 'Teapots' })).toBeTruthy();
+  });
+
   it("says that work only in an agent's own copy goes along with its conversation", async () => {
     await begin([agent('a', 'Ada', 0)]);
     const session = {
@@ -247,6 +267,22 @@ describe('the panel', () => {
     expect(useChat.getState().drafts).toEqual({});
   });
 
+  it('looks through what was said with Ctrl+F, and goes back with Escape', async () => {
+    const client = await begin([agent('practice', 'Practice agent', 0)]);
+    const session = await client.agents.start({ agentId: 'practice', title: 'Teapots' });
+    show();
+    await userEvent.click(writingBox());
+    await userEvent.keyboard('{Control>}f{/Control}');
+    const search = screen.getByRole('textbox', { name: /talked about/ });
+    expect(document.activeElement).toBe(search);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(writingBox()));
+    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard('teap{Enter}');
+    expect(useChat.getState()).toMatchObject({ open: session.id, listing: false });
+    expect(writingBox().value).toBe('');
+  });
+
   it('lists conversations and opens one', async () => {
     const client = await begin([agent('practice', 'Practice agent', 0)]);
     const one = await client.agents.start({ agentId: 'practice', title: 'About tea' });
@@ -339,6 +375,15 @@ describe('entries', () => {
     show(end({ message: 'It stopped.', hint: 'Its last words: out of cheese' }));
     expect(screen.getByText('Its last words: out of cheese')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('shows the start of a long message, and all of it when asked', async () => {
+    const log = Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n');
+    await one([{ id: 'y', at, type: 'you', input: { text: log } }]);
+    const words = screen.getByText(/line 0/);
+    expect(words.dataset.cut).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Show all of it' }));
+    expect(words.dataset.cut).toBeUndefined();
   });
 
   it('never runs what a message contains, or loads pictures from it', async () => {

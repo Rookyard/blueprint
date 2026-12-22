@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { AgentSession, ConnectedAgent, PromptInput } from '../../../shared';
 import { api } from '../../api';
-import { useAgents } from '../../state/agents';
+import { startSession, useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { Button, cx, IconButton, Menu, type MenuItem, toast, toastError } from '../../ui';
@@ -89,7 +89,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     try {
       if (!at) {
         // Only a running agent can say whether it takes pictures.
-        const started = await api.agents.start({ agentId: agent.id, ...choice });
+        const started = await startSession({ agentId: agent.id, ...choice });
         setDraft(started.id, draftOf(useChat.getState(), key));
         clearDraft(key);
         openSession(started.id, { focus: true });
@@ -113,6 +113,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     }
   };
 
+  const busy = session ? isBusy(session) : false;
   const ready = draft.text.trim() !== '' || draft.attach.length > 0 || draft.pictures.length > 0;
   const send = async () => {
     if (!ready || sending) return;
@@ -126,11 +127,13 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     let id = session?.id;
     try {
       if (!id) {
-        id = (await api.agents.start({ agentId: agent.id, ...choice })).id;
+        id = (await startSession({ agentId: agent.id, ...choice })).id;
         openSession(id, { focus: true });
       }
       clearDraft(key);
       setCursor(0);
+      // What has to wait is shown right above this box, so then nothing moves.
+      if (!busy) useChat.setState((s) => ({ sent: s.sent + 1 }));
       rememberPrompt(projectId, input.text);
       await api.agents.send(id, input);
     } catch (error) {
@@ -194,7 +197,6 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
     }
   };
 
-  const busy = session ? isBusy(session) : false;
   return (
     <div className={css.wrap} style={whoColor(agent)}>
       {session?.queue && <Queue session={session} />}
@@ -276,7 +278,7 @@ export function Composer({ session, agent }: { session?: AgentSession; agent: Co
           {busy && session && <StopButton session={session} />}
           {(!busy || ready) && (
             <Button look="primary" icon={PaperPlaneRight} disabled={!ready || sending} onClick={send}>
-              {busy ? 'Queue' : 'Send'}
+              <span className={css.word}>{busy ? 'Queue' : 'Send'}</span>
             </Button>
           )}
         </div>

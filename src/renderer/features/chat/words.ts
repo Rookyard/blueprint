@@ -88,6 +88,28 @@ export function readWords(items: Tool[]): string {
   return both ? both[0]?.toUpperCase() + both.slice(1) : `Looked around, ${items.length} steps`;
 }
 
+/**
+ * What a program printed, as someone would have read it: without the codes that color it in a
+ * terminal, and with only the last state of a line that kept rewriting itself.
+ */
+export const plainOutput = (text: string): string =>
+  text
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the codes
+    .replace(/\u001b(?:\[[0-9;:?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g, '')
+    .replace(/\r+(?=\n|$)/g, '')
+    .split('\n')
+    .map((line) => line.slice(line.lastIndexOf('\r') + 1))
+    .join('\n')
+    .trimEnd();
+
+/** "42 s", "3 min 5 s", "1 h 12 min". */
+export function lasted(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ${seconds % 60} s`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
 const counted = new WeakMap<Tool, { plus: number; minus: number }>();
 export function lineCounts(tool: Tool): { plus: number; minus: number } {
   const known = counted.get(tool);

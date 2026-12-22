@@ -220,6 +220,14 @@ describe('a conversation', () => {
     ]);
   });
 
+  test('pictures go along when the program says it takes them', async () => {
+    const { b, session } = await begin();
+    expect(session.pictures).toBe(true);
+    await session.send({ text: 'what', pictures: [{ name: 'cup.png', type: 'image/png', data: 'aGk=' }] });
+    expect(JSON.parse(b.said())).toEqual([{ type: 'image', mimeType: 'image/png', data: 'aGk=' }]);
+    expect((await begin({ mode: 'blind' })).session.pictures).toBe(false);
+  });
+
   test('model and mode come from the program and can be changed', async () => {
     const { b, session, say } = await begin({ agent: { model: 'large' } });
     expect(session.models).toEqual([

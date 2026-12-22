@@ -6,7 +6,7 @@ import {
   ClockCounterClockwise,
   Scissors,
 } from '@phosphor-icons/react';
-import { type CSSProperties, memo, type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, memo, type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AgentFix, AgentSession, ConnectedAgent, Moment } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
@@ -21,11 +21,22 @@ import { About } from '../notes/public';
 import { openSettings } from '../settings/public';
 import { Attachments, Pictures } from './Attachments';
 import { beforeAnswering } from './asking';
-import { AgentText, CodeBlock } from './Markdown';
+import { AgentText, CodeBlock, CopyButton } from './Markdown';
 import css from './Rows.module.css';
 import type { Ask, End, Plan, Row, Thought, Tool, You } from './row-list';
-import { sameRow } from './row-list';
-import { agentName, appName, count, filesOf, lineCounts, markFor, readWords, stepWords } from './words';
+import { isLong, sameRow } from './row-list';
+import {
+  agentName,
+  appName,
+  count,
+  filesOf,
+  lasted,
+  lineCounts,
+  markFor,
+  plainOutput,
+  readWords,
+  stepWords,
+} from './words';
 
 export interface RowProps {
   row: Row;
@@ -58,8 +69,9 @@ export const RowView = memo(
         );
       case 'said':
         return (
-          <OnWire tail={tail}>
+          <OnWire tail={tail} className={css.copies}>
             <AgentText text={row.item.text} live={row.item.streaming} />
+            {!row.item.streaming && <CopyWords text={row.item.text} />}
           </OnWire>
         );
       case 'thought':
@@ -90,31 +102,76 @@ type Mark = 'start' | 'step' | 'busy' | 'failed' | 'end' | 'none';
 /** Things an agent says and does hang on a wire in its color. */
 export function OnWire({
   mark = 'none',
+  working,
   tail,
   children,
   className,
 }: {
   mark?: Mark;
+  /** What it's busy with. The mark for that takes the place of the square, so the words never move. */
+  working?: ReturnType<typeof markFor>;
   tail?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cx(css.onWire, className)} data-mark={mark} data-tail={tail || undefined}>
+    <div
+      className={cx(css.onWire, className)}
+      data-mark={working ? 'none' : mark}
+      data-working={working !== undefined || undefined}
+      data-tail={tail || undefined}
+    >
+      {working && (
+        <span className={css.working}>
+          <Working kind={working} label="" />
+        </span>
+      )}
       {children}
     </div>
   );
 }
 
+/** How long something has been going on, once that's long enough to wonder. */
+export function Elapsed({ since }: { since: string }) {
+  const seconds = () => Math.floor((Date.now() - Date.parse(since)) / 1000);
+  const [now, setNow] = useState(seconds);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `seconds` only reads the clock and `since`
+  useEffect(() => {
+    setNow(seconds());
+    const timer = setInterval(() => setNow(seconds()), 1000);
+    return () => clearInterval(timer);
+  }, [since]);
+  return now >= 5 ? <span className={css.elapsed}>{lasted(now)}</span> : null;
+}
+
+/** Out of the way until someone points at the words, or gets there with the keyboard. */
+const CopyWords = ({ text }: { text: string }) => (
+  <span className={css.copy}>
+    <CopyButton text={text} label="Copy this message" />
+  </span>
+);
+
 function FromYou({ item }: { item: You }) {
   const me = useSettings((s) => s.name);
+  const [all, setAll] = useState(false);
+  const long = isLong(item.input.text);
   return (
-    <article className={css.you}>
+    <article className={cx(css.you, css.copies)}>
       <p className={css.who}>
         <strong>{me || 'You'}</strong>
         <When at={item.at} className={css.when} />
       </p>
-      {item.input.text && <p className={`${css.youText} voice selectable`}>{item.input.text}</p>}
+      {item.input.text && (
+        <p className={`${css.youText} voice selectable`} data-cut={(long && !all) || undefined}>
+          {item.input.text}
+        </p>
+      )}
+      {long && (
+        <Button look="quiet" className={css.more} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show less' : 'Show all of it'}
+        </Button>
+      )}
+      {item.input.text && <CopyWords text={item.input.text} />}
       <Pictures list={item.input.pictures ?? []} />
       <Attachments list={item.input.attach ?? []} />
       {item.told && item.told !== item.input.text && (
@@ -161,8 +218,8 @@ function Fold({
 
 function ThoughtRow({ item, tail }: { item: Thought; tail: boolean }) {
   return (
-    <OnWire tail={tail} mark={item.streaming ? 'busy' : 'step'}>
-      <Fold label={item.streaming ? <Working kind="think" label="Thinking" quiet /> : 'Thought about it'}>
+    <OnWire tail={tail} mark="step" working={item.streaming ? 'think' : undefined}>
+      <Fold label={item.streaming ? 'Thinking' : 'Thought about it'}>
         <div className={css.thought}>
           <AgentText text={item.text} live={item.streaming} />
         </div>
@@ -185,10 +242,14 @@ function StepLabel({ item }: { item: Tool }) {
 }
 function Step({ item, sessionId, tail }: { item: Tool; sessionId: string; tail: boolean }) {
   const busy = item.status === 'running' || item.status === 'waiting';
-  const mark = busy ? 'busy' : item.status === 'failed' ? 'failed' : 'step';
+  const onWire = {
+    mark: item.status === 'failed' ? ('failed' as const) : ('step' as const),
+    working: busy ? markFor(item.kind) : undefined,
+    tail,
+  };
   const label = busy ? (
     <span className={css.busy}>
-      <Working kind={markFor(item.kind)} /> <StepLabel item={item} />
+      <StepLabel item={item} /> <Elapsed since={item.at} />
     </span>
   ) : (
     <StepLabel item={item} />
@@ -197,7 +258,7 @@ function Step({ item, sessionId, tail }: { item: Tool; sessionId: string; tail: 
   if (item.edits.length === 0 && !item.output) {
     const place = item.places[0];
     return (
-      <OnWire mark={mark} tail={tail}>
+      <OnWire {...onWire}>
         {file ? (
           <About target={{ path: file }}>
             <button
@@ -220,7 +281,7 @@ function Step({ item, sessionId, tail }: { item: Tool; sessionId: string; tail: 
     );
   }
   return (
-    <OnWire mark={mark} tail={tail}>
+    <OnWire {...onWire}>
       <Fold label={label}>
         {item.edits.map((edit) => (
           <div key={edit.path} className={css.diff}>
@@ -249,11 +310,14 @@ function Steps({ items, sessionId, tail }: { items: Tool[]; sessionId: string; t
 function Output({ item, sessionId }: { item: Tool; sessionId: string }) {
   const [all, setAll] = useState<string | null>(null);
   const cut = item.outputLength !== undefined && all === null;
+  const code = useMemo(() => plainOutput(all ?? item.output ?? ''), [all, item.output]);
   return (
     <>
       <CodeBlock
-        code={(all ?? item.output ?? '').trimEnd()}
+        code={code}
         label={item.kind === 'run' ? 'What it printed' : 'Result'}
+        // How it ended is what someone wants to know, and commands say that last.
+        fromEnd={item.kind === 'run'}
       />
       {cut && (
         <Button
