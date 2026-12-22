@@ -261,7 +261,7 @@ export const themes: Record<ThemeId, Theme> = {
       boxHook: '#BE9FF0',
       boxClass: '#86CDB2',
       boxValue: '#FFD37C',
-      boxFile: '#C2AABC',
+      boxFile: '#EBCDC6',
       boxInk: '#25121F',
     },
     agents: ['#FF7F6A', '#7FB2F0', '#3F9F6C', '#CBA6F5', '#E08A1E', '#8ADCD8', '#D9609B', '#DDE38C'],
