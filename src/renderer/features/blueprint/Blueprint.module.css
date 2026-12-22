@@ -1,0 +1,40 @@
+.view {
+  /* In light themes the boxes are the lighter paper. In dark themes they're lifted off a dark sheet. */
+  --paper: light-dark(var(--panel-2), var(--panel));
+  --card: light-dark(var(--panel), var(--panel-2));
+  --wire: color-mix(in srgb, var(--ink-3) 70%, var(--panel));
+  --dot: color-mix(in srgb, var(--line-2) 75%, var(--panel));
+  --map-shade: color-mix(in srgb, var(--ink-3) 18%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.body {
+  container-type: size;
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.stage {
+  container: sheet / size;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.paper {
+  position: absolute;
+  inset: 0;
+}
+.reading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

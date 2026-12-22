@@ -1,0 +1,86 @@
+.sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.sample {
+  overflow: visible;
+}
+.line {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: calc(var(--width) * 1px);
+  stroke-linecap: round;
+  transition:
+    stroke var(--fast),
+    stroke-width var(--fast),
+    opacity var(--fast);
+}
+/* Calls are a plain line. The others differ by dash, so color is never the only sign. */
+.wire[data-kind='renders'] .line {
+  stroke-dasharray: 9 5;
+}
+.wire[data-kind='creates'] .line {
+  stroke-dasharray: 9 4 1 4;
+}
+.wire[data-kind='uses'] .line {
+  stroke-dasharray: 1 5;
+}
+.wire[data-kind='has'] .line,
+.wire[data-kind='extends'] .line {
+  stroke-dasharray: 4 4;
+}
+.wire[data-likely] .line {
+  opacity: 0.55;
+}
+.wire[data-lit='yes'] .line {
+  stroke: var(--kind);
+  stroke-width: calc(var(--width) * 1px + 1px);
+}
+.wire[data-lit='no'] .line {
+  opacity: 0.45;
+}
+.wire[data-fresh] .line {
+  stroke-dasharray: 1;
+  animation: draw var(--slow) var(--ease-both);
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 15px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.count rect {
+  fill: var(--paper);
+  stroke: var(--wire);
+}
+.count text {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.count[data-lit='yes'] rect {
+  fill: var(--kind);
+  stroke: var(--kind);
+}
+.count[data-lit='yes'] text {
+  fill: var(--box-ink);
+}
+.count[data-lit='no'] {
+  opacity: 0.45;
+}

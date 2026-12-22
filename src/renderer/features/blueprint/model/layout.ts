@@ -1,0 +1,369 @@
+/**
+ * Puts boxes in columns, callers on the left and what they call on the right. Dagre decides the
+ * columns and a first order. Then each box moves up or down until its wires run as straight as they
+ * can from the exact pins they leave.
+ *
+ * A picture that's already on screen keeps its places: only new boxes look for a free spot.
+ */
+import { layout as dagre, graphlib } from '@dagrejs/dagre';
+import { pinIn, pinOut, type Size, sizeOf } from './measure';
+import type { Scene, SceneBox, SceneWire } from './scene';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Layout {
+  places: Map<string, Point>;
+  sizes: Map<string, Size>;
+  /** Points a long wire passes through, so it goes between boxes and not under them. */
+  via: Map<string, Point[]>;
+}
+
+const GAP_X = 104;
+const GAP_Y = 34;
+const GAP_CHIP = 12;
+const WIRE_LANE = 16;
+
+/** One thing in a column: a box, or a long wire passing through. */
+interface Slot {
+  id: string;
+  width: number;
+  height: number;
+  column: number;
+  y: number;
+  lane: boolean;
+}
+interface Tie {
+  from: Slot;
+  to: Slot;
+  /** Height of the pin inside each slot. */
+  out: number;
+  into: number;
+}
+
+export function arrange(scene: Scene): Layout {
+  const sizes = new Map(scene.boxes.map((b) => [b.id, sizeOf(b)] as const));
+  const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
+  const wires = scene.wires.filter((w) => w.from !== w.to && boxes.has(w.from) && boxes.has(w.to));
+  const tied = new Set(wires.flatMap((w) => [w.from, w.to]));
+  const wired = scene.boxes.filter((b) => tied.has(b.id));
+  const loose = scene.boxes.filter((b) => !tied.has(b.id));
+
+  const places = new Map<string, Point>();
+  const via = new Map<string, Point[]>();
+  if (wired.length > 0) placeColumns(wired, wires, sizes, places, via);
+  placeLoose(loose, sizes, places);
+  return { places, sizes, via };
+}
+
+function placeColumns(
+  boxes: SceneBox[],
+  wires: SceneWire[],
+  sizes: Map<string, Size>,
+  places: Map<string, Point>,
+  via: Map<string, Point[]>,
+) {
+  const graph = new graphlib.Graph({ multigraph: true });
+  graph.setGraph({ rankdir: 'LR', nodesep: GAP_Y, ranksep: GAP_X, ranker: 'network-simplex' });
+  graph.setDefaultEdgeLabel(() => ({}));
+  for (const b of boxes) graph.setNode(b.id, { ...size(sizes, b.id) });
+  for (const w of wires) {
+    if (!graph.hasEdge(w.from, w.to)) graph.setEdge(w.from, w.to, { weight: w.links.length > 3 ? 2 : 1 });
+  }
+  dagre(graph);
+
+  const at = (id: string) => graph.node(id) as unknown as Point & Size;
+  const middles = [...new Set(boxes.map((b) => Math.round(at(b.id).x)))].sort((a, b) => a - b);
+  const slots = new Map<string, Slot>();
+  for (const b of boxes) {
+    const node = at(b.id);
+    const { width, height } = size(sizes, b.id);
+    const column = middles.indexOf(Math.round(node.x));
+    slots.set(b.id, { id: b.id, width, height, column, y: node.y - height / 2, lane: false });
+  }
+  const boxOf = new Map(boxes.map((b) => [b.id, b] as const));
+  const columns: Slot[][] = middles.map(() => []);
+  for (const slot of slots.values()) columns[slot.column]?.push(slot);
+
+  // A wire that skips columns gets a lane in each one it passes.
+  const ties: Tie[] = [];
+  const lanes = new Map<string, Slot[]>();
+  for (const w of wires) {
+    const from = slots.get(w.from);
+    const to = slots.get(w.to);
+    const a = boxOf.get(w.from);
+    const b = boxOf.get(w.to);
+    if (!from || !to || !a || !b || to.column <= from.column) continue;
+    const out = pinOut(a, w.fromPin, size(sizes, w.from)).y;
+    const into = pinIn(b, w.toPin).y;
+    let last: { slot: Slot; pin: number } = { slot: from, pin: out };
+    for (let c = from.column + 1; c < to.column; c++) {
+      const share = (c - from.column) / (to.column - from.column);
+      const y = (from.y + out) * (1 - share) + (to.y + into) * share;
+      const lane: Slot = { id: `${w.id} ${c}`, width: 0, height: WIRE_LANE, column: c, y, lane: true };
+      columns[c]?.push(lane);
+      lanes.set(w.id, [...(lanes.get(w.id) ?? []), lane]);
+      ties.push({ from: last.slot, to: lane, out: last.pin, into: WIRE_LANE / 2 });
+      last = { slot: lane, pin: WIRE_LANE / 2 };
+    }
+    ties.push({ from: last.slot, to, out: last.pin, into });
+  }
+  straighten(columns, ties);
+
+  let x = 0;
+  const lefts: number[] = [];
+  for (const column of columns) {
+    lefts.push(x);
+    x += Math.max(0, ...column.map((s) => s.width)) + GAP_X;
+  }
+  const top = Math.min(...columns.flat().map((s) => s.y));
+  for (const slot of slots.values()) {
+    places.set(slot.id, { x: lefts[slot.column] ?? 0, y: Math.round(slot.y - top) });
+  }
+  for (const [id, list] of lanes) {
+    const points = list.flatMap((lane) => {
+      const left = lefts[lane.column] ?? 0;
+      const width = Math.max(0, ...(columns[lane.column] ?? []).map((s) => s.width));
+      const y = Math.round(lane.y - top + WIRE_LANE / 2);
+      return [
+        { x: left - 14, y },
+        { x: left + width + 14, y },
+      ];
+    });
+    via.set(id, points);
+  }
+}
+
+function straighten(columns: Slot[][], ties: Tie[]) {
+  const into = new Map<Slot, Tie[]>();
+  const out = new Map<Slot, Tie[]>();
+  for (const tie of ties) {
+    into.set(tie.to, [...(into.get(tie.to) ?? []), tie]);
+    out.set(tie.from, [...(out.get(tie.from) ?? []), tie]);
+  }
+  const wish = (slot: Slot, side: 'left' | 'right' | 'both'): number => {
+    const goals: number[] = [];
+    if (side !== 'right') for (const t of into.get(slot) ?? []) goals.push(t.from.y + t.out - t.into);
+    if (side !== 'left') for (const t of out.get(slot) ?? []) goals.push(t.to.y + t.into - t.out);
+    if (goals.length === 0) return slot.y;
+    return goals.reduce((a, b) => a + b, 0) / goals.length;
+  };
+  const settleColumn = (column: Slot[], side: 'left' | 'right' | 'both', reorder: boolean) => {
+    const goals = new Map(column.map((s) => [s, wish(s, side)] as const));
+    const goal = (s: Slot) => goals.get(s) ?? s.y;
+    // Order by where the wires come from, not by the top of the box.
+    const key = (s: Slot) => (reorder ? goal(s) + pinHeight(into.get(s)) : s.y);
+    column.sort((a, b) => key(a) - key(b) || a.id.localeCompare(b.id));
+    spread(column, goal);
+  };
+  const pinHeight = (list: Tie[] | undefined) => list?.[0]?.into ?? 15;
+  for (let round = 0; round < 10; round++) {
+    const reorder = round < 7;
+    for (let c = 1; c < columns.length; c++) settleColumn(columns[c] ?? [], 'left', reorder);
+    for (let c = columns.length - 2; c >= 0; c--) {
+      settleColumn(columns[c] ?? [], round < 5 ? 'right' : 'both', reorder && c > 0 && round % 2 === 1);
+    }
+  }
+  for (let c = 1; c < columns.length; c++) settleColumn(columns[c] ?? [], 'both', false);
+}
+
+/** Puts a sorted column as close to its wishes as it can without overlaps. */
+function spread(column: Slot[], goal: (slot: Slot) => number) {
+  const blocks: Array<{ sum: number; count: number }> = [];
+  const starts: number[] = [];
+  let offset = 0;
+  column.forEach((slot, i) => {
+    const before = column[i - 1];
+    if (before)
+      offset += before.height + (before.lane && slot.lane ? 4 : before.lane || slot.lane ? 18 : GAP_Y);
+    starts.push(offset);
+    blocks.push({ sum: goal(slot) - offset, count: 1 });
+    for (;;) {
+      const last = blocks.at(-1);
+      const prior = blocks.at(-2);
+      if (!last || !prior || prior.sum / prior.count <= last.sum / last.count) break;
+      prior.sum += last.sum;
+      prior.count += last.count;
+      blocks.pop();
+    }
+  });
+  let index = 0;
+  for (const block of blocks) {
+    for (let i = 0; i < block.count; i++, index++) {
+      const slot = column[index];
+      if (slot) slot.y = block.sum / block.count + (starts[index] ?? 0);
+    }
+  }
+}
+
+/** Boxes without wires sit in tidy rows under the picture. */
+function placeLoose(boxes: SceneBox[], sizes: Map<string, Size>, places: Map<string, Point>) {
+  if (boxes.length === 0) return;
+  const frame = boundsOf(places, sizes);
+  const wide = Math.max(frame.width, Math.min(1080, 320 * Math.ceil(Math.sqrt(boxes.length))));
+  let x = frame.x;
+  let y = frame.height > 0 ? frame.y + frame.height + 64 : 0;
+  let tall = 0;
+  let last = boxes[0]?.look;
+  for (const box of boxes) {
+    const { width, height } = size(sizes, box.id);
+    const chip = box.look === 'chip';
+    if ((x > frame.x && x + width > frame.x + wide) || (last === 'chip') !== chip) {
+      x = frame.x;
+      y += tall + (last === 'chip' && chip ? GAP_CHIP : GAP_Y);
+      tall = 0;
+    }
+    last = box.look;
+    places.set(box.id, { x, y });
+    x += width + (chip ? GAP_CHIP : GAP_Y);
+    tall = Math.max(tall, height);
+  }
+}
+
+/** Keeps every box where it is and finds room only for new ones. */
+export function keepArranged(scene: Scene, before: Layout): Layout {
+  const sizes = new Map(scene.boxes.map((b) => [b.id, sizeOf(b)] as const));
+  const places = new Map<string, Point>();
+  for (const box of scene.boxes) {
+    const place = before.places.get(box.id);
+    if (place) places.set(box.id, place);
+  }
+  if (places.size === 0) return arrange(scene);
+  const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
+
+  // A box that got taller pushes down only what it now covers.
+  for (const box of scene.boxes) {
+    const old = before.sizes.get(box.id);
+    if (places.has(box.id) && old && old.height < size(sizes, box.id).height) makeRoom(box.id, places, sizes);
+  }
+  const waiting = scene.boxes.filter((b) => !places.has(b.id));
+  for (let tries = waiting.length; waiting.length > 0 && tries >= 0; ) {
+    const index = waiting.findIndex((b) => scene.wires.some((w) => placedNeighbor(w, b.id, places)));
+    const [box] = waiting.splice(Math.max(0, index), 1);
+    if (!box) break;
+    const mine = size(sizes, box.id);
+    const wire = scene.wires.find((w) => placedNeighbor(w, box.id, places));
+    let want: Point;
+    if (wire) {
+      const calledBy = wire.to === box.id;
+      const other = calledBy ? wire.from : wire.to;
+      const at = places.get(other) ?? { x: 0, y: 0 };
+      const otherBox = boxes.get(other);
+      const theirs = size(sizes, other);
+      const pin = otherBox
+        ? (calledBy ? pinOut(otherBox, wire.fromPin, theirs) : pinIn(otherBox, wire.toPin)).y
+        : 0;
+      const x = calledBy ? at.x + theirs.width + GAP_X : at.x - GAP_X - mine.width;
+      want = { x: lineUp(x, places), y: at.y + pin - pinIn(box, null).y };
+    } else {
+      const frame = boundsOf(places, sizes);
+      want = { x: frame.x, y: frame.y + frame.height + GAP_Y };
+    }
+    places.set(box.id, freeSpot(want, mine, places, sizes));
+  }
+  const via = new Map<string, Point[]>();
+  for (const wire of scene.wires) {
+    const points = before.via.get(wire.id);
+    if (points) via.set(wire.id, points);
+  }
+  return { places, sizes, via };
+}
+const placedNeighbor = (w: SceneWire, id: string, places: Map<string, Point>) =>
+  w.from !== w.to && ((w.to === id && places.has(w.from)) || (w.from === id && places.has(w.to)));
+
+/** Uses an existing column's left edge when there's one close by. */
+function lineUp(x: number, places: Map<string, Point>): number {
+  let best = x;
+  let distance = 72;
+  for (const p of places.values()) {
+    if (Math.abs(p.x - x) < distance) {
+      distance = Math.abs(p.x - x);
+      best = p.x;
+    }
+  }
+  return Math.round(best);
+}
+const overlaps = (a: Point, s: Size, b: Point, t: Size, margin: number) =>
+  a.x < b.x + t.width + margin &&
+  b.x < a.x + s.width + margin &&
+  a.y < b.y + t.height + margin &&
+  b.y < a.y + s.height + margin;
+
+function freeSpot(want: Point, mine: Size, places: Map<string, Point>, sizes: Map<string, Size>): Point {
+  const near = [...places]
+    .map(([id, p]) => ({ p, s: size(sizes, id) }))
+    .filter(({ p, s }) => want.x < p.x + s.width + 24 && p.x < want.x + mine.width + 24);
+  const free = (y: number) => near.every(({ p, s }) => !overlaps({ x: want.x, y }, mine, p, s, 24));
+  const spots = [
+    want.y,
+    ...near.flatMap(({ p, s }) => [p.y + s.height + GAP_Y, p.y - mine.height - GAP_Y]),
+  ].filter(free);
+  spots.sort((a, b) => Math.abs(a - want.y) - Math.abs(b - want.y));
+  return { x: want.x, y: Math.round(spots[0] ?? want.y) };
+}
+function makeRoom(id: string, places: Map<string, Point>, sizes: Map<string, Size>) {
+  const at = places.get(id);
+  if (!at) return;
+  const mine = size(sizes, id);
+  for (const [other, p] of [...places].sort((a, b) => a[1].y - b[1].y)) {
+    if (other === id || p.y <= at.y || !overlaps(at, mine, p, size(sizes, other), 12)) continue;
+    places.set(other, { x: p.x, y: at.y + mine.height + GAP_Y });
+    makeRoom(other, places, sizes);
+  }
+}
+
+export interface Bounds extends Size, Point {}
+export function boundsOf(places: Map<string, Point>, sizes: Map<string, Size>): Bounds {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const [id, p] of places) {
+    const s = size(sizes, id);
+    left = Math.min(left, p.x);
+    top = Math.min(top, p.y);
+    right = Math.max(right, p.x + s.width);
+    bottom = Math.max(bottom, p.y + s.height);
+  }
+  if (left === Infinity) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+const size = (sizes: Map<string, Size>, id: string): Size => sizes.get(id) ?? { width: 0, height: 0 };
+
+// Wires
+
+const r = (n: number) => Math.round(n * 10) / 10;
+/** Leaves and arrives level, like a cable hanging between two sockets. */
+export function wirePath(from: Point, to: Point, via: readonly Point[] = [], top?: number): string {
+  if (to.x - from.x < 24) return loopPath(from, to, top ?? Math.min(from.y, to.y) - 40);
+  let path = `M${r(from.x)} ${r(from.y)}`;
+  let last = from;
+  for (const next of [...via, to]) {
+    if (next.x <= last.x) continue;
+    if (Math.abs(next.y - last.y) < 0.5) path += `L${r(next.x)} ${r(next.y)}`;
+    else {
+      const pull = Math.min(Math.max(28, (next.x - last.x) * 0.5), 160);
+      path += `C${r(last.x + pull)} ${r(last.y)} ${r(next.x - pull)} ${r(next.y)} ${r(next.x)} ${r(next.y)}`;
+    }
+    last = next;
+  }
+  return path;
+}
+/** For a wire that goes back: over the top of the boxes and in from the left. */
+function loopPath(from: Point, to: Point, top: number): string {
+  const out = 34;
+  const right = from.x + out;
+  const left = to.x - out;
+  const corner = 14;
+  return [
+    `M${r(from.x)} ${r(from.y)}`,
+    `C${r(right)} ${r(from.y)} ${r(right)} ${r(from.y)} ${r(right)} ${r(from.y - corner)}`,
+    `L${r(right)} ${r(top + corner)}`,
+    `Q${r(right)} ${r(top)} ${r(right - corner)} ${r(top)}`,
+    `L${r(left + corner)} ${r(top)}`,
+    `Q${r(left)} ${r(top)} ${r(left)} ${r(top + corner)}`,
+    `L${r(left)} ${r(to.y - corner)}`,
+    `C${r(left)} ${r(to.y)} ${r(left)} ${r(to.y)} ${r(to.x)} ${r(to.y)}`,
+  ].join('');
+}

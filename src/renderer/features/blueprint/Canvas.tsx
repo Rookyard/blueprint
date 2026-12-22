@@ -1,0 +1,442 @@
+/** The drawing itself: boxes and wires on dotted paper, that you can move around and zoom into. */
+import {
+  Background,
+  BackgroundVariant,
+  type Node,
+  type NodeChangeset,
+  type NodeProps,
+  NodeToolbar,
+  Position,
+  ReactFlow,
+  useReactFlow,
+  ViewportPortal,
+} from '@xyflow/react';
+import '@xyflow/react/dist/base.css';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useMotion } from '../../app/motion';
+import { useProject } from '../../state/project';
+import { dragged, layoutFor, rememberMoved } from './arrangements';
+import { Box, type BoxProps } from './Box';
+import css from './Canvas.module.css';
+import type { Live } from './live';
+import { boundsOf, type Layout, type Point, wirePath } from './model/layout';
+import { pinIn, pinOut } from './model/measure';
+import type { Scene, SceneBox, SceneWire } from './model/scene';
+import { direction, doorway, type Scope } from './model/scope';
+import { sayWire } from './model/words';
+import { kindColor, useHot, useSheet } from './sheet';
+import { cameraInto, fitCamera, reveal, scaleCamera, ZOOM_MAX, ZOOM_MIN } from './view';
+import { type DrawnWire, Wires } from './Wires';
+
+export interface CanvasHandle {
+  fit: (all?: boolean) => void;
+  zoom: (factor: number) => void;
+  /** Puts the keyboard on a box and brings it into sight. */
+  focus: (id: string) => void;
+}
+interface CanvasProps {
+  scope: Scope;
+  scene: Scene;
+  /** Changes when the person asked to see something else here, so the drawing may move. */
+  shape: string;
+  live: Live;
+  visible: boolean;
+  onWire: (wire: SceneWire) => void;
+  onOut: () => void;
+  onFocusOn: (id: string) => void;
+  onPeek: (id: string) => void;
+  /** Small buttons under the picked box. */
+  tools: (box: SceneBox) => ReactNode;
+  children?: ReactNode;
+  ref?: Ref<CanvasHandle>;
+}
+type BoxNode = Node<BoxProps & Record<string, unknown> & { tools: ReactNode }, 'box'>;
+
+const nodeTypes = { box: BoxNodeView };
+function BoxNodeView({ data: { tools, ...box } }: NodeProps<BoxNode>) {
+  return (
+    <>
+      <Box {...box} />
+      <NodeToolbar isVisible={Boolean(tools)} position={Position.Bottom} offset={8} align="start">
+        {tools}
+      </NodeToolbar>
+    </>
+  );
+}
+export const isDoor = (box: SceneBox) =>
+  box.look === 'file' || box.look === 'group' || box.kind === 'area' || box.kind === 'folder';
+
+const rect = (layout: Layout, id: string | null) => {
+  const place = id ? layout.places.get(id) : undefined;
+  const size = id ? layout.sizes.get(id) : undefined;
+  return place && size ? { ...place, ...size } : null;
+};
+const LEAVE = 170;
+const ARRIVE = 300;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function Canvas(props: CanvasProps) {
+  const { scope, scene, shape, live, visible, onWire, onOut, onFocusOn, onPeek, tools, children } = props;
+  const { hot, actions, atlas } = useSheet();
+  const project = useProject((s) => s.current?.id ?? '');
+  const { calm } = useMotion();
+  const flow = useReactFlow();
+  const frame = useRef<HTMLDivElement>(null);
+  const pane = useRef({ width: 0, height: 0 });
+  /** The person moved the camera, so it's theirs until they go somewhere else. */
+  const steered = useRef(false);
+  const turn = useRef(0);
+  const busy = useRef(false);
+  const [phase, setPhase] = useState<'still' | 'leaving' | 'arriving' | 'moving'>('still');
+
+  const next = useMemo(
+    () => ({ scene, scope, ...layoutFor(project, scene, shape, hot.getState().selected) }),
+    [scene, scope, shape, project, hot],
+  );
+  const [shown, setShown] = useState(next);
+  const shownNow = useRef(shown);
+  const latest = useRef(next);
+  latest.current = next;
+  const show = useCallback((value: typeof next) => {
+    shownNow.current = value;
+    setShown(value);
+  }, []);
+
+  const fitted = useCallback((value: typeof next, all = false) => {
+    const { places, sizes } = value.layout;
+    const middle = value.scene.center && places.get(value.scene.center);
+    const size = value.scene.center && sizes.get(value.scene.center);
+    return fitCamera(
+      boundsOf(places, sizes),
+      pane.current,
+      all,
+      middle && size ? { ...middle, ...size } : undefined,
+    );
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new picture starts a move
+  useLayoutEffect(() => {
+    const from = shownNow.current;
+    if (from === next || busy.current) return;
+    if (from.scene.key === next.scene.key) {
+      const glide = next.redrawn && !calm && pane.current.width > 0;
+      show(next);
+      if (next.redrawn || !steered.current) {
+        void flow.setViewport(fitted(next), { duration: calm ? 0 : 260 });
+        steered.current = false;
+      }
+      if (!glide) return;
+      const mine = ++turn.current;
+      setPhase('moving');
+      const timer = setTimeout(() => mine === turn.current && setPhase('still'), 280);
+      return () => clearTimeout(timer);
+    }
+    void travel(from);
+  }, [next]);
+
+  /** Into a box, or back out of it, so it's clear where the new picture is in the old one. */
+  async function travel(from: typeof next) {
+    const mine = ++turn.current;
+    steered.current = false;
+    if (calm || pane.current.width === 0) {
+      show(latest.current);
+      if (pane.current.width > 0) void flow.setViewport(fitted(latest.current));
+      setPhase('still');
+      return;
+    }
+    busy.current = true;
+    const goal = latest.current;
+    const way = direction(from.scope, goal.scope);
+    const door = way === 'in' && doorway(from.scope, goal.scope, new Set(from.layout.places.keys()), atlas);
+    const into = rect(from.layout, door || null);
+    setPhase('leaving');
+    const now = flow.getViewport();
+    void flow.setViewport(
+      into ? cameraInto(into, pane.current) : scaleCamera(now, pane.current, way === 'out' ? 0.72 : 1),
+      { duration: LEAVE + 20 },
+    );
+    await wait(LEAVE);
+    if (mine !== turn.current) return;
+    const arrived = latest.current;
+    const fit = fitted(arrived);
+    const back =
+      way === 'out' && doorway(arrived.scope, from.scope, new Set(arrived.layout.places.keys()), atlas);
+    const outOf = rect(arrived.layout, back || null);
+    void flow.setViewport(
+      outOf ? cameraInto(outOf, pane.current) : scaleCamera(fit, pane.current, way === 'in' ? 0.82 : 1.12),
+    );
+    show({ ...arrived, arrived: new Set() });
+    setPhase('arriving');
+    await wait(20);
+    void flow.setViewport(fit, { duration: ARRIVE });
+    await wait(ARRIVE);
+    if (mine !== turn.current) return;
+    busy.current = false;
+    setPhase('still');
+    // Something changed, or the person went on, while this was moving.
+    if (latest.current.scene.key !== arrived.scene.key) void travel(shownNow.current);
+    else if (latest.current !== arrived) show(latest.current);
+  }
+
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const watch = new ResizeObserver(() => {
+      const first = pane.current.width === 0;
+      pane.current = { width: element.offsetWidth, height: element.offsetHeight };
+      if (pane.current.width === 0 || busy.current) return;
+      if (first || !steered.current) void flow.setViewport(fitted(shownNow.current));
+    });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [flow, fitted]);
+
+  const smooth = calm ? 0 : 200;
+  const bring = useCallback(
+    (id: string) => {
+      const at = rect(shownNow.current.layout, id);
+      const camera = at && reveal(at, flow.getViewport(), pane.current);
+      if (camera) void flow.setViewport(camera, { duration: smooth });
+    },
+    [flow, smooth],
+  );
+  const focusBox = useCallback(
+    (id: string) => {
+      hot.setState({ selected: id });
+      bring(id);
+      frame.current
+        ?.querySelector<HTMLElement>(`[data-box="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    },
+    [hot, bring],
+  );
+  useImperativeHandle(
+    props.ref,
+    () => ({
+      fit: (all = true) => {
+        steered.current = false;
+        void flow.setViewport(fitted(shownNow.current, all), { duration: smooth });
+      },
+      zoom: (factor) => {
+        steered.current = true;
+        void flow.setViewport(scaleCamera(flow.getViewport(), pane.current, factor), { duration: smooth });
+      },
+      focus: focusBox,
+    }),
+    [flow, fitted, smooth, focusBox],
+  );
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const boxId = (e.target as HTMLElement).closest<HTMLElement>('[data-box]')?.dataset.box;
+    const box = shown.scene.boxes.find((b) => b.id === boxId);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const handled = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if (e.key === 'Escape') {
+      handled();
+      onOut();
+      return;
+    }
+    if (e.key === '+' || e.key === '=' || e.key === '-') {
+      handled();
+      steered.current = true;
+      void flow.setViewport(scaleCamera(flow.getViewport(), pane.current, e.key === '-' ? 0.8 : 1.25), {
+        duration: smooth,
+      });
+      return;
+    }
+    if (e.key === '0') {
+      handled();
+      void flow.setViewport(fitted(shownNow.current, true), { duration: smooth });
+      return;
+    }
+    if (!box) return;
+    if (e.key.startsWith('Arrow')) {
+      handled();
+      const id = neighbor(shown, box.id, e.key as Arrow);
+      if (id) focusBox(id);
+    } else if (e.key === 'Enter') {
+      handled();
+      if (isDoor(box)) actions.enter(box.id);
+      else actions.code(box.id);
+    } else if (e.key === ' ' && !isDoor(box)) {
+      handled();
+      onPeek(box.id);
+    } else if (e.key.toLowerCase() === 'f' && !isDoor(box)) {
+      handled();
+      onFocusOn(box.id);
+    }
+  };
+
+  // A box dragged by hand takes its wires along.
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<BoxNode>) => {
+      for (const change of changes) {
+        if (change.type !== 'position' || !change.position) continue;
+        const layout = dragged(project, shownNow.current.scene, change.id, change.position);
+        if (layout) show({ ...shownNow.current, layout, arrived: new Set() });
+      }
+    },
+    [project, show],
+  );
+
+  const selected = useHot((h) => h.selected);
+  const tabStop =
+    selected && shown.layout.places.has(selected)
+      ? selected
+      : (shown.scene.center ?? firstBox(shown.scene, shown.layout));
+  const nodes = useMemo(
+    () =>
+      shown.scene.boxes.map((box): BoxNode => {
+        const size = shown.layout.sizes.get(box.id) ?? { width: 0, height: 0 };
+        return {
+          id: box.id,
+          type: 'box',
+          position: shown.layout.places.get(box.id) ?? { x: 0, y: 0 },
+          ...size,
+          data: {
+            box,
+            size,
+            fresh: shown.arrived.has(box.id),
+            live: live.boxes.get(box.id),
+            liveRows: live.rows,
+            tabStop: box.id === tabStop,
+            tools: box.id === selected && !isDoor(box) ? tools(box) : null,
+          },
+        };
+      }),
+    [shown, live, tabStop, selected, tools],
+  );
+  const wires = useMemo(() => drawWires(shown.scene, shown.layout, shown.arrived), [shown]);
+  const counted = !shown.scene.boxes.some((b) => b.look === 'full');
+
+  const [hover, setHover] = useState<{ wire: SceneWire; x: number; y: number } | null>(null);
+  const onHover = useCallback((wire: SceneWire | null, at?: Point) => {
+    const box = frame.current?.getBoundingClientRect();
+    setHover(wire && at && box ? { wire, x: at.x - box.left, y: at.y - box.top } : null);
+  }, []);
+  const names = useMemo(() => new Map(shown.scene.boxes.map((b) => [b.id, b.name])), [shown]);
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: keys pressed on boxes bubble up to here
+    <div ref={frame} className={css.canvas} data-phase={phase} onKeyDown={onKeyDown}>
+      <ReactFlow<BoxNode>
+        nodes={nodes}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onNodeClick={(_, node) => (isDoor(node.data.box) ? actions.enter(node.id) : actions.select(node.id))}
+        onNodeDoubleClick={(_, node) => !isDoor(node.data.box) && actions.code(node.id)}
+        onNodeDragStop={(_, node) => rememberMoved(project, shownNow.current.scene, node.id)}
+        onPaneClick={() => actions.select(null)}
+        onMoveStart={(event) => {
+          if (event) steered.current = true;
+        }}
+        minZoom={ZOOM_MIN}
+        maxZoom={ZOOM_MAX}
+        nodeDragThreshold={5}
+        nodesConnectable={false}
+        nodesFocusable={false}
+        elementsSelectable={false}
+        disableKeyboardA11y
+        zoomOnDoubleClick={false}
+        deleteKeyCode={null}
+        selectionKeyCode={null}
+        multiSelectionKeyCode={null}
+        panActivationKeyCode={null}
+        zoomActivationKeyCode={null}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background id="dots" variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--dot)" />
+        <Background id="marks" variant={BackgroundVariant.Dots} gap={100} size={2.6} color="var(--dot)" />
+        <ViewportPortal>
+          <Wires wires={wires} counted={counted} onHover={visible ? onHover : undefined} onPick={onWire} />
+        </ViewportPortal>
+        {children}
+      </ReactFlow>
+      {hover && (
+        <div className={css.says} style={{ left: hover.x, top: hover.y }} aria-hidden="true">
+          {sayWire(hover.wire, names, atlas)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<string>): DrawnWire[] {
+  const boxes = new Map(scene.boxes.map((b) => [b.id, b] as const));
+  return scene.wires.flatMap((wire) => {
+    const a = boxes.get(wire.from);
+    const b = boxes.get(wire.to);
+    const at = layout.places.get(wire.from);
+    const to = layout.places.get(wire.to);
+    const size = layout.sizes.get(wire.from);
+    if (!a || !b || !at || !to || !size) return [];
+    const out = pinOut(a, wire.fromPin, size);
+    const into = pinIn(b, wire.toPin);
+    const start = { x: at.x + out.x, y: at.y + out.y };
+    // Ends at the back of the wedge, not under it.
+    const end = { x: to.x + into.x - 4, y: to.y + into.y };
+    const via = layout.via.get(wire.id) ?? [];
+    const back = end.x - start.x < 24;
+    const top = Math.min(at.y, to.y) - (wire.from === wire.to ? 18 : 28);
+    const mid = via[Math.floor(via.length / 2)] ?? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+    return [
+      {
+        wire,
+        path: wirePath(start, end, via, top),
+        middle: back ? { x: (start.x + end.x) / 2, y: top } : mid,
+        color: kindColor(a.kind),
+        fresh: arrived.has(wire.from) || arrived.has(wire.to),
+      },
+    ];
+  });
+}
+
+function firstBox(scene: Scene, layout: Layout): string | undefined {
+  const place = (b: SceneBox) => layout.places.get(b.id) ?? { x: 0, y: 0 };
+  return [...scene.boxes].sort((a, b) => place(a).x - place(b).x || place(a).y - place(b).y)[0]?.id;
+}
+type Arrow = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
+/** Left to what uses it, right to what it uses, up and down through the column it's in. */
+export function neighbor(
+  { scene, layout }: { scene: Scene; layout: Layout },
+  from: string,
+  key: Arrow,
+): string | null {
+  const at = layout.places.get(from);
+  if (!at) return null;
+  const place = (id: string) => layout.places.get(id) ?? { x: 0, y: 0 };
+  if (key === 'ArrowRight' || key === 'ArrowLeft') {
+    const right = key === 'ArrowRight';
+    const ends = scene.wires
+      .filter((w) => w.from !== w.to && (right ? w.from : w.to) === from)
+      .map((w) => (right ? w.to : w.from))
+      .sort((a, b) => place(a).y - place(b).y);
+    if (ends[0]) return ends[0];
+  }
+  const others = scene.boxes.filter((b) => b.id !== from).map((b) => ({ id: b.id, p: place(b.id) }));
+  const ahead = others.filter(({ p }) => {
+    if (key === 'ArrowUp') return p.y < at.y;
+    if (key === 'ArrowDown') return p.y > at.y;
+    return key === 'ArrowRight' ? p.x > at.x + 40 : p.x < at.x - 40;
+  });
+  const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+  const far = (p: Point) =>
+    vertical
+      ? Math.abs(p.x - at.x) * 4 + Math.abs(p.y - at.y)
+      : Math.abs(p.x - at.x) + Math.abs(p.y - at.y) * 2;
+  return ahead.sort((a, b) => far(a.p) - far(b.p))[0]?.id ?? null;
+}
