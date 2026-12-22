@@ -130,7 +130,8 @@ test('a change by hand goes on the timeline next to it', async () => {
   await app.page.keyboard.type('price.ts');
   await app.page.keyboard.press('Enter');
   const { code } = screens.editor(app.page);
-  await expect(code).toContainText('priceOf');
+  // The file from before uses `priceOf` too, so only this says that the new one is there.
+  await expect(code).toContainText('export function priceOf');
   await code.focus();
   await app.page.keyboard.press(`${screens.mod}+Home`);
   await app.page.keyboard.type(`${MARK}\n`);
