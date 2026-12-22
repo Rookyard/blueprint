@@ -30,7 +30,7 @@ import { dragged, layoutFor, rememberMoved } from './arrangements';
 import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import type { Live } from './live';
-import { boundsOf, type Layout, type Point, wirePath } from './model/layout';
+import { frameOf, type Layout, type Point, wirePath } from './model/layout';
 import { pinIn, pinOut } from './model/measure';
 import type { Scene, SceneBox, SceneWire } from './model/scene';
 import { direction, doorway, type Scope } from './model/scope';
@@ -118,7 +118,7 @@ export function Canvas(props: CanvasProps) {
     const middle = value.scene.center && places.get(value.scene.center);
     const size = value.scene.center && sizes.get(value.scene.center);
     return fitCamera(
-      boundsOf(places, sizes),
+      frameOf(value.scene, value.layout),
       pane.current,
       all,
       middle && size ? { ...middle, ...size } : undefined,
@@ -357,10 +357,24 @@ export function Canvas(props: CanvasProps) {
         multiSelectionKeyCode={null}
         panActivationKeyCode={null}
         zoomActivationKeyCode={null}
-        proOptions={{ hideAttribution: true }}
+        attributionPosition="bottom-left"
       >
-        <Background id="dots" variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--dot)" />
-        <Background id="marks" variant={BackgroundVariant.Dots} gap={100} size={2.6} color="var(--dot)" />
+        <Background
+          id="dots"
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1.6}
+          color="var(--dot)"
+          bgColor="transparent"
+        />
+        <Background
+          id="marks"
+          variant={BackgroundVariant.Dots}
+          gap={100}
+          size={3}
+          color="var(--dot)"
+          bgColor="transparent"
+        />
         <ViewportPortal>
           <Wires wires={wires} counted={counted} onHover={visible ? onHover : undefined} onPick={onWire} />
         </ViewportPortal>
@@ -398,7 +412,7 @@ export function drawWires(scene: Scene, layout: Layout, arrived: ReadonlySet<str
         wire,
         path: wirePath(start, end, via, top),
         middle: back ? { x: (start.x + end.x) / 2, y: top } : mid,
-        color: kindColor(a.kind),
+        color: kindColor(a.tint),
         fresh: arrived.has(wire.from) || arrived.has(wire.to),
       },
     ];

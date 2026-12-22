@@ -20,7 +20,7 @@ export interface Layout {
   via: Map<string, Point[]>;
 }
 
-const GAP_X = 104;
+const GAP_X = 92;
 const GAP_Y = 34;
 const GAP_CHIP = 12;
 const WIRE_LANE = 16;
@@ -328,6 +328,23 @@ export function boundsOf(places: Map<string, Point>, sizes: Map<string, Size>): 
   }
   if (left === Infinity) return { x: 0, y: 0, width: 0, height: 0 };
   return { x: left, y: top, width: right - left, height: bottom - top };
+}
+/** Room for "4 more" beside a box. */
+const STUB = 58;
+/** Everything there is to see: the boxes and the stubs that lead off the sheet. */
+export function frameOf(scene: Scene, { places, sizes }: Layout): Bounds {
+  const all = boundsOf(places, sizes);
+  let left = all.x;
+  let right = all.x + all.width;
+  for (const box of scene.boxes) {
+    const at = places.get(box.id);
+    if (!at) continue;
+    if (box.moreIn > 0) left = Math.min(left, at.x - STUB);
+    if (box.moreOut > 0 && box.look === 'short') {
+      right = Math.max(right, at.x + size(sizes, box.id).width + STUB);
+    }
+  }
+  return { ...all, x: left, width: right - left };
 }
 const size = (sizes: Map<string, Size>, id: string): Size => sizes.get(id) ?? { width: 0, height: 0 };
 

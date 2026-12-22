@@ -71,7 +71,7 @@ export function pictureOf(
   }
 
   function drawBox(box: SceneBox, x: number, y: number, w: number, h: number) {
-    const kind = color(kindColor(box.kind));
+    const kind = color(kindColor(box.tint));
     const card = box.outside ? paper : color('var(--card)');
     const line = color('var(--line-2)');
     parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${card}" stroke="${line}"/>`);
@@ -101,7 +101,7 @@ export function pictureOf(
     );
     if (says) text(x + w - 10, y + 19.5, says, onHead, 11, 'text-anchor="end"', false);
     text(x + (box.outside ? 11 : 12), y + HEAD + 15, cut(box.where, w - 16, 10), quiet, 11, '', false);
-    if (box.usedBy > box.moreIn) {
+    if (box.wiredIn) {
       parts.push(`<path d="M${x - 5} ${y + 10}l9 5l-9 5z" fill="${kind}"/>`);
     }
     const rowY = (i: number) => y + HEAD + SUB + PAD + i * ROW;
@@ -151,12 +151,10 @@ export function pictureOf(
       });
       if (row.extra) text(x + w - 11, rowY(i) + 15, `+${row.extra}`, quiet, 10.5, 'text-anchor="end"', false);
     });
-    if (box.look === 'full') {
+    if (box.look === 'full' && box.returns) {
       const footY = y + h - FOOT;
       parts.push(`<path d="M${x} ${footY}h${w}" stroke="${color('var(--line)')}"/>`);
-      if (box.returns) {
-        text(x + 10, footY + 16, `gives ${shortType(box.returns)}`, quiet, 11);
-      }
+      text(x + 10, footY + 16, `gives ${shortType(box.returns)}`, quiet, 11);
     }
   }
   const says = `${title}, ${scene.boxes.length} boxes, ${scene.wires.length} wires`;

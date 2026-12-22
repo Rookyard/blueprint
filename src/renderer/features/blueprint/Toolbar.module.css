@@ -28,17 +28,21 @@
 }
 /* A short wire between the places you came through. */
 .joint {
+  display: flex;
   flex: none;
-  width: 15px;
-  height: 7px;
+  align-items: center;
   margin: 0 2px;
   background: linear-gradient(var(--line-2), var(--line-2)) 0 50% / 9px 1.5px no-repeat;
 }
+.joint::before {
+  width: 9px;
+  height: 1.5px;
+  background: var(--line-2);
+  content: '';
+}
 .joint::after {
-  display: block;
   width: 6px;
   height: 7px;
-  margin-left: 9px;
   background: var(--line-2);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   content: '';
@@ -48,7 +52,7 @@
   min-width: 26px;
 }
 .crumb[data-last] {
-  flex-shrink: 0.4;
+  flex-shrink: 0.05;
 }
 .crumb > * {
   display: block;
@@ -119,7 +123,7 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-@container (max-width: 720px) {
+@container (max-width: 860px) {
   .changed span {
     display: none;
   }

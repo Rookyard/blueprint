@@ -69,7 +69,7 @@ export function TitleBlock({ scene, title, onZoom, onFit, onList }: Props) {
           pannable
           zoomable
           ariaLabel="Small map of this sheet"
-          nodeColor={(n) => kindColor((n.data.box as Scene['boxes'][number]).kind)}
+          nodeColor={(n) => kindColor((n.data.box as Scene['boxes'][number]).tint)}
           nodeBorderRadius={12}
           bgColor="transparent"
           maskColor="var(--map-shade)"

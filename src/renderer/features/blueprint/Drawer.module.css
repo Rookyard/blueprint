@@ -1,5 +1,14 @@
+/* The handle lies over the line between the two, so there's no gap. */
 .edge {
-  display: contents;
+  position: relative;
+  z-index: 7;
+  width: 0;
+}
+.edge > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
 }
 .drawer {
   display: flex;

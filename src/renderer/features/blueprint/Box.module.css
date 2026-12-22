@@ -65,12 +65,17 @@
   font-size: var(--text-xs);
 }
 .where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   height: 22px;
-  padding: 0 10px;
-  overflow: hidden;
+  padding: 1px 10px 0;
   color: var(--ink-3);
   font-size: var(--text-xs);
-  line-height: 24px;
+}
+.where > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -214,9 +219,6 @@
   background: var(--kind);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.socket:not([data-wired]) {
-  display: none;
-}
 
 .rows {
   padding: 6px 0;
@@ -292,36 +294,32 @@
 }
 
 .foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   height: 25px;
   padding: 0 10px;
+  overflow: hidden;
   border-top: 1px solid var(--line);
   color: var(--ink-3);
   font-size: var(--text-xs);
-}
-.returns {
-  overflow: hidden;
+  line-height: 24px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.returns span {
+.foot span {
   color: var(--ink-2);
 }
 .notes {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  height: 19px;
+  gap: 3px;
+  height: 17px;
   margin-right: -5px;
   padding: 0 5px;
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: 3px;
   background: var(--changed-soft);
   color: var(--changed);
+  font-size: 10.5px;
 }
 
 /* Beside the box, not in it: who changed it, and what isn't shown. */
@@ -349,7 +347,7 @@
 }
 .stub {
   position: absolute;
-  top: 3px;
+  top: 29px;
   display: flex;
   align-items: center;
   height: 24px;
@@ -372,7 +370,7 @@
   left: calc(100% + 1px);
 }
 .stub[data-side='in'] {
-  right: calc(100% + 5px);
+  right: calc(100% + 1px);
   flex-direction: row-reverse;
 }
 .stub span {

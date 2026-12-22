@@ -81,9 +81,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@container (max-width: 720px) {
+@container (max-width: 860px) {
   .find {
-    width: 128px;
+    width: 132px;
   }
   .find > span {
     display: none;

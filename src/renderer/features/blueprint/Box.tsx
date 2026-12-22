@@ -35,7 +35,7 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
   const style = {
     width: size.width,
     height: size.height,
-    '--kind': kindColor(box.kind),
+    '--kind': kindColor(box.tint),
     ...(agent && { '--agent': agent.color }),
   } as CSSProperties;
 
@@ -65,7 +65,7 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
         </div>
       ) : (
         <>
-          <span className={css.socket} data-wired={box.usedBy > box.moreIn || undefined} aria-hidden="true" />
+          {box.wiredIn && <span className={css.socket} aria-hidden="true" />}
           <header className={css.head}>
             <Glyph size={15} aria-hidden="true" />
             <span className={cx('code', css.name)}>{box.name}</span>
@@ -73,7 +73,10 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
               <span className={css.kind}>{box.change === 'added' ? 'new' : kindWord(box.kind)}</span>
             )}
           </header>
-          <div className={css.where}>{box.where}</div>
+          <div className={css.where}>
+            <span>{box.where}</span>
+            {box.look === 'full' && <Notes id={box.id} />}
+          </div>
           {box.look === 'full' && <Pins box={box} />}
           {(box.look === 'file' || box.look === 'group') && box.rows.length > 0 && (
             <ul className={css.rows} aria-hidden="true">
@@ -82,7 +85,11 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
               ))}
             </ul>
           )}
-          {box.look === 'full' && <Foot box={box} />}
+          {box.look === 'full' && box.returns && (
+            <footer className={css.foot} title={box.returns}>
+              gives <span className="code">{shortType(box.returns)}</span>
+            </footer>
+          )}
         </>
       )}
     </div>
@@ -226,34 +233,24 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
   );
 }
 
-function Foot({ box }: { box: SceneBox }) {
-  const notes = useNotesFor({ symbolId: box.id });
-  const open = notes.filter((n) => !n.done);
+function Notes({ id }: { id: string }) {
+  const open = useNotesFor({ symbolId: id }).filter((n) => !n.done);
+  const first = open[0];
+  if (!first) return null;
   return (
-    <footer className={css.foot}>
-      {box.returns ? (
-        <span className={css.returns} title={box.returns}>
-          gives <span className="code">{shortType(box.returns)}</span>
-        </span>
-      ) : (
-        <span />
-      )}
-      {open.length > 0 && (
-        <button
-          type="button"
-          tabIndex={-1}
-          className={cx(css.notes, 'nodrag')}
-          title={open[0]?.title}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (open[0]) goTo({ noteId: open[0].id });
-          }}
-        >
-          <NotePencil size={13} aria-hidden="true" />
-          {open.length === 1 ? 'note' : `${open.length} notes`}
-        </button>
-      )}
-    </footer>
+    <button
+      type="button"
+      tabIndex={-1}
+      className={cx(css.notes, 'nodrag')}
+      title={first.title}
+      onClick={(e) => {
+        e.stopPropagation();
+        goTo({ noteId: first.id });
+      }}
+    >
+      <NotePencil size={12} aria-hidden="true" />
+      {open.length === 1 ? 'note' : `${open.length} notes`}
+    </button>
   );
 }
 
