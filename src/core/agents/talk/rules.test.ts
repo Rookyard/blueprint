@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AskInput } from '../../ports';
-import { commandLeaves, judge, leaves, mustAsk, titleFrom } from './rules';
+import { commandLeaves, judge, leaves, mustAsk, plainToSee, titleFrom } from './rules';
 
 const root = 'C:\\Users\\sam\\Kettle';
 const options: AskInput['options'] = [
@@ -23,6 +23,8 @@ describe('leaving the project', () => {
     ['~/.ssh/id_rsa', true],
     ['%USERPROFILE%\\x', true],
     ['\\\\server\\share', true],
+    ['D:notes.txt', true],
+    ['C:', true],
   ])('%s', (path, out) => expect(leaves(path, root)).toBe(out));
 
   it.each([
@@ -36,6 +38,17 @@ describe('leaving the project', () => {
     ['cat ~/.npmrc', true],
     ['node x.js --config=/etc/passwd', true],
     ['echo hi > %APPDATA%\\x', true],
+    ['type src\\%USERPROFILE%\\x', true],
+    ['node x.js --to="$HOME/x"', true],
+    ['node x.js --to="../../x"', true],
+    ['type .^.\\secret.txt', true],
+    ['npm test\ntype ..\\secret.txt', true],
+    ['D: & dir', true],
+    ['type D:secret.txt', true],
+    ['git log --pretty=format:%h%n%s', false],
+    ['npm run test:unit', false],
+    ['git show main:src/a.ts', false],
+    ['node -e "a ? b : c"', false],
   ])('%s', (command, out) => expect(commandLeaves(command, root)).toBe(out));
 });
 
@@ -68,6 +81,46 @@ describe('what needs a yes', () => {
     const both = about({ kind: 'read', paths: ['D:\\x\\a', 'E:\\y\\b'] });
     expect(both.key).not.toBe(about({ kind: 'read', paths: ['D:\\x\\a'] }).key);
     expect(both.covers).toBe('Read files in D:/x and E:/y');
+  });
+  it('asks before touching files that make other programs run something, also after a yes to edits', () => {
+    const plain = about({ kind: 'edit', paths: ['src/a.ts'] });
+    for (const path of [
+      '.git/hooks/pre-commit',
+      'web/.GIT/config',
+      'GIT~1/hooks/pre-commit',
+      '.git./config',
+      '.claude/settings.json',
+      '.vscode/tasks.json',
+      '.mcp.json',
+    ]) {
+      const edit = about({ kind: 'edit', paths: [path] });
+      expect(mustAsk(edit, 'risky', false)).toBe(true);
+      expect(edit.key).not.toBe(plain.key);
+      expect(edit.covers).toBe(`Change ${path}`);
+    }
+    for (const path of ['.github/workflows/ci.yml', '.gitignore', 'src/git/a.ts', 'my-longer~1.txt']) {
+      expect(mustAsk(about({ kind: 'edit', paths: [path] }), 'risky', false)).toBe(false);
+    }
+    expect(mustAsk(about({ kind: 'read', paths: ['.git/config'] }), 'risky', false)).toBe(false);
+  });
+  it('keeps a yes to the same command, in the same folder', () => {
+    const key = (paths?: string[]) => about({ kind: 'run', command: 'npm test', paths }).key;
+    expect(key(['web'])).not.toBe(key());
+    expect(about({ kind: 'run', command: 'npm test', paths: ['web'] }).covers).toBe('Run npm test in web');
+  });
+  it("doesn't let a short title stand for everything behind it", () => {
+    const one = about({ kind: 'other', exact: '{"a":1}' });
+    expect(one.key).not.toBe(about({ kind: 'other', exact: '{"a":2}' }).key);
+    expect(one.covers).toBe('It, exactly like this time');
+  });
+  it('shows what hides in a text', () => {
+    expect(plainToSee('npm test\r\n\u202egpj.exe\u200b\x1b[2K')).toBe(
+      'npm test\n[U+202E]gpj.exe[U+200B][U+001B][2K',
+    );
+    expect(plainToSee('naïve 茶 🍵\tok')).toBe('naïve 茶 🍵\tok');
+    const long = plainToSee(`start${'x'.repeat(100_000)}end`);
+    expect(long).toMatch(/^\[60,008 characters from the middle aren't shown]\nstart/);
+    expect(long.endsWith('end')).toBe(true);
   });
   it('tells commands apart exactly', () => {
     const key = (command: string) => about({ kind: 'run', command }).key;
