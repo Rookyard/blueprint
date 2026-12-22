@@ -22,25 +22,63 @@ const footOf = (pane: Size) => (pane.height > SHORT ? 106 : 84);
 /** Also in `TitleBlock.module.css`. */
 const SHORT = 520;
 
-/** Shows everything when it can be read. `all` shows everything no matter what. */
-export function fitCamera(bounds: Bounds, pane: Size, all = false, keep?: Bounds): Camera {
+/** Less than this of a box at the edge looks like a mistake. */
+const SLIVER = 0.35;
+const slivers = (boxes: Bounds[], { x, y, zoom }: Camera, pane: Size) =>
+  boxes.filter((box) => {
+    const share = (start: number, length: number, offset: number, room: number) => {
+      const from = start * zoom + offset;
+      return (Math.min(room, from + length * zoom) - Math.max(0, from)) / (length * zoom);
+    };
+    const wide = share(box.x, box.width, x, pane.width);
+    const tall = share(box.y, box.height, y, pane.height);
+    return wide > 0 && tall > 0 && Math.min(wide, tall) < SLIVER;
+  }).length;
+/** A sheet that only just doesn't fit may be drawn this much larger, so its edge falls between boxes. */
+const CUTS = [1, 1.04, 1.08, 1.12, 1.16];
+const NEARLY = 0.45;
+
+/**
+ * Shows everything when it can be read. `all` shows everything no matter what. When a small sheet is cut,
+ * the cut goes between the `boxes` if it can: the wires run off the edge, and no box is a sliver.
+ */
+export function fitCamera(
+  bounds: Bounds,
+  pane: Size,
+  all = false,
+  keep?: Bounds,
+  boxes: Bounds[] = [],
+): Camera {
   const edge = edgeOf(pane);
   const wide = Math.max(40, pane.width - edge * 2);
   const tall = Math.max(40, pane.height - edge - footOf(pane));
   const fits = Math.min(wide / Math.max(1, bounds.width), tall / Math.max(1, bounds.height), ROOMY);
-  const zoom = all || fits >= SQUEEZED ? Math.max(ZOOM_MIN, fits) : READABLE;
-  const axis = (start: number, length: number, room: number, focus?: { start: number; length: number }) => {
+  const axis = (
+    zoom: number,
+    start: number,
+    length: number,
+    room: number,
+    focus?: { start: number; length: number },
+  ) => {
     const slack = room - length * zoom;
     if (slack >= -1) return edge + slack / 2 - start * zoom;
     const at = focus ? (focus.start + focus.length / 2) * zoom - room / 2 : start * zoom;
     const most = (start + length) * zoom - room;
     return edge - Math.min(Math.max(at, start * zoom), most);
   };
-  return {
+  const at = (zoom: number): Camera => ({
     zoom,
-    x: axis(bounds.x, bounds.width, wide, keep && { start: keep.x, length: keep.width }),
-    y: axis(bounds.y, bounds.height, tall, keep && { start: keep.y, length: keep.height }),
-  };
+    x: axis(zoom, bounds.x, bounds.width, wide, keep && { start: keep.x, length: keep.width }),
+    y: axis(zoom, bounds.y, bounds.height, tall, keep && { start: keep.y, length: keep.height }),
+  });
+  if (all || fits >= SQUEEZED) return at(Math.max(ZOOM_MIN, fits));
+  if (fits < NEARLY) return at(READABLE);
+  const cameras = CUTS.map((by) => at(READABLE * by)).map((camera) => ({
+    camera,
+    bad: slivers(boxes, camera, pane),
+  }));
+  const least = Math.min(...cameras.map((c) => c.bad));
+  return cameras.find((c) => c.bad === least)?.camera ?? at(READABLE);
 }
 /** So close to one box that it fills the pane. */
 export function cameraInto(box: Bounds, pane: Size): Camera {

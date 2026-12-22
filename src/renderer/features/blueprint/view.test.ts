@@ -42,6 +42,22 @@ describe('the camera', () => {
     );
     expect([...zooms].sort((a, b) => a - b)).toEqual(zooms);
   });
+  it('cuts a small project between its boxes when it has to cut', () => {
+    const practice = { x: 0, y: 0, width: 720, height: 540 };
+    const boxes = [
+      { x: 0, y: 200, width: 176, height: 110 },
+      { x: 255, y: 0, width: 176, height: 150 },
+      { x: 509, y: 90, width: 210, height: 90 },
+      { x: 509, y: 210, width: 176, height: 190 },
+    ];
+    const beside = { width: 440, height: 520 };
+    // At the usual size, a few pixels of the last two would stand at the edge.
+    const plain = fitCamera(practice, beside);
+    expect(onScreen(plain, 509, 0).x).toBeLessThan(440);
+    const camera = fitCamera(practice, beside, false, undefined, boxes);
+    expect(onScreen(camera, 509, 0).x).toBeGreaterThanOrEqual(440);
+    expect(onScreen(camera, 431, 0).x).toBeLessThan(440);
+  });
   it('keeps the box it is about in sight', () => {
     const camera = fitCamera({ x: 0, y: 0, width: 6000, height: 6000 }, pane, false, {
       x: 3000,

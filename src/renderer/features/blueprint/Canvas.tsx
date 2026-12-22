@@ -212,6 +212,7 @@ export function Canvas(props: CanvasProps) {
         all,
         // What's picked stays in sight, also when the code opens beside the picture.
         rect(value.layout, hot.getState().selected) ?? rect(value.layout, start) ?? undefined,
+        value.scene.boxes.flatMap((box) => rect(value.layout, box.id) ?? []),
       );
     },
     [hot],
