@@ -88,6 +88,7 @@ test('every hour has the right words for it', () => {
     expect(has(/Tad late/), `late at ${hour}`).toBe(hour >= 23 || hour < 4);
     expect(has(/Buenos días|Bom dia|Kalimera/), `buenos días at ${hour}`).toBe(hour >= 5 && hour < 12);
     expect(has(/Buenas noches/), `buenas noches at ${hour}`).toBe(hour >= 21);
+    expect(has(/Whole day/), `whole day at ${hour}`).toBe(hour >= 5 && hour < 10);
     expect(has(/Bonjour/), `bonjour at ${hour}`).toBe(hour >= 5 && hour < 18);
     expect(has(/tomorrow, Sam$/m) && has(/Technically/), `tomorrow at ${hour}`).toBe(hour < 3);
   }
@@ -137,6 +138,11 @@ test('lines about the town and agents need a town and agents', () => {
   expect(none).not.toMatch(/Where were we|one more building|skyline|agents|hands/);
   expect(none).toContain('empty lot');
   expect(sayable(at(14)).join()).not.toContain('empty lot');
+  // The horizon holds nine buildings, so a tenth has no room there.
+  expect(sayable(at(14), { projects: 8 }).join()).toContain('one more building');
+  expect(sayable(at(14), { projects: 9 }).join()).not.toContain('one more building');
+  expect(sayable(at(14), { projects: 1 }).join()).toContain('one house');
+  expect(sayable(at(14), { projects: 2 }).join()).not.toContain('one house');
 });
 
 test('the first visit says welcome, and the first line of a day is a simple one', () => {
