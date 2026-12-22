@@ -1,5 +1,5 @@
 /** Every file that's open right now, by path. */
-import { baseName, folderOf, type ProjectPath } from '../../../../shared';
+import { baseName, folderOf, type ProjectPath, placeAfter } from '../../../../shared';
 import { api } from '../../../api';
 import { beforeClosing, type WorkKeeper } from '../../../app/closing';
 import { settingsNow } from '../../../state/settings';
@@ -16,9 +16,14 @@ function listen() {
   if (listening) return;
   listening = true;
   api.on('files:changed', (changes) => {
-    for (const change of changes) {
-      // The new name first, so unsaved text is waiting there before anyone opens it.
-      if (change.from) open.get(change.from)?.buffer.moveTo(change.path);
+    // The new name first, so unsaved text is waiting there before anyone opens it. Files that git
+    // ignores aren't mentioned one by one, so a moved folder counts for everything in it.
+    const moved = new Map(changes.flatMap((c) => (c.from ? [[c.from, c.path] as const] : [])));
+    if (moved.size > 0) {
+      for (const [path, { buffer }] of open) {
+        const to = placeAfter(path, moved);
+        if (to !== path) buffer.moveTo(to);
+      }
     }
     for (const change of changes) {
       if (change.kind === 'file') void open.get(change.path)?.buffer.refresh(change.actor).catch(toastError);

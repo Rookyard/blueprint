@@ -59,6 +59,8 @@ export interface Moment {
   target?: string;
   /** For a `went-back` made by `undoOnly`: the moment whose change was taken out. */
   undid?: string;
+  /** For a `went-back` that the app was stopped in the middle of. Some files went back, others didn't. */
+  halfway?: boolean;
   label?: string;
   pinned: boolean;
 }
@@ -132,10 +134,17 @@ export interface HistoryApi {
     options?: { evenIfAgentsWork?: boolean },
   ): Promise<UndoResult>;
   storage(): Promise<{ bytes: number; moments: number; oldest: IsoTime | null }>;
+  /** Tries again to write what the disk refused. False when it still refuses. */
+  writeHeld?(): Promise<boolean>;
   /** What's different between the project after one moment and after a later one. */
   compare?(earlier: string, later: string): Promise<FileEdit[]>;
 }
 export interface HistoryEvents {
+  /**
+   * True: the disk doesn't take the timeline, so its newest part is only in memory. It keeps trying.
+   * False: everything is on the disk again.
+   */
+  'history:held': boolean;
   'history:added': Moment;
   'history:updated': Moment;
 }

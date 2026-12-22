@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChatItem } from '../../../shared';
 import type { MemoryFolder } from '../../platform/memory';
 import type { AskInput } from '../../ports';
@@ -35,6 +35,33 @@ describe('a conversation', () => {
     const moment = await world.project.history.get(end?.momentId ?? '');
     expect(moment?.files.map((f) => f.path)).toEqual(['a.ts']);
     expect(moment?.actor).toMatchObject({ kind: 'agent', sessionId: id });
+  });
+
+  it('writes a file back in the encoding and with the line endings it had', async () => {
+    const latin = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+    let world: Awaited<ReturnType<typeof agentWorld>> | null = null;
+    world = await agentWorld({
+      files: { 'mark.cs': '\ufeffone\r\ntwo\r\n' },
+      scripts: {
+        a: async ({ context }) => {
+          // What an agent program gets to see has no mark in it, and it answers with plain line ends.
+          await context.folder.read('mark.cs');
+          await context.writeFile('mark.cs', 'one\ntwo\nthree\n');
+          await context.writeFile('mark.cs', 'one\ntwo\nthree\nfour\n');
+          await context.folder.read('old.txt');
+          await context.writeFile('old.txt', 'caf\u00e9 noir\n');
+        },
+      },
+    });
+    await world.folder.write('old.txt', latin('caf\u00e9\r\n'));
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    expect((await world.idle(id)).status).toBe('ready');
+    const { folder } = world;
+    expect(await folder.read('mark.cs')).toEqual(
+      new TextEncoder().encode('\ufeffone\r\ntwo\r\nthree\r\nfour\r\n'),
+    );
+    expect(await folder.read('old.txt')).toEqual(latin('caf\u00e9 noir\r\n'));
   });
 
   it('is there again after the app was closed, and the agent hears what was said before', async () => {
@@ -555,6 +582,26 @@ describe('programs that write by themselves', () => {
     );
   });
 
+  it('credits what a command did to the agent that ran it, while another one works too', async () => {
+    const base = { id: 'run', at: '', type: 'tool' as const, kind: 'run' as const, title: 'Run it' };
+    const run: Script = async ({ context }) => {
+      context.say({ ...base, status: 'running', places: [], edits: [] });
+      await world.folder.write('made.txt', new TextEncoder().encode('by the command'));
+      context.say({ ...base, status: 'done', places: [], edits: [] });
+      // The folder watcher is always a little late, and nothing more was said in this turn.
+      setTimeout(() => void world.project.noticed([{ path: 'made.txt', type: 'added', kind: 'file' }]), 60);
+    };
+    const world = await agentWorld({
+      scripts: { a: run, b: async () => sleep(500) },
+      root: '/somewhere',
+    });
+    const [a, b] = await Promise.all(['a', 'b'].map((id) => world.service.start({ agentId: id })));
+    await Promise.all([a, b].map((s) => world.service.send(s!.id, { text: 'Go' })));
+    await Promise.all([a, b].map((s) => world.idle(s!.id)));
+    const { moments } = await world.project.history.list({});
+    expect(moments[0]).toMatchObject({ kind: 'agent-turn', sessionId: a?.id, files: [{ path: 'made.txt' }] });
+  });
+
   it('starts again with a new key, and not in the middle of a turn', async () => {
     const world = await agentWorld({ scripts: { a: say } });
     const { id } = await world.service.start({ agentId: 'a' });
@@ -588,6 +635,78 @@ describe('writing', () => {
     await world.service.send(id, { text: 'Go' });
     await world.idle(id);
     expect(await world.text('x.txt')).toBe('A by hand\nb\nc\nd\ne\nf\nG by agent\n');
+  });
+
+  it('keeps what the person saved in the very moment the agent wrote', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'a\nb\nc\nd\ne\n' },
+      scripts: {
+        a: async ({ context }) => {
+          await context.folder.read('x.txt');
+          const write = world.folder.write.bind(world.folder);
+          world.folder.write = async (path, bytes, over) => {
+            world.folder.write = write;
+            await write(path, new TextEncoder().encode('a by hand\nb\nc\nd\ne\n'));
+            await write(path, bytes, over);
+          };
+          await context.writeFile('x.txt', 'a\nb\nc\nd\ne by agent\n');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect(await world.text('x.txt')).toBe('a by hand\nb\nc\nd\ne by agent\n');
+  });
+
+  it('puts what was there on the timeline before writing over it, even when nobody noticed it yet', async () => {
+    const world = await agentWorld({
+      files: { 'x.txt': 'one\n', 'y.txt': 'one\n' },
+      scripts: {
+        a: async ({ context }) => {
+          await world.folder.write('x.txt', new TextEncoder().encode('written elsewhere\n'));
+          await world.folder.write('y.txt', new TextEncoder().encode('this one too\n'));
+          await context.writeFile('x.txt', 'by agent\n');
+          await context.removeFile('y.txt');
+        },
+      },
+    });
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    const { history } = world.project;
+    const { moments } = await history.list({ filter: { actor: 'outside' } });
+    const found = await Promise.all(
+      moments.flatMap((m) => m.files.map((f) => history.fileAt(m.id, f.path, 'after'))),
+    );
+    expect(found.map((f) => f.text).sort()).toEqual(['this one too\n', 'written elsewhere\n']);
+  });
+
+  it('puts a file in the Recycle Bin when the timeline has no copy of it, or leaves it alone', async () => {
+    const problems: string[] = [];
+    const world = await agentWorld({
+      files: { '.gitignore': '.env*\n', '.env': 'KEY=1\n', '.env.local': 'KEY=2\n', 'x.txt': 'one\n' },
+      scripts: {
+        a: async ({ context }) => {
+          for (const path of ['x.txt', '.env', '.env.local']) {
+            await context.removeFile(path).catch((e: Error) => problems.push(e.message));
+          }
+        },
+      },
+    });
+    const bin: string[] = [];
+    vi.spyOn(world.project, 'trash').mockImplementation(async ([path = '']) => {
+      if (path === '.env.local') throw new Error('No Recycle Bin on this drive.');
+      bin.push(path);
+      await world.folder.remove(path);
+    });
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    const { id } = await world.service.start({ agentId: 'a' });
+    await world.service.send(id, { text: 'Go' });
+    await world.idle(id);
+    expect(bin).toEqual(['.env']);
+    expect(world.folder.paths()).toEqual(['.env.local', '.gitignore']);
+    expect(problems).toHaveLength(1);
   });
 
   it('refuses to write over a clash, and the agent can read again', async () => {

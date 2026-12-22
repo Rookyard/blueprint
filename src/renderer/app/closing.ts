@@ -121,7 +121,7 @@ export function settleEverything(): Promise<boolean> {
     const orphans = orphansIn(Object.values(useWorkspace.getState().tabs));
     if (!(await settle(work.filter((w) => w.items.length > 0)))) return false;
     for (const guard of guards) if (!(await guard())) return false;
-    return guards.size > 0 || (await settleOrphans(orphans));
+    return settleOrphans(orphans);
   })().finally(() => {
     asking = null;
   });

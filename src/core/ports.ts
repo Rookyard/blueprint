@@ -22,13 +22,25 @@ import type { Folder } from './platform';
 export interface Attribution {
   /** "The next change to this path in the coming moments is mine." */
   expect(path: ProjectPath, actor: Actor): void;
-  /** Falls back to the only working agent, then to `outside`. */
-  actorFor(path: ProjectPath): Actor;
+  /** It didn't happen after all, so whatever changes there next is somebody else's. */
+  forget(path: ProjectPath): void;
+  /**
+   * Falls back to the only agent running a command, then to `outside`. Unless it has to be `certain`,
+   * the only working agent comes before that, because programs don't always say what they do.
+   */
+  actorFor(path: ProjectPath, certain?: boolean): Actor;
   setWorking(sessionId: string, actor: Actor | null): void;
+  /** A command this agent runs can change any file, without a word about which. */
+  setRunning(sessionId: string, actor: Actor | null): void;
 }
 
 /** Implemented by the timeline. */
 export interface ChangeLog {
+  /**
+   * Call right before writing over a file or removing it. Whatever is there that the timeline hasn't
+   * heard about yet goes on it first, as the work of whoever did it, so nothing is written over unseen.
+   */
+  lookBefore(paths: ProjectPath[]): Promise<void>;
   /** Everything this session changes until `endTurn` lands in one moment. */
   beginTurn(input: { sessionId: string; actor: Actor; title: string; detail?: string }): Promise<void>;
   /** Call after the bytes are on disk. Same bytes as before means nothing is recorded. */

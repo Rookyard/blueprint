@@ -1,6 +1,7 @@
 import { FileCode } from '@phosphor-icons/react';
 import { baseName } from '../../../shared';
 import { commandById, registerCommands, registerView } from '../../workspace/registry';
+import { watchForLeftovers } from './buffers/leftovers';
 import { Editor, type EditorParams } from './Editor';
 import { activeSession, editorCommands } from './view/commands';
 
@@ -12,6 +13,7 @@ registerView<EditorParams>({
   component: Editor,
 });
 
+watchForLeftovers();
 registerCommands(
   ...editorCommands.map((command) => ({
     id: command.id,

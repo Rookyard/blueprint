@@ -2,6 +2,7 @@
 import ignore, { type Ignore } from 'ignore';
 import type { Actor, Conflict, CopyPlan, NoteDraft, ProjectPath } from '../../../shared';
 import { AppError, baseName, joinPath, newId } from '../../../shared';
+import { rewrite, textOf } from '../../files/text';
 import { type Folder, looksBinary, sha256, toBytes, toText } from '../../platform';
 import type { OpenProject } from '../../project';
 import { merge3 } from './merge';
@@ -33,9 +34,11 @@ export class SubFolder implements Folder {
   stat = (path: string) => this.parent.stat(this.in(path));
   list = (path: string) => this.parent.list(this.in(path));
   read = (...[path, ...more]: Parameters<Folder['read']>) => this.parent.read(this.in(path), ...more);
-  write = (path: string, bytes: Uint8Array) => this.parent.write(this.in(path), bytes);
+  write = (path: string, bytes: Uint8Array, over?: Uint8Array | null) =>
+    this.parent.write(this.in(path), bytes, over);
   append = (path: string, bytes: Uint8Array) => this.parent.append(this.in(path), bytes);
   makeFolder = (path: string) => this.parent.makeFolder(this.in(path));
+  removeEmpty = (path: string) => this.parent.removeEmpty(this.in(path));
   move = (from: string, to: string) => this.parent.move(this.in(from), this.in(to));
   remove = (path: string) => this.parent.remove(this.in(path));
 }
@@ -255,7 +258,7 @@ export class OwnCopy {
       const base =
         mine && theirs && !looksBinary(mine) && !looksBinary(theirs) ? await this.baseText(path) : null;
       const both = base !== null && mine && theirs ? merge3(base, toText(mine), toText(theirs)) : null;
-      if (both?.ok) ready.push({ path, from: theirHash, bytes: toBytes(both.text) });
+      if (both?.ok) ready.push({ path, from: theirHash, bytes: rewrite(both.text, theirs) });
       else conflicts.push(path);
     }
 
@@ -270,7 +273,14 @@ export class OwnCopy {
             conflicts.push(path);
             continue;
           }
-          await put(path, bytes);
+          try {
+            await put(path, bytes, today);
+          } catch (error) {
+            project.attribution.forget(path);
+            if (!(error instanceof AppError && error.code === 'changed-on-disk')) throw error;
+            conflicts.push(path);
+            continue;
+          }
           if (bytes) await folder.write(path, bytes);
           await this.remember(path, bytes);
           merged.push(path);
@@ -294,7 +304,9 @@ export class OwnCopy {
     actor: Actor,
     title: string,
     detail: string,
-    work: (put: (path: ProjectPath, bytes: Uint8Array | null) => Promise<void>) => Promise<void>,
+    work: (
+      put: (path: ProjectPath, bytes: Uint8Array | null, over?: Uint8Array | null) => Promise<void>,
+    ) => Promise<void>,
   ): Promise<string | undefined> {
     const { project } = this;
     // The timeline groups changes by conversation, so this one gets a name of its own.
@@ -302,10 +314,11 @@ export class OwnCopy {
     await project.history.beginTurn({ sessionId, actor, title, detail });
     let problem: unknown;
     try {
-      await work(async (path, bytes) => {
+      await work(async (path, bytes, over) => {
+        await project.history.lookBefore([path]);
         const was = await project.folder.stat(path);
         project.attribution.expect(path, actor);
-        if (bytes) await project.folder.write(path, bytes);
+        if (bytes) await project.folder.write(path, bytes, over);
         else await project.folder.remove(path);
         await project.changed([
           { path, type: !bytes ? 'removed' : was ? 'changed' : 'added', kind: 'file', actor },
@@ -323,7 +336,7 @@ export class OwnCopy {
   async conflict(path: ProjectPath): Promise<Conflict> {
     const text = async (folder: Folder) => {
       const bytes = await folder.read(path);
-      return bytes && !looksBinary(bytes) ? toText(bytes) : null;
+      return bytes && textOf(bytes);
     };
     return { path, project: await text(this.project.folder), agent: await text(this.folder) };
   }
@@ -361,8 +374,11 @@ export class OwnCopy {
       );
     }
     const base = (await this.baseText(path)) ?? '';
-    const both = merge3(base, toText(mine), toText(theirs), { mine: agentName, theirs: 'project' });
-    await folder.write(path, toBytes(both.ok ? both.text : both.marked));
+    const both = merge3(base, textOf(mine) ?? '', textOf(theirs) ?? '', {
+      mine: agentName,
+      theirs: 'project',
+    });
+    await folder.write(path, rewrite(both.ok ? both.text : both.marked, theirs));
     const kept = this.manifest.files[path];
     this.manifest.files[path] = {
       hash: await sha256(theirs),

@@ -45,6 +45,8 @@ export interface FilesOptions {
   /** Moves to the Recycle Bin on the desktop. */
   trash: (paths: ProjectPath[]) => Promise<void>;
   attribution: Attribution;
+  /** Before writing over a file, so the timeline has what's there even when nobody noticed it yet. */
+  before?: (paths: ProjectPath[]) => Promise<void>;
   /** Tells the project right away, without waiting for the folder watcher to notice. */
   changed: (changes: FileChange[]) => Promise<void>;
 }
@@ -92,6 +94,22 @@ export class FilesService implements FilesApi {
   }
   all(): Promise<ProjectPath[]> {
     return this.walker.files();
+  }
+  /**
+   * Removes what a write that never finished left in the project, for example when the power went out.
+   * Call it when nobody writes yet. What's still there unchanged after a while isn't being written.
+   */
+  async tidy(patience = 10_000): Promise<void> {
+    const left = [...this.walker.halfWritten];
+    const time = async (path: ProjectPath) =>
+      (await this.folder.stat(path).catch(() => null))?.modifiedAt ?? null;
+    const before = await mapSome(left, AT_ONCE, time);
+    if (left.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, patience));
+    await mapSome(left, AT_ONCE, async (path, i) => {
+      const now = await time(path);
+      if (now !== null && now === before[i]) await this.folder.remove(path).catch(() => {});
+    });
   }
 
   async read(input: ProjectPath): Promise<FileContent> {
@@ -143,6 +161,7 @@ export class FilesService implements FilesApi {
   async save(input: Parameters<FilesApi['save']>[0]): Promise<SaveResult> {
     const path = toProjectPath(input.path);
     const { result, told } = await this.changes.run(async () => {
+      await this.lookBefore([path]);
       const now = await this.folder.read(path);
       const diskHash = now ? await sha256(now) : null;
       if (diskHash !== input.baseHash) {
@@ -159,7 +178,15 @@ export class FilesService implements FilesApi {
       const hash = await sha256(bytes);
       if (hash === diskHash) return { result: { ok: true, hash } as const, told: [] };
       this.options.attribution.expect(path, you);
-      await this.folder.write(path, bytes);
+      try {
+        await this.folder.write(path, bytes, now);
+      } catch (error) {
+        this.options.attribution.forget(path);
+        if (!(error instanceof AppError && error.code === 'changed-on-disk')) throw error;
+        const there = await this.folder.read(path);
+        const diskHash = there ? await sha256(there) : null;
+        return { result: { ok: false, reason: 'changed-on-disk', diskHash } as const, told: [] };
+      }
       const change: Told = { path, type: now ? 'changed' : 'added', kind: 'file' };
       return { result: { ok: true, hash } as const, told: [...folders, change] };
     });
@@ -173,7 +200,7 @@ export class FilesService implements FilesApi {
       const folders = await this.newFolders(path);
       await this.mustBeFree(path);
       this.options.attribution.expect(path, you);
-      await this.folder.write(path, encode(text, { encoding: 'utf-8', mark: false }));
+      await this.folder.write(path, encode(text, { encoding: 'utf-8', mark: false }), null);
       return [...folders, { path, type: 'added', kind: 'file' } satisfies Told];
     });
     await this.tell(told);
@@ -295,10 +322,14 @@ export class FilesService implements FilesApi {
         there.push(path);
         for (const item of await this.under(path, stat)) {
           items.push({ ...item, type: 'removed' });
-          this.options.attribution.expect(item.path, you);
         }
       }
       if (there.length === 0) throw gone(paths[0] ?? '');
+      // Undo gives back what the timeline has, so it should have the very latest.
+      await this.lookBefore(
+        items.filter((item) => item.kind === 'file' && !item.ignored).map((item) => item.path),
+      );
+      for (const { path } of items) this.options.attribution.expect(path, you);
       let problem: unknown = null;
       try {
         await this.options.trash(there);
@@ -327,6 +358,7 @@ export class FilesService implements FilesApi {
         const path = toProjectPath(input);
         await pace.rest();
         try {
+          await this.lookBefore([path]);
           const bytes = await this.folder.read(path);
           const decoded = bytes && decode(bytes);
           if (!decoded) throw gone(path);
@@ -347,7 +379,7 @@ export class FilesService implements FilesApi {
           next += text.slice(at);
           if (next === text) continue;
           this.options.attribution.expect(path, you);
-          await this.folder.write(path, encode(withEndings(next, undefined, decoded.raw), decoded));
+          await this.folder.write(path, encode(withEndings(next, undefined, decoded.raw), decoded), bytes);
           told.push({ path, type: 'changed', kind: 'file' });
           result.files.push(path);
           result.replaced += matches.length;
@@ -361,6 +393,11 @@ export class FilesService implements FilesApi {
   }
 
   // Checking and telling
+
+  /** Trouble in the timeline is no reason to refuse a save. */
+  private async lookBefore(paths: ProjectPath[]): Promise<void> {
+    await this.options.before?.(paths).catch((error) => console.error('[files]', error));
+  }
 
   /** All changes of one action go out together, so the timeline gets one moment. */
   private async tell(told: Told[]): Promise<void> {

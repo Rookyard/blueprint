@@ -129,6 +129,7 @@ describe('searching a project', () => {
     );
     const { moments } = await project.history.list({});
     expect(moments[0]?.files.map((f) => f.path)).toEqual(['a.ts', 'b.ts']);
-    expect(moments).toHaveLength(2);
+    // What someone else did to c.ts in between is on the timeline as theirs.
+    expect(moments.map((m) => m.actor.kind)).toEqual(['you', 'outside', 'app']);
   });
 });

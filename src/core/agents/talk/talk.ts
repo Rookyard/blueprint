@@ -11,7 +11,8 @@ import type {
 } from '../../../shared';
 import { AppError, baseName, newId, toProjectPath } from '../../../shared';
 import type { Emitter } from '../../emitter';
-import { type Folder, toBytes, toText } from '../../platform';
+import { rewrite, textOf } from '../../files/text';
+import { type Folder, toText } from '../../platform';
 import type { AgentDriver, AskInput, DriverContext, DriverSession, TurnResult } from '../../ports';
 import type { OpenProject } from '../../project';
 import { merge3 } from '../swarm/merge';
@@ -107,6 +108,9 @@ export class Talk {
   /** Paths written through Blueprint this turn. */
   private wrote = new Set<ProjectPath>();
   private lastDiskChange = 0;
+  /** Commands it's running, which can change files without saying so, and when it last did. */
+  private commands = new Set<string>();
+  private lastCommand = 0;
   private closed = false;
 
   constructor(
@@ -322,6 +326,8 @@ export class Talk {
       } catch (error) {
         console.error('[chats] The timeline could not close a turn.', error);
       }
+      this.commands.clear();
+      project.attribution.setRunning(this.id, null);
       project.attribution.setWorking(this.id, null);
     }
     this.announced.clear();
@@ -360,7 +366,8 @@ export class Talk {
 
   /** Programs that write files themselves are heard through the folder watcher, a little later. */
   private async untilQuiet() {
-    if (this.announced.size === 0 && this.lastDiskChange === 0) return;
+    const ranCommand = Date.now() - this.lastCommand < 1500;
+    if (this.announced.size === 0 && this.lastDiskChange === 0 && !ranCommand) return;
     const { project } = this.home;
     for (const path of this.announced) await this.tellProject(path);
     if (project.root === null) return;
@@ -371,6 +378,7 @@ export class Talk {
       if (this.lastDiskChange > since) since = this.lastDiskChange;
     }
     this.lastDiskChange = 0;
+    this.lastCommand = 0;
   }
   /** Someone noticed a change on disk that belongs to this conversation. */
   noticed(path: ProjectPath) {
@@ -541,8 +549,15 @@ export class Talk {
         mustBeOpen();
         const path = toProjectPath(input);
         this.wrote.add(path);
-        if (this.shared) project.attribution.expect(path, this.actor);
-        await this.folder.remove(path);
+        if (this.shared) {
+          await project.history.lookBefore([path]);
+          mustBeOpen();
+          const isKept = await project.history.isKept(path);
+          mustBeOpen();
+          project.attribution.expect(path, this.actor);
+          if (isKept) await this.folder.remove(path);
+          else await this.throwAway(path);
+        } else await this.folder.remove(path);
         this.seen.delete(path);
         if (this.shared) await project.changed([{ path, type: 'removed', kind: 'file', actor: this.actor }]);
       },
@@ -587,6 +602,12 @@ export class Talk {
    */
   private follow(item: Tool) {
     const { attribution } = this.home.project;
+    if (item.kind === 'run') {
+      if (item.status === 'running') this.commands.add(item.id);
+      else this.commands.delete(item.id);
+      attribution.setRunning(this.id, this.commands.size > 0 ? this.actor : null);
+      if (item.status !== 'waiting') this.lastCommand = Date.now();
+    }
     for (const { path } of item.edits) {
       if (this.wrote.has(path) || this.announced.has(path) || leaves(path, null)) continue;
       if (item.status === 'failed') continue;
@@ -605,7 +626,7 @@ export class Talk {
     const read = async (...args: Parameters<Folder['read']>) => {
       const [path] = args;
       const bytes = await folder.read(...args);
-      if (bytes && bytes.length < 1_000_000) this.seen.set(path, toText(bytes));
+      if (bytes && bytes.length < 1_000_000) this.seen.set(path, textOf(bytes) ?? toText(bytes));
       return bytes;
     };
     return new Proxy(folder, {
@@ -617,20 +638,50 @@ export class Talk {
     });
   }
 
+  /** The timeline has no copy of ignored and very big files, so those go to the Recycle Bin instead. */
+  private async throwAway(path: ProjectPath) {
+    const { project } = this.home;
+    try {
+      await project.trash([path]);
+    } catch (error) {
+      project.attribution.forget(path);
+      console.error('[chats] Not removed.', error);
+      throw new AppError(
+        'not-removed',
+        `${baseName(path)} isn't on the timeline and couldn't go to the Recycle Bin, so it stays.`,
+        'The person can remove it themselves.',
+      );
+    }
+  }
   private async write(path: ProjectPath, text: string) {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await this.writeOnce(path, text);
+      } catch (error) {
+        this.home.project.attribution.forget(path);
+        // The person saved in that very moment. Look again, and bring both together.
+        if (!(error instanceof AppError && error.code === 'changed-on-disk') || tries === 5) throw error;
+      }
+    }
+  }
+  private async writeOnce(path: ProjectPath, text: string) {
     const { project } = this.home;
     const { folder } = this;
     if (!this.shared) {
-      await folder.write(path, toBytes(text));
+      await folder.write(path, rewrite(text, await folder.read(path)));
       return;
     }
+    await project.history.lookBefore([path]);
     const bytes = await folder.read(path);
-    const current = bytes ? toText(bytes) : null;
+    const current = bytes ? (textOf(bytes) ?? toText(bytes)) : null;
     const seen = this.seen.get(path);
-    let next = text;
+    // The invisible mark some Windows programs put at the start isn't part of the text.
+    const mark = text.startsWith('\ufeff') ? '\ufeff' : '';
+    const mine = text.slice(mark.length);
+    let next = mine;
     if (current !== null && seen !== undefined && current !== seen) {
       // Someone changed this file since the agent read it. Keep both changes, or neither.
-      const merged = merge3(seen, text, current);
+      const merged = merge3(seen, mine, current);
       if (!merged.ok) {
         this.seen.delete(path);
         throw new AppError(
@@ -642,8 +693,8 @@ export class Talk {
       next = merged.text;
     }
     project.attribution.expect(path, this.actor);
-    await folder.write(path, toBytes(next));
-    this.seen.set(path, text);
+    await folder.write(path, rewrite(mark + next, bytes), bytes);
+    this.seen.set(path, mine);
     this.wrote.add(path);
     this.announced.delete(path);
     await project.changed([

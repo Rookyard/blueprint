@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Actor, Moment, Settings } from '../../shared';
 import { GraphService } from '../analysis/service';
 import { ChangeAttribution } from '../attribution';
@@ -519,6 +519,50 @@ describe('going back', () => {
   });
 });
 
+test('hundreds of files at once never hold up everyone else for long', { timeout: 60_000 }, async () => {
+  const paths = Array.from({ length: 200 }, (_, i) => `f${i}.txt`);
+  const text = (word: string) => Array.from({ length: 240 }, (_, i) => `${word} ${i}\n`).join('');
+  const t = await open(Object.fromEntries(paths.map((path) => [path, `${path}\n${text('old')}`])));
+  for (const path of paths) await t.write(path, `${path}\n${text('new')}`);
+  let longest = 0;
+  let last = performance.now();
+  const beat = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 5);
+  await t.history.record(paths, you);
+  const start = (await all(t.history)).at(-1) as Moment;
+  await goBack(t.history, start.id);
+  clearInterval(beat);
+  expect(longest).toBeLessThan(300);
+});
+
+test('leaves no empty folders behind, and none that hold anything else', async () => {
+  const t = await open({ 'a.txt': '1\n', 'kept/b.txt': '1\n' });
+  const start = await newest(t.history);
+  for (const path of ['new/deep/x.txt', 'new/y.txt', 'kept/z.txt']) await t.write(path, 'x\n');
+  await t.history.record(['new/deep/x.txt', 'new/y.txt', 'kept/z.txt'], you);
+  const { moment } = await goBack(t.history, start.id);
+  expect((await t.folder.list('')).map((item) => item.name).sort()).toEqual(['a.txt', 'kept']);
+  await goBack(t.history, moment.id, 'before');
+  expect(t.folder.paths()).toEqual(['a.txt', 'kept/b.txt', 'kept/z.txt', 'new/deep/x.txt', 'new/y.txt']);
+});
+
+test('a folder in the way that holds something stays exactly as it is, empty folders in it too', async () => {
+  const { project, folder } = await openMemoryProject({ '.gitignore': '*.key\n', spot: 'a file\n' });
+  const start = await newest(project.history);
+  await folder.remove('spot');
+  await project.history.record(['spot'], you);
+  await folder.makeFolder('spot/aa');
+  await folder.write('spot/bb/my.key', toBytes('secret\n'));
+  // In order of name, like a disk does it.
+  const list = folder.list.bind(folder);
+  folder.list = async (path) => (await list(path)).sort((a, b) => a.name.localeCompare(b.name));
+  vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+  await expect(goBack(project.history, start.id)).rejects.toMatchObject({ code: 'write-failed' });
+  expect((await folder.list('spot')).map((item) => item.name)).toEqual(['aa', 'bb']);
+});
+
 describe('taking out one change', () => {
   const base = 'a\nb\nc\nd\ne\nf\ng\nh\n';
   test('keeps everything after it', async () => {
@@ -549,6 +593,27 @@ describe('taking out one change', () => {
     expect(await t.read('b.txt')).toBe('1\n');
     expect((await t.history.undoOnly(change.id, ['b.txt'])).ok).toBe(false);
   });
+  test('keeps every letter of a file in an old encoding, and the invisible mark', async () => {
+    const latin = (text: string) => Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+    const marked = (text: string) => toBytes(`\ufeff${text}`);
+    const t = await open({});
+    for (const [path, write] of [
+      ['latin.txt', latin],
+      ['marked.txt', marked],
+    ] as const) {
+      const change = async (text: string) => {
+        t.clock.now += 200_000;
+        await t.folder.write(path, write(text));
+        return (await t.history.record([path], you)) as Moment;
+      };
+      await change(`caf\u00e9\r\n${base}`);
+      const middle = await change(`caf\u00e9\r\n${base.replace('b\n', 'B\n')}`);
+      await change(`caf\u00e9\r\n${base.replace('b\n', 'B\n')}na\u00efve\r\n`);
+      expect((await t.history.fileAt(middle.id, path, 'after')).text).toContain('caf\u00e9');
+      expect((await t.history.undoOnly(middle.id)).ok).toBe(true);
+      expect(await t.folder.read(path)).toEqual(write(`caf\u00e9\r\n${base}na\u00efve\r\n`));
+    }
+  });
   test('added, removed and moved files', async () => {
     const t = await open({ 'a.txt': 'a\nb\nc\nd\n' });
     const added = await edit(t, 'n.txt', 'n\n');
@@ -574,7 +639,99 @@ describe('taking out one change', () => {
   });
 });
 
+describe('stopped in the middle of going back', () => {
+  /** Starts going back to the first day, and then the power goes out before `path` was written. */
+  const cutOff = async (path: string) => {
+    const t = await open({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) await t.write(name, '2\n');
+    await t.history.record(['a.txt', 'b.txt', 'c.txt'], you);
+    const start = (await all(t.history)).at(-1) as Moment;
+    const plan = await t.history.planGoBack({
+      momentId: start.id,
+      side: 'after',
+      scope: { kind: 'project' },
+    });
+    const write = t.folder.write.bind(t.folder);
+    t.folder.write = (at, bytes, over) => (at === path ? new Promise(() => {}) : write(at, bytes, over));
+    void t.history.goBack(plan.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    t.folder.write = write;
+    return t;
+  };
+  test('says so, and can be undone', async () => {
+    const t = await cutOff('b.txt');
+    expect([await t.read('a.txt'), await t.read('b.txt')]).toEqual(['1\n', '2\n']);
+    await t.write('c.txt', 'somebody else, while the app was closed\n');
+    const history = await t.reopen();
+    const [other, went, safety] = await all(history);
+    expect(went).toMatchObject({ kind: 'went-back', halfway: true, title: 'Going back stopped halfway' });
+    expect(went?.files.map((f) => f.path)).toEqual(['a.txt']);
+    expect(other).toMatchObject({ kind: 'outside', files: [{ path: 'c.txt' }] });
+    expect(safety?.kind).toBe('safety');
+    await goBack(history, went?.id ?? '', 'before');
+    expect([await t.read('a.txt'), await t.read('b.txt'), await t.read('c.txt')]).toEqual([
+      '2\n',
+      '2\n',
+      '2\n',
+    ]);
+    // It's only said once.
+    const again = await t.reopen();
+    expect((await all(again)).filter((m) => m.halfway)).toHaveLength(1);
+  });
+  test('says nothing when it had not begun, or had just ended', async () => {
+    const t = await cutOff('nothing.txt');
+    const history = await t.reopen();
+    expect((await all(history)).filter((m) => m.halfway)).toEqual([]);
+    expect((await newest(history)).title).toBe('Went back to "Opened the project"');
+  });
+});
+
+test('a file nobody could read on the first day is not taken for a new one', async () => {
+  const folder = new MemoryFolder('test', { 'a.txt': '1\n', 'shop.db': 'rows\n' });
+  const read = folder.read.bind(folder);
+  folder.read = async (path) => {
+    if (path === 'shop.db') throw new Error('EBUSY');
+    return read(path);
+  };
+  const t = await open({}, { folder });
+  folder.read = read;
+  await edit(t, 'a.txt', '2\n');
+  await edit(t, 'shop.db', 'more rows\n', { kind: 'outside' });
+  for (const history of [t.history, await t.reopen()]) {
+    const start = (await all(history)).at(-1) as Moment;
+    const { plan } = await goBack(history, start.id);
+    expect(plan.files.map((f) => f.path)).toEqual(['a.txt']);
+    expect(plan.skipped).toEqual([
+      { path: 'shop.db', reason: "It couldn't be read back then, so there's no copy of it." },
+    ]);
+    expect(await t.read('shop.db')).toBe('more rows\n');
+    await edit(t, 'a.txt', '3\n');
+  }
+});
+
 describe('after closing and opening again', () => {
+  test('the order stays right when the clock was set back in between', async () => {
+    const t = await open({ 'a.txt': '1\n' });
+    await edit(t, 'a.txt', '2\n');
+    const yesterday = await edit(t, 'a.txt', '3\n');
+    await t.history.stop();
+    t.clock.now -= 5 * 3_600_000;
+    for (const text of ['4\n', '5\n']) {
+      const history = await t.reopen();
+      t.clock.now += 1000;
+      await t.write('a.txt', text);
+      await history.record(['a.txt'], you);
+      await history.stop();
+      t.clock.now += 600_000;
+    }
+    const history = await t.reopen();
+    const texts = await Promise.all(
+      (await all(history)).map(async (m) => (await history.fileAt(m.id, 'a.txt', 'after')).text),
+    );
+    expect(texts).toEqual(['5\n', '4\n', '3\n', '2\n', '1\n']);
+    await goBack(history, yesterday.id);
+    expect(await t.read('a.txt')).toBe('3\n');
+  });
   test('everything is still there, and changes made meanwhile are one moment', async () => {
     const t = await open({ 'a.txt': '1\n', 'b.txt': '1\n', 'c.txt': '1\n' });
     await t.history.beginTurn({ sessionId: 's1', actor: agent(), title: 'Work', detail: 'All of it' });

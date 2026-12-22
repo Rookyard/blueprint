@@ -6,6 +6,8 @@ import { later } from '../../workspace/later';
 import { registerCommands, registerView } from '../../workspace/registry';
 import { openView } from '../../workspace/store';
 import { savePoint } from './actions';
+import './halfway';
+import './held';
 import { nameMoment } from './NamePoint';
 import type { OldVersionParams } from './OldVersion';
 import type { TimelineParams } from './Timeline';

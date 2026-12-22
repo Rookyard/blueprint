@@ -4,7 +4,7 @@ import { promises as fs, lstat, readFile, realpath } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { problemWithName, temporaryName } from '../../core/files/names';
-import type { FileStat, Folder } from '../../core/platform';
+import { type FileStat, type Folder, overtaken, sameBytes } from '../../core/platform';
 import { AppError, baseName, PRODUCT, toProjectPath } from '../../shared';
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code ?? '';
@@ -69,7 +69,7 @@ export class DiskFolder implements Folder {
     const full = this.full(relative);
     try {
       await this.mayRead(full, relative);
-      const items = await fs.readdir(full, { withFileTypes: true });
+      const items = await this.patiently(() => fs.readdir(full, { withFileTypes: true }), 3);
       return await Promise.all(
         items.map(async (item) => {
           const isLink = item.isSymbolicLink();
@@ -110,7 +110,7 @@ export class DiskFolder implements Folder {
 
   // Changing
 
-  async write(relative: string, bytes: Uint8Array): Promise<void> {
+  async write(relative: string, bytes: Uint8Array, over?: Uint8Array | null): Promise<void> {
     const full = await this.placeFor(relative, 'through');
     let temporary: string | null = null;
     try {
@@ -135,6 +135,8 @@ export class DiskFolder implements Folder {
       } finally {
         await handle.close();
       }
+      // Getting everything onto the disk took a moment, and an agent may have used it.
+      if (over !== undefined && !sameBytes(await this.now(full), over)) throw overtaken(relative);
       try {
         await this.patiently(() => this.rename(name, full));
       } catch (error) {
@@ -151,6 +153,14 @@ export class DiskFolder implements Folder {
     } catch (error) {
       if (temporary) await fs.rm(temporary, { force: true }).catch(() => {});
       throw this.explain(error, relative);
+    }
+  }
+  private async now(full: string): Promise<Uint8Array | null> {
+    try {
+      return await this.patiently(() => quickRead(full));
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
     }
   }
   async append(relative: string, bytes: Uint8Array): Promise<void> {
@@ -175,6 +185,15 @@ export class DiskFolder implements Folder {
     } catch (error) {
       throw this.explain(error, relative);
     }
+  }
+  async removeEmpty(relative: string): Promise<boolean> {
+    if (toProjectPath(relative) === '') return false;
+    const full = await this.placeFor(relative, 'itself');
+    // The system itself refuses when a file came in at the last moment.
+    return fs.rmdir(full).then(
+      () => true,
+      () => false,
+    );
   }
   async move(from: string, to: string): Promise<void> {
     // A link is moved itself. What it leads to stays where it is.
@@ -274,13 +293,13 @@ export class DiskFolder implements Folder {
   // Getting along with everyone else on the computer
 
   /** Windows locks a file while another program or a virus scanner reads it. That's often over soon. */
-  private async patiently<T>(work: () => Promise<T>): Promise<T> {
+  private async patiently<T>(work: () => Promise<T>, tries = 6): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await work();
       } catch (error) {
         const worthWaiting = this.windows ? isLocked(error) : codeOf(error) === 'EBUSY';
-        if (!worthWaiting || attempt >= 6) throw error;
+        if (!worthWaiting || attempt >= tries) throw error;
         await new Promise((resolve) => setTimeout(resolve, this.pause * 2 ** attempt));
       }
     }

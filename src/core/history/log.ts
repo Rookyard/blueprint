@@ -31,6 +31,8 @@ export class Log {
   /** Lines the disk refused, in order. */
   private waiting: string[] = [];
   private files = new Map<string, number>();
+  /** The latest time in everything that was there at the start. */
+  private newest = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   damaged = 0;
 
@@ -84,6 +86,7 @@ export class Log {
       const { values, damaged } = readLines(bytes.subarray(from));
       this.damaged += damaged;
       const events = values.filter((v): v is Event => (v as { e?: string }).e !== 'head');
+      for (const { at } of events) this.newest = Math.max(this.newest, at);
       if (head && Object.keys(head.replaces).length > 0 && from === 0) folded.push(...events);
       else loose.push(events);
     }
@@ -92,7 +95,10 @@ export class Log {
 
   /** Adds lines. If the disk refuses they wait in memory, and `false` says so. */
   async add(...events: Event[]): Promise<boolean> {
-    this.waiting.push(...events.map(toLine));
+    // Files are put together by time. A clock that was set back since the last start must not put
+    // today's changes before yesterday's.
+    const line = (event: Event) => toLine({ ...event, at: Math.max(event.at, this.newest + 1) });
+    this.waiting.push(...events.map(line));
     try {
       await this.settle();
       return true;
@@ -100,6 +106,9 @@ export class Log {
       console.warn('[timeline] keeping the latest moments in memory for now', error);
       return false;
     }
+  }
+  get isWaiting(): boolean {
+    return this.waiting.length > 0;
   }
   /** Writes whatever is still waiting. Throws when the disk refuses. */
   async settle(): Promise<void> {

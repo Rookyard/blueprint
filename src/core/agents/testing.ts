@@ -51,6 +51,8 @@ export async function agentWorld(options: {
   folder?: MemoryFolder;
   data?: MemoryFolder;
   session?: (id: string) => Partial<DriverSession>;
+  /** Makes it look like a real folder with a watcher. The files are still in memory. */
+  root?: string;
 }) {
   const emitter = new Emitter();
   const settings = defaultSettings();
@@ -71,7 +73,7 @@ export async function agentWorld(options: {
     const project = new OpenProject(
       {
         id: 'test',
-        root: null,
+        root: options.root ?? null,
         isSample: false,
         folder,
         data,
