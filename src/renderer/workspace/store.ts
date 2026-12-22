@@ -137,8 +137,12 @@ function commit(patch: Partial<WorkspaceState>, range?: Range) {
   }
   if (now && !retracing) {
     const place: Place = { type: now.type, params: now.params, key: now.key, range };
-    const { at } = next.trail;
-    let { places } = next.trail;
+    let { places, at } = next.trail;
+    if (places.length === 0 && old) {
+      // This tab came back with the project, so nobody walked to it. It's still where we came from.
+      places = [{ type: old.type, params: old.params, key: old.key }];
+      at = 0;
+    }
     const here = places[at];
     if (!samePlace(here, place)) {
       const left = old && here?.key === old.key ? cursors.get(old.id) : undefined;
