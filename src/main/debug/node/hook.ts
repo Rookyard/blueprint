@@ -127,6 +127,6 @@ export function readHello(text: string): Hello | null {
 
 /** What Node itself prints when a debugger comes and goes. Nobody asked for those lines. */
 export const isChatter = (line: string) =>
-  /^(Debugger (listening on ws:\/\/\S+|attached\.|ending on ws:\/\/\S+)|For help, see: https:\/\/nodejs\.org\/\S*inspector\S*|Waiting for the debugger to disconnect\.\.\.)\s*$/.test(
+  /^(Debugger (listening on ws:\/\/\S+|attached\.|ending on ws:\/\/\S+)|For help, see: https:\/\/nodejs\.org\/\S*|Waiting for the debugger to disconnect\.\.\.)\s*$/.test(
     line,
   );

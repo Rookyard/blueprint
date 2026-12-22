@@ -71,6 +71,7 @@ interface Run {
   info: DebugSession;
   root: string;
   driver: Promise<DriverSession>;
+  events: DriverEvents;
   points: Map<string, PointState>;
   pauses: Map<string, DebugPause>;
   /** Counts everything that happens to a thread, so an answer that comes too late is noticed. */
@@ -99,7 +100,9 @@ const parseKept = (raw: unknown): Kept => {
   const { breakpoints, stopOnErrors } = (raw ?? {}) as Partial<Record<keyof Kept, unknown>>;
   const list = Array.isArray(breakpoints) ? (breakpoints as Breakpoint[]) : [];
   return {
-    breakpoints: list.filter((b) => b && typeof b.id === 'string' && typeof b.path === 'string' && b.line >= 1),
+    breakpoints: list.filter(
+      (b) => b && typeof b.id === 'string' && typeof b.path === 'string' && b.line >= 1,
+    ),
     stopOnErrors: stopOnErrors === 'all' || stopOnErrors === 'never' ? stopOnErrors : 'uncaught',
   };
 };
@@ -138,7 +141,10 @@ class Service implements DebugService {
     const read = async (): Promise<Place> => {
       const root = project.root ?? this.parts.root();
       const file = new JsonFile(project.data, 'breakpoints.json', parseKept);
-      const [real, kept] = await Promise.all([root ? fs.realpath(root).catch(() => root) : null, file.read()]);
+      const [real, kept] = await Promise.all([
+        root ? fs.realpath(root).catch(() => root) : null,
+        file.read(),
+      ]);
       return { project, root: real, file, kept };
     };
     this.here = { of: project, place: read() };
@@ -189,7 +195,8 @@ class Service implements DebugService {
     // The language that most of the project is written in comes first.
     const count = new Map<string, number>();
     for (const file of files) {
-      const language = LANGUAGE_OF[extensionOf(file)] ?? (/\.([cm]?[jt]s|[jt]sx)$/.test(file) ? 'javascript' : '');
+      const language =
+        LANGUAGE_OF[extensionOf(file)] ?? (/\.([cm]?[jt]s|[jt]sx)$/.test(file) ? 'javascript' : '');
       count.set(language, (count.get(language) ?? 0) + 1);
     }
     return found
@@ -219,18 +226,30 @@ class Service implements DebugService {
       // One that was found for a file isn't on the list of the project.
       if (!target) {
         const files = await (await this.place()).project.files.all();
-        const path = files.filter((file) => input.targetId?.endsWith(file)).sort((a, b) => b.length - a.length)[0];
+        const path = files
+          .filter((file) => input.targetId?.endsWith(file))
+          .sort((a, b) => b.length - a.length)[0];
         const one = path ? await this.targetFor(path) : null;
         target = one?.id === input.targetId ? one : null;
       }
-      if (!target) throw new AppError('target-gone', "That's not in the project anymore.", 'Pick something else to start.');
+      if (!target)
+        throw new AppError(
+          'target-gone',
+          "That's not in the project anymore.",
+          'Pick something else to start.',
+        );
     } else if (input.path) {
       target = await this.targetFor(input.path);
       if (!target) {
-        throw new AppError('cant-start', `${baseName(input.path)} isn't something that can be started.`, 'Open a file with code, or pick a script.');
+        throw new AppError(
+          'cant-start',
+          `${baseName(input.path)} isn't something that can be started.`,
+          'Open a file with code, or pick a script.',
+        );
       }
     }
-    if (!target) throw new AppError('no-target', "There's nothing to start.", 'Pick a script or a file first.');
+    if (!target)
+      throw new AppError('no-target', "There's nothing to start.", 'Pick a script or a file first.');
     return { driver: driverOf(target.language), target };
   }
 
@@ -241,7 +260,11 @@ class Service implements DebugService {
     const place = await this.place();
     const { root } = place;
     if (!root) {
-      throw new AppError('sample', "The practice project isn't on your disk, so it can't be started.", 'Open a folder of your own.');
+      throw new AppError(
+        'sample',
+        "The practice project isn't on your disk, so it can't be started.",
+        'Open a folder of your own.',
+      );
     }
     const { driver, target } = await this.choose(input);
     if (this.parts.project() !== place.project) throw new AppError('no-project', 'The project was closed.');
@@ -269,7 +292,10 @@ class Service implements DebugService {
       },
       root,
       driver: undefined as never,
-      points: new Map(place.kept.breakpoints.filter(({ on }) => on).map(({ id }) => [id, { state: 'waiting' }])),
+      events: undefined as never,
+      points: new Map(
+        place.kept.breakpoints.filter(({ on }) => on).map(({ id }) => [id, { state: 'waiting' }]),
+      ),
       pauses: new Map(),
       turns: new Map(),
       lines: [],
@@ -281,6 +307,7 @@ class Service implements DebugService {
       end,
       gone: false,
     };
+    run.events = this.eventsOf(run, place);
     this.runs.push(run);
     this.changed(run);
     run.driver = driver.start(
@@ -292,7 +319,7 @@ class Service implements DebugService {
         stopOnErrors: place.kept.stopOnErrors,
         skip: (file) => this.parts.settings().debug.skipPackages && originOf(root, file).from !== 'project',
       },
-      this.eventsOf(run, place),
+      run.events,
     );
     try {
       const session = await run.driver;
@@ -329,7 +356,7 @@ class Service implements DebugService {
     await Promise.race([session?.stop().catch(() => {}), soon(8000)]);
     await Promise.race([run.over, soon(1000)]);
     // It didn't say goodbye. Whatever it is, it's not something to look at anymore.
-    if (run.info.state !== 'ended') this.ended(run, null);
+    this.ended(run, null);
   }
   private drop(run: Run) {
     if (run.gone) return;
@@ -394,7 +421,10 @@ class Service implements DebugService {
         const long = text.length - LONGEST_LINE;
         this.write(run, {
           ...rest,
-          text: long > 0 ? `${text.slice(0, LONGEST_LINE)}… (${long.toLocaleString('en-US')} more characters)` : text,
+          text:
+            long > 0
+              ? `${text.slice(0, LONGEST_LINE)}… (${long.toLocaleString('en-US')} more characters)`
+              : text,
           ...(path && line ? { at: { path, line } } : {}),
         });
       },
@@ -414,7 +444,11 @@ class Service implements DebugService {
           }
         }
         const count = hits ?? (before?.hits ?? 0) + (hit ? 1 : 0);
-        run.points.set(id, { state, ...(reason ? { why: reason } : {}), ...(count > 0 ? { hits: count } : {}) });
+        run.points.set(id, {
+          state,
+          ...(reason ? { why: reason } : {}),
+          ...(count > 0 ? { hits: count } : {}),
+        });
         this.tellBreakpoints();
       },
       ended: (code) => this.ended(run, code),
@@ -471,7 +505,8 @@ class Service implements DebugService {
 
   private write(run: Run, line: Omit<DebugLine, 'n' | 'sessionId'>) {
     run.waiting.push(line);
-    if (run.waiting.length > AT_ONCE * 20) run.waiting.splice(0, AT_ONCE * 10, leftOut(AT_ONCE * 10, run.waiting));
+    if (run.waiting.length > AT_ONCE * 20)
+      run.waiting.splice(0, AT_ONCE * 10, leftOut(AT_ONCE * 10, run.waiting));
     // Slower while it's a flood, so the window has time for the person.
     run.timers.lines ??= setTimeout(() => this.send(run), run.waiting.length > AT_ONCE ? 250 : 50);
   }
@@ -506,11 +541,23 @@ class Service implements DebugService {
   }
   async goOn(sessionId: string) {
     const run = this.alive(sessionId);
-    await (await run.driver).goOn(run.info.paused?.threadId);
+    await this.moved(run, run.info.paused?.threadId, (session, thread) => session.goOn(thread));
   }
   async step(sessionId: string, kind: StepKind, threadId?: string) {
     const run = this.alive(sessionId);
-    await (await run.driver).step(kind, threadId ?? run.info.paused?.threadId);
+    await this.moved(run, threadId ?? run.info.paused?.threadId, (session, thread) =>
+      session.step(kind, thread),
+    );
+  }
+  /** Afterwards nothing says anymore that it stands where it stood, also when a debugger is slow to tell. */
+  private async moved(
+    run: Run,
+    threadId: string | undefined,
+    move: (session: DriverSession, threadId?: string) => Promise<void>,
+  ) {
+    const turn = run.turns.get(threadId ?? '');
+    await move(await run.driver, threadId);
+    if (threadId && run.turns.get(threadId) === turn) run.events.running(threadId);
   }
   async runTo(sessionId: string, path: ProjectPath, line: number) {
     const run = this.alive(sessionId);
@@ -539,7 +586,11 @@ class Service implements DebugService {
     return (await this.alive(sessionId).driver).scopes(frameId);
   }
   async inside(sessionId: string, ref: string, from = 0, count = 100) {
-    return (await this.alive(sessionId).driver).inside(ref, Math.max(0, from), Math.min(1000, Math.max(1, count)));
+    return (await this.alive(sessionId).driver).inside(
+      ref,
+      Math.max(0, from),
+      Math.min(1000, Math.max(1, count)),
+    );
   }
   async setValue(sessionId: string, ref: string, name: string, value: string) {
     return (await this.alive(sessionId).driver).setValue(ref, name, value);
@@ -602,7 +653,8 @@ class Service implements DebugService {
       if (run.info.state === 'ended') continue;
       for (const path of new Set(paths)) {
         const on = place.kept.breakpoints.filter((point) => point.path === path && point.on);
-        for (const point of place.kept.breakpoints) if (point.path === path && !point.on) run.points.delete(point.id);
+        for (const point of place.kept.breakpoints)
+          if (point.path === path && !point.on) run.points.delete(point.id);
         for (const { id } of on) if (!run.points.has(id)) run.points.set(id, { state: 'waiting' });
         told.push(
           run.driver
@@ -679,7 +731,9 @@ class Service implements DebugService {
     if (when && when !== place.kept.stopOnErrors) {
       place.kept.stopOnErrors = when;
       const alive = this.runs.filter(({ info }) => info.state !== 'ended');
-      const told = alive.map((run) => run.driver.then((session) => session.setStopOnErrors(when)).catch(() => {}));
+      const told = alive.map((run) =>
+        run.driver.then((session) => session.setStopOnErrors(when)).catch(() => {}),
+      );
       await Promise.all([this.save(place), Promise.race([Promise.all(told), soon(1500)])]);
     }
     return place.kept.stopOnErrors;
@@ -687,8 +741,17 @@ class Service implements DebugService {
 }
 
 /** Stands for lines nobody could have read. Counts those that were left out before, too. */
-function leftOut(count: number, of: Array<{ kind: string; text: string }>): Omit<DebugLine, 'n' | 'sessionId'> {
-  const before = of[0]?.kind === 'app' ? Number(/^([\d,]+) lines left out/.exec(of[0].text)?.[1]?.replaceAll(',', '') ?? 0) : 0;
+function leftOut(
+  count: number,
+  of: Array<{ kind: string; text: string }>,
+): Omit<DebugLine, 'n' | 'sessionId'> {
+  const before =
+    of[0]?.kind === 'app'
+      ? Number(/^([\d,]+) lines left out/.exec(of[0].text)?.[1]?.replaceAll(',', '') ?? 0)
+      : 0;
   const all = (count + Math.max(0, before - 1)).toLocaleString('en-US');
-  return { kind: 'app', text: `${all} lines left out, because the program writes faster than anyone can read.` };
+  return {
+    kind: 'app',
+    text: `${all} lines left out, because the program writes faster than anyone can read.`,
+  };
 }

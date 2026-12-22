@@ -31,7 +31,10 @@ const nobody = (port: number) =>
   );
 
 /** Asks the program on this port what it is. Only ever this computer. */
-export function askPort(port: number, timeout = 3000): Promise<Array<{ id: string; title: string; url: string }>> {
+export function askPort(
+  port: number,
+  timeout = 3000,
+): Promise<Array<{ id: string; title: string; url: string }>> {
   return new Promise((resolve, reject) => {
     const request = http.get(
       { host: HERE, port, path: '/json/list', timeout, agent: false, headers: { host: `${HERE}:${port}` } },

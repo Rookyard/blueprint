@@ -30,7 +30,8 @@ const SCOPES: Record<Protocol.Scope['type'], string> = {
   with: 'With',
   global: 'Global',
 };
-const HIDDEN = /^\[\[(Prototype|Scopes|FunctionLocation|Entries|IsGenerator|ArrayBufferData|ArrayBufferByteLength)\]\]$/;
+const HIDDEN =
+  /^\[\[(Prototype|Scopes|FunctionLocation|Entries|IsGenerator|ArrayBufferData|ArrayBufferByteLength)\]\]$/;
 /** What Node puts around every file. Real, and never what someone is looking for. */
 const WRAPPER = new Set(['exports', 'require', 'module', '__filename', '__dirname']);
 
@@ -79,7 +80,8 @@ export class OpenedValues {
   }
 
   value(thread: Thread, name: string, object: Remote, group: string, canSet = false): DebugValue {
-    const opens = hasInside(object) && (object.type !== 'function' || object.description?.startsWith('class'));
+    const opens =
+      hasInside(object) && (object.type !== 'function' || object.description?.startsWith('class'));
     return {
       ref: opens ? this.keep({ kind: 'object', thread, object, group }) : null,
       name,
@@ -168,7 +170,12 @@ export class OpenedValues {
       generatePreview: true,
       silent: true,
     });
-    const value = this.value(one.thread, one.name, answer.exceptionDetails?.exception ?? answer.result, one.group);
+    const value = this.value(
+      one.thread,
+      one.name,
+      answer.exceptionDetails?.exception ?? answer.result,
+      one.group,
+    );
     return answer.exceptionDetails ? { ...value, value: `threw ${value.value}` } : value;
   }
 
@@ -187,13 +194,18 @@ export class OpenedValues {
     return { values: [...values, ...rest], more: false };
   }
   private async inEntries(one: Opened, object: Remote, size: number, from: number, count: number) {
-    const [items, keys] = await this.call(one, object, ENTRIES, [{ value: from }, { value: count }]).then((both) =>
-      Promise.all([this.listed(one, both, '0'), this.listed(one, both, '1')]),
+    const [items, keys] = await this.call(one, object, ENTRIES, [{ value: from }, { value: count }]).then(
+      (both) => Promise.all([this.listed(one, both, '0'), this.listed(one, both, '1')]),
     );
     const isMap = object.subtype === 'map';
     const values = (items ?? []).map((item, i) => {
       const key = keys?.[i];
-      const name = isMap && key ? (key.type === 'string' ? quote(String(key.value)) : describe(key).value) : String(from + i);
+      const name =
+        isMap && key
+          ? key.type === 'string'
+            ? quote(String(key.value))
+            : describe(key).value
+          : String(from + i);
       return this.value(one.thread, name, item, one.group);
     });
     const more = from + count < size;
@@ -249,7 +261,8 @@ export class OpenedValues {
     const shown = own.result.filter((p) =>
       restOfList
         ? !/^(\d+|length)$/.test(p.name)
-        : p.name !== '__proto__' && (p.enumerable || (isError && !HIDDEN.test(p.name)) || p.symbol !== undefined),
+        : p.name !== '__proto__' &&
+          (p.enumerable || (isError && !HIDDEN.test(p.name)) || p.symbol !== undefined),
     );
     const values = shown.map((p) => this.property(one, object, p));
     for (const { name, value } of own.privateProperties ?? []) {
@@ -274,7 +287,7 @@ export class OpenedValues {
     const one = this.need(ref);
     const { thread, group } = one;
     const value = await thread.evaluate(text, {
-      ...(frame ?? (one.kind === 'scope' ? one.frame.callFrameId : undefined)
+      ...((frame ?? (one.kind === 'scope' ? one.frame.callFrameId : undefined))
         ? { frame: one.kind === 'scope' ? one.frame.callFrameId : (frame as string) }
         : {}),
       group,
@@ -289,7 +302,8 @@ export class OpenedValues {
       return this.value(thread, name, value, group, true);
     }
     const isMap = one.object.subtype === 'map';
-    if (isMap || one.object.subtype === 'set') throw refused('Use its own functions for that, such as .set().');
+    if (isMap || one.object.subtype === 'set')
+      throw refused('Use its own functions for that, such as .set().');
     const answer = await thread.talk.ask('Runtime.callFunctionOn', {
       functionDeclaration: `function (name, value) { 'use strict'; return (${SET}).call(this, name, value); }`,
       objectId: one.object.objectId as string,
