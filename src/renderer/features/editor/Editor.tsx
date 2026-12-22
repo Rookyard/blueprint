@@ -89,7 +89,7 @@ function Reading() {
 }
 
 /** Where the person was in files they closed, for when they come back. */
-const places = new Map<ProjectPath, { selection: EditorSelection; scroll: StateEffect<unknown> }>();
+const places = new Map<string, { selection: EditorSelection; scroll: StateEffect<unknown> }>();
 const PLACES = 200;
 
 function TextEditor({ session, visible }: { session: Session; visible: boolean }) {
@@ -191,7 +191,9 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     const own = new Parts();
     parts.current = own;
     const doc = buffer.startingDoc;
-    const back = places.get(path);
+    // Two projects can have files with the same name.
+    const key = `${buffer.projectId}\n${path}`;
+    const back = places.get(key);
     const fits = back?.selection.ranges.every((r) => r.to <= doc.length) ? back : null;
     const made = new EditorView({
       parent: host,
@@ -218,8 +220,8 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     return () => {
       detach();
       forgetReveal(made);
-      places.delete(path);
-      places.set(path, { selection: made.state.selection, scroll: made.scrollSnapshot() });
+      places.delete(key);
+      places.set(key, { selection: made.state.selection, scroll: made.scrollSnapshot() });
       const [oldest] = places.keys();
       if (places.size > PLACES && oldest) places.delete(oldest);
       if (session.view === made) session.view = null;

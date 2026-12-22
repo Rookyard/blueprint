@@ -203,7 +203,7 @@ class Lens extends WidgetType {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
-      button.setAttribute('aria-label', about);
+      button.setAttribute('aria-label', `${label}. ${about}`);
       button.tabIndex = -1;
       button.addEventListener('mousedown', (e) => e.preventDefault());
       button.addEventListener('click', act);

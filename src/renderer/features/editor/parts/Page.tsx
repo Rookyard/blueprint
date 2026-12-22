@@ -14,8 +14,15 @@ import css from './Editor.module.css';
 function useLiveText(buffer: Buffer): string {
   const [text, setText] = useState(buffer.text);
   useEffect(() => {
-    const timer = setInterval(() => setText(buffer.text), 400);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = buffer.onChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setText(buffer.text), 120);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
   }, [buffer]);
   return text;
 }
