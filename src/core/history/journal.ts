@@ -125,6 +125,23 @@ export class Journal {
     return side === 'before' ? entry.from : entry.to;
   }
 
+  /** The moments after which every file was exactly as it is now. */
+  likeNow(): string[] {
+    const ends = new Map<number, string[]>();
+    for (const { moment, to } of this.entries) ends.set(to, [...(ends.get(to) ?? []), moment.id]);
+    const different = new Set<ProjectPath>();
+    const same: string[] = [];
+    // Back through time, one step undone after the other.
+    for (let position = this.steps.length; position >= 0; position--) {
+      if (different.size === 0) same.push(...(ends.get(position) ?? []));
+      const step = this.steps[position - 1];
+      if (!step) break;
+      if (step.before === this.now(step.path)) different.delete(step.path);
+      else different.add(step.path);
+    }
+    return same;
+  }
+
   apply(event: Event): void {
     if (event.e === 'start') {
       this.start(event);

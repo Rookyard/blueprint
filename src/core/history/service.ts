@@ -543,6 +543,9 @@ export class HistoryService implements HistoryApi, ChangeLog {
     const { files } = await describeFiles(between, between.runs.keys(), this.read, this.options.touched);
     return files.sort((x, y) => (x.path < y.path ? -1 : 1));
   }
+  async likeNow(): Promise<string[]> {
+    return this.journal.likeNow();
+  }
   async storage() {
     const bytes = (await this.contents.bytes()) + this.log.bytes;
     const { entries } = this.journal;

@@ -18,6 +18,8 @@ interface TimelineState {
   /** The file being looked at. It's kept while moving through time, as long as it's there. */
   path: string | null;
   symbolId: string | null;
+  /** Points where the project was just like it is now, so there's nothing to go back to. */
+  likeNow: ReadonlySet<string>;
 }
 const initial = (): TimelineState => ({
   filter: {},
@@ -28,6 +30,7 @@ const initial = (): TimelineState => ({
   against: null,
   path: null,
   symbolId: null,
+  likeNow: new Set(),
 });
 export const useTimeline = create<TimelineState>(initial);
 const { getState: get, setState: set } = useTimeline;
@@ -89,6 +92,12 @@ export const compareWith = (id: string) => {
   const from = pickedMoment(get())?.id ?? null;
   set({ picked: from, against: id === from ? null : id });
 };
+let looking = 0;
+export async function findLikeNow(): Promise<void> {
+  const mine = ++looking;
+  const ids = await api.history.likeNow?.().catch(() => []);
+  if (ids && mine === looking) set({ likeNow: new Set(ids) });
+}
 export const lookAt = (path: string | null, symbolId: string | null = null) => set({ path, symbolId });
 
 /** The picked moment, or the newest one worth looking at. */

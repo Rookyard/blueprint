@@ -138,6 +138,8 @@ export interface HistoryApi {
   writeHeld?(): Promise<boolean>;
   /** What's different between the project after one moment and after a later one. */
   compare?(earlier: string, later: string): Promise<FileEdit[]>;
+  /** The points after which the project was exactly as the timeline knows it now. */
+  likeNow?(): Promise<string[]>;
 }
 export interface HistoryEvents {
   /**

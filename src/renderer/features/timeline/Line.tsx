@@ -419,7 +419,7 @@ function Stop({
                 {during}
               </span>
             )}
-            {(kind === 'edit' || kind === 'outside') && symbols.length > 0 && (
+            {(kind === 'edit' || kind === 'outside') && !during && symbols.length > 0 && (
               <span className={css.symbols}>
                 <Names of={symbols} />
               </span>
