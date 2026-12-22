@@ -63,7 +63,8 @@ export function focusNextPart(by: 1 | -1) {
   }
 }
 const firstIn = (part: Element | null | undefined) =>
-  part?.querySelector<HTMLElement>('[data-first-focus], [aria-current="page"], [tabindex="0"]') ??
+  part?.querySelector<HTMLElement>('[data-first-focus]') ??
+  part?.querySelector<HTMLElement>('[aria-current="page"], [tabindex="0"]') ??
   part?.querySelector<HTMLElement>(FOCUSABLE);
 
 /**

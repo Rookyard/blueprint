@@ -681,9 +681,9 @@ export function windowsContrast(): Record<string, string> {
   say('Highlight', ['accent', 'accent-hover']);
   say('HighlightText', ['accent-ink']);
   say('LinkText', ['accent-text', 'code-keyword', 'code-tag']);
-  say('ButtonFace', ['box-function', 'box-component', 'box-hook', 'box-class', 'box-value', 'box-file']);
-  say('ButtonText', ['box-ink']);
-  // Agents are CanvasText here like everything else, so their names are cut out of it.
+  // Boxes and agents are CanvasText here like everything else, so the words on them are cut out of it.
+  // ButtonFace is nearly always the same as Canvas, which made boxes on the small map disappear.
+  say('Canvas', ['box-ink']);
   say(
     'Canvas',
     themes.contrast.agents.map((_, index) => `agent-${index}-ink`),
