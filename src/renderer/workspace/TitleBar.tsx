@@ -19,8 +19,8 @@ import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
 import { IconButton, Keys, Menu, type MenuItem, Tooltip, toastError } from '../ui';
 import { useCommandBox } from './box-state';
-import { openAnotherFolder, STAND_IN } from './commands';
-import { useKeysOf } from './keys';
+import { openAnotherFolder } from './commands';
+import { useKeysOf, useKeysTo } from './keys';
 import { allPanels, type PanelType } from './registry';
 import {
   canGoBack,
@@ -179,12 +179,12 @@ function PanelButton({ panel }: { panel: PanelType }) {
   const { side, id } = panel;
   const pressed = useWorkspace((s) => s[side].open && s[side].panel === id);
   const count = (panel.useBadge ?? noBadge)();
-  const keys = useKeysOf(`${STAND_IN}${id}`);
+  const keys = useKeysTo(id);
   return (
     <span className={css.panelButton}>
       <IconButton
         icon={panel.icon}
-        label={count > 0 ? `${panel.title}, ${count} new` : panel.title}
+        label={count > 0 ? `${panel.title}, ${count} waiting` : panel.title}
         keys={keys}
         onFrame
         pressed={pressed}

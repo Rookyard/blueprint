@@ -9,7 +9,7 @@ import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
 import { Switcher } from './Switcher';
-import { togglePanel, toggleSidebar, useWorkspace } from './store';
+import { activeTab, togglePanel, toggleSidebar, useWorkspace } from './store';
 import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
@@ -159,24 +159,34 @@ function useDrawn(): boolean {
   return drawn;
 }
 
-/** A floating panel goes away on Escape or when the person goes back to the work beside it. */
+/**
+ * A floating panel goes away on Escape, when the person goes back to the work beside it, and when
+ * something they clicked in it opened there.
+ */
 function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () => void }) {
   const away = useRef(onAway);
   away.current = onAway;
   useEffect(() => {
+    let pressed = 0;
     const press = (e: PointerEvent) => {
       const target = e.target as Element;
+      if (target.closest(`.${CSS.escape(inside ?? '')}`)) pressed = e.timeStamp;
       // Only the work itself counts: menus and the title bar have their own business.
-      if (target.closest('[data-stage]') && !target.closest(`.${CSS.escape(inside ?? '')}`)) away.current();
+      else if (target.closest('[data-stage]')) away.current();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) away.current();
     };
     addEventListener('pointerdown', press);
     addEventListener('keydown', key);
+    const stop = useWorkspace.subscribe((s, before) => {
+      const moved = activeTab(s)?.id !== activeTab(before)?.id || s.reveals !== before.reveals;
+      if (moved && performance.now() - pressed < 600) away.current();
+    });
     return () => {
       removeEventListener('pointerdown', press);
       removeEventListener('keydown', key);
+      stop();
     };
   }, [inside]);
   return null;

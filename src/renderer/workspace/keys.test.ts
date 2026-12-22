@@ -151,6 +151,16 @@ describe('running commands', () => {
     expect(ran).toHaveBeenLastCalledWith('letter');
     expect(keysOf(command('letter', 'X'), { letter: null })).toBeNull();
   });
+  it('prefers the command of an area over the stand-in for it, but keeps its reach', () => {
+    registerCommands(
+      command('frame.terminal', 'Ctrl+`', { anywhere: true }),
+      command('terminal.toggle', 'Ctrl+`'),
+    );
+    const code = at('code');
+    code.addEventListener('keydown', (e) => e.stopPropagation());
+    type(code, '`', 'Backquote');
+    expect(ran).toHaveBeenCalledExactlyOnceWith('terminal.toggle');
+  });
   it('does not repeat while a key is held', () => {
     type(document.body, 'w', 'KeyW', true, { repeat: true });
     expect(ran).not.toHaveBeenCalled();

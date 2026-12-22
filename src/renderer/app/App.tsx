@@ -13,7 +13,7 @@ import { UiProvider } from '../ui/UiProvider';
 import { CommandBox } from '../workspace/CommandBox';
 import { registerFrameCommands } from '../workspace/commands';
 import { startFileList } from '../workspace/file-list';
-import { startKeys } from '../workspace/keys';
+import { startKeys, worksAtHome } from '../workspace/keys';
 import { startRemembering } from '../workspace/remember';
 import { Safe } from '../workspace/Safe';
 import { Workspace } from '../workspace/Workspace';
@@ -35,7 +35,7 @@ function useStartup() {
     const stops = [
       startRemembering(),
       startFileList(),
-      startKeys((command) => usePhase.getState().phase === 'workspace' || Boolean(command.home)),
+      startKeys((command) => usePhase.getState().phase === 'workspace' || worksAtHome(command)),
       api.on('app:before-close', () => void closeSafely()),
     ];
     return () => {

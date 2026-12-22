@@ -13,6 +13,9 @@
   background: var(--panel);
   color: var(--ink);
 }
+.view:focus-visible {
+  outline: none;
+}
 .view[hidden] {
   display: none;
 }

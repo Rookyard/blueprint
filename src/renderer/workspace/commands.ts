@@ -35,6 +35,7 @@ import { showInFiles } from '../features/files/public';
 import { toast } from '../ui';
 import { useCommandBox } from './box-state';
 import { focusNextPart, focusSide } from './focus';
+import { STAND_IN } from './keys';
 import { allPanels, allTiles, type Command, registerCommands } from './registry';
 import { switchTab } from './Switcher';
 import {
@@ -90,7 +91,7 @@ export const frameCommands: Command[] = [
     run: () => useCommandBox.getState().show('>'),
   },
   {
-    id: 'go.inFile',
+    id: `${STAND_IN}inFile`,
     title: 'Go to a function in this file',
     group: 'Go',
     icon: At,
@@ -99,7 +100,7 @@ export const frameCommands: Command[] = [
     run: () => useCommandBox.getState().show('@'),
   },
   {
-    id: 'go.line',
+    id: `${STAND_IN}line`,
     title: 'Go to a line',
     group: 'Go',
     icon: Hash,
@@ -448,13 +449,7 @@ export function commandsForAreas(): Command[] {
   );
   return [...views, ...panels];
 }
-/** An area's own command for the same keys wins over the one made here. */
-export const STAND_IN = 'frame.';
-const PANEL_KEYS: Record<string, string> = {
-  terminal: 'Ctrl+`',
-  chat: 'Ctrl+Shift+J',
-  watch: 'Ctrl+Shift+B',
-};
+const PANEL_KEYS: Record<string, string> = { terminal: 'Ctrl+`', chat: 'Ctrl+Shift+J' };
 
 let registered = false;
 /** Called once every area has registered its views and panels. */

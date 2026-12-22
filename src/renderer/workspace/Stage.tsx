@@ -7,12 +7,13 @@ import { closeTabsSafely } from '../app/closing';
 import { Splitter } from '../ui';
 import { useDrag } from './drag';
 import { EmptyPane } from './EmptyPane';
+import { focusIfLost } from './focus';
 import { titleOf } from './names';
 import { viewType } from './registry';
 import { GAP } from './room';
 import { Safe } from './Safe';
 import css from './Stage.module.css';
-import { showPane, useWorkspace } from './store';
+import { activeTab, showPane, useWorkspace } from './store';
 
 /** The narrowest a side gets. */
 const LEAST = 260;
@@ -25,6 +26,9 @@ export function Stage() {
   const stage = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1000);
   const two = panes.length > 1;
+  const front = useWorkspace((s) => activeTab(s)?.id);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another tab comes to the front
+  useEffect(focusIfLost, [front]);
 
   useLayoutEffect(() => {
     const element = stage.current;
@@ -115,6 +119,7 @@ const View = memo(function View({ id, paneId, side, shown, front }: ViewProps) {
       data-view={id}
       data-side={side}
       data-front={front}
+      tabIndex={-1}
       onPointerDownCapture={() => showPane(paneId)}
       onFocusCapture={() => showPane(paneId)}
     >

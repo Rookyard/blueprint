@@ -23,10 +23,17 @@ import { settingsNow } from '../state/settings';
 import { cx, Keys } from '../ui';
 import { useCommandBox } from './box-state';
 import css from './CommandBox.module.css';
-import { STAND_IN } from './commands';
 import { useFileList } from './file-list';
-import { focusInside } from './focus';
-import { availableCommands, keysOf, normalKeys, runCommand } from './keys';
+import { focusFront } from './focus';
+import {
+  availableCommands,
+  keysOf,
+  normalKeys,
+  ownCommandFor,
+  runCommand,
+  STAND_IN,
+  worksAtHome,
+} from './keys';
 import type { Command } from './registry';
 import {
   type Found,
@@ -102,16 +109,6 @@ export function CommandBox() {
     </Dialog.Root>
   );
 }
-/** New views take a moment to appear. Doesn't fight one that already took the keyboard. */
-function focusFront(tries = 12) {
-  requestAnimationFrame(() => {
-    const id = activeTab()?.id;
-    const view = id && document.querySelector(`[data-view="${CSS.escape(id)}"]`);
-    if (view && (view.contains(document.activeElement) || focusInside(view))) return;
-    if (tries > 0) setTimeout(() => focusFront(tries - 1), 30);
-  });
-}
-
 function Inside({ onPick }: { onPick: (row: Row, beside: boolean) => void }) {
   const [query, setQuery] = useState(() => useCommandBox.getState().text);
   const [at, setAt] = useState(0);
@@ -434,21 +431,41 @@ function noteRun(id: string) {
     // Only a convenience.
   }
 }
-const ORDER = ['Go', 'File', 'Tabs', 'View', 'Agents', 'Timeline', 'Notes', 'Project'];
-const rank = (group: string) => (ORDER.includes(group) ? ORDER.indexOf(group) : ORDER.length - 0.5);
-/** Without the stand-ins the frame made for something an area has its own command for. */
+const ORDER = [
+  'Go',
+  'File',
+  'Edit',
+  'Selection',
+  'Code',
+  'Tabs',
+  'View',
+  'Blueprint',
+  'Agents',
+  'Notes',
+  'Timeline',
+  'Terminal',
+  'Project',
+  'Theme',
+  'App',
+  'Help',
+];
+const rank = (group: string) =>
+  ORDER.includes(group) ? ORDER.indexOf(group) : ORDER.indexOf('Project') - 0.5;
+/** What can run now. Stand-ins stay out when an area has its own command for the same thing. */
 export function listedCommands(): Command[] {
   const inProject = usePhase.getState().phase === 'workspace';
-  const all = availableCommands().filter((c) => c.id !== 'go.command' && (inProject || c.home));
+  const all = availableCommands().filter((c) => c.id !== 'go.command' && (inProject || worksAtHome(c)));
   const own = settingsNow().keys;
   const keysFor = (c: Command) => normalKeys(keysOf(c, own) ?? '');
   const theirs = all.filter((c) => !c.id.startsWith(STAND_IN));
   const titles = new Set(theirs.map((c) => c.title.toLowerCase()));
   const taken = new Set(theirs.map(keysFor).filter(Boolean));
+  const covered = (c: Command) =>
+    titles.has(c.title.toLowerCase()) ||
+    taken.has(keysFor(c)) ||
+    theirs.includes(ownCommandFor(c.id.slice(STAND_IN.length)) as Command);
   return all
-    .filter(
-      (c) => !c.id.startsWith(STAND_IN) || !(taken.has(keysFor(c)) || titles.has(c.title.toLowerCase())),
-    )
+    .filter((c) => !c.id.startsWith(STAND_IN) || !covered(c))
     .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
 }
 function commandRows(text: string): Answer {

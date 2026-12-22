@@ -3,9 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { Keys } from '../ui';
 import { useCommandBox } from './box-state';
-import { STAND_IN } from './commands';
 import css from './EmptyPane.module.css';
-import { useKeysOf } from './keys';
+import { useKeysOf, useKeysTo } from './keys';
 import { openView, togglePanel } from './store';
 
 /** Plain keyboard characters, because the app's typeface has no line-drawing ones. */
@@ -52,23 +51,22 @@ export function EmptyPane() {
     <div className={css.empty}>
       <pre aria-hidden="true">{art}</pre>
       <ul>
-        <Way text="Go to a file or function" id="go.anywhere" run={() => show('')} />
+        <Way text="Go to a file or function" keys={useKeysOf('go.anywhere')} run={() => show('')} />
         <Way
           text="See the whole blueprint"
-          id={`${STAND_IN}blueprint`}
+          keys={useKeysTo('blueprint')}
           run={() => openView('blueprint', { focus: null })}
         />
         <Way
           text="Chat with your agents"
-          id={`${STAND_IN}chat`}
+          keys={useKeysTo('chat')}
           run={() => togglePanel('right', 'chat', true)}
         />
       </ul>
     </div>
   );
 }
-function Way({ text, id, run }: { text: string; id: string; run: () => void }) {
-  const keys = useKeysOf(id);
+function Way({ text, keys, run }: { text: string; keys: string | undefined; run: () => void }) {
   return (
     <li>
       <button type="button" onClick={run}>
