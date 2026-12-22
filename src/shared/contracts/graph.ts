@@ -57,7 +57,7 @@ export interface GraphFile {
   packages: string[];
   problem?: string;
 }
-export type LanguageId = 'typescript' | 'javascript' | 'python' | 'go' | 'java' | 'other';
+export type LanguageId = 'typescript' | 'javascript' | 'python' | 'go' | 'java' | 'swift' | 'other';
 
 /** A group of folders that belong together, for the top level of the blueprint. */
 export interface Area {

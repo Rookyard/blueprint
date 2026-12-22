@@ -5,6 +5,7 @@ import { scanGo } from './go/scan';
 import { scanJava } from './java/scan';
 import { isDeclarationFile, languageOf, tooMuch } from './languages';
 import { scanPython } from './python/scan';
+import { scanSwift } from './swift/scan';
 import { Lines } from './text';
 import { parseSource, readOutline } from './typescript/outline';
 
@@ -60,8 +61,8 @@ function pieces(path: string, text: string | null): { list: Piece[]; broken: boo
   if (text === null || language === 'other' || tooMuch(text)) return { list: [], broken: false };
   let spans: Array<{ id: SymbolId; name: string; start: number; end: number; comment: number }>;
   let broken = false;
-  if (language === 'python' || language === 'go' || language === 'java') {
-    const scan = { python: scanPython, go: scanGo, java: scanJava }[language];
+  if (language === 'python' || language === 'go' || language === 'java' || language === 'swift') {
+    const scan = { python: scanPython, go: scanGo, java: scanJava, swift: scanSwift }[language];
     spans = scan(text).map((box) => ({
       id: symbolId(path, box.own),
       name: box.kind === 'method' ? box.own.replace(/~\d+/g, '') : box.name,

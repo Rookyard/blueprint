@@ -1,8 +1,8 @@
 import type { TreeLanguage } from './tree';
 
 /**
- * The big files the readers need: type libraries for TypeScript, and grammars for Python, Go and Java. They're
- * built into their own chunks, so the packaged app, the browser preview and the tests all find
+ * The big files the readers need: type libraries for TypeScript, and grammars for Python, Go, Java and Swift.
+ * They're built into their own chunks, so the packaged app, the browser preview and the tests all find
  * them the same way and nothing extra has to be shipped. Whoever needs other files swaps `assets`.
  */
 export interface AnalysisAssets {
@@ -33,6 +33,7 @@ export const builtInAssets: AnalysisAssets = {
       python: () => import('./data/python'),
       go: () => import('./data/go'),
       java: () => import('./data/java'),
+      swift: () => import('./data/swift'),
     }[language];
     return fromDataUrl((await load()).grammar);
   },
