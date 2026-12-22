@@ -98,11 +98,14 @@ export function sameRow(a: Row, b: Row): boolean {
   return 'item' in a && 'item' in b && a.item === b.item;
 }
 
+/** A message that would fill the panel by itself, like a pasted log. It shows its first ten lines. */
+export const isLong = (text: string): boolean => text.length > 900 || text.split('\n').length > 16;
+
 /** A first guess at a row's height. The real one is measured as soon as it shows. */
 export function guessHeight(row: Row): number {
   switch (row.type) {
     case 'you':
-      return 58 + Math.ceil(row.item.input.text.length / 46) * 20;
+      return isLong(row.item.input.text) ? 284 : 58 + Math.ceil(row.item.input.text.length / 46) * 20;
     case 'said':
       return 12 + Math.ceil(row.item.text.length / 46) * 20;
     case 'plan':

@@ -122,7 +122,7 @@ export class Conversations {
         const at = said.toLowerCase().indexOf(words);
         if (at === -1) continue;
         hits.push({ sessionId: talk.id, itemId: item.id, at: item.at, ...around(said, at, words.length) });
-        if (++here === 4) break;
+        if (++here === 12) break;
       }
       if (hits.length >= 40) break;
     }

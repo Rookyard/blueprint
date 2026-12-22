@@ -245,6 +245,7 @@ describe('the panel', () => {
     await begin([agent('a', 'Ada', 0)]);
     useWorkspace.setState((s) => ({ right: { ...s.right, open: false, panel: 'watch' } }));
     show();
+    const start = vi.spyOn(api.agents, 'start');
     await userEvent.type(writingBox(), 'My words');
     draftMessage({
       text: 'Explain this',
@@ -253,7 +254,7 @@ describe('the panel', () => {
     await waitFor(() => expect(writingBox().value).toBe('My words\n\nExplain this'));
     expect(screen.getByText('steepSeconds')).toBeTruthy();
     expect(useWorkspace.getState().right).toMatchObject({ open: true, panel: 'chat' });
-    expect(Object.keys(useAgents.getState().sessions)).toEqual([]);
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('keeps a draft within its project', () => {
@@ -277,6 +278,7 @@ describe('the panel', () => {
     await userEvent.keyboard('{Control>}f{/Control}');
     await userEvent.keyboard('teap{Enter}');
     expect(useChat.getState()).toMatchObject({ open: session.id, listing: false });
+    expect(writingBox().value).toBe('');
   });
 
   it('lists conversations and opens one', async () => {
@@ -371,6 +373,15 @@ describe('entries', () => {
     show(end({ message: 'It stopped.', hint: 'Its last words: out of cheese' }));
     expect(screen.getByText('Its last words: out of cheese')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('shows the start of a long message, and all of it when asked', async () => {
+    const log = Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n');
+    await one([{ id: 'y', at, type: 'you', input: { text: log } }]);
+    const words = screen.getByText(/line 0/);
+    expect(words.dataset.cut).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Show all of it' }));
+    expect(words.dataset.cut).toBeUndefined();
   });
 
   it('never runs what a message contains, or loads pictures from it', async () => {
