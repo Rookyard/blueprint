@@ -6,6 +6,7 @@
  *   &projects=6                              with that many made-up projects in the recent list
  *   &programs=some                           as if a few agent programs were installed
  */
+import './storage';
 import { mount } from '../renderer/app/mount';
 import type { ThemeId } from '../shared';
 import { createMemoryApi } from './memory-api';
