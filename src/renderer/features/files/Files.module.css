@@ -243,6 +243,12 @@
   padding-left: 6px;
 }
 
+/* On a stronger ground, quiet words need the stronger ink */
+.line[data-current='true'] :is(.hint, .count, .time, .notes, .caret),
+.files:focus-within .line[data-selected='true'] :is(.hint, .count, .time, .notes, .caret) {
+  color: var(--frame-ink);
+}
+
 /* A row that was just asked for says "here" once */
 .shown {
   position: absolute;

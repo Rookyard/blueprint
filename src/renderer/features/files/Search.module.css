@@ -73,6 +73,9 @@
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent-text);
 }
+.word::before {
+  content: 'ab';
+}
 .word {
   padding: 0 2px;
   border: solid currentColor;
@@ -237,6 +240,9 @@
   background: var(--added-soft);
   color: var(--added);
   text-decoration: none;
+}
+.row[data-active='true'] :is(.folder, .count, .number) {
+  color: var(--ink-2);
 }
 .leave {
   position: absolute;
