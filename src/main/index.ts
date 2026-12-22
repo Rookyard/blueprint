@@ -10,7 +10,7 @@ import { DiskFolder } from './platform/disk';
 import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
 import { ProjectsService } from './services/projects';
-import { SettingsService } from './services/settings';
+import { followScale, SettingsService } from './services/settings';
 import { createTerminalService } from './terminal/service';
 import { createWindow } from './window';
 
@@ -99,6 +99,7 @@ async function start() {
   );
 
   window = createWindow();
+  followScale(window.webContents, emitter, () => settings.now());
   const report = () => {
     if (!window) return;
     emitter.emit('app:window-state', {
