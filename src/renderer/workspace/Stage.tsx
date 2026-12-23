@@ -14,12 +14,14 @@ import {
 } from 'react';
 import type { ProjectPath } from '../../shared';
 import { closeTabsSafely } from '../app/closing';
-import { Splitter } from '../ui';
+import { useProject } from '../state/project';
+import { Splitter, toast } from '../ui';
 import { useDrag } from './drag';
 import { EmptyPane } from './EmptyPane';
 import { useFileList } from './file-list';
 import { focusFollows } from './focus';
 import { titleOf } from './names';
+import { sortOutside } from './outside';
 import { viewType } from './registry';
 import { GAP } from './room';
 import { Safe } from './Safe';
@@ -159,7 +161,8 @@ function useFileDrop(stage: RefObject<HTMLElement | null>) {
     if (panes[0]?.tabs.length === 0) return 'all';
     return share < 0.25 ? 'left' : share > 0.6 ? 'right' : 'all';
   };
-  const wanted = (e: DragEvent) => e.dataTransfer.types.includes(FILES);
+  const wanted = (e: DragEvent) =>
+    e.dataTransfer.types.includes(FILES) || e.dataTransfer.types.includes('Files');
   // On the way down, before the code editor takes the paths for text to insert.
   const handlers = {
     onDragOverCapture: (e: DragEvent) => {
@@ -177,10 +180,31 @@ function useFileDrop(stage: RefObject<HTMLElement | null>) {
       e.preventDefault();
       e.stopPropagation();
       setOver(null);
-      openFiles(pathsFrom(e.dataTransfer.getData(FILES)), zoneAt(e.clientX));
+      const own = e.dataTransfer.getData(FILES);
+      openFiles(own ? pathsFrom(own) : fromOutside([...e.dataTransfer.files]), zoneAt(e.clientX));
     },
   };
   return { over, handlers };
+}
+/** Without this the editor would write what's in the file into the code. */
+function fromOutside(files: File[]): ProjectPath[] {
+  const { bridge } = window;
+  const root = useProject.getState().current?.root;
+  if (!bridge || !root) return [];
+  const { inside, outside } = sortOutside(
+    files.map((file) => bridge.pathOf(file)),
+    root,
+    useFileList.getState().paths,
+  );
+  if (outside.length > 0) {
+    toast(
+      outside.length === 1 ? `${outside[0]} isn't in this project.` : "Those files aren't in this project.",
+      {
+        hint: 'Copy it into the project folder first, then it shows in the list of files.',
+      },
+    );
+  }
+  return inside.slice(0, 20);
 }
 function pathsFrom(text: string): ProjectPath[] {
   try {

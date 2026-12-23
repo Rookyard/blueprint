@@ -39,7 +39,10 @@ const theme = EditorView.theme({
     marginLeft: '-1px',
   },
   '.cm-dropCursor': { borderLeft: '2px solid var(--accent)' },
-  '& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { background: 'var(--panel-3)' },
+  // Paler while the keyboard is somewhere else, for example in a menu about the selection, but still there.
+  '& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    background: soft('var(--code-selection)', 62),
+  },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     background: 'var(--code-selection)',
   },
