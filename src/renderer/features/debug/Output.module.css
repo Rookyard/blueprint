@@ -1,0 +1,174 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.bar b {
+  overflow: hidden;
+  font-size: var(--text-s);
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+.lines {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0;
+  overflow: hidden auto;
+}
+.lines:focus-visible {
+  outline-offset: -2px;
+}
+.nothing {
+  padding: 2px 14px;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.line {
+  display: flex;
+  align-items: flex-start;
+  min-height: 20px;
+  padding: 0 12px 0 0;
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.line pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.line > [role='tree'] {
+  flex: 1;
+  min-width: 0;
+  /* Its arrow stands where the signs are, so the words line up with the rest. */
+  margin-left: -24px;
+  padding: 0;
+}
+.sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 20px;
+  color: var(--ink-3);
+}
+.sign i {
+  display: none;
+}
+/* The color of the prompt it came from. The arrow of a value that opens is a thinner one. */
+.line[data-kind='asked'] .sign {
+  color: var(--changed);
+}
+.line[data-kind='error'] pre,
+.line[data-kind='problem'] pre {
+  color: var(--removed);
+}
+.line[data-kind='error'] .sign i,
+.line[data-kind='problem'] .sign i {
+  display: block;
+  width: 2px;
+  height: 20px;
+  background: var(--removed);
+}
+/* Written down by a breakpoint that doesn't stop: the same diamond as beside the code. */
+.line[data-kind='log'] .sign i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--removed);
+  rotate: 45deg;
+}
+.line[data-kind='app'] pre {
+  color: var(--ink-3);
+}
+.line[data-kind='asked'] pre {
+  color: var(--ink-2);
+}
+.at {
+  flex: none;
+  height: 20px;
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.at:hover,
+.place:hover {
+  color: var(--accent-text);
+}
+.place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 3px;
+}
+.prompt {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 12px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.prompt:focus-within {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.prompt label {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 580;
+}
+.prompt[data-paused='true'] label {
+  color: var(--changed);
+}
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 12.5px;
+  user-select: text;
+}
+.prompt input::placeholder {
+  color: var(--ink-3);
+}
+.prompt input:focus {
+  outline: none;
+}

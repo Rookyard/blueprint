@@ -81,7 +81,7 @@ export function Detail({
   );
   // A short request reads better whole than as a title that stops halfway.
   const asked = moment.detail?.trim();
-  const short = asked && asked.length <= 160 && !asked.includes('\n') ? asked : undefined;
+  const short = kind === 'turn' && asked && asked.length <= 160 && !asked.includes('\n') ? asked : undefined;
   const heading = moment.label ?? short ?? moment.title;
   return (
     <article className={css.detail} aria-label={moment.label ?? moment.title}>
@@ -142,7 +142,7 @@ export function Detail({
             </Menu>
           </div>
         </div>
-        {asked && asked !== heading && <Asked text={asked} />}
+        {asked && asked !== heading && <Asked text={asked} typed={kind === 'turn'} />}
       </header>
       {file ? (
         <div className={css.body}>
@@ -202,13 +202,13 @@ function GoBackButton({ moment, isLatest, isNow }: { moment: Moment; isLatest: b
   );
 }
 
-/** The whole request, when the heading is only its beginning. */
-function Asked({ text }: { text: string }) {
+/** The whole request, when the heading is only its beginning. When nobody typed it, it's a note from the app. */
+function Asked({ text, typed }: { text: string; typed: boolean }) {
   const [open, setOpen] = useState(false);
   const long = text.length > 220 || text.split('\n').length > 3;
   return (
     <div className={css.asked}>
-      <p className={cx('voice', 'selectable', !open && css.short)}>{text}</p>
+      <p className={cx(typed && 'voice', 'selectable', !open && css.short)}>{text}</p>
       {long && (
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? 'Show less' : 'Show all of it'}
@@ -377,7 +377,7 @@ function Nothing({ moment }: { moment: Moment }) {
   }, [moment.id]);
   const about = {
     start: 'The project as it was the first time you opened it here.',
-    safety: 'A copy of everything, made right before going back.',
+    safety: 'A copy of everything, made right before that.',
     checkpoint: 'You saved this point by hand.',
   } as Record<string, string>;
   return (

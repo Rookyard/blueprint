@@ -2,12 +2,13 @@
 import { Folder, FolderOpen, PushPin, PushPinSlash, Trash } from '@phosphor-icons/react';
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RecentProject } from '../../../shared';
+import { system } from '../../../shared';
 import { useBackdrop } from '../../app/Backdrop';
 import type { Field, TownProject } from '../../field';
 import { pictureInks } from '../../field/inks';
 import { TOWN_SIZE } from '../../field/town';
 import { useAgents } from '../../state/agents';
-import { useProject } from '../../state/project';
+import { sayFolder, useProject } from '../../state/project';
 import { useTheme } from '../../styles/ThemeProvider';
 import { cx, type MenuItem, RightClickMenu } from '../../ui';
 import {
@@ -37,7 +38,7 @@ export function menuFor(project: RecentProject): MenuItem[] {
       run: () => void setPinned(project, !project.pinned),
     },
     ...(project.exists
-      ? [{ label: 'Show in Explorer', icon: Folder, run: () => void showInExplorer(project) }]
+      ? [{ label: system.showInFolders, icon: Folder, run: () => void showInExplorer(project) }]
       : []),
     'divider',
     { label: 'Take it off the list', icon: Trash, run: () => void takeOff(project) },
@@ -205,7 +206,7 @@ export function Town() {
               }}
               aria-label={
                 project
-                  ? `${project.name}. ${whatHappened(project)}. ${project.root}`
+                  ? `${project.name}. ${whatHappened(project)}. ${sayFolder(project.root)}`
                   : 'Open your first project'
               }
               onPointerEnter={() => setNear(at.id)}
@@ -237,7 +238,7 @@ export function Town() {
         >
           <strong>{shown.name}</strong>
           {crowned?.busy && <span className={css.busy}>An agent is working here</span>}
-          <span className={css.folder}>{shown.root}</span>
+          <span className={css.folder}>{sayFolder(shown.root)}</span>
           <span>
             {whatHappened(shown)}
             {shown.exists && shown.fileCount > 0 && `, ${shown.fileCount.toLocaleString()} files`}

@@ -23,6 +23,7 @@ import { menuFor, placeCursorForMenu } from './parts/menu';
 import { Notices } from './parts/Notices';
 import { NotText, Picture } from './parts/Other';
 import { Peek } from './parts/Peek';
+import { noteEditor, pluggedIn, pluggedMenu } from './plug';
 import { showEarlierChanges } from './view/changes';
 import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
@@ -156,9 +157,14 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
             hidden={reading}
             onContextMenuCapture={(e) => {
               if (!view) return;
+              const more = pluggedMenu(path, view, e);
+              if (more.margin && more.items.length > 0) return setMenu(more.items);
               // The menu key has no place of its own: the cursor stays where it is.
               if (e.button === 2) placeCursorForMenu(view, e);
-              setMenu(menuFor(session));
+              setMenu([
+                ...menuFor(session),
+                ...(more.items.length > 0 ? ['divider' as const, ...more.items] : []),
+              ]);
             }}
           />
         </RightClickMenu>
@@ -219,6 +225,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
         selection: fits ? fits.selection : EditorSelection.cursor(0),
         extensions: [
           fullEditor(session, own, { settings, calm, readonly, label: `Editing ${baseName(path)}` }),
+          pluggedIn(path),
           EditorView.updateListener.of((update) => {
             if (!update.selectionSet && !update.docChanged) return;
             const cursor = cursorOf(update.state);
@@ -233,6 +240,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
       dispatchTransactions: (transactions, target) => buffer.dispatch(transactions, target),
     });
     const detach = buffer.attach(made);
+    noteEditor(made, path);
     session.view = made;
     session.set({ cursor: cursorOf(made.state) });
     setView(made);
@@ -242,6 +250,7 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     });
     return () => {
       detach();
+      noteEditor(made, null);
       forgetReveal(made);
       places.delete(key);
       places.set(key, { selection: made.state.selection, scroll: made.scrollSnapshot() });

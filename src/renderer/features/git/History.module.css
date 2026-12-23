@@ -1,0 +1,223 @@
+.find {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  height: var(--control);
+  padding: 0 30px 0 32px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-m);
+  background: var(--panel);
+}
+.search input::placeholder {
+  color: var(--ink-3);
+}
+.search input:focus {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.search button {
+  position: absolute;
+  right: 4px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 2px 0 9px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.chip b {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.scroller:focus-visible {
+  outline-offset: -2px;
+}
+.page {
+  position: relative;
+  min-height: 100%;
+}
+.place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+/* The wires. The line of commits you're on is the strong one. */
+.wires {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.wires path {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 2;
+}
+.wires path[data-own='true'] {
+  stroke: var(--ink);
+}
+.wires circle {
+  fill: var(--ink-2);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.wires circle[data-own='true'] {
+  fill: var(--ink);
+}
+/* Hollow: the server doesn't have it yet. */
+.wires circle[data-shared='false'] {
+  fill: var(--panel);
+  stroke: var(--accent-text);
+}
+.wires .here {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 6px var(--space-3) 0 var(--gutter);
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.day::after {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+.more {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: var(--gutter);
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+.commit {
+  position: relative;
+  height: 100%;
+  padding: 5px 14px 0 var(--gutter);
+}
+.commit::before {
+  position: absolute;
+  inset: 1px 8px 1px calc(var(--gutter) - 6px);
+  border-radius: var(--radius-m);
+  content: '';
+}
+.commit:hover::before {
+  background: var(--panel-2);
+}
+.commit[aria-selected='true']::before {
+  background: var(--accent-soft);
+}
+.title,
+.meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.title {
+  line-height: 20px;
+}
+.title > span:first-child,
+.meta > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commit[data-merge='true'] .title > span:first-child {
+  color: var(--ink-2);
+}
+.meta {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+  line-height: 17px;
+}
+.commit[aria-selected='true'] .meta {
+  color: var(--ink-2);
+}
+.meta time::before {
+  margin-right: 6px;
+  content: '·';
+}
+/* The name of a branch or a tag that ends here. */
+.name {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 3px;
+  min-width: 28px;
+  max-width: 130px;
+  height: 17px;
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 15px;
+}
+.name svg {
+  flex: none;
+}
+.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name[data-kind='tag'] {
+  flex: none;
+}
+.name[data-kind='mine'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}

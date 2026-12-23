@@ -11,7 +11,8 @@ import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from 'node:chil
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { AppError } from '../../shared';
+import { AppError, isMac, system } from '../../shared';
+import { endAll, familiesNow, familyOf } from '../family';
 import {
   type Computer,
   cmdProgram,
@@ -105,6 +106,8 @@ export async function programEnv(
   folders?: string[],
 ): Promise<Record<string, string>> {
   const windows = computer.platform === 'win32';
+  // First, because on a Mac this is also when the rest of the person's environment comes in.
+  const lookIn = folders ?? (await searchFolders(computer));
   const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
   const env: Record<string, string> = {};
   const replaced = [...Object.keys(change.set ?? {}), ...(change.unset ?? []), 'PATH'];
@@ -112,7 +115,7 @@ export async function programEnv(
     if (value === undefined || NOT_THEIRS.test(name) || replaced.some((r) => same(r, name))) continue;
     env[name] = value;
   }
-  env[windows ? 'Path' : 'PATH'] = joinFolders(folders ?? (await searchFolders(computer)), computer.platform);
+  env[windows ? 'Path' : 'PATH'] = joinFolders(lookIn, computer.platform);
   // Keeps cmd.exe from running a program that happens to lie in the project folder.
   if (windows) env.NoDefaultCurrentDirectoryInExePath = '1';
   return Object.assign(env, change.set);
@@ -125,10 +128,12 @@ export interface Ended {
 export interface Running {
   pid: number;
   /** Resolves false when the program no longer listens. */
-  write(text: string): Promise<boolean>;
+  write(text: string | Uint8Array): Promise<boolean>;
   /** Says "that's all": most programs finish by themselves then. */
   endInput(): void;
   interrupt(): void;
+  /** Stops reading what it prints, or goes on. A program that prints too fast waits then. */
+  hold(on: boolean): void;
   /** Ends it and everything it started. Resolves when it's gone. */
   end(patience?: number): Promise<void>;
   ended: Promise<Ended>;
@@ -147,7 +152,9 @@ export interface LaunchInput {
   shell?: boolean;
   onLine?: (line: string) => void;
   /** Everything it prints, both outputs, as it comes. For commands rather than protocols. */
-  onText?: (text: string) => void;
+  onText?: (text: string, from: 'output' | 'error') => void;
+  /** Its ordinary output, byte for byte. For files and for programs that don't write UTF-8. */
+  onBytes?: (bytes: Buffer) => void;
 }
 
 /** One line may be this long. A program that never sends a line break is cut off, not collected. */
@@ -195,14 +202,16 @@ export async function launch(input: LaunchInput): Promise<Running> {
   child.stderr.on('data', (chunk: Buffer) => {
     const text = errors.write(chunk);
     complaints = (complaints + text).slice(-8000);
-    input.onText?.(text);
+    input.onText?.(text, 'error');
   });
   const output = new StringDecoder('utf8');
   let rest: string[] = [];
   let length = 0;
   child.stdout.on('data', (chunk: Buffer) => {
+    input.onBytes?.(chunk);
+    if (!input.onText && !input.onLine) return;
     const text = output.write(chunk);
-    input.onText?.(text);
+    input.onText?.(text, 'output');
     if (!input.onLine) return;
     const parts = text.split('\n');
     const last = parts.pop() ?? '';
@@ -259,13 +268,18 @@ export async function launch(input: LaunchInput): Promise<Running> {
       // Windows has no way to send Ctrl+C to a program without a console.
       if (running && !windows) signalGroup(entry.pid, 'SIGINT');
     },
+    hold: (on) => {
+      for (const from of [child.stdout, child.stderr]) on ? from.pause() : from.resume();
+    },
     end: async (patience = 1500) => {
       if (!running) return;
+      const family = windows ? [] : await familyOf(entry.pid);
       if (child.stdin.writable) child.stdin.end();
       const quiet = await Promise.race([ended.then(() => true), after(patience)]);
       if (quiet) {
         // What it started may outlive it. Harmless when nothing is left.
         if (!windows) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
         return;
       }
       if (windows) {
@@ -283,6 +297,7 @@ export async function launch(input: LaunchInput): Promise<Running> {
       } else {
         signalGroup(entry.pid, 'SIGTERM');
         if (!(await Promise.race([ended.then(() => true), after(1500)]))) signalGroup(entry.pid, 'SIGKILL');
+        endAll(family);
       }
       await Promise.race([ended, after(3000)]);
     },
@@ -301,6 +316,7 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
 
 /** The app is closing: no waiting, no promises. */
 function endAllNow() {
+  if (process.platform !== 'win32') endAll(familiesNow([...alive].map(({ pid }) => pid)));
   for (const { pid } of alive) {
     if (process.platform === 'win32') {
       spawnSync(taskkillProgram(), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
@@ -321,8 +337,10 @@ function couldNotStart(file: string, error: NodeJS.ErrnoException): AppError {
   if (error.code === 'EACCES' || error.code === 'EPERM') {
     return new AppError(
       'blocked',
-      `Windows didn't let ${name} start.`,
-      'Check whether your antivirus blocked it.',
+      `${system.name} didn't let ${name} start.`,
+      isMac
+        ? 'Privacy & Security in System Settings says so when macOS blocked it.'
+        : 'Check whether your antivirus blocked it.',
     );
   }
   return new AppError('did-not-start', `${name} didn't start (${error.code ?? 'unknown reason'}).`);

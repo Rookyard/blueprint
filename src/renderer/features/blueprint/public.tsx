@@ -12,7 +12,15 @@ import { wirePath } from './model/layout';
 import { MINI_ROW, miniLayout } from './model/mini';
 import { count } from './model/scene';
 import { kindWord, sayConnections } from './model/words';
+import { openBlueprint } from './open';
 import { kindColor } from './sheet';
+
+export { kindIcon } from './kindIcon';
+export { type BlueprintMarks, markBlueprint } from './marks';
+/** Keeps a function in sight while a blueprint is in front, without taking the keyboard. */
+export const followInBlueprint = (id: SymbolId): void => openBlueprint.current?.follow(id);
+export { kindColor } from './sheet';
+export { TouchedBlueprint, type TouchedBlueprintProps, type TouchKind } from './Touched';
 
 export interface MiniBlueprintProps {
   /** The box in the middle. */

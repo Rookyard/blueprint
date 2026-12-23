@@ -58,6 +58,12 @@
   --radius-l: 11px;
 
   --title-bar: 40px;
+  /*
+   * Room for the system's own window buttons: at the left on a Mac, at the right elsewhere, nowhere in
+   * full screen. The browser measures it before the interface scale, so divide by that.
+   */
+  --buttons-left: env(titlebar-area-x, 0px);
+  --buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   /* The strip at the top of every view and panel, so their lines meet across the gaps. */
   --view-bar: 40px;
   --row: 26px;
@@ -216,20 +222,28 @@ textarea:focus-visible {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-::-webkit-scrollbar {
+/*
+ * Our own scrollbars, but not on a Mac. There they lie over the page and fade away, or always show, as
+ * the person set it in System Settings, and drawing them ourselves would undo that.
+ */
+:where(:root:not([data-system='mac'])) ::-webkit-scrollbar {
   width: 11px;
   height: 11px;
 }
-::-webkit-scrollbar-thumb {
+:where(:root:not([data-system='mac'])) ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 6px;
   background: var(--line-2) content-box;
 }
-::-webkit-scrollbar-thumb:hover {
+:where(:root:not([data-system='mac'])) ::-webkit-scrollbar-thumb:hover {
   background: var(--ink-3) content-box;
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+/* The frame can be dark in a light theme, where the system's own would be hard to see. */
+:root[data-system='mac'] .on-frame {
+  scrollbar-color: var(--frame-ink-2) transparent;
 }
 
 /* A theme change is one cross-fade of the whole window. See ThemeProvider. */

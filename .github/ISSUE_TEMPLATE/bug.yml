@@ -1,0 +1,58 @@
+name: Something doesn't work
+description: Blueprint did something wrong, or didn't do what it said it would.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please leave out keys, passwords and code that isn't yours to share.
+        If this could hurt people, use the [private way](https://github.com/Rookyard/blueprint/security/policy) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: I went back to an earlier point, and one file stayed as it was.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: Step by step. If it also happens in the practice project, say so, because then we can try it right away.
+      placeholder: |
+        1. Open the practice project
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version of Blueprint
+      description: Settings, About.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows on Arm
+        - macOS on Apple silicon
+        - macOS on Intel
+        - Linux, built from source
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report, if there is one
+      description: |
+        A file in `%APPDATA%\Blueprint\crashes` on Windows, or `~/Library/Application Support/Blueprint/crashes` on a Mac.
+        It holds no code and no keys, but please read it before you paste it here.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Pictures help a lot. So does the kind of project, and which agent was working.

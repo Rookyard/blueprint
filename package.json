@@ -1,7 +1,7 @@
 {
   "name": "blueprint",
   "productName": "Blueprint",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "An IDE that shows you what your coding agents are building.",
   "author": "Rookyard",
@@ -21,7 +21,12 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "notices": "node scripts/notices.mjs",
-    "dist:win": "node scripts/dist-win.mjs"
+    "readme:pictures": "node scripts/readme/pictures.mjs",
+    "readme:screens": "node scripts/look.mjs --size 1280x800 --sharp 2 --script scripts/readme/screens.mjs",
+    "readme:watch": "node scripts/look.mjs --size 1120x700 --sharp 1.7 --script scripts/readme/watch.mjs",
+    "readme:opening": "node scripts/look.mjs --at opening --size 1440x900 --script scripts/readme/opening.mjs",
+    "dist:win": "node scripts/dist-win.mjs",
+    "dist:mac": "node scripts/dist-mac.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.15.0",
@@ -40,6 +45,7 @@
     "@codemirror/view": "^6.44.3",
     "@dagrejs/dagre": "^3.1.5",
     "@fontsource-variable/recursive": "^5.3.1",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -52,6 +58,7 @@
     "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^13.1.0",
     "diff": "^9.0.0",
+    "electron-updater": "^6.8.11",
     "fuzzysort": "^4.1.0",
     "ignore": "^7.0.18",
     "motion": "^15.0.3",
@@ -77,9 +84,12 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vscode/debugprotocol": "^1.68.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "fontkit": "^3.1.1",
+    "gifenc": "^1.0.3",
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
     "tree-sitter-go": "^0.25.0",
@@ -88,5 +98,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "MIT"
 }

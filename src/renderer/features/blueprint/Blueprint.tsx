@@ -20,6 +20,7 @@ import { useDifference } from './difference';
 import { addFrame } from './Frames';
 import { ListView } from './ListView';
 import { useDrafts, useLive } from './live';
+import { useMarked } from './marked';
 import { boxMenu, paperMenu } from './menus';
 import { type Atlas, atlasOf } from './model/atlas';
 import { changedBoxes } from './model/changes';
@@ -125,6 +126,7 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
     [atlas, scope, reach, opened, extra, changed, drafts],
   );
   const live = useLive(scene, atlas);
+  const marked = useMarked(scene, atlas);
   const shape = `${reach} ${[...opened].join()} ${[...extra].join()}`;
 
   const now = useRef({ atlas, scope, scene });
@@ -241,12 +243,17 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
       out: goOut,
       fit: () => canvas.current?.fit(),
       toggleList: () => setAsList((v) => !v),
+      follow: (id) => {
+        const { atlas: a, scene: s } = now.current;
+        if (s.boxes.some((b) => b.id === id)) canvas.current?.bring(id);
+        else if (a.box(id)) go(id.includes('#') ? { at: 'box', id } : { at: 'file', path: id });
+      },
     };
     openBlueprint.current = handle;
     return () => {
       if (openBlueprint.current === handle) openBlueprint.current = null;
     };
-  }, [visible, goOut]);
+  }, [visible, goOut, go]);
 
   const focusOn = useCallback((id: string) => go({ at: 'box', id }), [go]);
   const peek = useCallback(
@@ -393,6 +400,7 @@ function ProjectBlueprint({ params, tabId, visible }: ViewProps<BlueprintParams>
                       shape={`${shape} ${round}`}
                       settled={graph.status === 'ready'}
                       live={live}
+                      marked={marked}
                       visible={visible}
                       onWire={onWire}
                       onOut={() => (drawer ? setDrawer(null) : goOut())}

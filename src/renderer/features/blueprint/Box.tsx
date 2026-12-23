@@ -10,6 +10,7 @@ import { goTo } from '../../workspace/store';
 import { About } from '../notes/public';
 import css from './Box.module.css';
 import { kindIcon } from './kindIcon';
+import type { BoxMark } from './marked';
 import { pinWords, type Size, shortType } from './model/measure';
 import type { Pin, Row, SceneBox } from './model/scene';
 import { kindWord, sayBox } from './model/words';
@@ -23,28 +24,36 @@ export interface BoxProps {
   /** Agents working in it right now, and the rows they're on. */
   live?: LiveMark[];
   liveRows?: ReadonlyMap<string, LiveMark>;
+  /** What other features say about it, such as the debugger. */
+  marks?: BoxMark[];
+  rowMarks?: ReadonlyMap<string, BoxMark[]>;
   /** The one box that Tab stops at. Arrow keys go to the others. */
   tabStop?: boolean;
 }
 
-export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop }: BoxProps) {
+export const Box = memo(function Box(props: BoxProps) {
+  const { box, size, fresh, live, liveRows, marks, rowMarks, tabStop } = props;
   const { atlas, actions, hot } = useSheet();
   const selected = useHot((h) => h.selected === box.id || h.others.has(box.id));
   const Glyph = kindIcon(box.kind);
   const symbol = !isPlace(box.kind);
   const agent = live?.[0];
+  const mark = marks?.find((m) => m.look !== 'point');
+  const point = marks?.find((m) => m.look === 'point');
+  const says = marks?.flatMap((m) => (m.look === 'way' || !m.says ? [] : m.says)).join(', ');
   const style = {
     width: size.width,
     height: size.height,
     '--kind': kindColor(box.tint),
     ...(agent && { '--agent': agent.color }),
+    ...(mark && { '--mark': mark.color }),
   } as CSSProperties;
 
   const root = (
     // biome-ignore lint/a11y/useSemanticElements: a group with a name is what a box is, and a fieldset isn't
     <div
       role="group"
-      aria-label={sayBox(box, atlas)}
+      aria-label={says ? `${says}. ${sayBox(box, atlas)}` : sayBox(box, atlas)}
       aria-roledescription="box"
       tabIndex={tabStop ? 0 : -1}
       data-box={box.id}
@@ -53,6 +62,7 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
       data-selected={selected || undefined}
       data-draft={box.draft || undefined}
       data-live={agent ? true : undefined}
+      data-mark={mark?.look}
       data-fresh={fresh || undefined}
       className={css.box}
       style={style}
@@ -84,7 +94,13 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
           {(box.look === 'file' || box.look === 'group') && box.rows.length > 0 && (
             <ul className={css.rows} aria-hidden="true">
               {box.rows.map((row) => (
-                <InsideRow key={row.id} box={box} row={row} live={liveRows?.get(row.id)} />
+                <InsideRow
+                  key={row.id}
+                  box={box}
+                  row={row}
+                  live={liveRows?.get(row.id)}
+                  marks={rowMarks?.get(row.id)}
+                />
               ))}
             </ul>
           )}
@@ -115,7 +131,15 @@ export const Box = memo(function Box({ box, size, fresh, live, liveRows, tabStop
       ) : (
         root
       )}
-      {agent && <AgentTag marks={live ?? []} />}
+      {point && (
+        <span
+          className={css.point}
+          style={{ background: point.color }}
+          title={point.says}
+          aria-hidden="true"
+        />
+      )}
+      {(agent || mark?.says) && <Tags marks={live ?? []} here={mark?.says ? mark : undefined} />}
       {box.look === 'full' && !agent && <LastChange box={box} />}
       {box.moreIn > 0 && <Stub side="in" count={box.moreIn} onOpen={() => actions.more(box.id, 'in')} />}
       {box.moreOut > 0 && box.look === 'short' && (
@@ -196,11 +220,24 @@ function OutPin({ box, pin }: { box: SceneBox; pin: Pin }) {
   );
 }
 
-function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMark }) {
+function InsideRow({
+  box,
+  row,
+  live,
+  marks,
+}: {
+  box: SceneBox;
+  row: Row;
+  live?: LiveMark;
+  marks?: BoxMark[];
+}) {
   const { actions } = useSheet();
+  const mark = marks?.find((m) => m.look !== 'point');
+  const point = marks?.find((m) => m.look === 'point');
   const style = {
     '--kind': kindColor(row.kind),
     ...(live && { '--agent': live.color }),
+    ...(mark && { '--mark': mark.color }),
   } as CSSProperties;
   if (row.more) {
     return (
@@ -214,6 +251,7 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
       type="button"
       tabIndex={-1}
       className="nodrag"
+      data-tour-row={row.id}
       onClick={(e) => {
         e.stopPropagation();
         actions.enter(row.id);
@@ -232,7 +270,14 @@ function InsideRow({ box, row, live }: { box: SceneBox; row: Row; live?: LiveMar
     </button>
   );
   return (
-    <li className={css.row} style={style} data-live={live ? true : undefined} data-inner={row.inner}>
+    <li
+      className={css.row}
+      style={style}
+      data-live={live ? true : undefined}
+      data-mark={mark?.look}
+      data-inner={row.inner}
+    >
+      {point && <span className={css.rowPoint} style={{ background: point.color }} title={point.says} />}
       <RowChange id={row.id} />
       {row.wiredIn && <span className={css.rowIn} />}
       {isPlace(box.kind) && /^(area|folder):/.test(row.id) ? (
@@ -323,12 +368,17 @@ const DOING: Partial<Record<LiveMark['doing'], 'write' | 'read' | 'run'>> = {
   fetch: 'read',
   run: 'run',
 };
-function AgentTag({ marks }: { marks: LiveMark[] }) {
+function Tags({ marks, here }: { marks: LiveMark[]; here?: BoxMark }) {
   // The same agent in two conversations is still one name.
   const names = marks.filter((m, i) => marks.findIndex((o) => o.agentId === m.agentId) === i);
   const shown = names.length > 2 ? names.slice(0, 1) : names;
   return (
     <div className={css.tags}>
+      {here && (
+        <span className={css.tag} style={{ background: here.color }} data-here-mark="">
+          {here.says}
+        </span>
+      )}
       {shown.map((m) => (
         <span key={m.sessionId} className={css.tag} style={{ background: m.color, color: m.ink }}>
           {m.name}

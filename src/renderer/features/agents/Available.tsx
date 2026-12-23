@@ -2,27 +2,46 @@
 import { ArrowClockwise, CaretDown, CaretRight, Info } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AgentKindInfo, ConnectedAgent, Detected } from '../../../shared';
+import { PRODUCT } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useProject } from '../../state/project';
 import { Button, cx, IconButton, TextField, toastError, Working } from '../../ui';
 import css from './Agents.module.css';
 import { AgentRow, OtherAccount } from './Connected';
-import { CommandLine, WebLink } from './Copy';
+import { WebLink } from './Copy';
+import { Missing, PickButton, WhereItLooked } from './Get';
 import { KeyForm } from './KeyForm';
 import { About, Line } from './Parts';
-import { connect, lookAround, openSignIn, sayHello, useConnect } from './store';
+import { connect, forgetPick, lookAround, openSignIn, sayHello, useConnect } from './store';
 
 /** What the app is sure of, in the words of someone looking at the shelf. */
 export function describe(detected: Detected | undefined): string {
   if (!detected?.found) return "Isn't on this computer";
   if (detected.problem) return detected.problem;
-  if (detected.signedIn === 'no') return 'Found, but not signed in';
+  const where =
+    detected.from === 'picked'
+      ? 'The one you picked'
+      : detected.from === 'desktop-app' && detected.desktopApp
+        ? `Came with the ${detected.desktopApp.name} app`
+        : 'Found';
+  if (detected.signedIn === 'no') return `${where}, but not signed in`;
   if (detected.signedIn === 'yes') {
-    if (detected.signedInWith === 'plan') return 'Found, signed in with your plan';
-    if (detected.signedInWith === 'api-key') return 'Found, signed in with an API key';
-    return 'Found and signed in';
+    if (detected.signedInWith === 'plan') return `${where}, signed in with your plan`;
+    if (detected.signedInWith === 'api-key') return `${where}, signed in with an API key`;
+    return `${where} and signed in`;
   }
-  return detected.version ? `Found, version ${detected.version}` : 'Found';
+  return detected.version ? `${where}, version ${detected.version}` : where;
+}
+
+/** What to say when there's nothing to connect yet, but there's a way on. */
+function lead(apps: string[]): string {
+  if (apps.length === 0) {
+    return `${PRODUCT.name} didn't find a coding agent it can use yet. Get one below, point at one you have, or use an API key.`;
+  }
+  const names = new Intl.ListFormat('en').format(apps);
+  return apps.length === 1
+    ? `The ${names} app is here, but the program ${PRODUCT.name} needs isn't yet. That's one step.`
+    : `The ${names} apps are here, but the programs ${PRODUCT.name} needs aren't yet. That's one step each.`;
 }
 
 /** How many agents to get are shown in setup before asking for the rest. */
@@ -44,7 +63,7 @@ export function Available({
   const catalog = useAgents((s) => s.catalog);
   const connected = useAgents((s) => s.connected);
   const isPreview = useProject((s) => s.app.isPreview);
-  const { found, looking, looked } = useConnect();
+  const { found, looking, looked, fresh } = useConnect();
   const [more, setMore] = useState<boolean | null>(null);
   const [all, setAll] = useState(mode !== 'setup');
   const list = useRef<HTMLUListElement>(null);
@@ -63,14 +82,29 @@ export function Available({
   };
   const installed = catalog.filter((a) => a.connect === 'installed' && a.install);
   const here = installed.filter((a) => found[a.kind]?.found);
-  const elsewhere = installed.filter((a) => !found[a.kind]?.found);
+  // The maker's desktop app is here, and only the program is missing.
+  const almost = installed.filter((a) => !found[a.kind]?.found && found[a.kind]?.desktopApp);
+  const elsewhere = installed.filter((a) => !found[a.kind]?.found && !almost.includes(a));
   const of = (kind: string | undefined) => connected.filter((c) => c.kind === kind);
   // The first one that's ready is the obvious thing to do, so it gets the strong button.
-  const first = connected.length === 0 ? here.find((a) => found[a.kind]?.signedIn !== 'no')?.kind : undefined;
+  const first =
+    connected.length > 0
+      ? undefined
+      : fresh && found[fresh]?.found
+        ? fresh
+        : (here.find((a) => found[a.kind]?.signedIn !== 'no') ?? here[0])?.kind;
   const own = catalog.find((a) => a.connect === 'api-key');
   const custom = catalog.find((a) => a.connect === 'installed' && !a.install);
   const pretend = catalog.find((a) => a.connect === 'practice');
-  const open = more ?? (looked && here.length === 0);
+  const open = more ?? (looked && here.length === 0 && almost.length === 0);
+  // What was just installed is offered right away, also to the keyboard.
+  const isHere = Boolean(fresh && found[fresh]?.found);
+  useEffect(() => {
+    if (!isHere) return;
+    const line = list.current?.querySelector<HTMLElement>(`[data-kind="${fresh}"]`);
+    [...(line?.querySelectorAll('button') ?? [])].at(-1)?.focus();
+    line?.scrollIntoView({ block: 'nearest' });
+  }, [isHere, fresh]);
   const rows = (kind: string | undefined) =>
     mode !== 'settings' && of(kind).map((agent) => <AgentRow key={agent.id} agent={agent} brief />);
 
@@ -81,7 +115,7 @@ export function Available({
       </div>
     );
   }
-  if (isPreview && here.length === 0) {
+  if (isPreview && here.length === 0 && almost.length === 0) {
     const names = installed.slice(0, FEW).map((a) => a.name);
     return (
       <div className={css.available}>
@@ -102,9 +136,7 @@ export function Available({
   return (
     <div className={css.available}>
       {here.length === 0 && (
-        <p className={css.lead}>
-          No coding agent was found on this computer. Get one below, use an API key, or both.
-        </p>
+        <p className={css.lead}>{lead(almost.map((a) => found[a.kind]?.desktopApp?.name ?? a.name))}</p>
       )}
       <ul ref={list} className={css.list}>
         {here.map((info) =>
@@ -124,13 +156,25 @@ export function Available({
           here
             .filter((info) => info.accounts === 'many' && of(info.kind).length > 0)
             .map((info) => <SecondAccount key={`${info.kind} again`} info={info} />)}
+        {almost.map((info) =>
+          of(info.kind).length > 0 ? (
+            rows(info.kind)
+          ) : (
+            <Missing
+              key={info.kind}
+              info={info}
+              detected={found[info.kind]}
+              strong={connected.length === 0 && here.length === 0 && info === almost[0]}
+            />
+          ),
+        )}
         {elsewhere.map((info) => rows(info.kind))}
         {rows(own?.kind)}
         {rows(custom?.kind)}
         {own && (
           <WithKey
             info={own}
-            strong={here.length === 0 && connected.length === 0}
+            strong={here.length === 0 && almost.length === 0 && connected.length === 0}
             again={of(own.kind).length > 0}
             onConnected={made}
           />
@@ -148,7 +192,7 @@ export function Available({
           aria-expanded={open}
           onClick={() => setMore(!open)}
         >
-          {here.length === 0 ? 'Get a coding agent' : 'Get another one'}
+          {here.length + almost.length === 0 ? 'Get a coding agent' : 'Get another one'}
         </Button>
         {looking ? (
           <Working kind="read" label="Looking" />
@@ -170,6 +214,7 @@ export function Available({
           Show {elsewhere.length - FEW} more
         </Button>
       )}
+      {(open || here.length === 0) && <WhereItLooked found={found} />}
     </div>
   );
 }
@@ -205,6 +250,7 @@ function Found({
   const signedOut = detected.signedIn === 'no';
   return (
     <Line
+      kind={info.kind}
       name={info.name}
       text={describe(detected)}
       trouble={signedOut || Boolean(detected.problem)}
@@ -240,7 +286,22 @@ function Found({
               }}
             />
           ) : (
-            <About info={info} onKey={() => setOpen('key')} />
+            <>
+              <About info={info} onKey={() => setOpen('key')} />
+              {detected.program && (
+                <p>
+                  Started from <code className="selectable">{detected.program}</code>
+                </p>
+              )}
+              <div className={css.formButtons}>
+                <PickButton info={info} label="Use another copy" />
+                {detected.from === 'picked' && (
+                  <Button look="quiet" onClick={() => forgetPick(info.kind).catch(toastError)}>
+                    Forget the one I picked
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}
@@ -275,45 +336,6 @@ function SecondAccount({ info }: { info: AgentKindInfo }) {
             toggle.current?.focus();
           }}
         />
-      )}
-    </Line>
-  );
-}
-
-function Missing({ info }: { info: AgentKindInfo }) {
-  const [open, setOpen] = useState(false);
-  const looking = useConnect((s) => s.looking);
-  const id = useId();
-  return (
-    <Line
-      name={info.name}
-      text={`By ${info.maker}`}
-      action={
-        <Button
-          look="quiet"
-          aria-expanded={open}
-          aria-controls={id}
-          aria-label={`How to get ${info.name}`}
-          onClick={() => setOpen(!open)}
-        >
-          How to get it
-        </Button>
-      }
-    >
-      {open && info.install && (
-        <div id={id} className={css.about}>
-          <p>Open PowerShell, paste this and press Enter:</p>
-          <CommandLine command={info.install.command} />
-          <p>
-            That's the command from <WebLink to={info.install.docs}>its own instructions</WebLink>.{' '}
-            {info.needs}
-          </p>
-          <div className={css.formButtons}>
-            <Button icon={ArrowClockwise} disabled={looking} onClick={() => lookAround().catch(toastError)}>
-              It's installed, look again
-            </Button>
-          </div>
-        </div>
       )}
     </Line>
   );

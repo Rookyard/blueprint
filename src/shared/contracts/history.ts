@@ -61,6 +61,8 @@ export interface Moment {
   undid?: string;
   /** For a `went-back` that the app was stopped in the middle of. Some files went back, others didn't. */
   halfway?: boolean;
+  /** Another program did it on the person's word: git switching branches, for example. */
+  through?: 'git';
   label?: string;
   pinned: boolean;
 }

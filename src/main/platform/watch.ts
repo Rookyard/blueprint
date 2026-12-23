@@ -37,6 +37,8 @@ const POLL = 3000;
 const AT_ONCE = 48;
 
 const quickStat = promisify(lstat);
+/** Two spellings of one file: other capitals, or on a Mac an é written as one sign or as an e with an accent. */
+const fold = (at: string) => at.normalize('NFC').toLowerCase();
 
 /** Where hints come from. `null` means that some were lost. */
 interface Source {
@@ -91,7 +93,7 @@ const sameFile = (a: Known, b: Known) => a.size === b.size && a.time === b.time 
 class FolderWatcher {
   private walker: Walker;
   private there = new Map<ProjectPath, Known>();
-  /** The same paths in small letters, to notice `cart.ts` becoming `Cart.ts`. */
+  /** The same paths by `fold`, to notice `cart.ts` becoming `Cart.ts`. */
   private folded = new Map<string, ProjectPath>();
   private scopes = new Map<ProjectPath, Scope>();
   private ignoredFolders = new Set<ProjectPath>();
@@ -233,12 +235,35 @@ class FolderWatcher {
     const stats = await mapSome(paths, AT_ONCE, (at) => this.stat(at));
     if (stats.includes(null) && (await this.checkRoot())) return [];
     const result = new Changes();
+    const before = new Set(paths.filter((at) => this.there.has(at)));
     for (const [i, at] of paths.entries()) {
       const stat = stats[i];
-      if (!stat) this.forget(at, result);
-      else await this.meet(at, stat, result);
+      if (stat) await this.meet(at, stat, result);
+      else if (!this.waitsForNewName(at)) this.forget(at, result);
     }
+    await this.findOldNames(new Set(paths.filter((at) => !before.has(at))), result);
     return result.list();
+  }
+  /** macOS can also tell that the old name is gone first. So there, what's gone is looked at once more. */
+  private waitsForNewName(at: ProjectPath): boolean {
+    if (process.platform !== 'darwin' || !this.there.has(at) || this.postponed.has(at)) return false;
+    this.postponed.set(at, 1);
+    this.hints.add(at);
+    return true;
+  }
+  /** macOS can tell of a new name before the old one is known to be gone. Both belong in one story. */
+  private async findOldNames(places: Set<ProjectPath>, result: Changes): Promise<void> {
+    const arrived = new Map<bigint, Known>();
+    for (const at of places) {
+      const now = this.there.get(at);
+      if (now && now.id !== 0n) arrived.set(now.id, now);
+    }
+    if (arrived.size === 0) return;
+    for (const [at, old] of [...this.there]) {
+      const now = arrived.get(old.id);
+      if (!now || places.has(at) || now.kind !== old.kind || !this.there.has(at)) continue;
+      if (!(await this.stat(at))) this.forget(at, result);
+    }
   }
   private async meet(at: ProjectPath, stat: BigIntStats, result: Changes): Promise<void> {
     const folder = folderOf(at);
@@ -289,13 +314,17 @@ class FolderWatcher {
     this.postponed.delete(at);
     return false;
   }
-  /** Windows finds a file under any mix of capitals, so only the folder knows its real name. */
+  /**
+   * Windows and macOS find a file under any mix of capitals, so only the folder knows its real name.
+   * A hint that spells it another way is still about the file, so that one gets a look.
+   */
   private async isSpelledSo(at: ProjectPath, result: Changes): Promise<boolean> {
-    const twin = this.folded.get(at.toLowerCase());
+    const twin = this.folded.get(fold(at));
     if (!twin || twin === at || folderOf(twin) !== folderOf(at)) return true;
     const names = await fs.readdir(this.full(folderOf(at))).catch(() => null);
     if (names === null) return true;
     if (!names.includes(baseName(twin))) this.forget(twin, result);
+    else if (!names.includes(baseName(at))) this.hints.add(twin);
     return names.includes(baseName(at));
   }
   /** Everything inside a folder that just appeared. */
@@ -405,7 +434,7 @@ class FolderWatcher {
 
   private remember(at: ProjectPath, item: Known): void {
     this.there.set(at, item);
-    this.folded.set(at.toLowerCase(), at);
+    this.folded.set(fold(at), at);
   }
   /** Gone, with everything that was in it. */
   private forget(at: ProjectPath, result: Changes): void {
@@ -424,7 +453,7 @@ class FolderWatcher {
   private drop(at: ProjectPath): void {
     const kind = this.there.get(at)?.kind;
     this.there.delete(at);
-    if (this.folded.get(at.toLowerCase()) === at) this.folded.delete(at.toLowerCase());
+    if (this.folded.get(fold(at)) === at) this.folded.delete(fold(at));
     if (kind === 'folder') {
       this.scopes.delete(at);
       this.source?.leave?.(at);

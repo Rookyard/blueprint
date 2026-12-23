@@ -1,0 +1,98 @@
+.around {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+}
+.box {
+  position: fixed;
+  z-index: 41;
+  top: 46px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(440px, calc(100vh - 80px));
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  transform: translateX(-50%);
+  animation: arrive var(--normal) var(--ease-out);
+}
+.field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.field svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  font-size: var(--text-l);
+}
+/* The line under it is its edge, and there's nothing else to be in here. */
+.field input:focus-visible {
+  outline: none;
+}
+.field input::placeholder {
+  color: var(--ink-3);
+}
+.rows {
+  min-height: 0;
+  padding: 5px;
+  overflow: auto;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: var(--radius-s);
+}
+.row[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.row[aria-selected='true'] > svg {
+  color: var(--ink-2);
+}
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name b {
+  font-weight: 560;
+}
+.name small {
+  margin-left: 9px;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+}
+.when {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

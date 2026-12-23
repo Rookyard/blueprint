@@ -28,6 +28,10 @@ desktop can do, and one in `renderer/features` for its screens:
 | Kinds of agents       | `core/agents/catalog` | `main/agents`, `src/bridge` | `features/agents`                                      |
 | Our own agents        | `core/agents/drivers` |                             |                                                        |
 | Terminal              |                       | `main/terminal`             | `features/terminal`                                    |
+| Git                   | `core/git`            | `main/git`                  | `features/git`                                         |
+| Debugger              | `core/debug`          | `main/debug`                | `features/debug`                                       |
+| New versions          |                       | `main/updates`              | `features/updates`                                     |
+| The first walk        |                       |                             | `features/walkthrough`                                 |
 | Projects, settings    | `core/project.ts`     | `main/services`             | `features/home`, `features/settings`                   |
 | Opening, setup, sky   |                       |                             | `features/opening`, `features/setup`, `renderer/field` |
 
@@ -92,6 +96,29 @@ undone. What it's about to do is on disk until it's done, so a crash in the midd
 start. When the disk refuses the timeline, `history:held` says so and closing asks first.
 `tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
 
+**Git.** `main/git` runs the person's own `git`, never through a shell and never with a question it could hang on.
+`place.ts` and `core/git/config.ts` read a repository's settings as text first, because some of them start programs.
+Until the person said yes to those, nothing in `service.ts` runs. Looking (`look.ts`) writes nothing and has those
+settings switched off. `core/git/reading.ts` turns what Git prints into plain values, and `pieces.ts` cuts a change
+into pieces and lines, byte by byte, so a file comes out as it went in. Before something is thrown away, it's
+on the timeline.
+
+**Debugger.** `main/debug/service.ts` keeps the programs, the breakpoints, what they print and the way they took
+(`core/debug/path.ts`), and a driver for each language does the rest. The one for Node loads a small script into every
+Node that a command starts (`NODE_OPTIONS`), which opens Node's own debugger on 127.0.0.1 and waits for the
+breakpoints. Python and Go go through debugpy and Delve, in the Debug Adapter Protocol (`dap`). Finding what can be
+started only reads files.
+
+**New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
+four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,
+`updater.ts` does the work with `electron-updater`, and `way.ts` knows which copies can replace themselves: one from
+the Windows installer, and a signed one on a Mac. The others only say that there's a new version. The number that
+`electron-updater` gives each computer is never made, and the request says `Blueprint`, English and nothing
+else. A download has to have the size and SHA-512 from the release, and a signature by the same maker once we have
+one. It goes in when the app closes, or right away with a restart, which asks about unsaved work like closing does.
+Switched off, nothing is asked, and `tests/e2e/updates.test.ts` proves it. [RELEASING.md](RELEASING.md) has the
+other side.
+
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the
 memory. Closing a tab ends everything running in it, but leaves programs with their own window open.
@@ -100,7 +127,14 @@ memory. Closing a tab ends everything running in it, but leaves programs with th
 except the few in `packaging/shipped.ts` that hold programs or WebAssembly: those are copied as they
 are, and only the files on that list. A new package of that kind has to be added there.
 `scripts/check-package.mjs` looks inside the result and stops the build when something is missing,
-doesn't belong, or isn't locked.
+doesn't belong, or isn't locked. `npm run dist:mac` does the same for a Mac, and [MAC.md](MAC.md) says how it's
+signed.
+
+**On a Mac.** The app goes on without its window (`main/index.ts`): the project stays open and agents keep
+working. The window tells the main program which commands there are and their keys (`renderer/app/menu-bar.ts`),
+and that draws the menu at the top of the screen (`main/menu-template.ts`). What someone picks comes back as
+`app:command`. macOS gives a key to the window first, and to the menu only when the window left it alone, so
+nothing runs twice. `BLUEPRINT_SYSTEM=mac` tells the app it's on a Mac, for tests and pictures made elsewhere.
 
 ## Locks
 
@@ -120,8 +154,8 @@ The window (`src/main/locks.ts`):
   the real app.
 - It can't navigate, open windows, or get permissions, apart from the clipboard for copy and paste.
 - A web address to load from (`ELECTRON_RENDERER_URL`) only counts while developing.
-- Chromium's habit of fetching a spelling dictionary is switched off. At start the app asks the network
-  for nothing.
+- Chromium's habit of fetching a spelling dictionary is switched off. The one thing the app asks the network
+  by itself is which version is the newest, above.
 
 The program (fuses, set in `electron-builder.config.ts` and checked after each build):
 
@@ -129,7 +163,8 @@ The program (fuses, set in `electron-builder.config.ts` and checked after each b
   program. Someone who swaps files in the install folder gets an app that won't start.
 - `--inspect` and `NODE_OPTIONS` are ignored, so other programs can't slip code into a running app.
   Our tests come in through Chromium's debugging port, which has to be asked for at start.
-- Cookies are encrypted.
+- Cookies are encrypted, though the window keeps none. Not on a Mac without a certificate: there it would ask for
+  the keychain after each update, and protect nothing.
 - **Run as Node stays on**, and that's a trade. The bridge that lets an agent leave notes is started by
   the agent's program, not by us, so it has to be a command: ours is `Blueprint.exe` with
   `ELECTRON_RUN_AS_NODE`. A `utilityProcess` only works for things we start ourselves. The cost is that
@@ -137,5 +172,5 @@ The program (fuses, set in `electron-builder.config.ts` and checked after each b
   couldn't do before, but on company computers that only allow known programs, it's a way around that
   list. The way out later is a small separate program for the bridge. Then this lock can close.
 
-What's missing: the installer isn't signed. That needs a certificate, and until then Windows warns
-people the first time.
+What's missing: the app isn't signed. That needs certificates, and until then Windows and macOS warn people
+the first time.

@@ -1,0 +1,90 @@
+.touched {
+  position: relative;
+  width: 100%;
+  margin: 4px 0;
+}
+.touched > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.touched > svg path {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 1.5px;
+}
+.touched > svg path[data-both='true'] {
+  stroke-width: 2px;
+}
+.box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: light-dark(var(--panel), var(--panel-2));
+  box-shadow: 0 0 0 1px var(--line-2);
+  color: var(--ink-2);
+  font-size: 11.6px;
+  text-align: left;
+}
+.box:hover {
+  box-shadow: 0 0 0 1.5px var(--kind);
+}
+.box > svg {
+  flex: none;
+}
+.tile {
+  flex: none;
+  width: 7px;
+  height: 11px;
+  border-radius: 1.5px;
+  background: var(--kind);
+}
+.box[data-touched='true'] {
+  background: var(--kind);
+  box-shadow: none;
+  color: var(--box-ink);
+  font-weight: 620;
+}
+.box[data-touched='true']:hover {
+  box-shadow:
+    0 0 0 1.5px var(--panel),
+    0 0 0 3px var(--kind);
+}
+.box[aria-current='true'] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3.5px var(--ink);
+}
+.box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What happened to it, in a corner of its own, like the sign beside a line. */
+.sign {
+  --mono: 1;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--box-ink);
+  color: var(--kind);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 12px;
+  text-align: center;
+}
