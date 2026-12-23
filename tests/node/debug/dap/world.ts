@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
+import { overheard } from '../../../../src/main/debug/dap/client';
 import type {
   DebugDriver,
   DebugProject,
@@ -11,10 +12,17 @@ import type {
   DriverPause,
   DriverSession,
 } from '../../../../src/main/debug/driver';
+import { originOf } from '../../../../src/main/debug/places';
 import type { DebugSession, DebugStart, DebugTarget, StopOnErrors } from '../../../../src/shared';
 
 const folders: string[] = [];
 const running: DriverSession[] = [];
+/** What was said between the app and the debugger last. A failure on another computer can only be read. */
+let talk: string[] = [];
+overheard.take = (way, message) => {
+  talk.push(`${way} ${JSON.stringify(message).slice(0, 400)}`);
+  if (talk.length > 40) talk.shift();
+};
 afterEach(async () => {
   await Promise.all(running.splice(0).map((session) => session.stop().catch(() => {})));
   for (const folder of folders.splice(0))
@@ -68,6 +76,8 @@ export async function watch(
   } = {},
 ): Promise<Watched> {
   const pauses: DriverPause[] = [];
+  talk = [];
+  const told = () => `${watched.text()}\n\nWhat was said last:\n${talk.join('\n')}`;
   const wake = new Set<() => void>();
   const happened = () => {
     for (const again of [...wake]) again();
@@ -86,12 +96,12 @@ export async function watch(
           resolve(found);
         } else if (ended && what !== 'end') {
           done();
-          reject(new Error(`It ended with ${ended.code} before: ${what}\n${watched.text()}`));
+          reject(new Error(`It ended with ${ended.code} before: ${what}\n${told()}`));
         }
       };
       const timer = setTimeout(() => {
         done();
-        reject(new Error(`Too late: ${what}\n${watched.text()}`));
+        reject(new Error(`Too late: ${what}\n${told()}`));
       }, PATIENCE);
       wake.add(check);
       check();
@@ -122,7 +132,7 @@ export async function watch(
         ]),
       ),
       stopOnErrors: options.stopOnErrors ?? 'uncaught',
-      skip: options.skip ?? ((file) => !file.startsWith(project.root)),
+      skip: options.skip ?? ((file) => originOf(project.root, file).from !== 'project'),
     },
     {
       running: () => {
