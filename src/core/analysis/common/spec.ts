@@ -17,6 +17,9 @@ export interface Ty {
   calls?: boolean;
 }
 
+/** As the path of a type: something is there, and nobody says what it is. */
+export const ANYTHING = '?';
+
 /** An expression, reduced to what can be followed. */
 export type Ex =
   /** Something that wasn't made in this function: a function, a type, a constant. */

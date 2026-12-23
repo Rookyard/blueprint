@@ -560,6 +560,11 @@ export class Reader {
     // `export`, `template <class T>` and the like stand around it.
     while (at?.parent?.parent && at.parent.children.find((c) => c.type !== 'comment') === at) {
       const kind: unknown = this.spec.boxes[at.parent.type];
+      // In Ruby and Lua a body starts with its first line, and what's above that stands before the body.
+      if (kind === undefined && at.parent.start === at.start) {
+        at = at.parent;
+        continue;
+      }
       if (typeof kind !== 'object' || (kind as BoxRule).kind !== 'inside') break;
       at = at.parent;
     }

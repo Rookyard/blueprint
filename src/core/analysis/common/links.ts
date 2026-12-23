@@ -8,7 +8,7 @@ import { folderOf } from '../../../shared';
 import type { FileLinks } from '../links';
 import { FileFinder } from './files';
 import type { CommonModule } from './read';
-import type { Decl, Ex, Import, Scope, Ty } from './spec';
+import { ANYTHING, type Decl, type Ex, type Import, type Scope, type Ty } from './spec';
 
 /** From where a name is looked up. */
 export interface Place {
@@ -197,6 +197,10 @@ export class CommonProject {
   /** What there is with this full name. */
   kindsOf(path: string[]): SymbolKind[] {
     return (this.index.full.get(path.join('.')) ?? []).map(({ decl }) => decl.kind);
+  }
+  /** Some type here has something with this name. */
+  isMember(name: string): boolean {
+    return this.index.members.has(name);
   }
 
   // Files
@@ -496,7 +500,7 @@ export class CommonProject {
     if (isType(first.decl)) {
       const key = this.keyOf(first);
       const whole = this.index.wholes.get(key);
-      const type = { path: [first.decl.name] };
+      const type = { path: pathTo(first.decl) };
       const own = whole && this.memberOfWhole(whole, name, of.sure, 0);
       // `State::Open` is a `State`.
       return own ?? { k: 'typed', is: { type, place: { module: first.module, scope } }, sure: of.sure };
@@ -506,6 +510,7 @@ export class CommonProject {
   }
   /** Undefined when nothing is known, so a guess by name may follow. */
   private memberIn(typed: Typed, name: string, sure: boolean): Value | undefined {
+    if (typed.type.path[0] === ANYTHING) return undefined;
     const is = this.unwrapped(typed);
     const { spec } = is.place.module;
     const found = this.typeOf(is);
@@ -523,7 +528,7 @@ export class CommonProject {
       return one ? { k: 'typed', is: one, sure } : OUTSIDE;
     }
     if (!found || found.decl.isAlias) return OUTSIDE;
-    return spec.makers && this.isFromOutside(found) ? OUTSIDE : undefined;
+    return spec.makers && !name.startsWith('@') && this.isFromOutside(found) ? OUTSIDE : undefined;
   }
   /** It's made on top of something from a library, which can do more than anyone here can tell. */
   private isFromOutside(found: Found, depth = 0): boolean {
@@ -609,7 +614,7 @@ export class CommonProject {
         if (!first) return undefined;
         const at = { module: first.module, scope: first.decl.scope };
         if (isType(first.decl))
-          return { k: 'typed', is: { type: { path: [first.decl.name] }, place: at }, sure: of.sure };
+          return { k: 'typed', is: { type: { path: pathTo(first.decl) }, place: at }, sure: of.sure };
         const { gives } = first.decl;
         return gives && { k: 'typed', is: { type: gives, place: at }, sure: of.sure };
       }
@@ -652,7 +657,7 @@ export class CommonProject {
         if (kind === 'calls') links.through.push({ from, member: value.member, kind, site });
         continue;
       }
-      if (value?.k === 'typed' && kind === 'calls' && target.k === 'name') {
+      if (value?.k === 'typed' && kind === 'calls' && target.k === 'name' && !module.spec.makers) {
         // `Shade::Dark(2)` and `Cart::default()`, which nobody wrote, make one.
         const { id } = this.typeOf(value.is)?.decl ?? {};
         if (id && id !== from) links.wires.push({ from, to: id, kind: 'creates', site, sure: value.sure });
@@ -729,4 +734,6 @@ export class CommonProject {
   }
 }
 
+/** Where a type is found from the scope it's written in: `Cart.Line` for a type inside of another. */
+const pathTo = (decl: Decl) => [...(decl.on?.path ?? []), decl.name];
 const nameOf = (item: Import) => item.as ?? item.path?.[item.path.length - 1];
