@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient, FileEntry } from '../../../shared';
@@ -171,6 +171,14 @@ describe('the organizer', () => {
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await names('src')).toContain('main.tsx'));
   });
+  it('opens the file of the first click when the list moves between two quick ones', () => {
+    // The tab that opens makes the list above taller, and the pointer is over another row by then.
+    fireEvent.click(item('main.tsx'), { detail: 1 });
+    fireEvent.click(item('App.tsx'), { detail: 2 });
+    fireEvent.doubleClick(item('App.tsx'), { detail: 2 });
+    expect(openPath()).toEqual({ path: 'src/main.tsx', preview: false });
+    expect(Object.keys(useWorkspace.getState().tabs)).toHaveLength(1);
+  });
   it('will not move a file whose edits are not saved', async () => {
     const user = userEvent.setup();
     await user.click(item('main.tsx'));
@@ -180,6 +188,13 @@ describe('the organizer', () => {
     await user.keyboard('{F2}start{Enter}');
     expect(await screen.findByText('Save main.tsx first.')).toBeTruthy();
     expect(await names('src')).toContain('main.tsx');
+    // The new name isn't lost: saving goes on with it.
+    await user.click(screen.getByRole('button', { name: 'Save and go on' }));
+    expect(screen.queryByText('Save main.tsx first.')).toBeNull();
+    useWorkspace.setState((s) => ({
+      tabs: Object.fromEntries(Object.entries(s.tabs).map(([id, tab]) => [id, { ...tab, dirty: false }])),
+    }));
+    await waitFor(async () => expect(await names('src')).toContain('start.tsx'));
   });
   it('follows changes made by others', async () => {
     await api.files.createFile('src/lib2/x.ts');

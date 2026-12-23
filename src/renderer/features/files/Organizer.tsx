@@ -13,7 +13,15 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
-import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useGraph } from '../../state/graph';
 import { changeSettings, useSettings } from '../../state/settings';
 import { IconButton, Menu, type MenuItem, RightClickMenu, toastError } from '../../ui';
@@ -116,6 +124,7 @@ export function Organizer() {
 
   // Arrow keys move the focus, and the list follows.
   const keyboard = useRef(false);
+  const pressed = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (focused === -1 || !keyboard.current) return;
     virtual.scrollToIndex(focused);
@@ -160,6 +169,14 @@ export function Organizer() {
   };
   const tabStop = focused === -1 ? 0 : focused;
 
+  /**
+   * The first click opens a tab, and the list of tabs above this one grows, so the second click of two falls
+   * on the row next to it. It's still meant for the first.
+   */
+  const rowPressed = (event: MouseEvent): Row | undefined => {
+    if (event.detail < 2) pressed.current = rowOf(event.target)?.key ?? null;
+    return rows.find((row) => row.key === pressed.current);
+  };
   return (
     <section className={css.files} aria-label="Files" data-finding={isFinding}>
       <Head rows={rows} onKeyDown={onKeyDown} />
@@ -187,7 +204,7 @@ export function Organizer() {
               keyboard.current = false;
             }}
             onClick={(event) => {
-              const row = rowOf(event.target);
+              const row = rowPressed(event);
               if (!row || row.kind === 'naming') {
                 if (!row && !naming) selectOnly(null);
                 return;
@@ -204,7 +221,7 @@ export function Organizer() {
               }
             }}
             onDoubleClick={(event) => {
-              const row = rowOf(event.target);
+              const row = rowPressed(event);
               if (row?.kind === 'file' && !event.shiftKey && !withCtrl(event)) openRow(row, 'stay');
             }}
             // Windows starts scrolling with the middle button, and then there's no click.
