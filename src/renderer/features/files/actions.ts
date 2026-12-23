@@ -9,6 +9,7 @@ import { useSettings } from '../../state/settings';
 import { askPerson, takeToastAway, toast, toastError } from '../../ui';
 import { goTo, useWorkspace } from '../../workspace/store';
 import { askAgent } from '../chat/public';
+import { saveFile } from '../editor/public';
 import type { Naming, Row } from './rows';
 import { askForFocus, selectOnly, stopNaming, useTree } from './tree';
 
@@ -25,13 +26,25 @@ function unsavedIn(paths: readonly ProjectPath[]): ProjectPath[] {
     .map((tab) => (tab.params as { path: ProjectPath }).path)
     .filter((path) => paths.some((place) => isInside(path, place)));
 }
-/** Moving a file under an editor with unsaved text could lose that text. */
-export function refusesUnsaved(paths: readonly ProjectPath[]): boolean {
+/**
+ * Moving a file under an editor with unsaved text could lose that text. With `goOn` the message can save it
+ * and do what was asked, so nobody has to type the new name again.
+ */
+export function refusesUnsaved(paths: readonly ProjectPath[], goOn?: () => Promise<void>): boolean {
   const unsaved = unsavedIn(paths);
   if (unsaved.length === 0) return false;
-  toast(`Save ${some(unsaved)} first.`, {
+  const said = `Save ${some(unsaved)} first.`;
+  const saveAndGoOn = async () => {
+    takeToastAway(said);
+    for (const path of unsaved) if (!(await saveFile(path))) return;
+    // The dot on a tab goes a moment after the file is saved.
+    for (let i = 0; i < 40 && unsavedIn(paths).length > 0; i++) await new Promise((r) => setTimeout(r, 25));
+    await goOn?.().catch(toastError);
+  };
+  toast(said, {
     tone: 'problem',
     hint: 'There are edits in it that would be left behind.',
+    action: goOn && { label: 'Save and go on', run: () => void saveAndGoOn() },
   });
   return true;
 }
@@ -101,7 +114,7 @@ export async function finishNaming(naming: Naming, typed: string): Promise<void>
 // Moving
 
 async function moveOne(from: ProjectPath, to: ProjectPath): Promise<void> {
-  if (refusesUnsaved([from])) return;
+  if (refusesUnsaved([from], () => moveOne(from, to))) return;
   const users = usersOf([from]);
   await api.files.move(from, to);
   selectOnly(to);
@@ -115,7 +128,7 @@ export async function putInto(
   copy: boolean,
 ): Promise<void> {
   const paths = outermost(sources).filter((path) => copy || folderOf(path) !== folder);
-  if (paths.length === 0 || (!copy && refusesUnsaved(paths))) return;
+  if (paths.length === 0 || (!copy && refusesUnsaved(paths, () => putInto(sources, folder, copy)))) return;
   const users = copy ? [] : usersOf(paths);
   const done: Array<{ from: ProjectPath; to: ProjectPath }> = [];
   try {
@@ -141,7 +154,13 @@ export async function putInto(
   });
 }
 async function moveBack(done: Array<{ from: ProjectPath; to: ProjectPath }>): Promise<void> {
-  if (refusesUnsaved(done.map(({ to }) => to))) return;
+  if (
+    refusesUnsaved(
+      done.map(({ to }) => to),
+      () => moveBack(done),
+    )
+  )
+    return;
   try {
     for (const { from, to } of [...done].reverse()) await api.files.move(to, from);
     selectMany(done.map(({ from }) => from));
