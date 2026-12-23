@@ -21,7 +21,7 @@ import {
   skyInks,
   sunStamp,
 } from './sky';
-import { type Building, chimneyOf, drawBuilding, planTown, type TownProject, topOf } from './town';
+import { type Building, chimneyOf, closer, drawBuilding, planTown, type TownProject, topOf } from './town';
 
 export interface FieldOptions {
   /** CSS pixels per dot. Very large windows get slightly bigger dots. */
@@ -73,6 +73,21 @@ export interface Layer {
    * of the picture that never moves: sky, hills and ground.
    */
   finish?: (dots: Dots, still: Uint32Array) => void;
+  /** Nothing moves but what the picture has anyway, so it can go on at its slow pace. */
+  resting?: () => boolean;
+}
+
+/** Where someone looks at the town from. The sky is too far away to notice. */
+export interface Camera {
+  /** How many times nearer than usual, 1 and up. */
+  zoom: number;
+  /** A place in the town as it usually is, in dots from the left, and where in the picture it's seen now. */
+  x: number;
+  at: number;
+  /** How many dots lower the ground is. */
+  down: number;
+  /** The project whose building someone else draws. */
+  without: string | null;
 }
 
 /** Someone else says how far each part of the town is, by its place from left to right, in dots. */
@@ -127,13 +142,21 @@ const POLE = 22;
 /** Poles closer than this would be a fence. */
 const MIN_SPAN = 34;
 const SPARK = 420;
+/** How far the sun and the moon are from the left, as a share of the width. */
+const SUN_AT = 0.76;
 const brightness = (color: Ink) => (color & 0xff) * 3 + ((color >>> 8) & 0xff) * 6 + ((color >>> 16) & 0xff);
 const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 const settle = (t: number) => 1 - (1 - clamp(t)) ** 3;
 /** How high a wire between two poles hangs, a part of the way from one to the other. */
-function hangs(a: { x: number; y: number }, b: { x: number; y: number }, t: number, ground: number) {
-  const sag = Math.min(8, (b.x - a.x) / 9);
-  return Math.min(ground - 1, a.y + 2 + (b.y - a.y) * t + Math.sin(Math.PI * t) * sag);
+function hangs(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  t: number,
+  ground: number,
+  zoom = 1,
+) {
+  const sag = Math.min(8 * zoom, (b.x - a.x) / 9);
+  return Math.min(ground - 1, a.y + 2 * zoom + (b.y - a.y) * t + Math.sin(Math.PI * t) * sag);
 }
 
 export class Field {
@@ -145,6 +168,11 @@ export class Field {
 
   /** The part that never moves: sky, hills and ground. */
   private base: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+  private still: Dots | null = null;
+  /** The same without hills and ground. */
+  private open: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+  private camera: Camera | null = null;
+  private sunAt = SUN_AT;
   /** Marks the dots that are hills or ground, so the sun can set behind them. */
   private land = new Uint8Array(0);
   private stars: Array<{ x: number; y: number; phase: number; big: boolean }> = [];
@@ -308,6 +336,25 @@ export class Field {
     if (direction) this.town = { state: 'up', at: this.time, ms: 0, from: 0 };
     this.wake();
   }
+  /** Someone looks at the town from another place, until they hand back null. */
+  look(camera: Camera | null) {
+    this.camera = camera;
+    this.layLand();
+    this.wake();
+  }
+  /** The building of a project, as it stands in the town. */
+  building(id: string): Building | null {
+    return this.buildings.find((b) => b.project?.id === id) ?? null;
+  }
+  /** The share of windows with a light in them, under this sky. */
+  usualLights(): number {
+    return this.sky && (this.sky.star !== null || this.sky.sunHeight < 0.3) ? 0.42 : 0.14;
+  }
+  /** The sun or moon stands somewhere else, as a share of the width. Null puts it back. */
+  placeSun(at: number | null) {
+    this.sunAt = at ?? SUN_AT;
+    this.wake();
+  }
   /** The buildings of the projects, left to right, in dots. */
   houses(): Array<{ x: number; width: number; height: number }> {
     return this.buildings.flatMap((b) =>
@@ -400,7 +447,7 @@ export class Field {
     const ground = this.groundAt();
     const r = Math.max(8, Math.round(Math.min(width, height) * 0.085));
     return {
-      x: Math.round(width * 0.76),
+      x: Math.round(width * this.sunAt),
       y: Math.round(ground - r * 0.2 - at * (ground - r * 1.6)),
       r,
     };
@@ -441,13 +488,17 @@ export class Field {
   private groundAt() {
     return Math.round(this.dots.height * this.horizon);
   }
+  /** The same for someone who looks from another place. */
+  private groundNow() {
+    return this.groundAt() + Math.round(this.camera?.down ?? 0);
+  }
 
   // Time
 
   /** Something changes on every frame. Otherwise a slow timer is enough. */
   private lively() {
     return (
-      this.layer !== null ||
+      (this.layer !== null && !this.layer.resting?.()) ||
       this.before !== null ||
       this.town.state === 'growing' ||
       this.ripples.length > 0 ||
@@ -560,14 +611,10 @@ export class Field {
       for (let x = 0; x < width; x++) picture.data[row + x] = eight[x & 7] ?? ink1;
     }
     this.base = picture.data;
+    this.still = picture;
+    this.open = picture.data.slice();
     this.land = new Uint8Array(width * height);
-    if (this.withTown) {
-      const open = picture.data.slice();
-      this.paintLand(picture, inks, ground);
-      const above = Math.max(0, ground - 40) * width;
-      for (let i = above; i < open.length; i++)
-        if (open[i] !== picture.data[i] || i >= ground * width) this.land[i] = 1;
-    }
+    this.layLand();
 
     const random = seeded('sky');
     this.stars = Array.from({ length: Math.round((width * height) / 850) }, () => ({
@@ -585,18 +632,42 @@ export class Field {
     const sun = this.here.get('sun');
     this.here = new Map(sun === undefined ? [] : [['sun', sun]]);
   }
+  /** Puts the hills and the ground under the sky, for where someone looks from. */
+  private layLand() {
+    const { still, inks, open, land, camera } = this;
+    if (!still || !inks || !this.withTown) return;
+    if (camera || land.includes(1)) still.data.set(open);
+    // Hills are far away: they come nearer much slower than the town, and move less to the side.
+    const near = camera ? camera.zoom ** 0.3 : 1;
+    const seen = camera?.at ?? 0;
+    const middle = camera ? seen + (camera.x - seen) * 0.35 : 0;
+    const ground = this.groundNow();
+    this.paintLand(still, inks, ground, { near, seen, middle });
+    const above = Math.max(0, Math.min(still.height, Math.floor(ground - 40 * near))) * still.width;
+    land.fill(0, 0, above);
+    for (let i = above; i < open.length; i++)
+      land[i] = open[i] !== still.data[i] || i >= ground * still.width ? 1 : 0;
+  }
   /** Far hills, near hills, and a bit of life in the field in front. */
-  private paintLand(picture: Dots, inks: SkyInks, ground: number) {
+  private paintLand(
+    picture: Dots,
+    inks: SkyInks,
+    ground: number,
+    from: { near: number; seen: number; middle: number },
+  ) {
     const { width, height } = picture;
     const wide = Math.max(1, width / 480);
+    const { near: k, seen, middle } = from;
     for (let x = 0; x < width; x++) {
-      const u = x / wide;
-      const far = 15 + Math.sin(u / 61 + 4) * 7 + Math.sin(u / 23) * 2.4;
-      const near = 7 + Math.sin(u / 47) * 4.2 + Math.sin(u / 19 + 2) * 1.7 + Math.sin(u / 113 + 1) * 7;
+      const u = (middle + (x - seen) / k) / wide;
+      const far = (15 + Math.sin(u / 61 + 4) * 7 + Math.sin(u / 23) * 2.4) * k;
+      const near =
+        (7 + Math.sin(u / 47) * 4.2 + Math.sin(u / 19 + 2) * 1.7 + Math.sin(u / 113 + 1) * 7) * k;
       picture.rect(x, ground - far, 1, far, inks.far);
       picture.tone(x, ground - near, 1, near + 1, inks.ground, 0.5);
       picture.rect(x, ground, 1, height - ground, inks.ground);
     }
+    if (ground >= height) return;
     // The ground gets darker towards the reader, and tufts keep it from being an empty bar.
     const deep = mix(inks.ground, inks.town, brightness(inks.town) > brightness(inks.ground) ? 0.1 : 0.34);
     const depth = height - ground;
@@ -607,7 +678,7 @@ export class Field {
     const random = seeded('grass');
     const light = mix(inks.ground, inks.far, 0.42);
     for (let i = 0; i < width / 7; i++) {
-      const x = Math.round(random() * width);
+      const x = Math.round(seen + (random() * width - middle) * k);
       const y = ground + 5 + Math.round(random() ** 1.5 * depth * 0.6);
       const color = random() > 0.45 ? deep : light;
       picture.set(x, y, color);
@@ -879,9 +950,8 @@ export class Field {
   private drawTown(inks: SkyInks, time: number) {
     const { dots, sky } = this;
     if (!sky) return;
-    const ground = this.groundAt();
-    const dark = sky.star !== null || sky.sunHeight < 0.3;
-    const usual = dark ? 0.42 : 0.14;
+    const ground = this.groundNow();
+    const usual = this.usualLights();
     let lit = usual;
     let first: Building | null = null;
     let litFirst = 0;
@@ -903,18 +973,29 @@ export class Field {
       }
     }
     this.drawWires(inks, ground, time, spark);
-    const { direction } = this;
-    for (const b of this.buildings) {
+    const { direction, camera } = this;
+    for (const own of this.buildings) {
+      const b = camera ? closer(own, camera.zoom, this.seenAt(own.x)) : own;
+      if (camera) {
+        const room = camera.zoom * 40;
+        if (b.x > dots.width + room || b.x + b.width < -room) continue;
+        if (b.project && b.project.id === camera.without) continue;
+      }
       const middle = b.x + b.width / 2;
       const rise = direction ? direction.house(middle) : this.grown(middle);
       const hovered = this.hovered !== null && b.project?.id === this.hovered;
-      const light = direction ? usual * direction.lit(middle) : b === first ? litFirst : lit;
+      const light = direction ? usual * direction.lit(middle) : own === first ? litFirst : lit;
       // Clocks and lamps are always on, unless the whole house has no light yet.
       const dim = direction ? 1 - direction.lit(middle) : 0;
-      const own = dim > 0 ? { ...inks, window: mix(inks.window, inks.town, dim * 0.88) } : inks;
-      drawBuilding(dots, b, ground, own, time, rise, hovered, light);
+      const dimmed = dim > 0 ? { ...inks, window: mix(inks.window, inks.town, dim * 0.88) } : inks;
+      drawBuilding(dots, b, ground, dimmed, time, rise, hovered, light);
       if (rise === 1 && (!direction || light > 0)) this.drawSmoke(b, inks, ground, time);
     }
+  }
+  /** Where a place in the town is seen, for someone who looks from another place. */
+  private seenAt(x: number) {
+    const { camera } = this;
+    return camera ? camera.at + (x - camera.x) * camera.zoom : x;
   }
   /** The house that lights up first: the one asked for, or a tall one near the middle. */
   private firstHouse(): Building | null {
@@ -928,14 +1009,15 @@ export class Field {
   }
   private drawSmoke(b: Building, inks: SkyInks, ground: number, time: number) {
     const chimney = chimneyOf(b);
-    if (this.calm || !chimney) return;
+    const k = this.camera?.zoom ?? 1;
+    if (this.calm || !chimney || k > 9) return;
     const x = b.x + chimney.x + Math.floor((chimney.width - 1) / 2);
     const top = ground - chimney.top - 1;
     for (let i = 0; i < 4; i++) {
-      const t = (time / 6400 + i / 4 + b.x * 0.013) % 1;
-      const r = 1 + t * 2.6;
-      const px = x + t ** 1.6 * 13;
-      const py = top - 1 - t * 15 - r;
+      const t = (time / 6400 + i / 4 + (b.seed ?? b.x) * 0.013) % 1;
+      const r = (1 + t * 2.6) * k;
+      const px = x + t ** 1.6 * 13 * k;
+      const py = top - 1 - t * 15 * k - r;
       for (let dy = -Math.floor(r); dy <= r; dy++) {
         for (let dx = -Math.floor(r); dx <= r; dx++) {
           const sx = Math.round(px + dx);
@@ -949,6 +1031,7 @@ export class Field {
   /** Poles stand between the buildings and carry one wire through the whole town. */
   private drawWires(inks: SkyInks, ground: number, time: number, spark: number | null) {
     const { dots, direction } = this;
+    const k = this.camera?.zoom ?? 1;
     const poles: Array<{ x: number; y: number }> = [];
     let end = -40;
     for (const [i, b] of this.buildings.entries()) {
@@ -958,20 +1041,21 @@ export class Field {
       const x = Math.round(b.x + b.width + gap / 2);
       if (x - end < MIN_SPAN) continue;
       end = x;
-      const up = Math.round(POLE * (direction ? direction.pole(x) : this.grown(x, 60)));
-      poles.push({ x, y: ground - up });
+      const up = Math.round(POLE * k * (direction ? direction.pole(x) : this.grown(x, 60)));
+      const seen = Math.round(this.seenAt(x));
+      poles.push({ x: seen, y: ground - up });
       if (up < 1) continue;
-      dots.rect(x, ground - up, 1, up, inks.town);
-      if (up > 4) dots.rect(x - 2, ground - up + 2, 5, 1, inks.town);
+      dots.rect(seen, ground - up, Math.max(1, Math.round(k * 0.5)), up, inks.town);
+      if (up > 4) dots.rect(seen - 2 * k, ground - up + 2 * k, 5 * k, Math.max(1, k * 0.4), inks.town);
     }
     const first = poles[0];
     const last = poles.at(-1);
     if (!first || !last) return;
     // The wire comes in from the next town and goes on to the one after.
     const line = [
-      { x: Math.min(-10, first.x - 60), y: first.y },
+      { x: Math.min(-10, first.x - 60 * k), y: first.y },
       ...poles,
-      { x: Math.max(dots.width + 10, last.x + 60), y: last.y },
+      { x: Math.max(dots.width + 10, last.x + 60 * k), y: last.y },
     ];
     this.hung = line;
     const reach = direction?.wire ?? dots.width;
@@ -979,9 +1063,10 @@ export class Field {
       const b = line[i + 1];
       if (!b) break;
       const span = b.x - a.x;
-      const yAt = (t: number) => hangs(a, b, t, ground);
-      let was = Math.round(yAt(0));
-      for (let step = 0; step <= span && a.x + step <= reach; step++) {
+      if (b.x < 0 || a.x > dots.width) continue;
+      const yAt = (t: number) => hangs(a, b, t, ground, k);
+      let was = Math.round(yAt(Math.max(0, -a.x) / span));
+      for (let step = Math.max(0, -a.x); step <= span && a.x + step <= reach; step++) {
         const y = Math.round(yAt(step / span));
         // Fill the steps, so a steep wire has no holes.
         dots.rect(a.x + step, Math.min(y, was + 1), 1, Math.max(1, Math.abs(y - was)), inks.town);

@@ -1,4 +1,5 @@
 export {
+  type Camera,
   type Direction,
   Field,
   type FieldOptions,
