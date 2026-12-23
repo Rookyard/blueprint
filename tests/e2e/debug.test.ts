@@ -156,17 +156,17 @@ test('it goes into a function and out again, and the blueprint shows the way', a
   await strip.getByRole('button', { name: 'Show in the blueprint' }).click();
   const marked = page.locator('[data-mark="here"]:visible');
   await expect(marked).toContainText('receipt');
-  await page.keyboard.press('F11');
+  await page.keyboard.press(screens.steps.into);
   await expect(strip).toContainText('Paused in priceOf');
   await expect(marked).toContainText('priceOf');
   await expect(marked).toHaveAccessibleName(/^Paused\. priceOf/);
   await expect(page.locator('[data-mark="way"]:visible').first()).toBeVisible();
   await app.shot('debug-blueprint');
   await strip.getByRole('button', { name: 'Show the code' }).click();
-  await page.keyboard.press('F10');
+  await page.keyboard.press(screens.steps.over);
   await expect(value('cents')).toHaveAccessibleName('cents: 300, changed');
   await expect(strip).toContainText('line 4');
-  await page.keyboard.press('Shift+F11');
+  await page.keyboard.press(screens.steps.out);
   await expect(strip).toContainText('Paused in receipt');
 });
 
@@ -294,7 +294,7 @@ if __name__ == "__main__":
   await page.keyboard.press('Enter');
   await expect(strip).toContainText('Paused in steep', { timeout: 30_000 });
   await expect(value('minutes')).toHaveAccessibleName('minutes: 6');
-  await page.keyboard.press('Shift+F11');
+  await page.keyboard.press(screens.steps.out);
   await page.keyboard.press('F5');
   await expect(strip).toContainText('error');
   await expect(page.getByText("There's no 'Rooibos' in what the code looks it up in.").first()).toBeVisible();
