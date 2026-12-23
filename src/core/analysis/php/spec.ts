@@ -9,7 +9,8 @@ import { steps } from './steps';
 const list = (text: string) => new Set(text.split(/\s+/));
 const real = (node: CodeNode | undefined) =>
   (node?.children ?? []).filter((child) => child.type !== 'comment');
-const kind = (node: CodeNode | undefined, type: string) => node?.children.find((child) => child.type === type);
+const kind = (node: CodeNode | undefined, type: string) =>
+  node?.children.find((child) => child.type === type);
 const isName = (node: CodeNode | undefined) => node?.type === 'name' || node?.type === 'qualified_name';
 const typed = (type: Ty | undefined): Ex => (type ? { k: 'typed', type } : UNKNOWN);
 /** What stands in a text, when it's nothing but text. */
@@ -91,7 +92,10 @@ function related(node: CodeNode, read: Reader): Ty | undefined {
   const text = read.say(body);
   const other = /\(\s*(\\?[\w\\]+)::class/.exec(text)?.[1];
   if (!other) return undefined;
-  const one: Ty = other === 'self' || other === 'static' ? (read.known(['self']) ?? { path: [] }) : { path: nameParts(other) };
+  const one: Ty =
+    other === 'self' || other === 'static'
+      ? (read.known(['self']) ?? { path: [] })
+      : { path: nameParts(other) };
   return MANY.test(text) ? { path: ['[]'], args: [one] } : ONE.test(text) ? one : undefined;
 }
 
@@ -138,7 +142,8 @@ function classFields(node: CodeNode, read: Reader) {
         if (name) found.push({ name, ty: said(written, tagged(comment, 'var'), read) });
       }
     }
-    if (child.type !== 'method_declaration' || !/^__construct$/i.test(read.say(field(child, 'name')))) continue;
+    if (child.type !== 'method_declaration' || !/^__construct$/i.test(read.say(field(child, 'name'))))
+      continue;
     const comment = commentOf(child, read);
     const given = new Map<string, Ty | undefined>();
     for (const param of real(field(child, 'parameters'))) {
@@ -274,7 +279,11 @@ function methodCall(node: CodeNode, read: Reader): Ex {
   const [first] = real(args).map(valueOf);
   const [other] = MANY.test(`->${said}(`) || ONE.test(`->${said}(`) ? real(first) : [];
   if (first && other && isName(other) && classIn(first, read))
-    read.use({ k: 'member', of: { k: 'name', path: nameParts(read.say(other)) }, name: '::class' }, 'calls', other);
+    read.use(
+      { k: 'member', of: { k: 'name', path: nameParts(read.say(other)) }, name: '::class' },
+      'calls',
+      other,
+    );
   const ex = read.called({ k: 'member', of, name: said }, args, name);
   // What a container, a factory or a test makes is what it was asked for.
   const type = /^(make|get|resolve|create|createMock|createStub|mock|find)$/.test(said)
@@ -332,14 +341,17 @@ function assign(node: CodeNode, read: Reader): Ex {
   const value = read.ex(field(node, 'right'));
   if (left?.type === 'variable_name') {
     const comment = node.parent?.type === 'expression_statement' ? commentOf(node.parent, read) : '';
-    const told = comment ? typeIn(tagged(comment, 'var', read.say(left)) ?? tagged(comment, 'var'), read) : undefined;
+    const told = comment
+      ? typeIn(tagged(comment, 'var', read.say(left)) ?? tagged(comment, 'var'), read)
+      : undefined;
     const before = read.localNamed(read.say(left));
     // `$cart ??= new Cart()` and `$text .= 'more'` leave what was known.
     const isKept = node.type === 'augmented_assignment_expression' && before && before.k !== 'unknown';
     if (!isKept) read.name(read.say(left), told ? typed(told) : value);
   } else if (left && /^(list_literal|array_creation_expression)$/.test(left.type)) {
     for (const name of namesIn(left)) read.name(read.say(name), UNKNOWN);
-  } else if (left?.type !== 'member_access_expression' || field(left, 'name')?.type !== 'name') read.walk(left);
+  } else if (left?.type !== 'member_access_expression' || field(left, 'name')?.type !== 'name')
+    read.walk(left);
   else read.walk(field(left, 'object'));
   return value;
 }
@@ -516,7 +528,8 @@ export const spec: Spec = {
       const sign = left && right ? read.tree.text.slice(left.end, right.start) : '';
       if (/\binstanceof\b/i.test(sign)) {
         read.walk(left);
-        if (left?.type === 'variable_name' && isName(right)) read.name(read.say(left), typed(right && read.type(right)));
+        if (left?.type === 'variable_name' && isName(right))
+          read.name(read.say(left), typed(right && read.type(right)));
         return UNKNOWN;
       }
       const ex = either(left, right, read);
@@ -560,7 +573,9 @@ export const spec: Spec = {
       return UNKNOWN;
     },
   },
-  makers: list(`create make firstOrCreate firstOrNew updateOrCreate forceCreate createMany factory newInstance`),
+  makers: list(
+    `create make firstOrCreate firstOrNew updateOrCreate forceCreate createMany factory newInstance`,
+  ),
   same: list(`where whereIn whereNot whereNull whereNotNull whereHas whereBetween orWhere orderBy orderByDesc latest
     oldest with without withCount withTrashed onlyTrashed has limit take skip offset query newQuery select distinct
     lockForUpdate groupBy having join leftJoin get all filter reject sortBy sortByDesc values unique reverse slice
@@ -568,7 +583,8 @@ export const spec: Spec = {
     replicate shuffle when unless sort diff intersect keyBy getIterator getQuery active scoped`),
   one: list(`first firstOrFail firstWhere find findOrFail findOneBy findOneOrFail firstOr last pop shift random sole
     current reduce max min search`),
-  common: list(`get set add put has all run handle save load init index show store update delete create make build
+  common:
+    list(`get set add put has all run handle save load init index show store update delete create make build
     render boot register up down name id key value data type count size length first last find where with to from
     toArray toString jsonSerialize __construct __invoke __get __set __call __toString map filter each reduce push pop
     send open close read write start stop execute process call apply reset clear next current rewind valid test check

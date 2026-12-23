@@ -33,9 +33,11 @@ function Player:move(by)
   self:touch()
 end
 `,
-      'entity.lua': 'Entity = Object:extend()\nfunction Entity:new(x, y) end\nfunction Entity:touch() shake(1) end\n',
+      'entity.lua':
+        'Entity = Object:extend()\nfunction Entity:new(x, y) end\nfunction Entity:touch() shake(1) end\n',
       'gun.lua': 'Gun = Object:extend()\nfunction Gun:new(owner) end\nfunction Gun:fire() end\n',
-      'map.lua': 'local tiles = {}\nlocal function one(x) end\nfunction tiles.draw() one(1) end\nreturn tiles\n',
+      'map.lua':
+        'local tiles = {}\nlocal function one(x) end\nfunction tiles.draw() one(1) end\nreturn tiles\n',
       'effects.lua': 'function shake(much) end\nlocal function one() end\n',
     };
     expect(await wiresOf(files)).toEqual([
@@ -108,7 +110,9 @@ return Cart
     const text = 'local a: Map<string, { number }>? = if b then `x{c}` else (d :: any)\na ..= "::"\n';
     expect(luau(text)?.length).toBe(text.length);
     expect(luau(text)?.replace(/ +/g, ' ')).toBe('local a = b and "x{c}" or (d )\na = "::"\n');
-    expect(luau('goto done\n::done::\nlocal t = { a = b:c(), d } -- a: b\nif x then y() else z() end\n')).toBeUndefined();
+    expect(
+      luau('goto done\n::done::\nlocal t = { a = b:c(), d } -- a: b\nif x then y() else z() end\n'),
+    ).toBeUndefined();
   });
 
   it('follows what a file returns, other names for a function, and tables in tables', async () => {
@@ -144,7 +148,8 @@ return { plus = add, text = text, round = function(n) return n end }
   it('finds what is worth a box', async () => {
     expect(
       await boxesOf({
-        'a.lua': 'local x = 1\nlocal MOST = 3\nlocal run = function() local function inner() end end\nlocal t = { 1, 2 }\nfunction t.go() end\n',
+        'a.lua':
+          'local x = 1\nlocal MOST = 3\nlocal run = function() local function inner() end end\nlocal t = { 1, 2 }\nfunction t.go() end\n',
       }),
     ).toEqual(['value a.lua#MOST', 'function a.lua#run', 'function a.lua#t.go']);
   });

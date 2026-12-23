@@ -160,7 +160,8 @@ use function B\\{loud, soft as quiet};
 function here() {}
 function go(?Unknown $x) { here(); loud(); quiet(); outer(); \\outer(); strlen('a'); new Log; new \\Log(); new Cart; $x->shout(); }
 `,
-      'b.php': '<?php\nnamespace B;\nclass Log { function shout() {} }\nfunction loud() {}\nfunction soft() {}\n',
+      'b.php':
+        '<?php\nnamespace B;\nclass Log { function shout() {} }\nfunction loud() {}\nfunction soft() {}\n',
       'c.php': '<?php\nclass Log {}\nclass Cart {}\nfunction outer() {}\nfunction here() {}\n',
       'd.php': '<?php\nnamespace D { function here() {} }\nnamespace { D\\here(); }\n',
     });

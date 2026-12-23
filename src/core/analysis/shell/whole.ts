@@ -112,12 +112,14 @@ export function isWhole(text: string): boolean {
         at++;
         isCommand = true;
       } else if (text.startsWith('<<', at) && text[at + 2] !== '<' && text[at - 1] !== '<') {
-        const [all = '<<', dash, , word = ''] = /^<<(-?)\s*(['"\\]?)([\w.-]*)['"]?/.exec(text.slice(at, at + 80)) ?? [];
+        const [all = '<<', dash, , word = ''] =
+          /^<<(-?)\s*(['"\\]?)([\w.-]*)['"]?/.exec(text.slice(at, at + 80)) ?? [];
         if (word && !/^\d/.test(word)) waiting.push({ word, isIndented: dash === '-' });
         at += all.length;
       } else {
         const start = at;
-        while (at < text.length && !/[\s;&|()<>'"`\\]/.test(text[at] ?? '') && !text.startsWith('${', at)) at++;
+        while (at < text.length && !/[\s;&|()<>'"`\\]/.test(text[at] ?? '') && !text.startsWith('${', at))
+          at++;
         if (at === start) at++;
         const word = text.slice(start, at);
         if (isCommand && Object.hasOwn(OPENS, word)) open.push(OPENS[word] ?? '');

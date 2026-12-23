@@ -64,7 +64,8 @@ end
   end
 end
 `,
-  'app/controllers/home_controller.rb': 'class HomeController < ApplicationController\n  def index; end\nend\n',
+  'app/controllers/home_controller.rb':
+    'class HomeController < ApplicationController\n  def index; end\nend\n',
   'config/routes.rb': `Rails.application.routes.draw do
   root 'home#index'
   namespace :admin do
@@ -101,7 +102,10 @@ describe('Ruby', () => {
     ]);
     const graph = await readProject(shop).service.get();
     expect(graph.symbols['app/models/cart.rb#Cart.tidy']?.exported).toBe(false);
-    expect(graph.symbols['app/models/cart.rb#Cart.open']).toMatchObject({ name: 'open', signature: 'scope :open' });
+    expect(graph.symbols['app/models/cart.rb#Cart.open']).toMatchObject({
+      name: 'open',
+      signature: 'scope :open',
+    });
   });
 
   it('looks for constants from the inside out, and leaves what comes from gems alone', async () => {
@@ -150,7 +154,8 @@ end
   class Log; def shout; end; end
 end
 `,
-      'lib/shop/deep.rb': 'class Shop::Deep::Cart < Shop::Cart\n  def dig = super\n  def add(name)\n    super\n  end\nend\n',
+      'lib/shop/deep.rb':
+        'class Shop::Deep::Cart < Shop::Cart\n  def dig = super\n  def add(name)\n    super\n  end\nend\n',
       'lib/cart.rb': 'class Cart; end\n',
     });
     expect(wires).toEqual([

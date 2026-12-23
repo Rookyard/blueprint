@@ -80,14 +80,21 @@ three() {
       'function a.sh#three',
     ]);
     const graph = await readProject({ 'a.sh': text }).service.get();
-    expect(graph.symbols['a.sh#three']?.params).toEqual([{ name: 'from' }, { name: 'to', optional: true }, { name: 'rest' }]);
+    expect(graph.symbols['a.sh#three']?.params).toEqual([
+      { name: 'from' },
+      { name: 'to', optional: true },
+      { name: 'rest' },
+    ]);
   });
 
   it('is only half written when something stays open, not when the grammar gives up', async () => {
-    const problem = async (text: string) => (await readProject({ 'a.sh': text }).service.get()).files['a.sh']?.problem;
+    const problem = async (text: string) =>
+      (await readProject({ 'a.sh': text }).service.get()).files['a.sh']?.problem;
     expect(await problem('a() {\n  if x; then\n    y\n}\n')).toMatch(/^Line \d+: this doesn't read as Shell/);
     expect(await problem('a() {\n  echo "x\n}\n')).toMatch(/Shell/);
-    expect(await problem('a() {\n  case "$x" in\n    (a|b) y ;;\n    *) if z; then echo done; fi ;;\n  esac\n}\n')).toBeUndefined();
+    expect(
+      await problem('a() {\n  case "$x" in\n    (a|b) y ;;\n    *) if z; then echo done; fi ;;\n  esac\n}\n'),
+    ).toBeUndefined();
   });
 
   it('makes no wire for programs and for scripts that only share a name', async () => {

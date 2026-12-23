@@ -10,7 +10,8 @@ const EMPTY: Say = { t: 'other', code: '' };
 const ZERO: Say = { t: 'number', value: '0' };
 const lengthOf = (of: Say): Say => ({ t: 'member', of, name: 'length' });
 const plain = (name: string) => name.replace(/^[@$]+/, '');
-const EACH = /^(each|each_with_index|each_pair|each_value|find_each|each_entry|reverse_each|each_char|each_line|each_slice)$/;
+const EACH =
+  /^(each|each_with_index|each_pair|each_value|find_each|each_entry|reverse_each|each_char|each_line|each_slice)$/;
 
 const namesOf = (block: CodeNode | undefined, steps: CommonSteps): string[] =>
   real(field(block, 'parameters')).flatMap((one) => steps.namesIn(one));
@@ -54,7 +55,9 @@ export const steps: StepSpec = {
         const cond = field(node, 'condition');
         const said = cond ? steps.condition(cond) : EMPTY;
         const body = steps.body(field(node, 'body'));
-        return [{ ...base, s: 'while', cond: node.type === 'while_modifier' ? said : { t: 'not', of: said }, body }];
+        return [
+          { ...base, s: 'while', cond: node.type === 'while_modifier' ? said : { t: 'not', of: said }, body },
+        ];
       }
       case 'begin': {
         const caught = node.children.find((child) => child.type === 'rescue');
@@ -69,7 +72,9 @@ export const steps: StepSpec = {
             ...base,
             s: 'try',
             body,
-            ...(caught ? { caught: { range: steps.range(caught), body: steps.body(field(caught, 'body')) } } : {}),
+            ...(caught
+              ? { caught: { range: steps.range(caught), body: steps.body(field(caught, 'body')) } }
+              : {}),
             ...(last ? { last: { range: steps.range(last), body: steps.steps(last) } } : {}),
           },
         ];
@@ -77,7 +82,12 @@ export const steps: StepSpec = {
       // In a method, it's about everything above it.
       case 'rescue':
         return [
-          { ...base, s: 'try', body: [], caught: { range: base.range, body: steps.body(field(node, 'body')) } },
+          {
+            ...base,
+            s: 'try',
+            body: [],
+            caught: { range: base.range, body: steps.body(field(node, 'body')) },
+          },
         ];
       case 'ensure':
         return steps.steps(node);
@@ -88,7 +98,9 @@ export const steps: StepSpec = {
       case 'return': {
         const values = real(node.children[0]);
         const what: Say | undefined =
-          values.length > 1 ? { t: 'list', items: values.map((one) => steps.say(one)) } : values[0] && steps.say(values[0]);
+          values.length > 1
+            ? { t: 'list', items: values.map((one) => steps.say(one)) }
+            : values[0] && steps.say(values[0]);
         return [{ ...base, s: 'return', ...(what && what !== NOTHING ? { what } : {}) }];
       }
       case 'empty_statement':
@@ -97,19 +109,28 @@ export const steps: StepSpec = {
         return [];
       case 'assignment': {
         const [left, right] = [field(node, 'left'), field(node, 'right')];
-        if (!left || !right || !/^(identifier|constant|left_assignment_list)$/.test(left.type)) return undefined;
-        return [{ ...base, s: 'make', names: steps.namesIn(left).map(plain), from: steps.say(right), taken: false }];
+        if (!left || !right || !/^(identifier|constant|left_assignment_list)$/.test(left.type))
+          return undefined;
+        return [
+          { ...base, s: 'make', names: steps.namesIn(left).map(plain), from: steps.say(right), taken: false },
+        ];
       }
       case 'identifier':
         return isMade(node, steps)
           ? undefined
-          : steps.does(node, { t: 'call', fn: { t: 'name', name: steps.code(node).replace(/[?!]$/, '') }, args: [] });
+          : steps.does(node, {
+              t: 'call',
+              fn: { t: 'name', name: steps.code(node).replace(/[?!]$/, '') },
+              args: [],
+            });
       case 'operator_assignment': {
         const [left, right] = [field(node, 'left'), field(node, 'right')];
         if (!left || !right) return [];
         const op = steps.signOf(node, left, right);
         if (op === '||=')
-          return [{ ...base, s: 'make', names: [plain(steps.code(left))], from: steps.say(right), taken: false }];
+          return [
+            { ...base, s: 'make', names: [plain(steps.code(left))], from: steps.say(right), taken: false },
+          ];
         return [{ ...base, s: 'set', target: steps.say(left), op, value: steps.say(right) }];
       }
       case 'binary': {
@@ -126,7 +147,8 @@ export const steps: StepSpec = {
         const receiver = field(node, 'receiver');
         const block = field(node, 'block');
         const [first] = argumentsOf(node);
-        if (!receiver && /^(raise|fail)$/.test(name)) return [{ ...base, s: 'throw', what: wrong(argumentsOf(node), steps) }];
+        if (!receiver && /^(raise|fail)$/.test(name))
+          return [{ ...base, s: 'throw', what: wrong(argumentsOf(node), steps) }];
         if (!receiver && name === 'loop' && block)
           return [{ ...base, s: 'while', cond: { t: 'word', value: 'true' }, body: bodyOf(block, steps) }];
         if (receiver && block && EACH.test(name)) {
@@ -136,9 +158,17 @@ export const steps: StepSpec = {
         }
         if (receiver && block && name === 'times')
           return [
-            { ...base, s: 'count', name: namesOf(block, steps)[0] ?? '', from: ZERO, to: steps.say(receiver), body: bodyOf(block, steps) },
+            {
+              ...base,
+              s: 'count',
+              name: namesOf(block, steps)[0] ?? '',
+              from: ZERO,
+              to: steps.say(receiver),
+              body: bodyOf(block, steps),
+            },
           ];
-        if (receiver && /^(delete|destroy)!?$/.test(name) && !first) return [{ ...base, s: 'delete', what: steps.say(receiver) }];
+        if (receiver && /^(delete|destroy)!?$/.test(name) && !first)
+          return [{ ...base, s: 'delete', what: steps.say(receiver) }];
         return undefined;
       }
       default:
@@ -186,13 +216,21 @@ export const steps: StepSpec = {
         return node.children.length === 1 && node.children[0] ? steps.say(node.children[0]) : undefined;
       case 'range': {
         const [from, to] = [field(node, 'begin'), field(node, 'end')];
-        return from && to && { t: 'call', fn: { t: 'name', name: 'range' }, args: [steps.say(from), steps.say(to)] };
+        return (
+          from &&
+          to && { t: 'call', fn: { t: 'name', name: 'range' }, args: [steps.say(from), steps.say(to)] }
+        );
       }
       case 'heredoc_beginning':
         return { t: 'phrase', words: 'a longer text' };
       case 'lambda': {
         const body = field(node, 'body');
-        return { t: 'function', params: namesOf(node, steps), body: steps.body(field(body, 'body') ?? body, true), range: steps.range(node) };
+        return {
+          t: 'function',
+          params: namesOf(node, steps),
+          body: steps.body(field(body, 'body') ?? body, true),
+          range: steps.range(node),
+        };
       }
       case 'binary': {
         const [left, right] = [field(node, 'left'), field(node, 'right')];
@@ -214,15 +252,22 @@ function isMade(node: CodeNode, steps: CommonSteps): boolean {
   while (at && !/^(singleton_)?method$/.test(at.type)) at = at.parent;
   const name = steps.code(node);
   if (!at || /\W$/.test(name)) return false;
-  return new RegExp(`(^|[^\\w.@])${name}\\s*([-+*/|&]*=(?![=~])|,[^\\n=]*[^=!<>]=(?![=~]))|[(|,*&\\s]${name}\\s*[,|):=]`).test(steps.code(at));
+  return new RegExp(
+    `(^|[^\\w.@])${name}\\s*([-+*/|&]*=(?![=~])|,[^\\n=]*[^=!<>]=(?![=~]))|[(|,*&\\s]${name}\\s*[,|):=]`,
+  ).test(steps.code(at));
 }
 /** `item.valid?` is a question, and `cart.save!` only insists. */
 function asked(of: Say, name: string): Say {
-  if (name.endsWith('!')) return of.t === 'name' && of.name === 'this' ? { t: 'call', fn: { t: 'name', name: name.slice(0, -1) }, args: [] } : { t: 'member', of, name: name.slice(0, -1) };
+  if (name.endsWith('!'))
+    return of.t === 'name' && of.name === 'this'
+      ? { t: 'call', fn: { t: 'name', name: name.slice(0, -1) }, args: [] }
+      : { t: 'member', of, name: name.slice(0, -1) };
   const word = name.slice(0, -1);
   const isAsked = /^(is|has|can|should|was|needs|allows|contains|exists)/.test(word);
   const camel = isAsked ? word : `is_${word}`;
-  return of.t === 'name' && of.name === 'this' ? { t: 'name', name: camel } : { t: 'member', of, name: camel };
+  return of.t === 'name' && of.name === 'this'
+    ? { t: 'name', name: camel }
+    : { t: 'member', of, name: camel };
 }
 function saidCall(node: CodeNode, steps: CommonSteps): Say | undefined {
   const receiver = field(node, 'receiver');
@@ -233,10 +278,21 @@ function saidCall(node: CodeNode, steps: CommonSteps): Say | undefined {
   const list = argumentsOf(node).filter((arg) => arg.type !== 'block_argument');
   const args = list.map((arg) => steps.say(arg));
   if (block)
-    args.push({ t: 'function', params: namesOf(block, steps), body: bodyOf(block, steps, true), range: steps.range(block) });
+    args.push({
+      t: 'function',
+      params: namesOf(block, steps),
+      body: bodyOf(block, steps, true),
+      range: steps.range(block),
+    });
   if (!receiver) {
-    if (/^(puts|print|p|pp)$/.test(name)) return { t: 'call', fn: { t: 'name', name: 'print' }, args: args.filter((arg) => arg.t !== 'template') };
-    if (name === 'new' && steps.selfName) return { t: 'call', fn: { t: 'name', name: steps.selfName }, args, made: true };
+    if (/^(puts|print|p|pp)$/.test(name))
+      return {
+        t: 'call',
+        fn: { t: 'name', name: 'print' },
+        args: args.filter((arg) => arg.t !== 'template'),
+      };
+    if (name === 'new' && steps.selfName)
+      return { t: 'call', fn: { t: 'name', name: steps.selfName }, args, made: true };
     if (method.type === 'super') return { t: 'phrase', words: 'Do what the class above does' };
     return { t: 'call', fn: { t: 'name', name: name.replace(/[?!]$/, '') }, args };
   }
@@ -244,7 +300,12 @@ function saidCall(node: CodeNode, steps: CommonSteps): Say | undefined {
   const [first] = args;
   switch (name) {
     case 'new':
-      return { t: 'call', fn: of.t === 'name' && of.name === 'this' ? { t: 'name', name: steps.selfName } : of, args, made: true };
+      return {
+        t: 'call',
+        fn: of.t === 'name' && of.name === 'this' ? { t: 'name', name: steps.selfName } : of,
+        args,
+        made: true,
+      };
     case 'nil?':
       return { t: 'pair', op: '==', a: of, b: NOTHING };
     case 'present?':

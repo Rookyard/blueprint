@@ -29,7 +29,11 @@ const isGiven = (value: CodeNode): boolean => {
   if (/^(variable_name|special_variable_name)$/.test(value.type)) return true;
   if (value.type === 'expansion')
     return /^(special_)?variable_name$/.test(value.children[0]?.type ?? '') && value.end - value.start < 40;
-  return /^(string|simple_expansion|array)$/.test(value.type) && value.children.length === 1 && isGiven(value.children[0]!);
+  return (
+    /^(string|simple_expansion|array)$/.test(value.type) &&
+    value.children.length === 1 &&
+    isGiven(value.children[0]!)
+  );
 };
 
 const functionRule: BoxRule = {
@@ -38,9 +42,13 @@ const functionRule: BoxRule = {
     const body = field(node, 'body');
     const given = givenIn(body);
     const [first, last] = [given[0], given[given.length - 1]];
-    return first && last && { type: 'given', start: first.start, end: last.end, children: given, parent: body };
+    return (
+      first && last && { type: 'given', start: first.start, end: last.end, children: given, parent: body }
+    );
   },
   signature: (node, read) => `${read.say(field(node, 'name'))}()`,
+  // One that another function makes is there only after that one ran.
+  isHidden: (_, read) => read.isInFunction,
 };
 /** `readonly MOST=20` */
 const constant: OwnRule = Object.assign(
@@ -62,7 +70,16 @@ const constant: OwnRule = Object.assign(
       if (own) own.name = sign(own.name);
     }
   },
-  { rule: { kind: 'value', name: (node: CodeNode) => field(node.children.find((one) => field(one, 'name')), 'name') } as BoxRule },
+  {
+    rule: {
+      kind: 'value',
+      name: (node: CodeNode) =>
+        field(
+          node.children.find((one) => field(one, 'name')),
+          'name',
+        ),
+    } as BoxRule,
+  },
 );
 
 /** The end of a path that's put together: `"$(dirname "$0")/lib.sh"` is `lib.sh`. */
@@ -85,6 +102,7 @@ function command(node: CodeNode, read: Reader) {
     while (/^-|=/.test(say(at)) && at < words.length - 1) at++;
   }
   const name = say(at);
+  const said = words[at];
   const next = words[at + 1];
   const bring = (file: string | undefined, isPart: boolean) => {
     if (!file) return;
@@ -92,13 +110,23 @@ function command(node: CodeNode, read: Reader) {
     read.module.imports.push({ file, ...more, scope: read.scope });
   };
   if (name === 'source' || name === '.') bring(fileIn(next, read), true);
-  else if (SHELLS.test(name)) bring(fileIn(words.find((one, i) => i > at && !read.say(one).startsWith('-')), read), false);
-  else if (/\.(ba|z|k)?sh["']?$/.test(read.say(words[at]))) bring(fileIn(words[at], read), false);
-  else if (words[at] && /^[\p{L}_][\w:.@+-]*$/u.test(name)) read.called({ k: 'name', path: [name] }, undefined, words[at]);
+  else if (SHELLS.test(name))
+    bring(
+      fileIn(
+        words.find((one, i) => i > at && !read.say(one).startsWith('-')),
+        read,
+      ),
+      false,
+    );
+  else if (/\.(ba|z|k)?sh["']?$/.test(read.say(said))) bring(fileIn(said, read), false);
+  else if (said && /^[\p{L}_][\w:.@+-]*$/u.test(name))
+    read.called({ k: 'name', path: [name] }, undefined, said);
   // `trap cleanup EXIT` runs `cleanup` later.
   if (name === 'trap' && next && /^\w+$/.test(read.say(next).replace(/^["']|["']$/g, '')))
     read.use({ k: 'name', path: [read.say(next).replace(/["']/g, '')] }, 'uses', next);
-  read.walkAll(node.children.filter((child) => child.field !== 'name' || !/^[\w./-]+$/.test(read.say(child))));
+  read.walkAll(
+    node.children.filter((child) => child.field !== 'name' || !/^[\w./-]+$/.test(read.say(child))),
+  );
   return UNKNOWN;
 }
 
@@ -135,7 +163,8 @@ export const spec: Spec = {
       return UNKNOWN;
     },
   },
-  common: list(`echo printf cd ls cp mv rm mkdir rmdir touch cat grep egrep sed awk cut sort uniq head tail tr wc
+  common:
+    list(`echo printf cd ls cp mv rm mkdir rmdir touch cat grep egrep sed awk cut sort uniq head tail tr wc
     find xargs tee test read exit return shift set unset export local declare typeset readonly eval exec source trap
     kill wait sleep date true false pwd pushd popd type which hash alias umask ulimit getopts let time
     git gh docker podman kubectl helm terraform aws gcloud az npm npx yarn pnpm bun node deno python python3 pip pip3
@@ -143,6 +172,7 @@ export const spec: Spec = {
     curl wget ssh scp rsync tar gzip gunzip zip unzip jq yq openssl systemctl service apt apt-get yum dnf brew pacman
     chmod chown ln basename dirname realpath readlink mktemp stat du df ps top id whoami uname hostname env sudo
     diff patch vim nano less more man open code start stop restart status main usage help install update build clean
+    autoload compdef bindkey setopt zstyle zmodload is-at-least add-zsh-hook
     run log info warn error die fail setup init`),
   steps,
 };

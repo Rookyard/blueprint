@@ -2,7 +2,7 @@ import type { Sample } from '../sample';
 
 export const sample: Sample = {
   files: {
-    'Gemfile': "source 'https://rubygems.org'\n\ngem 'rake'\n",
+    Gemfile: "source 'https://rubygems.org'\n\ngem 'rake'\n",
     'lib/tea/shelf.rb': `# frozen_string_literal: true
 
 require_relative 'numbers'
@@ -51,7 +51,12 @@ start
 `,
   },
   boxes: {
-    'lib/tea/shelf.rb#Tea.Shelf': { kind: 'class', name: 'Shelf', doc: 'Where the teas stand.', signature: 'class Shelf' },
+    'lib/tea/shelf.rb#Tea.Shelf': {
+      kind: 'class',
+      name: 'Shelf',
+      doc: 'Where the teas stand.',
+      signature: 'class Shelf',
+    },
     'lib/tea/shelf.rb#Tea.Shelf.MOST': { kind: 'value' },
     'lib/tea/shelf.rb#Tea.Shelf.initialize': { kind: 'method' },
     'lib/tea/shelf.rb#Tea.Shelf.add': {

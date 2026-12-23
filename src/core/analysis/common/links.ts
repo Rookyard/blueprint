@@ -311,9 +311,7 @@ export class CommonProject {
     try {
       const value = this.lookAbsolute(path, place);
       // With several of one name it depends on who asks.
-      const isOne = path.every(
-        (_, at) => (index.full.get(path.slice(0, at + 1).join('.'))?.length ?? 0) < 2,
-      );
+      const isOne = path.every((_, at) => (index.full.get(path.slice(0, at + 1).join('.'))?.length ?? 0) < 2);
       if (isShared && isOne) index.said.set(key, value);
       else if (isShared) index.said.delete(key);
       return value;
