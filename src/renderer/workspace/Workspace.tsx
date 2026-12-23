@@ -13,7 +13,15 @@ import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
 import { Switcher } from './Switcher';
-import { activeTab, RIGHT_WIDTH, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
+import {
+  activeTab,
+  BOTTOM_HEIGHT,
+  RIGHT_WIDTH,
+  retrace,
+  togglePanel,
+  toggleSidebar,
+  useWorkspace,
+} from './store';
 import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
@@ -151,6 +159,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           <div
             className={css.bottom}
             style={{ height: bottom.height }}
+            data-usual={bottom.height === BOTTOM_HEIGHT || undefined}
             hidden={!bottomOpen}
             data-part="bottom"
           >

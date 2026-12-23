@@ -145,6 +145,15 @@
   color: var(--ink-3);
   font-size: var(--text-s);
 }
+@container commit (width < 440px) {
+  .top {
+    flex-wrap: wrap;
+  }
+  .top h2 {
+    flex-basis: 70%;
+    font-size: var(--text-l);
+  }
+}
 @container commit (width < 620px) {
   .inside {
     flex-direction: column;

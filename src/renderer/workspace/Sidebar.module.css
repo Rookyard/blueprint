@@ -1,8 +1,10 @@
 .tiles {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
-  gap: 6px;
+  /* One row, also in the narrowest sidebar. */
+  grid-auto-columns: minmax(28px, 1fr);
+  grid-auto-flow: column;
+  gap: 5px;
   margin-bottom: 10px;
 }
 .tiles button {

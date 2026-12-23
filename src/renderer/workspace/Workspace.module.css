@@ -42,6 +42,10 @@
   /* The work keeps some room however tall this is. */
   max-height: calc(100% - 168px);
 }
+/* Nobody pulled at it yet: in a low window it's lower too. */
+.bottom[data-usual] {
+  max-height: min(36%, 100% - 168px);
+}
 .right {
   position: relative;
 }

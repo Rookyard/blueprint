@@ -65,6 +65,8 @@ export const debugLook = EditorView.theme({
   '.cm-values i': { marginRight: '6px', fontStyle: 'normal', '--mono': '0' },
   '.cm-values span': { color: 'var(--ink-2)' },
   '.cm-values i, .cm-values span i': { color: 'var(--ink-3)' },
+  // On the colored line it stands on, the quiet ink would be too quiet.
+  '.cm-nowLine .cm-values i, .cm-nowLine .cm-values span i': { color: 'var(--ink-2)' },
   '.cm-values span[data-changed]': { color: 'var(--changed)', fontWeight: '620' },
   '.cm-values span[data-changed]::before': {
     display: 'inline-block',

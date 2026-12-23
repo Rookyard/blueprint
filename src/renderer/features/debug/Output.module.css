@@ -35,6 +35,11 @@
 .lines:focus-visible {
   outline-offset: -2px;
 }
+.nothing {
+  padding: 2px 14px;
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
 .item {
   position: absolute;
   top: 0;

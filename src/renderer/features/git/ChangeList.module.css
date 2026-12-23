@@ -8,6 +8,11 @@
 .scroller:focus-visible {
   outline-offset: -2px;
 }
+@container git (height < 400px) {
+  .scroller {
+    min-height: 80px;
+  }
+}
 .page {
   position: relative;
   min-height: 100%;

@@ -92,7 +92,7 @@ export function Available({
       ? undefined
       : fresh && found[fresh]?.found
         ? fresh
-        : here.find((a) => found[a.kind]?.signedIn !== 'no')?.kind;
+        : (here.find((a) => found[a.kind]?.signedIn !== 'no') ?? here[0])?.kind;
   const own = catalog.find((a) => a.connect === 'api-key');
   const custom = catalog.find((a) => a.connect === 'installed' && !a.install);
   const pretend = catalog.find((a) => a.connect === 'practice');

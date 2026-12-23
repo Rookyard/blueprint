@@ -1,4 +1,5 @@
 .git {
+  container: git / size;
   display: flex;
   height: 100%;
 }
@@ -11,6 +12,11 @@
 }
 .side[hidden] {
   display: none;
+}
+@container git (height < 400px) {
+  .side {
+    overflow-y: auto;
+  }
 }
 .git[data-narrow='true'] .side {
   border-right: 0;
@@ -107,15 +113,26 @@
   flex: none;
   color: var(--ink-2);
 }
-.on span,
-.apart {
+.on span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* All of it or nothing: when it doesn't fit it goes to a second line, which can't be seen. */
 .apart {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  height: 20px;
+  overflow: hidden;
   color: var(--ink-2);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.apart::before {
+  width: 0;
+  height: 20px;
+  content: '';
 }
 .server > button:not(.on) {
   flex: none;

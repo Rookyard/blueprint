@@ -49,7 +49,8 @@ export function OutputPanel({ visible }: { visible: boolean }) {
   return (
     <div className={css.panel}>
       <div className={css.bar}>
-        <b>{sayState(session)}</b>
+        {/* While it runs, the strip above the work says how it's doing. */}
+        <b>{isGoing(session) ? 'What it says' : sayState(session)}</b>
         <Sessions />
         <span className={css.tools}>
           <IconButton
@@ -112,6 +113,7 @@ function Lines({ lines, visible }: { lines: DebugLine[]; visible: boolean }) {
         atEnd.current = scrollHeight - scrollTop - clientHeight < 24;
       }}
     >
+      {lines.length === 0 && <p className={css.nothing}>Nothing so far.</p>}
       <div style={{ position: 'relative', height }}>
         {list.getVirtualItems().map((item) => {
           const line = lines[item.index];

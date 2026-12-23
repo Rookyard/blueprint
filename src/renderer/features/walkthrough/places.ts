@@ -74,6 +74,20 @@ export function wayTo(id: SymbolId, first = false): Way | null {
   return (first ? (outside.at(-1) ?? inside[0]) : (inside[0] ?? outside[0])) ?? null;
 }
 
+/** The files in the areas that are on the sheet, and not just a sliver of them. Null when none is. */
+export function filesInSight(): ReadonlySet<ProjectPath> | null {
+  const view = frontView('blueprint');
+  if (!view) return null;
+  const areas = useGraph.getState().graph.areas.filter(({ id }) => {
+    const element = view.querySelector(`[data-box="${CSS.escape(id)}"]`);
+    const part = seen(element);
+    if (!element || !part) return false;
+    const { width, height } = boxOf(element);
+    return part.width * part.height > 0.6 * width * height;
+  });
+  return areas.length > 0 ? new Set(areas.flatMap((a) => a.files)) : null;
+}
+
 const editorOf = (path: ProjectPath) => {
   const front = frontView('editor');
   const all = openEditors().filter((e) => e.path === path);
@@ -97,6 +111,7 @@ export function nameInCode(symbol: SymbolNode): Box | null {
   const box = { left: from.left, top: from.top, width: to.right - from.left, height: from.bottom - from.top };
   return clipped(box, boxOf(view.scrollDOM));
 }
+const ROOM = 6;
 /** The margin beside a line. */
 export function marginAt(path: ProjectPath, line: number): Box | null {
   const editor = editorOf(path);
@@ -105,7 +120,9 @@ export function marginAt(path: ProjectPath, line: number): Box | null {
   const margins = view.dom.querySelector('.cm-gutters');
   const at = view.coordsAtPos(view.state.doc.line(line).from, 1);
   if (!margins || !at) return null;
-  const { left, width } = boxOf(margins);
+  // The corners around it stay inside the editor.
+  const left = boxOf(margins).left + ROOM;
+  const width = boxOf(margins).width - 2 * ROOM;
   return clipped({ left, width, top: at.top, height: at.bottom - at.top }, boxOf(view.scrollDOM));
 }
 /** The first line in a function that does something. */
