@@ -103,6 +103,7 @@ people and works well with a screen reader.
 | Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
 | Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
 | C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
+| Lua                    | Yes, through `require`, tables, metatables and the usual ways to make classes, with LÖVE's globals and Roblox' modules and types (Luau). Calls in Luau's `{}` texts aren't seen | Yes | No |
 | PHP                    | Yes, through namespaces, `use`, `require`, traits and types in comments, with Laravel's models and routes and WordPress' hooks. Blade templates aren't read | Yes | No |
 | Ruby                   | Yes, through modules, `include`, blocks and what `new` makes, with Rails' models, routes, callbacks and jobs, and RSpec. Ruby has no written types, so some wires are only likely, and what a gem adds by itself isn't seen | Yes | Yes |
 

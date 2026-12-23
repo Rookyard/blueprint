@@ -86,7 +86,10 @@ export class CommonProject {
       this.notes.clear();
     }
     // What nobody else can notice leaves everything that was worked out as it was.
-    if (before?.shape !== module.shape) this.made = undefined;
+    if (before?.shape !== module.shape) {
+      this.made = undefined;
+      this.notes.clear();
+    }
   }
   remove(path: ProjectPath) {
     if (!this.modules.delete(path)) return;
