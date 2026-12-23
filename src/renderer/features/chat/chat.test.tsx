@@ -7,6 +7,7 @@ import { createMemoryApi } from '../../../web/memory-api';
 import { api, connectApi } from '../../api';
 import { settleEverything } from '../../app/closing';
 import { startAgents, useAgents } from '../../state/agents';
+import { useGraph } from '../../state/graph';
 import { startProject, useProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
@@ -433,6 +434,8 @@ describe('the agents view', () => {
 
   it('starts a swarm only when everyone has a part', async () => {
     await begin([agent('a', 'Ada', 0), agent('b', 'Bo', 1)]);
+    const { graph } = useGraph.getState();
+    useGraph.setState({ graph: { ...graph, files: { 'src/lib/steep.ts': {} as never } } });
     view();
     const start = vi.spyOn(api.agents, 'startSwarm').mockResolvedValue({} as never);
     await userEvent.click(screen.getByRole('button', { name: 'Start a swarm' }));
@@ -442,6 +445,11 @@ describe('the agents view', () => {
     await userEvent.type(screen.getByLabelText("Ada's part"), 'The timer');
     expect(screen.getByText('One agent has no part yet.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText("Bo's part"), 'The shelf');
+    // From the project's own folders, or typed.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Pick a folder' })[1]!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'src/lib' }));
+    expect((screen.getAllByLabelText('Stays in')[1] as HTMLInputElement).value).toBe('src/lib');
+    useGraph.setState({ graph });
     fireEvent.change(screen.getAllByLabelText('Stays in')[1]!, {
       target: { value: './src\\components/, ../x' },
     });

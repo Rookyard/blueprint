@@ -448,29 +448,15 @@ div.licenses {
 div.dialog {
   width: min(1000px, calc(100vw - 48px));
   height: min(740px, calc(100vh - 64px));
+}
+/* It has sides and a scroll of its own, up to the edge. */
+div.dialog :has(> .frame) {
   padding: 0;
-  gap: 0;
   overflow: hidden;
-}
-div.dialog > h2 {
-  padding: var(--space-4) var(--space-5) var(--space-3);
-  border-bottom: 1px solid var(--line);
-}
-div.dialog > .frame {
-  flex: 1;
 }
 div.themeDialog {
   width: min(800px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
-  overflow-y: auto;
-}
-.themeDialog h2 {
-  margin-bottom: var(--space-2);
-}
-.close {
-  position: absolute;
-  top: 13px;
-  right: 14px;
 }
 
 @container settings (max-width: 680px) {

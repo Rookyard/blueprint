@@ -62,6 +62,7 @@ export function About() {
         open={text !== null}
         onClose={() => setText(null)}
         title="Licenses"
+        art="note"
         className={css.licenses}
         actions={<Button onClick={() => setText(null)}>Close</Button>}
       >

@@ -42,7 +42,7 @@
   max-height: 390px;
   padding: 5px;
   overflow-y: auto;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);

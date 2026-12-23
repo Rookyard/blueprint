@@ -118,6 +118,7 @@
   gap: var(--space-2);
   /* In a short window they stay in reach while the rest scrolls behind them. */
   position: sticky;
+  z-index: 1;
   bottom: calc(-1 * var(--space-5));
   margin: 8px 0 calc(-1 * var(--space-5));
   padding: 10px 0 var(--space-5);
