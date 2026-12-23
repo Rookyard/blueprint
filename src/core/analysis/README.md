@@ -18,6 +18,8 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | `common/`      | `read` finds boxes, `links` follows names, `steps` and `parts` take code apart, all from |
 |                | a description of the language (`spec`)                                                   |
 | `table.ts`     | every language, one line each. `language.ts` says what there is to say about one         |
+| `readers.ts`   | finds `reader.ts` and `grammar.ts` in the folder of each language. The desktop's main    |
+|                | program uses `table.ts` too, and must not carry these                                    |
 | `languages.ts` | which files count, and in what language they are                                         |
 | `load.ts`      | loads a grammar when a project has a file for it. `tree.ts` is the tree that comes out   |
 | `trees.ts`     | every language with a tree behind one shape for the service                              |
@@ -75,9 +77,11 @@ copy, `c/` shows what to do when a language is less tidy.
      `teas.iter().map(|tea| tea.price())` finds `price`.
    - `common`: names that prove nothing when there's only one in the project: `open`, `get`, `run`.
    - `steps`: statements that `common/steps.ts` doesn't know, and calls that need other words.
-4. **`index.ts`**: name, endings, settings files, folders its tools make, tests, comment signs, and
-   `start: startCommon(spec)`. Languages that see each other's code share a family: `startCommon(spec, 'c')`.
-   `takes` is for files that another language has by their name: a `.h` with a class in it.
+4. **`index.ts`**: name, endings, settings files, folders its tools make, tests, comment signs. `takes` is for
+   files that another language has by their name: a `.h` with a class in it. It imports nothing that reads code.
+   **`reader.ts`**: `start: startCommon(spec)`, and in `tree` what the grammar needs help with. Languages that
+   see each other's code share a family: `startCommon(spec, 'c')`. The folder's name is the id, and the files are
+   found by their names.
 5. **`sample.ts`**: a small project. `checklist.test.ts` puts every language through the same tests with it:
 
    | Test                   | What it wants                                                                   |

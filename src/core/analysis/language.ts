@@ -1,8 +1,8 @@
-/** What there is to say about a language. Each has a folder of its own and a line in `table.ts`. */
+/**
+ * What there is to say about a language without reading any code in it. Each has a folder of its own and
+ * a line in `table.ts`. What reads it is beside that, see `readers.ts`.
+ */
 import type { LanguageId } from '../../shared';
-import type { ScannedBox } from './python/scan';
-import type { TreeOptions } from './tree';
-import type { Start } from './trees';
 
 export interface Language {
   id: LanguageId;
@@ -17,13 +17,6 @@ export interface Language {
    * a `.h` with a class in it is C++.
    */
   takes?: { endings: string[]; when: RegExp };
-  /** The grammar as WebAssembly, in a chunk of its own, so only what a project needs is loaded. */
-  grammar?: () => Promise<{ grammar: string }>;
-  tree?: TreeOptions;
-  /** Reads files. Without it, something else in this folder does, like the compiler for TypeScript. */
-  start?: Start;
-  /** Finds boxes for the timeline without a parser. Without it, the parser does that too. */
-  scan?: (text: string, path: string) => ScannedBox[];
   /** Files that say how the others are read, by their name or the end of their path: `Cargo.toml`. */
   settings?: RegExp;
   /** What its tools leave behind, which is nobody's code. */

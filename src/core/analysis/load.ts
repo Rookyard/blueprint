@@ -4,6 +4,7 @@ import type { LanguageId } from '../../shared';
 import type { AnalysisAssets } from './assets';
 import type { Language } from './language';
 import { languageCalled } from './languages';
+import { readerFor } from './readers';
 import { plain, type ReadTree } from './tree';
 
 const loading = new Map<LanguageId, Promise<ReadTree>>();
@@ -23,7 +24,8 @@ export function loadTree(id: LanguageId, assets: AnalysisAssets): Promise<ReadTr
   return promise;
 }
 
-async function load({ id, title, tree: options }: Language, assets: AnalysisAssets): Promise<ReadTree> {
+async function load({ id, title }: Language, assets: AnalysisAssets): Promise<ReadTree> {
+  const options = readerFor(id)?.tree;
   const [{ Parser, Language: Grammar }, engine, grammar] = await Promise.all([
     import('web-tree-sitter'),
     assets.engine(),

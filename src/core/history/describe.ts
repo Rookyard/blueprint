@@ -7,13 +7,13 @@ import { looksBinary, toText } from '../platform';
 import { type Entry, isBig, type Key, type Run, realRuns, shown } from './journal';
 
 export type ReadKey = (key: string) => Promise<Uint8Array | null>;
-/** Which functions a change touched. Reading code takes a compiler, so the desktop asks another process. */
+/** Which functions a change touched. Reading code takes a parser, so whoever has the graph answers this. */
 export type Touched = (
   path: ProjectPath,
   before: string | null,
   after: string | null,
 ) => Promise<TouchedSymbol[]>;
-const touchedHere: Touched = async (...change) => (await import('../analysis/touched')).touchedIn(...change);
+const nobody: Touched = async () => [];
 
 /** Reading functions out of huge files costs more than it tells. */
 const SYMBOL_LIMIT = 400_000;
@@ -63,7 +63,7 @@ export async function compare(
   after: Key,
   read: ReadKey,
   closely = true,
-  touched = touchedHere,
+  touched = nobody,
 ): Promise<Facts> {
   if (isBig(before) || isBig(after)) return nothing;
   const a = before ? await read(before) : null;

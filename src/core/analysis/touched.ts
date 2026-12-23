@@ -6,8 +6,8 @@ import type { Language } from './language';
 import { isDeclarationFile, isScript, languageFor, tooMuch } from './languages';
 import { loadTree } from './load';
 import type { ScannedBox } from './python/scan';
+import { readerFor, startReaders } from './readers';
 import { Lines } from './text';
-import { startReaders } from './trees';
 import { parseSource, readOutline } from './typescript/outline';
 
 interface Piece {
@@ -19,6 +19,8 @@ interface Piece {
 
 type Scan = (text: string, path: string) => ScannedBox[] & { broken?: boolean };
 
+const scanFor = (path: string) => readerFor(languageFor(path)?.id ?? 'other')?.scan;
+
 /** The same for every language, also for those whose parser has to be loaded first. */
 export async function touchedIn(
   path: string,
@@ -27,7 +29,8 @@ export async function touchedIn(
   assets: AnalysisAssets = builtInAssets,
 ): Promise<TouchedSymbol[]> {
   const language = languageFor(path, afterText ?? beforeText ?? undefined);
-  if (!language?.start || language.scan) return touchedSymbols(path, beforeText, afterText);
+  const reader = language && readerFor(language.id);
+  if (!reader || reader.scan) return touchedSymbols(path, beforeText, afterText);
   const parse = await loadTree(language.id, assets);
   const files = startReaders().get(language.id);
   return touchedSymbols(path, beforeText, afterText, (text) => {
@@ -58,7 +61,7 @@ export function touchedSymbols(
   path: string,
   beforeText: string | null,
   afterText: string | null,
-  scan: Scan | undefined = languageFor(path)?.scan,
+  scan: Scan | undefined = scanFor(path),
 ): TouchedSymbol[] {
   if (beforeText === afterText) return [];
   try {
