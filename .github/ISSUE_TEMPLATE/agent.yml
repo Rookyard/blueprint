@@ -1,11 +1,11 @@
-name: An agent, working or not
-description: What happened when you connected Claude Code, Codex or another agent with your own account.
+name: Agent report
+description: How Claude Code, Codex or another agent worked with your own account.
 body:
   - type: markdown
     attributes:
       value: |
-        Most agents were never tried with a real account, so "it works" helps us as much as "it doesn't".
-        Please leave out keys, sign-in codes and private code. We'll never ask you for them.
+        We haven't tested any agent with a real account, so it helps to hear about the ones that work too.
+        Please leave out keys, sign-in codes and private code. We'll never ask for them.
   - type: dropdown
     id: agent
     attributes:
@@ -27,8 +27,8 @@ body:
   - type: input
     id: agent-version
     attributes:
-      label: Its version
-      description: Most of them say it with `--version` in a terminal. For a key or a model, the name of the model.
+      label: Agent version
+      description: Usually shown by running it with `--version`. For an API key or a local model, the name of the model.
     validations:
       required: true
   - type: checkboxes
@@ -47,7 +47,7 @@ body:
     id: happened
     attributes:
       label: What happened?
-      description: If something failed, the exact message, and whether the same agent works in a normal terminal.
+      description: If something failed, include the exact message and whether the same agent works in a normal terminal.
     validations:
       required: true
   - type: input

@@ -1,24 +1,24 @@
-<!-- CONTRIBUTING.md has the longer version of all of this. Delete what doesn't fit your change. -->
+<!-- See CONTRIBUTING.md for details. Delete anything that doesn't apply. -->
 
-## What someone will notice
+## What changed
 
 ## Why
 
-<!-- The issue it belongs to, like "Closes #12", or a sentence. -->
+<!-- Link the issue, like "Closes #12", or explain in a sentence. -->
 
-## How you tried it
+## How you tested it
 
-<!-- What you did in the app, on which system. If an agent wrote part of this, which part. -->
+<!-- What you did in the app, and on which system. If an agent wrote part of this, say which part. -->
 
-## A picture
+## Screenshots
 
-<!-- If it can be seen: before and after, in a light and a dark theme. -->
+<!-- For visible changes: before and after, in a light and a dark theme. -->
 
-## Before you send it
+## Checklist
 
-- [ ] It does one thing
+- [ ] This is one change
 - [ ] `npm run typecheck`, `npm run lint` and `npm test` pass
 - [ ] There's a test that would fail without this change
-- [ ] If it's a screen: by keyboard, at 1000x640, and with calm motion too
-- [ ] The docs still tell the truth
-- [ ] I read every line of it, and it may be shared under the MIT license
+- [ ] UI changes work by keyboard, at 1000x640, and with calm motion
+- [ ] The docs are up to date
+- [ ] I read every line, and it can be shared under the MIT license

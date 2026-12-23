@@ -1,26 +1,24 @@
-# Making a version
+# Making a release
 
-A version gets out in two steps. GitHub builds the installers and puts them in a **draft**, which only
-people who can write to this repository see. Then a person reads the draft, tries it and presses Publish.
-From that moment, every installed Blueprint finds the new version within a few hours.
+GitHub builds the installers and puts them in a **draft** release, which only people with write access can see. Someone then tries
+the draft and publishes it. Installed copies of Blueprint find the new version within a few hours of that.
 
 ## Step by step
 
-1. **Pick the number.** `npm version 1.1.0 --no-git-tag-version` changes `package.json` and
-   `package-lock.json`. It's three numbers: a fix raises the last, something new the middle.
-2. **Write what's new** in `docs/releases`, in a file called `1.1.0.md`. A few lines, for the people who use it. The app shows
-   them after the update, so no pictures. Links have to start with `https://`.
-3. **Check it.** `npm run typecheck`, `npm run lint` and `npm test`. Then start the workflows `Windows`
-   and `Mac` by hand (Actions, "Run workflow"). `Windows` also installs an older copy and lets it update itself.
-4. **Build it.** Push the commit, then either push a tag (`git tag v1.1.0 && git push origin v1.1.0`) or
-   start the workflow `Release` by hand.
-5. **Read the draft.** Its page is linked from the run's summary, which also says what's missing. Download
-   the files for your own computer from the draft and use them for a few minutes.
-6. **Publish it** on that page, with "Set as the latest release" ticked. That's how the app knows.
+1. **Pick the number.** `npm version 1.1.0 --no-git-tag-version` updates `package.json` and `package-lock.json`. Raise the last
+   number for a fix and the middle one for something new.
+2. **Write the release notes** in `docs/releases`, in a file named after the version, like `1.1.0.md`. Keep it to a few lines for the
+   people who use the app. The app shows them after the update, so don't use pictures. Links have to start with `https://`.
+3. **Test it.** Run `npm run typecheck`, `npm run lint` and `npm test`. Then start the `Windows` and `Mac` workflows by hand (Actions,
+   "Run workflow"). `Windows` also installs an older copy and lets it update itself.
+4. **Build it.** Push the commit, then either push a tag (`git tag v1.1.0 && git push origin v1.1.0`) or start the `Release` workflow
+   by hand.
+5. **Try the draft.** The run's summary links to it and lists anything that's missing. Download the files for your own computer and use
+   them for a few minutes.
+6. **Publish it** from that page, with "Set as the latest release" ticked. The app relies on that to find the new version.
 
-Something wrong with the draft? Fix it, push, and start `Release` again. It puts the new files in the place of
-the old ones. When only one system failed, "Re-run failed jobs" does just that one. It never touches a
-version that's published.
+If something's wrong with the draft, fix it, push, and start `Release` again. The new files replace the old ones. If only one system
+failed, use "Re-run failed jobs". The workflow never touches a published release.
 
 ## What's in it
 
@@ -32,39 +30,38 @@ version that's published.
 | The other zips and `.blockmap` files           | What a signed Mac app downloads to update itself.                                                                                           |
 | `latest.yml`, `latest-mac.yml`                 | What the app reads: the newest number, the notes, and the size and SHA-512 of each file. A download that isn't exactly that is thrown away. |
 
-`scripts/release.mjs` checks those sums before it sends anything. Leave the names as they are.
+`scripts/release.mjs` checks those sums before it uploads anything. Don't rename the files.
 
-## A bad version got out
+## If a bad version gets out
 
-Installed copies never go back by themselves, so taking a version away only helps those who don't have it yet.
+Installed copies never downgrade, so removing a release only helps people who don't have it yet.
 
-1. Open the release on GitHub, press edit and tick "Set as a pre-release". The app stops finding it at once,
-   and finds the one before it as the newest.
-2. Fix it, give it a **higher** number, and publish that. Those who have the bad one get it by themselves.
-3. If their app doesn't start anymore, it can't update itself either. Say on the release page that they have
-   to get the new installer by hand. It keeps their settings and timeline.
+1. Edit the release on GitHub and tick "Set as a pre-release". The app stops finding it right away and treats the one before it as the
+   latest.
+2. Fix the problem and publish it under a **higher** number. People with the bad version will get it automatically.
+3. If the bad version doesn't start, it can't update itself. Say on the release page that people need to download the new installer by
+   hand. It keeps their settings and timeline.
 
-Don't replace the files of a version that's published. Someone may be halfway through downloading it.
+Don't replace the files of a published release. Someone may be halfway through downloading them.
 
 ## While the repository is private
 
-Nobody's app can see the releases then, not even yours. It says nothing about that and looks again later.
-Updates start working the day the repository is public.
+Nobody's app can see the releases, including yours. It doesn't show an error and tries again later. Updates will start working when the
+repository becomes public.
 
 ## Signing
 
-Without a certificate, Windows and macOS warn people the first time. The app needs no change for the day
-there is one: it looks at its own signature. The workflow needs the keys, as secrets of this repository,
-handed to the build step in `release.yml` and to no other.
+Without a certificate, Windows and macOS warn people the first time they open the app. The app checks its own signature, so it won't need
+changes once we have one. The workflow needs the keys as repository secrets, passed only to the build step in `release.yml`.
 
-- **Windows**: `WIN_CSC_LINK` (the certificate, as base64) and `WIN_CSC_KEY_PASSWORD`. A signed app only installs
-  new versions signed under the same name. So a new name on the certificate needs one version in between that
-  knows both (`publisherName` in electron-builder).
-- **macOS**: [MAC.md](MAC.md) says what's needed. A signed app updates itself. An unsigned one opens the page.
+- **Windows**: `WIN_CSC_LINK` (the certificate, as base64) and `WIN_CSC_KEY_PASSWORD`. A signed app only installs updates signed under the
+  same name. If the name on the certificate changes, you need one version in between that knows both (`publisherName` in
+  electron-builder).
+- **macOS**: see [MAC.md](MAC.md). A signed app updates itself. An unsigned one opens the download page.
 
-## Trying updates without GitHub
+## Testing updates without GitHub
 
-`tests/e2e/updates.test.ts` runs everything up to the installer on any computer. `tests/windows/update.ps1` does the
-rest with two real installers. `BLUEPRINT_VERSION=99.0.0 npm run dist:win` packs the same code under another number.
-`BLUEPRINT_UPDATES_FROM=http://127.0.0.1:8000/` makes the app look in a folder on your own computer. Any address
-that isn't `127.0.0.1` is ignored.
+`tests/e2e/updates.test.ts` runs everything up to the installer, on any computer. `tests/windows/update.ps1` does the rest with two real
+installers. `BLUEPRINT_VERSION=99.0.0 npm run dist:win` packs the same code under another version number.
+`BLUEPRINT_UPDATES_FROM=http://127.0.0.1:8000/` makes the app look in a folder on your own computer. Any address other than `127.0.0.1` is
+ignored.

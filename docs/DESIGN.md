@@ -1,35 +1,32 @@
 # Design
 
-## The idea
+## Overview
 
-Blueprint is a small town you can see from your desk. The sky outside is the real time of day, every
-project is a building, and wires tie things together: on the horizon, in the logo, and between the
-functions in your code. The outside (opening, setup, home) is a printed picture: flat inks, chunky
-dots, big friendly words. The inside (the IDE) is a calm, precise drafting table. The outside may be
-fun. The inside must be fast, quiet and exact, with small moments of the outside in empty screens and
-progress marks.
+Blueprint looks like a small town seen from your desk. The sky shows the real time of day, every project is a building,
+and wires connect things: on the horizon, in the logo, and between the functions in your code.
 
-What it was asked to be, in the words of the person who started it: creative, modern, fun, with an opening
-in the spirit of the Arc and Dia browsers and the character animation of a terminal, and it "shouldn't
-scream AI: no glow elements".
+The opening, setup and home screens look like a printed picture, with flat inks, chunky dots and big friendly type. The
+IDE itself is a calm, precise drafting table. It has to be fast, quiet and exact, so the printed style only shows up there
+in empty screens and progress marks.
 
-Things that make software look generic or AI-made, and that this app never does:
+We don't use:
 
-- gradients, glow, blur, glass, soft drop shadows, neon on black, purple-to-blue anything
-- sparkle, star, robot, brain or magic wand icons. No "AI-powered", no "magic"
-- a centered card with an icon in a tinted circle above a heading; three equal feature cards
-- a small all-caps label above every heading; numbered eyebrows; pills around everything
-- every corner the same large radius; every group in its own bordered box
+- gradients, glow, blur, glass, soft drop shadows, neon on black, or purple-to-blue anything
+- sparkle, star, robot, brain or magic wand icons, or the words "AI-powered" and "magic"
+- a centered card with an icon in a tinted circle above a heading, or three equal feature cards
+- small all-caps labels above headings, numbered eyebrows, or pills around everything
+- the same large radius on every corner, or a bordered box around every group
 - hover effects that lift and grow
 
-## Type: one family, Recursive
+## Type
 
-`--mono` 0 or 1 and `--casl` 0 or 1 choose the voice. The base stylesheet applies them to everything.
+All text uses the Recursive font. `--mono` and `--casl`, each 0 or 1, choose the style. The base stylesheet applies
+them to everything.
 
 - **Tools** (labels, menus, buttons): plain, 13px, weight 400 to 560.
 - **Code** (`.code`, `code`, `pre`): `--mono: 1`.
 - **Voices** (`.voice`): `--casl: 1`. Greetings, and words a person or an agent wrote: notes and
-  messages. It looks a little handwritten, so notes read as notes at a glance.
+  messages. It looks a little handwritten, so notes are easy to spot.
 - Big words use weight 700 and slightly tight spacing. Sizes come from the `--text-*` variables.
 - Sentence case everywhere. Numbers that change use `font-variant-numeric: tabular-nums`.
 
@@ -39,7 +36,7 @@ Eight themes in `src/renderer/styles/themes.ts`. The window frame carries the th
 holds the title bar and sidebar. Panels sit on it, inset by 8px, and stay close to neutral so code is
 easy to read. One accent per theme, used for the one main action, focus and the current thing.
 Kinds of code have their own box colors. Agents have their own colors, always shown with their name.
-Color is never the only sign: added, changed and removed also differ by mark or word.
+Don't rely on color alone. Added, changed and removed also differ by mark or word.
 
 - The first agent is teal and coral comes last: next to added and removed lines, a coral agent's work
   looks like a mistake. Words on an agent's color use `--agent-N-ink`. A bar at the left edge means
@@ -47,7 +44,7 @@ Color is never the only sign: added, changed and removed also differ by mark or 
 - `--box-hook` and friends are bright fills with `--box-ink` on them. For a word or an icon in the
   color of a kind, use `--box-hook-text`.
 - Inside `.on-frame` the same names give colors that are clear on the frame: `--ink`, `--agent-3`,
-  `--box-hook`, `--added`. Nothing has to know where it is.
+  `--box-hook`, `--added`. Components don't need to know where they are.
 - `--edge` on a panel's `box-shadow` draws a hard line in the high contrast theme, and nothing in others.
 - With a Windows contrast theme, every variable becomes one of the person's own colors.
 
@@ -57,28 +54,28 @@ Color is never the only sign: added, changed and removed also differ by mark or 
 - The top of every view and panel is `--view-bar` high, with a 13px title and one line under it, so that
   line runs straight across the window. No second header in a different size.
 - Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
-- Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
+- Use space and alignment for structure first, then one-pixel lines. Don't nest boxes in boxes.
 - Things that float (menus, dialogs) use `--lift` with `--radius-float`: a hard edge with a dot missing at
   each corner, never a soft shadow. See "Things that open".
 - Icons: Phosphor, regular weight, 14 to 20px. Filled when pressed. Every icon button has a label.
 
 ## Things that open
 
-What opens over the work is printed by the same hand as the sky, and wired like the blueprint.
+Dialogs, menus and messages use the printed style of the sky and the wires of the blueprint.
 
 - **A dialog is a box.** A head in the color of a kind, corners cut in dots of 4px, a shadow of every other
   dot. A wire runs from what was pressed into its head, the way wires reach boxes. Opened with a shortcut,
   or by the app itself, it has no wire. `ui/opened-from.ts` finds out by itself what was pressed.
 - Its head has a small picture, `art`, which also picks the color. Draw a new one in `ui/pictures.ts`: at most
-  13 rows, standing on the last row. It says what the dialog is about, never how it feels.
+  13 rows, standing on the last row. It shows what the dialog is about, not a mood.
 - What's behind is under the window's own ink, in dots (`ui/Shade.tsx`). Never black, never blurred.
-- **A menu hangs** from its button on a short wire. Under the right mouse button it starts where the hand is.
+- **A menu hangs** from its button on a short wire. A context menu opens at the pointer.
 - **A message is a note** with a piece of tape: the accent, or the color of removed things when something went
   wrong. One with a problem says what to do next.
 - **A tooltip** is ink on its own. A plain `title` looks the same by itself (`ui/Titles.tsx`), so use one for
   a name or a path that's cut off, and `Tooltip` for a button.
-- The command box and other quick lists don't dim anything. They're there at once.
-- They're quick: 90ms for a menu, 160ms for a dialog, no bounce. Closing gives the keyboard back at once.
+- The command box and other quick lists don't dim anything and open instantly.
+- Menus open in 90ms and dialogs in 160ms, with no bounce. Closing returns keyboard focus right away.
 - A main button that can't work yet is drawn but not inked, with a dashed line like a planned box. Give it
   `waits`, a few words on what's missing. It stays in reach, and pressing it goes to the empty field.
 - Making a project isn't a dialog. It's a page over the whole window (`features/new-project`): the picture
@@ -86,9 +83,9 @@ What opens over the work is printed by the same hand as the sky, and wired like 
 - No native lists or boxes: `Select` or `Menu` instead of `<select>` and `<datalist>`, `askPerson` instead
   of `confirm`.
 
-The next one: use `Dialog`, `Menu`, `askPerson` or `toast`. For something that floats in another way, take
-`--lift` and `--radius-float`. Then give it a line in `scripts/popups.mjs`, which opens all of them one by
-one, and look at it by day, at night and in high contrast, also at 860x560. A test asks for that line.
+To add a new one, use `Dialog`, `Menu`, `askPerson` or `toast`. If it floats in some other way, use `--lift` and
+`--radius-float`. Then add a line for it in `scripts/popups.mjs`, which opens all of them one by
+one, and look at it by day, at night and in high contrast, also at 860x560. A test checks that the line is there.
 
 ## Words on the sky
 
@@ -101,7 +98,7 @@ one, and look at it by day, at night and in high contrast, also at 860x560. A te
 
 - 110ms for feedback, 200ms for things arriving, 420ms for big moves. Leaving is faster than arriving.
   Nothing bounces. Only `opacity` and `transform` animate in the IDE.
-- The outside may take its time: the opening is about 3.5 seconds, and any key or click skips it.
+- The outside screens can be slower. The opening takes about 3.5 seconds, and any key or click skips it.
 - The very first start is a film of 15 to 17 seconds over the whole screen, once. Its beats are written down
   at the top of `features/opening/first/score.ts`. It's one shot: things turn into other things, nothing is
   cut. There's a still part before every big one. Skipping it is also one move, in under 400ms.
@@ -112,12 +109,12 @@ one, and look at it by day, at night and in high contrast, also at 860x560. A te
   code draws both: a new kind goes into `field/town.ts`, with its door in `doorOf`.
 - Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
 - Character marks (`<Working kind="write" />`) show that something is busy. They look like
-  letters in a terminal but are drawn, so they're the same on every computer. Never spin a circle.
-- `useMotion().calm` turns movement off. The app must be just as good without it.
+  letters in a terminal but are drawn, so they're the same on every computer. Don't use spinners.
+- `useMotion().calm` turns movement off. The app has to work just as well without it.
 
 ## Words
 
-Written like a friend who's good at this: short, plain, and never cute when something went wrong.
+Write short, plain, friendly text. Never be cute when something went wrong.
 
 - Buttons say what happens: "Go back to here", "Move to Recycle Bin". Never "OK" or "Submit".
 - Errors say what happened and what to do next. Never "Oops".
@@ -125,9 +122,9 @@ Written like a friend who's good at this: short, plain, and never cute when some
   calls a `Moment`. Don't say node, edge, graph, snapshot, checkpoint, revert, instance or entity.
 - No exclamation marks outside greetings. No dashes as punctuation. No emoji.
 - The person has a name (`settings.name`). Agents are called by the name the person gave them.
-- Never promise what isn't built. The practice agent always says it follows a script.
+- Don't promise features that aren't built. The practice agent always says it follows a script.
 
-## Reach
+## Accessibility
 
 - Everything works with the keyboard, in a sensible order, with a visible focus ring.
 - Text reaches 4.5:1 contrast on its background. `themes.test.ts` checks the pairs.

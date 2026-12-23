@@ -9,4 +9,4 @@ ten. It needs Roblox Studio and Rojo (https://rojo.space), with Rojo's plugin in
 
 The test runs by itself when you press Play in Studio, and says so in the Output window.
 
-`src/shared/Points.luau` knows the rules, `src/server/Main.server.luau` keeps the score.
+`src/shared/Points.luau` has the rules, `src/server/Main.server.luau` keeps the score.

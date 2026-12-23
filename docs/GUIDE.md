@@ -1,10 +1,10 @@
 # Guide
 
-How to use Blueprint, part by part. You don't have to read it from top to bottom: the app shows you around
-the first time you open a project, and every button says what it does.
+This covers every part of Blueprint. You don't need to read it in order. The app gives you a short tour the first time
+you open a project, and you can look things up here when you need them.
 
-Keys are written the Windows way. On a Mac, read `Ctrl` as ⌘ and `Alt` as ⌥. Where a Mac does it differently,
-[the list at the end](#every-shortcut) says so. You can change every shortcut in Settings, Keyboard.
+Shortcuts are written for Windows. On a Mac, read `Ctrl` as ⌘ and `Alt` as ⌥. The ones that differ are in
+[the list at the end](#every-shortcut). You can change every shortcut in Settings, Keyboard.
 
 - [The first start](#the-first-start)
 - [The window](#the-window)
@@ -26,62 +26,62 @@ Keys are written the Windows way. On a Mac, read `Ctrl` as ⌘ and `Alt` as ⌥.
 
 ## The first start
 
-The very first time, a short film takes over the whole screen. Any key or click skips it, and Settings, You can play
-it again. After that, Blueprint asks three things: what to call you, which look you like, and
-which agent you'd like to use. You can leave the last one for later. **Look around with the practice agent** opens
-a small project, a tea timer called Kettle, with an agent that follows a script. You get your own copy, so change
-anything you like.
+The first time you run Blueprint, a short film plays over the whole screen. Press any key or click to skip it. You can
+play it again from Settings, You.
 
-The first time a project opens, a short walk goes through the parts of the window with your own code in them.
-`Escape` ends it. "Show me around" in the command box, or the button in Settings, You, brings it back.
+After that, Blueprint asks for your name, a theme and which agent you'd like to use. You can leave the agent for later.
+**Look around with the practice agent** opens Kettle, a small tea timer project, with an agent that follows a script.
+It's your own copy, so change anything you like.
 
-At home you find your projects as houses in a town. Open a folder with the button, or drop one on the window.
-"New project" asks for a name, a place and a language, and shows a building going up while you answer. With
-"Start on a baseplate" the folder starts with a small program that runs, one test and a README. If you write a
-message, your agent starts on it when the project opens. Nothing is installed or run for you.
+The first time you open a project, a short tour shows you the parts of the window using your own code. Press `Escape` to
+end it. To see it again, use "Show me around" in the command box or the button in Settings, You.
+
+The home screen shows your projects as houses in a town. Open a folder with the button, or drop one on the window.
+"New project" asks for a name, a place and a language, and draws a building going up while you answer. "Start on a
+baseplate" adds a small working program with one test and a README. If you write a message, your agent starts on it when
+the project opens. Blueprint doesn't install or run anything for you here.
 
 ![The home screen: a greeting on the sky of the hour, two buttons, and a row of houses that are your projects.](pictures/screens/home.png)
 
 ## The window
 
-- **At the top left** is the project's name. Its menu switches between projects.
-- **The field in the middle** goes anywhere. `Ctrl+P` opens it: type a part of a file's or function's name. Start
-  with `>` for a command, `@` for a function in this file, `:` for a line. `Ctrl+Enter` opens what you picked
-  beside what you have.
-- **The sidebar** has a tile for each big view: blueprint, timeline, notes, search, Git and agents. `Alt` and the
-  number of a tile opens it. Your open tabs are below them, and your files below that.
-- **The right side** holds the chat, "Watch your agent build", the notes on this file and the debugger. `Ctrl+J`
-  shows or hides it.
-- **The bottom** holds the terminal, and beside it what a program says that you run with the debugger.
+The project's name is at the top left. Click it to switch projects.
 
-`Ctrl+\` puts a tab beside another one. `Shift+F11` leaves only the tab in front. `F6` goes from part to part by
-keyboard, and `Alt+Left` goes back to where you were. Drag the edge of a panel to change its size, and double-click the
-edge for the usual size.
+The field in the middle takes you anywhere. Open it with `Ctrl+P` and type part of a file or function name. Start with
+`>` for a command, `@` for a function in this file, or `:` for a line number. `Ctrl+Enter` opens the result beside what
+you already have open.
+
+The sidebar has a tile for each main view: blueprint, timeline, notes, search, Git and agents. Press `Alt` and the tile's
+number to open it. Your open tabs are below the tiles, and your files are below the tabs.
+
+The right side has the chat, "Watch your agent build", the notes on the current file, and the debugger. `Ctrl+J` shows or
+hides it. The bottom has the terminal, next to the output of any program you're running with the debugger.
+
+`Ctrl+\` puts a tab beside another one, and `Shift+F11` hides everything except the current tab. `F6` moves between the
+parts of the window by keyboard, and `Alt+Left` goes back to where you were. Drag the edge of a panel to resize it, or
+double-click the edge to reset it.
 
 ## The blueprint
 
 ![The practice project as a blueprint: its components, hooks, data and library as boxes, with wires between them.](pictures/screens/blueprint.png)
 
-Every box is something in your code, and its color says what kind: a function, a component, a hook, a class, a
-value or a file. A wire goes from the one that uses something to the one it uses. A lighter wire means "probably":
-the code doesn't say for sure.
+Every box is something in your code. Its color shows what kind: a function, component, hook, class, value or file. A wire
+goes from the code that uses something to the thing it uses. A lighter wire means "probably", because the code doesn't
+say for sure.
 
-- **Go closer.** Click a part of the project to go in, then a file, and you see its functions. `Escape` goes out
-  again.
-- **Point at a box** to see its wires, its notes, who uses it and when it last changed. By keyboard that's
-  `Alt+Enter`.
-- **Click a function** to pick it. Its wires stand out and a few buttons appear beside it. Double-click it, or press
-  `Enter`, to go to its code. `Space` shows the code beside the drawing instead, and you can change it there.
-- **Focus on this** (`F`) leaves only what's connected to a box, one to three steps around it.
-- **What changed** shows only the boxes that changed today, by you or by one agent, with what they're connected
-  to.
-- **Move a box** and it stays where you put it. `Ctrl+Z` puts it back, and "Tidy up", with a right-click on the paper,
-  puts everything back.
-- **Put a frame** around boxes that belong together (`C`), and give it a title.
-- **Save a picture** of what you see, as PNG or SVG, with a right-click on the paper.
+- Click a part of the project to go in, then click a file to see its functions. `Escape` goes back out.
+- Point at a box to see its wires, its notes, who uses it and when it last changed. The keyboard shortcut is `Alt+Enter`.
+- Click a function to select it. Its wires stand out and a few buttons appear beside it. Double-click it or press `Enter`
+  to go to its code. `Space` shows the code beside the drawing, where you can also edit it.
+- "Focus on this" (`F`) shows only what's connected to a box, one to three steps out.
+- "What changed" shows only the boxes that you or one agent changed today, with what they're connected to.
+- Drag a box and it stays where you put it. `Ctrl+Z` moves it back. To reset everything, right-click the paper and choose
+  "Tidy up".
+- Press `C` to put a frame around boxes that belong together, and give it a title.
+- Right-click the paper to save a picture as PNG or SVG.
 
-The button at the top right turns the drawing into a list with the same boxes, which is quicker to read for some
-people and works well with a screen reader.
+The button at the top right shows the same boxes as a list. Some people find that quicker to read, and it works well with
+a screen reader.
 
 | On the drawing |                                                                        |
 | -------------- | ---------------------------------------------------------------------- |
@@ -95,8 +95,8 @@ people and works well with a screen reader.
 
 ### What it reads
 
-In all of these you get boxes and wires, notes, `F12` and `Shift+F12`, and [functions taken apart](#take-it-apart). The
-table says what the wires follow and what they miss.
+All of these languages have boxes and wires, notes, `F12` and `Shift+F12`, and [functions taken apart](#take-it-apart).
+This is what the wires follow in each one, and what they miss:
 
 | Language | What it follows | What it doesn't see | [Debugger](#what-it-needs-for-each-language) |
 | --- | --- | --- | --- |
@@ -125,143 +125,142 @@ table says what the wires follow and what they miss.
 | HTML | The page, and the elements that a script or a style is about | Pages that a program puts together | No |
 | CSS, SCSS, Less | Groups of rules, and which page, component or script uses them | Class names that are put together while the program runs | No |
 
-A lighter wire means probably: the name fits, and nothing says for sure. Other files are text, with colors for more than
-a hundred languages. A project with none of these languages has no boxes, and everything else works as usual.
+Other files open as text, with syntax colors for more than a hundred languages. A project with none of the languages above
+has no boxes, but everything else works as usual.
 
 ## Take it apart
 
-Long functions are hard to read. `Alt+A` in the editor, or "Take it apart" on a box, pulls one into steps with a
-name each, in the order they happen: "Remember total and left", "When running changes, repeat every 200 ms". Open a
-step to see its smaller steps, and press `C` for its code. "Together" puts it back into plain code.
+"Take it apart" breaks a long function into named steps, in the order they happen, such as "Remember total and left" or
+"When running changes, repeat every 200 ms". Press `Alt+A` in the editor, or use the button on a box. Open a step to see
+the smaller steps inside it, and press `C` to see its code. "Together" turns it back into plain code.
 
-Nothing in your file changes, and no agent is involved. The names come from the code itself. If a step
-should be a function of its own, its menu can ask your agent for that.
+This doesn't change your file or use an agent. The names come from the code itself. If a step should be its own function,
+you can ask your agent to do that from the step's menu.
 
 ## Notes
 
 ![A note from an agent beside the function it's about: the reason for a decision, who wrote it and when.](pictures/screens/notes.png)
 
-A note is about one function or file, and it's one of four kinds: **why** it's like this, **how** it works,
-be **careful** here, or something **to do**. Agents write one when they add or change a function. `Alt+N` writes your
-own. You can answer a note, tick off a to do, and send a note to an agent.
+A note belongs to one function or file. There are four kinds: **why** it's like this, **how** it works, be **careful**
+here, and something **to do**. Agents write notes when they add or change a function. Press `Alt+N` to write your own. You
+can reply to a note, tick off a to do, or send a note to an agent.
 
-When the code changes after a note was written, the note says so. When the function is gone, the note is kept and you can
-move it to where it belongs now.
+If the code changes after a note was written, the note says so. If the function is deleted, the note is kept and you can
+move it to wherever it belongs now.
 
-Settings, Agents says whether agents write notes always, only when you ask, or never. Settings, Notes says where notes
-live: on this computer, or in a `.blueprint` folder in the project, so that your team gets them too.
+In Settings, Agents you can choose whether agents write notes always, only when you ask, or never. In Settings, Notes you
+can choose where notes are stored: on this computer, or in a `.blueprint` folder in the project so your team gets them too.
 
 ## The timeline
 
 ![The timeline: changes on a line, each with who made it, and one of them open beside it.](pictures/screens/timeline.png)
 
-Every change to your project is a point on the line, with who made it: you, an agent, or another program. Pick one
-to see what changed, as text or as boxes ("What it touched").
+Every change to your project is a point on the timeline, marked with who made it: you, an agent or another program. Select
+one to see what changed, as text or as boxes ("What it touched").
 
-- **Go back to here** makes the whole project like it was then. You see which files change first. What you
-  had is saved, and "Undo" is one press away.
-- **Bring back one file, or one function,** from the menu beside a file.
-- **Take out just this change** removes one change and keeps everything after it. If later work was built on top of it,
-  Blueprint says so and changes nothing.
-- **Save this point** (`Alt+S`) before you try something. Points you name or pin are never cleaned up.
-- **Compare two points** by holding `Shift` while you pick the second.
-- **Find** by words, a file, a function, or a person.
+"Go back to here" returns the whole project to how it was at that point. You see which files will change first. Your current
+work is saved, and you can press "Undo" to return to it. To restore only one file or function, use the menu beside a file.
 
-The timeline doesn't need Git and never touches your repository. It keeps 90 days, and up to 1 GB for each project.
-Both are in Settings, Timeline. Files over 5 MB and files that `.gitignore` leaves out aren't copied, so you can't go
-back to an older version of those.
+"Take out just this change" removes one change and keeps everything after it. If later work was built on top of it,
+Blueprint tells you and changes nothing.
+
+Use "Save this point" (`Alt+S`) before you try something risky. Points you name or pin are never cleaned up. To compare two
+points, hold `Shift` while you select the second. You can search the timeline by words, file, function or person.
+
+The timeline doesn't need Git and never touches your repository. It keeps 90 days of changes and up to 1 GB per project. You
+can change both in Settings, Timeline. Files over 5 MB and files ignored by `.gitignore` aren't copied, so you can't restore
+older versions of those.
 
 ## Agents
 
 ### Connect one
 
-"Connect an agent" is on the home screen, in the chat and in Settings, Agents. Blueprint looks for the ones that are
-installed and says which are signed in. For the others, "How to get it" shows the maker's own command, and one press
-runs it in a terminal you can see. "It's somewhere else" points at a program that Blueprint didn't find. "Sign in" opens
-the program's own sign-in in a terminal. Blueprint never sees your password.
+"Connect an agent" is on the home screen, in the chat and in Settings, Agents. Blueprint finds the agents you have installed
+and shows which ones are signed in. For the others, "How to get it" shows the vendor's install command, and one click runs it
+in a terminal you can see. If Blueprint missed a program, point to it with "It's somewhere else". "Sign in" opens the program's
+own sign-in in a terminal. Blueprint never sees your password.
 
-**You have the Claude or ChatGPT desktop app?** Blueprint uses Claude Code and Codex, the programs behind them. When the
-app brought one that starts, it's on the list as "Came with the Claude app". When it didn't, "Install it here" puts
-one next to it. For Claude you sign in once more, because the app keeps its own sign-in to itself.
+If you have the Claude or ChatGPT desktop app, Blueprint uses Claude Code or Codex, the programs behind them. If the app came
+with a copy that starts, it's listed as "Came with the Claude app". If not, "Install it here" installs one alongside it. For
+Claude you need to sign in once more, because the app doesn't share its sign-in.
 
-You can also use a key from Anthropic, OpenAI, Google or OpenRouter, connect a model that runs on your own computer, or
-add any program that speaks the Agent Client Protocol by its command. Some agents can be connected twice, to keep work and
-personal apart. [AGENTS.md](AGENTS.md) says what each of them can do here, and what its maker allows.
+You can also use an API key from Anthropic, OpenAI, Google or OpenRouter, connect a model running on your own computer, or add
+any program that speaks the Agent Client Protocol by its command. Some agents can be connected twice, for example to keep work
+and personal accounts separate. [AGENTS.md](AGENTS.md) lists what each one can do here and what its vendor allows.
 
 ### Ask for something
 
-`Ctrl+Shift+J` opens the chat. Write what you'd like and press `Enter`. `Shift+Enter` starts a new line. Type `@` to
-point at a file or function, or drop files and pictures on the field. While an agent works you can write the
-next thing already: it waits in line. `Arrow up` in an empty field brings back what you wrote before.
+Open the chat with `Ctrl+Shift+J`, write what you'd like and press `Enter`. `Shift+Enter` starts a new line. Type `@` to
+mention a file or function, or drop files and pictures on the field. You can write your next message while the agent is still
+working, and it will be queued. `Arrow up` in an empty field brings back your earlier messages.
 
-Every box, note, file and step has "Ask an agent about this", which brings it along.
+Every box, note, file and step also has "Ask an agent about this", which adds it to your message.
 
 ### Say yes or no
 
-Agents ask before they run a command, delete something, open a web page or leave the project, and you see exactly what
-would happen. "Always" holds for that one thing, for that agent, in this project. "What you always allow", in the
-chat's menu, takes it back. Settings, Agents has the choice between asking about everything, risky steps, or nothing.
+Agents ask before they run a command, delete something, open a web page or leave the project. You see exactly what would
+happen. "Always" applies to that one thing, for that agent, in this project. You can take it back under "What you always allow"
+in the chat's menu. In Settings, Agents you can choose whether agents ask about everything, about risky steps, or about nothing.
 
-An agent isn't in a cage. Read [SECURITY.md](SECURITY.md) once before you let one work without asking.
+Agents aren't sandboxed. Read [SECURITY.md](SECURITY.md) before you let one work without asking.
 
 ### Watch it build
 
-`Alt+W` opens "Watch your agent build": the function that's being written, letter by letter, with the boxes around it
-and a list of what it did so far. Click or type somewhere else and it lets go, until you press "Follow again". When the agent is
-done, "Play it again" shows every edit once more, at your pace.
+`Alt+W` opens "Watch your agent build". It shows the function being written, letter by letter, with the boxes around it and a
+list of what the agent has done so far. If you click or type somewhere else it stops following until you press "Follow again".
+When the agent is done, "Play it again" replays every edit at your own pace.
 
 ## Several agents at once
 
 ![Several agents on one goal, each with its own part and its own color.](pictures/screens/swarm.png)
 
-"Start a swarm", in the Agents view, gives a few agents a part of the same goal. Write the parts yourself, or ask one agent
-to split up the work and change what you don't like.
+"Start a swarm", in the Agents view, splits one goal between a few agents. You can write the parts yourself, or have an agent
+suggest a split and edit it.
 
-They work in one of two ways:
+Agents can work in the same folder or in a copy each. In the same folder, you see every change right away. If two agents change
+the same function, Blueprint shows you where, and the later one checks it when its turn ends. With a copy each, you bring in
+each agent's work when it's done and choose what to keep where two versions conflict.
 
-- **Same folder.** Everyone works in the project, and you see each change right away. When two change the same
-  function, you see where, and the later one checks it when its turn ends.
-- **A copy each.** Everyone gets a copy of the project. You bring in the work of each when it's done, and choose
-  where two versions of a line meet.
-
-The timeline keeps a point from right before they start. How many work at the same time is in Settings, Agents. More agents
-finish sooner, and use up your plans faster.
+The timeline saves a point right before they start. You can set how many work at the same time in Settings, Agents. More agents
+finish sooner but use up your plans faster.
 
 ## Git
 
 ![The Git screen: changed files with checkboxes, the difference beside them, and a small blueprint of the functions this commit is about.](pictures/screens/git.png)
 
-The Git view uses the Git on your computer, with your settings and your sign-in. If Git isn't there, it says how
-to get it. If the project doesn't use it yet, one button starts it.
+The Git view uses the Git installed on your computer, with your settings and sign-in. If Git isn't installed, it tells you how
+to get it. If the project isn't a repository yet, one button makes it one.
 
-- **Changes** has what's different since the last commit. Tick files, pieces or single lines, write a message and commit. "This
-  commit" shows the functions it's about, as a small blueprint. An agent can write the message for you, and
-  you change what you like.
-- **History** draws the commits on a line, with branches. Pick one to see what it did, take it out again with a new
-  commit, or copy its number.
-- **Branches** switches, makes, renames and removes them, and brings one into another. If you have open changes, you
-  choose: take them along, or put them on the shelf. The branch you're on is in the title bar.
-- **Pull, push and fetch** say in words what the server has that you don't, and the other way around. Pushing never
-  writes over work you haven't seen. In Settings, Git you can have Blueprint look on the server every few minutes. That changes
-  none of your files.
-- **Clashes,** where both sides changed the same lines, open with the two versions next to each other. Take one, take both, or
-  write it yourself. You can also give up, and everything is as it was.
+**Changes** shows what's different since the last commit. Tick files, pieces or single lines, write a message and commit. "This
+commit" shows the affected functions as a small blueprint. You can ask an agent to write the message and then edit it.
 
-Before anything here changes your files, the timeline keeps a point, so throwing away the wrong thing isn't the end.
-In the editor, thin bars mark lines that changed since the last commit.
+**History** draws your commits and branches. Select a commit to see what it did, undo it with a new commit, or copy its number.
 
-When a push needs you to sign in, Blueprint uses the sign-in Git has. If that doesn't work, it says which
-command to run once in the terminal. If a project comes with Git settings that would run programs of their own or
-send your work somewhere else, nothing runs until you've seen them and said yes.
+**Branches** lets you switch, create, rename, delete and merge branches. If you have open changes when you switch, you can take
+them along or put them on the shelf (a stash). The current branch is shown in the title bar.
+
+**Pull, push and fetch** tell you what the server has that you don't, and the other way around. Pushing never overwrites work
+you haven't seen. In Settings, Git you can have Blueprint check the server every few minutes, which doesn't change any of your
+files.
+
+**Clashes** are merge conflicts. You see both versions side by side and can take one, take both, or write it yourself. You can
+also cancel, which puts everything back as it was.
+
+The timeline saves a point before anything here changes your files, so you can recover something you threw away by mistake. In
+the editor, thin bars mark the lines that changed since the last commit.
+
+When a push needs you to sign in, Blueprint uses the sign-in Git already has. If that doesn't work, it tells you which command to
+run once in the terminal. If a project's Git settings would run programs or send your work somewhere else, nothing runs until
+you've seen them and agreed.
 
 ## The debugger
 
 ![A paused program: the current line in the editor with values beside it, and the way the program came lit up on the blueprint.](pictures/screens/debug.png)
 
-1. Click beside a line number, or press `F9`, to put a breakpoint there. The program will stop before that line runs.
-2. Press `F5`. The first time, a list shows what can be started: scripts, files and tests of this project. After
-   that, `F5` does the same thing again.
-3. When it stops, you see values beside the code, and the blueprint lights up the way the program came.
+1. Click beside a line number, or press `F9`, to set a breakpoint. The program will stop before that line runs.
+2. Press `F5`. The first time, you choose what to start from a list of the project's scripts, files and tests. After that,
+   `F5` starts the same thing again.
+3. When it stops, you see values beside the code, and the blueprint lights up the path the program took.
 
 | While it's paused |                                               |
 | ----------------- | --------------------------------------------- |
@@ -271,19 +270,19 @@ send your work somewhere else, nothing runs until you've seen them and said yes.
 | `Shift+F11`       | Step out: run until this function is done     |
 | `Shift+F5`        | Stop the program                              |
 
-- **A breakpoint can wait for something.** Right-click it to stop only when a condition is true, only from a certain time
-  on, or to write a line down instead of stopping.
-- **Boxes too.** "Stop here" in a box's menu stops when that function is called.
-- **Values.** Point at a name in the code, or open the Debug panel for all of them, for how the program got here, and for
-  what you want to keep an eye on. You can change a value while the program waits.
-- **Ask it something.** Type an expression where the program's output is, and it answers with what it knows at that point.
-- **Errors.** It stops at errors nobody caught. "Ask your agent about this" puts the error, the way there and the
-  values in a message, which you read and send yourself.
+Right-click a breakpoint to stop only when a condition is true, stop only from a certain time on, or log a line instead of
+stopping. "Stop here" in a box's menu stops whenever that function is called.
+
+Point at a name in the code to see its value. The Debug panel has all the values, the call stack and anything you want to keep an
+eye on. You can change a value while the program is paused, or type an expression where the program's output is to evaluate it.
+
+The debugger also stops at uncaught errors. "Ask your agent about this" puts the error, the path to it and the values in a
+message, which you can read before you send it.
 
 ### What it needs for each language
 
-The debugger uses the tools of the language itself, the ones you have or would install anyway. If something is
-missing, Blueprint says which command gets it. It doesn't install anything by itself, and it builds only after `F5`.
+The debugger uses each language's own tools. If something is missing, Blueprint tells you which command installs it. It doesn't
+install anything itself, and it only builds your program after you press `F5`.
 
 | Language | What it needs | What you can start | Tried with the real one |
 | --- | --- | --- | --- |
@@ -298,29 +297,29 @@ missing, Blueprint says which command gets it. It doesn't install anything by it
 | Zig | Zig and LLDB | Programs from `build.zig`, a file by itself, the tests in a file | Not yet |
 | Swift | Swift with its own LLDB (Xcode has it) | Programs of a package, `main.swift` by itself | Not yet |
 
-"Not yet" means that it was only tried with a debugger that pretends. Tell us how it goes.
+"Not yet" means it was only tested with a mock debugger. If you use one of these, tell us how it goes.
 
-LLDB means `lldb-dap`. On a Mac it comes with Apple's command line tools (Xcode 16 and newer), on Windows with LLVM.
+LLDB means `lldb-dap`. On a Mac it comes with Apple's command line tools (Xcode 16 and newer), and on Windows with LLVM.
 
-Good to know:
+Some details that are good to know:
 
-- **Rust, C and C++ on Windows.** Programs built with Microsoft's tools, which is how Rust does it there by default,
-  keep what a debugger needs in a separate `.pdb` file. LLDB reads it: lines, steps and simple values work. Lists,
-  texts and maps can look raw. Programs built with Clang or MinGW show all of it.
-- **On Windows these programs can open a window of their own**, and print and read there.
-- **CMake.** Set up a build folder once, with `-DCMAKE_BUILD_TYPE=Debug`. Blueprint finds it and builds the target you
-  pick. A release build runs too, but lines and values are missing, and Blueprint says so.
-- **Rust.** It stops at every panic, with what the panic says. You can ask for names, fields and sums, not for functions.
-- **C and C++.** "Every error" also stops where something is thrown, before anybody catches it.
-- **Ruby.** Pointing at a name shows it. Behind a dot everything in Ruby runs something, so ask for that yourself.
-- **C#.** What you type doesn't reach the program while it's debugged. Test projects can't be started here yet.
+- Rust, C and C++ programs built with Microsoft's tools keep their debug information in a separate `.pdb` file. That's the default
+  for Rust on Windows. LLDB can read it, so lines, steps and simple values work, but lists, strings and maps can look raw. Programs
+  built with Clang or MinGW show everything.
+- On Windows, these programs can open their own window for input and output.
+- For CMake, set up a build folder once with `-DCMAKE_BUILD_TYPE=Debug`. Blueprint finds it and builds the target you pick. A
+  release build runs too, but without lines and values, and Blueprint tells you so.
+- In Rust, it stops at every panic and shows the message. You can evaluate names, fields and arithmetic, but not function calls.
+- In C and C++, "Every error" also stops where an exception is thrown, before anything catches it.
+- In Ruby, pointing at a name shows its value. Anything after a dot runs code in Ruby, so you have to evaluate that yourself.
+- In C#, the program can't receive typed input while it's being debugged, and test projects can't be started yet.
 
-Only programs you start are followed, and only on this computer. Pages in a browser aren't, for now.
+The debugger only follows programs you start, on this computer. It can't debug pages in a browser yet.
 
 ## Files and search
 
-The list in the sidebar shows folders. Its title switches to "By what they are" or "Recently changed". Dots
-show who changed a file lately. Start typing in the list to find a file. Drag to move, hold `Ctrl` while you drop to copy.
+The sidebar lists your folders. Click its title to switch to "By what they are" or "Recently changed". Dots show who changed a file
+lately. Start typing in the list to find a file. Drag files to move them, and hold `Ctrl` while you drop to copy.
 
 | In the list |                                                |
 | ----------- | ---------------------------------------------- |
@@ -331,67 +330,69 @@ show who changed a file lately. Start typing in the list to find a file. Drag to
 | `Delete`    | Move to the Recycle Bin, or the Trash on a Mac |
 | `Ctrl+Z`    | Take back the last delete, move or new name    |
 
-`Ctrl+Shift+F` searches in all files. Whole words, capitals and patterns are the buttons in the field, and replacing goes
-on the timeline as one change you can take back. `F4` goes to the next result from anywhere.
+`Ctrl+Shift+F` searches all files. The buttons in the field turn on whole words, matching case and patterns. A replace is recorded
+on the timeline as one change, so you can undo it. `F4` goes to the next result from anywhere.
 
 ## The editor
 
-It has what you'd expect: several cursors (`Ctrl+D` also picks the next one like this), folding, find and replace, and
-colors for more than a hundred languages. For TypeScript and JavaScript there are suggestions, types and errors too.
-The other languages the blueprint reads show when a line can't be read.
+The editor has multiple cursors (`Ctrl+D` also selects the next match), folding, find and replace, and syntax colors for more than a
+hundred languages. TypeScript and JavaScript also get suggestions, types and errors. In the other languages the blueprint reads,
+the editor marks syntax errors.
 
-- `F12` goes to where something is made, and `Shift+F12` shows what uses it. `Ctrl`-click works too.
-- `Alt+B` shows the function you're in on the blueprint.
-- Marks beside functions say that there's a note, or that an agent changed it lately. Click one to see what.
-- If a file changes on the disk while you have unsaved work in it, you get to compare and choose. Nothing is written over
-  quietly.
+- `F12` goes to where something is defined, and `Shift+F12` shows what uses it. `Ctrl`-click works too.
+- `Alt+B` shows the current function on the blueprint.
+- Marks beside a function show that it has a note or that an agent changed it lately. Click one for details.
+- If a file changes on disk while you have unsaved edits, you can compare the two and choose. Blueprint won't silently overwrite
+  either one.
 
-`Ctrl+S` saves. Settings, Editor can also save by itself, a moment after you stop typing.
+`Ctrl+S` saves. In Settings, Editor you can turn on saving automatically a moment after you stop typing.
 
 ## The terminal
 
-`` Ctrl+` `` opens it, `` Ctrl+Shift+` `` makes another one. They're real shells, in the project's folder: PowerShell, Command
-Prompt, Git Bash or WSL on Windows, and your own shell on a Mac. Settings, Terminal says which one opens.
+`` Ctrl+` `` opens the terminal and `` Ctrl+Shift+` `` opens another one. These are real shells that start in the project's folder:
+PowerShell, Command Prompt, Git Bash or WSL on Windows, and your own shell on a Mac. Choose the default in Settings, Terminal.
 
-`Ctrl+C` copies when something is selected and stops the program when nothing is. `Ctrl+Shift+F` finds in the output.
-`Ctrl`-click opens a link, or a file at its line. Pasting several lines asks first, because some shells run them right away.
+`Ctrl+C` copies if text is selected and stops the program if not. `Ctrl+Shift+F` searches the output. `Ctrl`-click opens a link, or a
+file at the right line. Blueprint asks before pasting several lines, because some shells run them immediately.
 
 ## How it looks and moves
 
 ![The same window in all eight themes: Sunrise, Day, Sunset, Night, Cyanotype, Vellum, Carbon and High contrast.](pictures/screens/themes.png)
 
-Settings, Appearance has the eight themes. "Follow the time of day" goes through Sunrise, Day, Sunset and Night, at hours you
-can move. The opening can play every time, once a day or never. "Calm" keeps everything still that only moves for show, and
-Blueprint follows your system's setting for that unless you say otherwise.
+Settings, Appearance has the eight themes. "Follow the time of day" switches between Sunrise, Day, Sunset and Night at times you can
+change. The opening can play every time, once a day or never. "Calm" turns off decorative motion. Blueprint follows your system's
+setting for that unless you change it here.
 
-`Ctrl+=` and `Ctrl+-` make everything bigger or smaller. On Windows, a contrast theme from the system comes before ours.
+`Ctrl+=` and `Ctrl+-` make everything bigger or smaller. If you use a Windows contrast theme, it takes priority over ours.
 
 ## New versions
 
-Blueprint asks GitHub now and then whether there's a newer version, and sends nothing about you with it. On Windows it
-downloads the new one and puts it in place when you close the app, or right away if you ask. On a Mac it tells you, and
-you get it from the page. Settings, About has the choice: install it, only tell me, or don't look.
+Blueprint checks GitHub now and then for a newer version, and sends nothing about you when it does. On Windows it downloads the
+update and installs it when you close the app, or right away if you ask. On a Mac it tells you, and you download it from the page. In
+Settings, About you can choose to install updates, only be told about them, or not check.
 
-The zip for Windows, and an app you built yourself, don't update themselves.
+The Windows zip and apps you built yourself don't update themselves.
 
 ## When something's wrong
 
-- **An agent doesn't answer.** The conversation says what happened and has a button for what would help. If it doesn't, try
-  the same agent in the terminal: when it doesn't work there either, the problem is between it and its maker.
-- **The blueprint misses something.** Files that `.gitignore` leaves out aren't drawn, and neither are folders that tools make,
-  such as `node_modules`. Code that's half written keeps its last good drawing.
-- **Something you did is gone.** Look on the timeline before anything else. Right after you removed a file it's also in the Recycle
-  Bin or the Trash.
-- **The app closed by itself.** There's a short report in `%APPDATA%\Blueprint\crashes`, or
-  `~/Library/Application Support/Blueprint/crashes` on a Mac. It has no code and no keys in it, and it's never sent.
-  [Attach it to an issue](https://github.com/Rookyard/blueprint/issues/new?template=bug.yml) if you can.
-- **You want to start over.** Close the app and move its folder away: `%APPDATA%\Blueprint`, or
-  `~/Library/Application Support/Blueprint`. That's also where the timeline and your notes are, so keep the folder until
-  you're sure.
+**An agent doesn't answer.** The conversation says what happened and has a button for the likely fix. If that doesn't help, try the
+same agent in the terminal. If it doesn't work there either, the problem is with the agent and not with Blueprint.
+
+**The blueprint is missing something.** Files ignored by `.gitignore` aren't drawn, and neither are generated folders such as
+`node_modules`. Half-written code keeps its last good drawing.
+
+**Something you did is gone.** Check the timeline first. A file you just deleted is also in the Recycle Bin or the Trash.
+
+**The app closed by itself.** There's a short report in `%APPDATA%\Blueprint\crashes`, or
+`~/Library/Application Support/Blueprint/crashes` on a Mac. It doesn't contain code or keys, and it's never sent. If you can,
+[attach it to an issue](https://github.com/Rookyard/blueprint/issues/new?template=bug.yml).
+
+**You want to start over.** Close the app and move its folder somewhere else: `%APPDATA%\Blueprint`, or
+`~/Library/Application Support/Blueprint`. Your timeline and notes are in there too, so keep the folder until you're sure.
 
 ## Every shortcut
 
-Change any of them in Settings, Keyboard. Commands without a shortcut are in the command box, `Ctrl+Shift+P`, and you can
+You can change any of these in Settings, Keyboard. Commands without a shortcut are in the command box (`Ctrl+Shift+P`), and you can
 give them one.
 
 <!-- shortcuts: written by src/renderer/app/guide.test.ts -->

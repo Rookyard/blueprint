@@ -5,6 +5,6 @@ install. It needs Node 22.18 or newer.
 
 - `npm start` runs it. `npm start -- some words of your own` counts those.
 - `npm test` runs the test.
-- `npm install`, then `npm run check`, looks for mistakes in the types.
+- `npm install`, then `npm run check`, checks the types.
 
 `src/words.ts` does the counting, `src/main.ts` prints it.

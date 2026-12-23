@@ -5,110 +5,112 @@
 </picture>
 </p>
 
-**Blueprint is a desktop IDE that shows you what your coding agents are building.** Every function in your
-project is a box, and wires run between the ones that use each other. You see where an agent is working,
-read why it built something, and go back to any earlier point when you don't like it.
+Blueprint is a desktop IDE for working with coding agents. It draws your project as a map: every function is a
+box, and wires connect the ones that use each other. While an agent works, you can see which part of the code
+it's in, read its notes on why it did something, and roll back whatever you don't like.
 
-For Windows and macOS. Free and open source, under the [MIT license](LICENSE). It works with Claude Code,
-Codex and other agents you already have, and there's no account to make.
+It runs on Windows and macOS, works with Claude Code, Codex and other agents you already have installed, and
+doesn't need an account. [MIT licensed](LICENSE).
 
-[Try it](#try-it-in-two-minutes) ·
-[What it does](#what-you-can-do-with-it) ·
+[Install](#install) ·
+[Features](#features) ·
 [How it works](#how-it-works) ·
 [Guide](docs/GUIDE.md) ·
-[Take part](#take-part)
+[Contributing](#contributing)
 
 ![An agent gets a request in the chat. The function it writes appears line by line on the right, and new boxes and wires join the blueprint in the middle.](docs/pictures/watch.gif)
 
-<sub>The app's own screens with its practice project, a small tea timer, at up to twice the speed. This agent follows
-a script, so you can play the same thing yourself in two minutes, without an account.</sub>
+<sub>Recorded in the app with the practice project, a small tea timer, at up to 2x speed. The agent here follows a
+script, so you can run the same demo without an account.</sub>
 
 ## Why
 
-Agents write code faster than you can read it. A list of changed files tells you where something happened.
-It doesn't tell you what the change is connected to, why it was made that way, or how to get rid of the half
-you didn't want.
+Agents write code faster than you can read it. A list of changed files shows you where the edits are, but you
+still have to work out what else they affect, why the agent did it that way, and how to undo the half you didn't
+want.
 
-Blueprint answers those three with a drawing, notes and a timeline. Around them is what you'd expect from an
-IDE: an editor, a terminal, Git, a debugger and a chat with your agents.
+Blueprint has the map for the first problem, notes for the second and a timeline for the third. It's also a
+normal IDE, with an editor, terminal, Git, debugger and agent chat.
 
-## What you can do with it
+## Features
 
-### See the whole project, then one function
+### A map of your code
 
 ![The practice project as a blueprint: its components, hooks, data and library as boxes, with wires between them.](docs/pictures/screens/blueprint.png)
 
-The blueprint starts with the big parts of your project. Open one and you see its files. Open a file and you
-see its functions. Open a function and you're in its code. Point at a box to see its wires, narrow the
-picture down to what's around it, or show only what changed today, by you or by one agent. A long function
-can be taken apart into named steps that read from top to bottom.
+You start with the big parts of the project. Open one to see its files, open a file to see its functions, and
+open a function to get to the code. Point at a box to see its wires, focus on whatever is around it, or filter
+the map to what you or a particular agent changed today. Long functions can be broken down into named steps that
+read from top to bottom.
 
-It reads JavaScript, TypeScript, Python, Go, Rust, C, C++, C#, Java, Swift, PHP, Ruby, HTML and CSS, and
-[a dozen more](docs/GUIDE.md#what-it-reads). There's nothing to set up, and nothing is added to your code.
+It reads JavaScript, TypeScript, Python, Go, Rust, C, C++, C#, Java, Swift, PHP, Ruby, HTML, CSS and
+[a dozen more](docs/GUIDE.md#what-it-reads). There's no setup, and it adds nothing to your code.
 
-### Read why it's like this
+### Notes from the agent
 
 ![A note from an agent beside the function it's about: the reason for a decision, who wrote it and when.](docs/pictures/screens/notes.png)
 
-Agents that work here leave notes on the functions they build: a decision, something hard to follow, a trap,
-or work that's left. Point at a box and you read them, with who wrote it and when. Write your own, and answer
-theirs. When the code changes later, the note says that it's about an older version.
+Agents leave notes on the functions they write: why they made a decision, how a tricky part works, what to watch
+out for, or what's left to do. Point at a box to read them. You can add your own and reply to theirs. If the code
+changes later, the note says it's about an older version.
 
-### Go back whenever you like
+### A timeline you can rewind
 
 ![The timeline: changes on a line, each with who made it, and one of them open beside it.](docs/pictures/screens/timeline.png)
 
-Every change is on the timeline, whether you made it, an agent or another program. Go back with the whole
-project, with one file or with one function. Or take out a single change and keep everything after it. Going
-back can be undone too. It doesn't need Git, and it also keeps what happens between two commits.
+The timeline records every change, whether it came from you, an agent or another program. You can roll back the
+whole project, one file or one function, or take out a single change and keep everything after it. Rolling back
+can be undone as well. None of this needs Git, and it covers the work you do between commits.
 
-### Bring the agents you have
+### Your own agents
 
-Claude Code, Codex, GitHub Copilot CLI, Antigravity CLI, Gemini CLI, Grok Build, OpenCode and goose run as
-the programs you installed, with their own sign-in. So does any other program that speaks the
-[Agent Client Protocol](https://agentclientprotocol.com). If you only have the Claude or ChatGPT desktop app,
-Blueprint looks for the Claude Code or Codex that came with it, and can install one next to it when that one
-doesn't start. Or use an API key, or a model on your own computer.
-Commands, deleting and anything outside the project wait for your yes, and you see exactly what would run.
+Claude Code, Codex, GitHub Copilot CLI, Antigravity CLI, Gemini CLI, Grok Build, OpenCode and goose all run as the
+programs you installed, using their own sign-in. Anything else that speaks the
+[Agent Client Protocol](https://agentclientprotocol.com) works too, and so do API keys and local models. If you
+only have the Claude or ChatGPT desktop app, Blueprint looks for the copy of Claude Code or Codex that came with
+it, and can install one if that copy won't start.
 
-When you ask for something, "Watch your agent build" shows the one function that's being written, letter by
-letter, with what it's connected to around it.
+Running commands, deleting things and touching anything outside the project all wait for your approval, and you see
+exactly what would run.
+
+"Watch your agent build" follows the function being written, letter by letter, with the code it's connected to
+around it.
 
 ![Several agents on one goal, each with its own part and its own color.](docs/pictures/screens/swarm.png)
 
-A bigger job can go to several agents at once. Each gets its own part, in the project folder or in a copy of
-its own, and when two of them meet in the same function you see where.
+You can also split a bigger job between several agents. Each one gets its own part, either in the project folder or
+in a separate copy, and Blueprint shows you where two of them edited the same function.
 
-### Commit what you understand
+### Git
 
 ![The Git screen: changed files with checkboxes, the difference beside them, and a small blueprint of the functions this commit is about.](docs/pictures/screens/git.png)
 
-Choose files, pieces or single lines, and see which functions a commit is about before you make it. History,
-branches, pull, push, clashes and work put aside are here too, in plain words with Git's own word beside
-them. It runs the Git you have, with your settings and your sign-in.
+Commit whole files, hunks or single lines, and see which functions a commit touches before you make it. History,
+branches, pull, push, merge conflicts and stashes are here too. It uses your installed Git with your existing
+settings and sign-in.
 
-### Watch the program run
+### Debugger
 
 ![A paused program: the current line in the editor with values beside it, and the way the program came lit up on the blueprint.](docs/pictures/screens/debug.png)
 
-Put a breakpoint on a line, or on a box. While the program is paused, the blueprint lights up the way it
-came, from function to function. Step, look into values, ask it something, or hand the error to your agent.
-JavaScript and TypeScript run with your own Node.js. Python, Go, Rust, C, C++ and Ruby run with
-[the debuggers people already use](docs/GUIDE.md#what-it-needs-for-each-language) for them.
+Set breakpoints on a line or on a box. When the program pauses, the map lights up the path it took to get there.
+You can step through, inspect values, evaluate expressions, or send the error to your agent. JavaScript and
+TypeScript run on your own Node.js. Python, Go, Rust, C, C++ and Ruby use
+[their usual debuggers](docs/GUIDE.md#what-it-needs-for-each-language).
 
-### And the rest of an IDE
+### Everything else
 
-An editor with suggestions, error marks and several cursors. Search and replace in the whole project. Real
-terminals. One box to go to any file, function or command. Everything works by keyboard, and you can change
-every shortcut.
+The editor has autocomplete, inline errors and multiple cursors. There's project-wide search and replace, real
+terminals, and a command box that jumps to any file, function or command. Everything works from the keyboard, and
+you can change every shortcut.
 
 ![The same window in all eight themes: Sunrise, Day, Sunset, Night, Cyanotype, Vellum, Carbon and High contrast.](docs/pictures/screens/themes.png)
 
-There are eight themes. Four of them follow the time of day, and so does the sky on the home screen. If you
-like it still, there's a calm version of everything that moves.
+There are eight themes. Four of them follow the time of day, and so does the sky on the home screen. If you'd
+rather things stayed still, there's a calm version of every animation.
 
 <details>
-<summary><b>What each language gets</b></summary>
+<summary>Language support in detail</summary>
 <br>
 
 | Language                                                                 | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger                                 |
@@ -122,15 +124,15 @@ like it still, there's a calm version of everything that moves.
 | HTML, CSS, SCSS, Less                                                    | Yes, and who uses which rule              | Yes                                      | No                                        | No                                       |
 | More than a hundred others                                               | No                                        | No                                       | Colors                                    | No                                       |
 
-[What it follows in each language, and what it misses](docs/GUIDE.md#what-it-reads).
+See the guide for [what it follows in each language, and what it misses](docs/GUIDE.md#what-it-reads).
 
-The timeline, notes on files, Git, search, agents and terminals work with every file.
+The timeline, file notes, Git, search, agents and terminals work with any file.
 
 </details>
 
-## Try it in two minutes
+## Install
 
-**1. Get the newest version** from the [Releases page](https://github.com/Rookyard/blueprint/releases/latest).
+Download the latest version from the [Releases page](https://github.com/Rookyard/blueprint/releases/latest).
 
 | Your computer                         | The file                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------- |
@@ -138,21 +140,17 @@ The timeline, notes on files, Git, search, agents and terminals work with every 
 | Mac with Apple silicon (M1 and later) | `Blueprint-...-mac-arm64.dmg`                                          |
 | Mac with an Intel processor           | `Blueprint-...-mac-x64.dmg`                                            |
 
-**2. Open it.** We don't have signing certificates yet, so your system warns you the first time:
+We don't have signing certificates yet, so you'll get a warning the first time you open it:
 
-- Windows says "Windows protected your PC". Press **More info**, then **Run anyway**.
-- macOS says it can't check the app. Close that message, open System Settings, **Privacy & Security**, scroll
-  down and press **Open Anyway**.
+- On Windows, "Windows protected your PC" appears. Click **More info**, then **Run anyway**.
+- On macOS, close the message saying the app can't be checked. Then open System Settings, go to **Privacy &
+  Security**, scroll down and click **Open Anyway**.
 
-Would you rather not run a file you can't check? [Build it yourself](#build-it-yourself), it takes a few
-commands.
+If you'd rather not run an unsigned app, you can [build it yourself](#build-it-yourself).
 
-**3. Look around with the practice agent.** Say what it should call you, pick a look, and choose that button.
-You get your own copy of a small project, a short walk through the app, and an agent that builds something in
-it while you watch.
-
-Then open a project of your own and connect an agent you use. The [guide](docs/GUIDE.md) goes through every
-part, with all the shortcuts.
+On first launch you enter a name and pick a theme. Choose **Look around with the practice agent** to get your own
+copy of a small project, a short tour, and a scripted agent that builds something while you watch. After that, open
+your own project and connect an agent. The [guide](docs/GUIDE.md) covers every part of the app and all the shortcuts.
 
 <p align="center">
   <img src="docs/pictures/opening.gif" width="720" alt="The opening: letters fall into place over a dotted landscape while the sky changes from night to day.">
@@ -167,19 +165,19 @@ part, with all the shortcuts.
 </picture>
 </p>
 
-Your project stays a normal folder with normal files. Agents, your other editor and Git keep working in it
-the way they always did. Blueprint watches that folder and does three things with every change:
+Your project stays a normal folder, so agents, Git and your other editors keep working in it as before. Blueprint
+watches the folder. When a file changes, it:
 
-1. **It reads the code,** with the TypeScript compiler or a parser for the other languages, and works out which
-   functions there are and which use each other. It never runs your code to find out.
-2. **It keeps the version before,** in its own folder outside your project.
-3. **It writes down who did it.** An agent says what it's about to change, so the change carries its name.
-   What nobody announced shows up as "another program".
+1. parses the code, using the TypeScript compiler or a parser for the other languages, and works out which functions
+   use each other. It never runs your code to do this.
+2. keeps the previous version in its own folder, outside your project.
+3. records who made the change. Agents say what they're about to edit, so their changes carry their name. Anything
+   unannounced shows up as "another program".
 
-Agents get three small tools along with your request: leave a note, see what a function is connected to, and
-read the notes that are there. So an agent can look before it changes something half the project depends on.
+Agents also get three small tools: one to leave a note, one to read existing notes, and one to look up what a
+function is connected to. That lets an agent check what depends on a function before changing it.
 
-### From far away to very close
+### Zoom levels
 
 <p align="center">
 <picture>
@@ -188,10 +186,10 @@ read the notes that are there. So an agent can look before it changes something 
 </picture>
 </p>
 
-A drawing of a thousand functions helps nobody. So each level shows about as much as fits in your head, and
-wires are bundled until you go closer.
+Drawing a thousand functions at once would be unreadable, so each level shows a limited amount and bundles the wires
+until you go closer.
 
-### Going back never loses work
+### Rolling back
 
 <p align="center">
 <picture>
@@ -200,63 +198,64 @@ wires are bundled until you go closer.
 </picture>
 </p>
 
-Before anything is put back, the timeline saves how things are now. Going back is then one more change at the
-end of the line, and nothing in between disappears. Our tests kill the app in the middle of its work, again
-and again, and look for something that got lost.
+Blueprint saves the current state before it restores an older one, and adds the rollback to the end of the timeline
+as a new change. Everything in between is still there. Our tests repeatedly kill the app in the middle of its work
+and check that nothing was lost.
 
-The longer version, with why it's built on Electron, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details, including why we used Electron.
 
-## Which agents, and how sure we are
+## Agent support
 
-We built each one from its maker's documentation, and trying them all takes accounts we don't have. So this
-is what was really tried:
+We built each integration from the vendor's documentation, but testing them all takes accounts we don't have. This is
+what has been tested so far:
 
-| Agent                                                  | With the real program                                                     | With a real account |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------- |
-| Claude Code, Codex                                     | Yes: talking, edits, questions, commands, notes, stopping, going on later | Not yet             |
-| Gemini CLI, OpenCode                                   | Yes: talking, edits, questions, commands                                  | Not yet             |
-| GitHub Copilot CLI                                     | Only that it starts                                                       | Not yet             |
-| Antigravity CLI, Grok Build, goose                     | No, with a stand-in made from the protocol                                | Not yet             |
-| An API key for Anthropic, OpenAI, Google or OpenRouter | With a stand-in for the service                                           | Not yet             |
-| A model on your own computer                           | With a stand-in for the server                                            | It needs none       |
+| Agent                                                  | With the real program                                            | With a real account |
+| ------------------------------------------------------ | ---------------------------------------------------------------- | ------------------- |
+| Claude Code, Codex                                     | Yes: chat, edits, questions, commands, notes, stopping, resuming | Not yet             |
+| Gemini CLI, OpenCode                                   | Yes: chat, edits, questions, commands                            | Not yet             |
+| GitHub Copilot CLI                                     | Only that it starts                                              | Not yet             |
+| Antigravity CLI, Grok Build, goose                     | No, only a mock based on the protocol                            | Not yet             |
+| An API key for Anthropic, OpenAI, Google or OpenRouter | Mock service only                                                | Not yet             |
+| A model on your own computer                           | Mock server only                                                 | Doesn't need one    |
 
-If one doesn't work for you, or if it does,
-[tell us](https://github.com/Rookyard/blueprint/issues/new?template=agent.yml). Right now, nothing helps more.
-Versions, sources and what each maker allows are in [docs/AGENTS.md](docs/AGENTS.md).
+The copies that come with the Claude and ChatGPT desktop apps were also tested with mocks, not the real apps.
 
-The copies that come with the Claude and ChatGPT desktop apps were tried with stand-ins, not with the real apps.
+If you try one of these, [let us know how it went](https://github.com/Rookyard/blueprint/issues/new?template=agent.yml),
+even if it just worked. That's the most useful thing you can send us right now. Versions, sources and each vendor's
+terms are in [docs/AGENTS.md](docs/AGENTS.md).
 
-Blueprint starts your own copy of each program, unchanged. It never sees your password and never copies a
-sign-in. None of the companies named here made or endorse Blueprint.
+Blueprint runs your own unmodified copy of each program. It never sees your password or copies your sign-in. None of
+the companies named here made or endorse it.
 
-## What it keeps, and where
+## Privacy
 
-Settings, the timeline's copies of your files, notes and conversations stay on your computer:
+Settings, notes, conversations and the timeline's copies of your files stay on your computer:
 
-|                    | Windows                               | macOS                                            |
-| ------------------ | ------------------------------------- | ------------------------------------------------ |
-| Blueprint's folder | `%APPDATA%\Blueprint`                 | `~/Library/Application Support/Blueprint`        |
-| API keys           | Encrypted by Windows for your account | Encrypted, with the key to them in your keychain |
+|                    | Windows                               | macOS                                               |
+| ------------------ | ------------------------------------- | --------------------------------------------------- |
+| Blueprint's folder | `%APPDATA%\Blueprint`                 | `~/Library/Application Support/Blueprint`           |
+| API keys           | Encrypted by Windows for your account | Encrypted, with the encryption key in your keychain |
 
-This is what leaves it, and all of it is up to you:
+There's no telemetry, and we don't run a server. This is what leaves your computer:
 
-- **What you ask an agent** goes to that agent's provider, with the code it reads to answer you.
-- **What you push** goes to your Git server.
-- **"What's the newest version?"** goes to GitHub, a little after the start and then every few hours. Nothing about
-  you or your project goes along. You can switch it off in Settings, About.
+- Your agent's provider gets what you ask, plus the code the agent reads to answer.
+- Your Git server gets what you push.
+- GitHub gets a request for the latest version number shortly after launch and every few hours after that. It contains
+  nothing about you or your project, and you can turn it off in Settings, About.
 
-There are no statistics and no server of ours. If the app crashes, it keeps a short report without code or
-keys in the `crashes` folder. It's never sent anywhere. You can read it, delete it, or attach it to an issue.
-[docs/SECURITY.md](docs/SECURITY.md) says what Blueprint protects, and what it can't.
+If the app crashes, it writes a short report to the `crashes` folder, without code or keys. It's never sent anywhere,
+but you can read it, delete it or attach it to an issue. [docs/SECURITY.md](docs/SECURITY.md) explains what Blueprint
+can and can't protect you from.
 
-## On a Mac
+## macOS
 
-The Mac version is new. On one of GitHub's Macs, with Apple silicon and macOS 26, it was built, opened and used
-by our tests. It hasn't seen a day of real work yet. If something feels wrong on yours, please [tell us](https://github.com/Rookyard/blueprint/issues/new/choose).
-What was and wasn't tested is in [docs/MAC.md](docs/MAC.md).
+The Mac version is new. Our tests have built, opened and used it on one of GitHub's Macs, with Apple silicon and
+macOS 26, but nobody has done a day of real work in it yet. If something seems off,
+[open an issue](https://github.com/Rookyard/blueprint/issues/new/choose). [docs/MAC.md](docs/MAC.md) lists what was
+and wasn't tested.
 
-macOS only lets signed apps replace themselves. So until ours is signed, Blueprint says when there's a new
-version and opens the page to get it. On Windows, a new version goes in when you close the app.
+macOS only lets signed apps update themselves. Until ours is signed, Blueprint tells you about a new version and opens
+the download page. On Windows, updates install when you close the app.
 
 ## Build it yourself
 
@@ -269,31 +268,30 @@ npm install
 npm run dev
 ```
 
-That opens the app, and reloads it while you change the code. The first start downloads Electron, about
-100 MB. For something you can install:
+This opens the app and reloads it as you edit the code. The first run downloads Electron, which is about 100 MB. To
+make an installer:
 
 ```
 npm run dist:win       an installer and a zip, on Windows or Linux
 npm run dist:mac       a dmg and a zip, on a Mac
 ```
 
-You'll find them in `release`.
+The results go in `release`.
 
 <details>
-<summary><b>More about builds</b></summary>
+<summary>More about builds</summary>
 <br>
 
-- `npm run dist:win -- --quick` is much faster and makes a bigger file. `-- --arm64` makes one for Windows on Arm.
-- The Windows installer installs for you alone, without an administrator. Uninstalling takes away exactly what
-  it brought. Your settings, timeline and notes stay unless you tick the box, and your projects are never
-  touched.
-- An app you built yourself doesn't look for new versions.
-- Linux isn't supported, but the app runs there well enough to work on it.
-- [docs/RELEASING.md](docs/RELEASING.md) says how a version gets to the Releases page.
+- `npm run dist:win -- --quick` is much faster but makes a bigger file. `-- --arm64` builds for Windows on Arm.
+- The Windows installer is per-user and doesn't need admin rights. Uninstalling removes only what it installed. Your
+  settings, timeline and notes stay unless you tick the box, and your projects are never touched.
+- Apps you build yourself don't check for updates.
+- Linux isn't supported, but the app runs there well enough to develop on.
+- [docs/RELEASING.md](docs/RELEASING.md) explains how releases are made.
 
 </details>
 
-## Take part
+## Contributing
 
 <p align="center">
 <picture>
@@ -302,14 +300,11 @@ You'll find them in `release`.
 </picture>
 </p>
 
-You don't have to write code. Try it with your own agent and your own project, and tell us what happened.
+Bug reports and ideas go in [issues](https://github.com/Rookyard/blueprint/issues/new/choose). If you want to write
+code, [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and how to add a language, theme, agent or debugger. Please
+report security problems privately, as described in [docs/SECURITY.md](docs/SECURITY.md).
 
-- **Something's wrong or missing:** [open an issue](https://github.com/Rookyard/blueprint/issues/new/choose).
-- **You'd like to build something:** [CONTRIBUTING.md](CONTRIBUTING.md) goes from an idea to a merged change, and
-  shows how to add a language, a theme, an agent or a debugger. It's written for coding agents too.
-- **It could hurt someone:** please tell us in private first, the way [docs/SECURITY.md](docs/SECURITY.md) says.
-
-This is where things are in the code:
+Here's how the code is laid out:
 
 <p align="center">
 <picture>
@@ -318,17 +313,17 @@ This is where things are in the code:
 </picture>
 </p>
 
-## What it can't do yet
+## Known limitations
 
-- No agent has been tried with a real account yet. [The table](#which-agents-and-how-sure-we-are) says what was.
-- The installers aren't signed, so your system warns you the first time.
-- Suggestions and most error marks are for TypeScript and JavaScript only.
-- The debugger follows programs, not a page in a browser.
-- There are no extensions, and the interface is in English only.
+- No agent has been tested with a real account yet (see [agent support](#agent-support)).
+- The installers aren't signed.
+- Autocomplete and most error marks only work for TypeScript and JavaScript.
+- The debugger can't debug a page in a browser.
+- There are no extensions, and the interface is only in English.
 
-[docs/PROGRESS.md](docs/PROGRESS.md) says what we'd like to do next.
+Plans are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
-[MIT](LICENSE). Use it, change it and share it, and keep the notice. The packages it comes with are credited in
+[MIT](LICENSE). Bundled packages are credited in
 [resources/THIRD-PARTY-NOTICES.txt](resources/THIRD-PARTY-NOTICES.txt).

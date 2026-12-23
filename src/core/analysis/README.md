@@ -70,14 +70,14 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 
 ## Adding a language
 
-One folder and one line in `table.ts`. Nothing else in this folder has to change. `rust/` is a good one to
-copy, `c/` shows what to do when a language is less tidy.
+You need one new folder and one line in `table.ts`. Nothing else in this folder has to change. Copy `rust/` to
+start, and look at `c/` if the language is less tidy.
 
 1. **Id**: `LanguageId` in `shared/contracts/graph.ts` has most names already.
 2. **Grammar**: `grammar.ts` loads it from its package (`tree-sitter-*` or `@tree-sitter-grammars/*`, as a
    development package, MIT or the like). Without a `.wasm` in there, add a recipe to
    `scripts/grammar-recipes.mjs` and run `node scripts/grammar.mjs <folder>`. `npm run notices` names it.
-3. **`spec.ts`**: look at the tree of a file with everything in it first, then say
+3. **`spec.ts`**: first look at the syntax tree of a file that uses every feature, then describe
    - `boxes`: which nodes are functions, types and constants, by kind of node. A rule only says what isn't in
      the fields `name`, `body`, `parameters` and `return_type`. `more` adds to a type (`impl`, `extension`),
      `space` is a namespace with a body, `rest` one for the rest of the file, `inside` is looked through.
@@ -90,7 +90,7 @@ copy, `c/` shows what to do when a language is less tidy.
      when imports are paths. `isGlobal` for languages where a function is known everywhere, like C.
    - `wrappers`, `same`, `one`: types and methods of its library that hand on what they hold, so that
      `teas.iter().map(|tea| tea.price())` finds `price`.
-   - `common`: names that prove nothing when there's only one in the project: `open`, `get`, `run`.
+   - `common`: names too generic to match on, even if there's only one in the project: `open`, `get`, `run`.
    - `steps`: statements that `common/steps.ts` doesn't know, and calls that need other words.
 4. **`index.ts`**: name, endings, settings files, folders its tools make, tests, comment signs. `takes` is for
    files that another language has by their name: a `.h` with a class in it. It imports nothing that reads code.
@@ -113,5 +113,6 @@ copy, `c/` shows what to do when a language is less tidy.
    Then read a real project with it. Look at `problem` on its files and check twenty wires by hand,
    the `likely` ones first.
 
-A wire that's missing is better than one that's wrong. The order names are looked up in is at the top of
-`common/links.ts`. When a pattern looks for something in a whole file, try it on 4,000 shouted names in a row.
+A missing wire is better than a wrong one. The order names are looked up in is at the top of
+`common/links.ts`. If you add a regular expression that
+searches a whole file, test it on 4,000 uppercase names in a row.

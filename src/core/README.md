@@ -1,6 +1,6 @@
 # core
 
-Everything Blueprint knows, with no Electron, no Node modules and no React.
+Blueprint's logic. Nothing in here imports Electron, Node or React.
 
 The same code runs in the desktop app (with real files) and in the browser preview and tests
-(with files in memory). Anything that needs the system comes in through `platform/`.
+(with files in memory). System access goes through `platform/`.

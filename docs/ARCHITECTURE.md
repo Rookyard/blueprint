@@ -1,11 +1,11 @@
 # Architecture
 
-## What is where
+## Code layout
 
 ```
-src/shared     the promises: types for every domain, ids, paths, the product name
-src/core       what Blueprint knows: files, graph, timeline, notes, agents. Pure TypeScript
-src/main       the desktop: windows, real files, secure storage, programs, terminal (Electron, Node)
+src/shared     contracts: types for every domain, ids, paths, the product name
+src/core       the logic: files, graph, timeline, notes, agents. Pure TypeScript
+src/main       the desktop side: windows, real files, secure storage, programs, terminal (Electron, Node)
 src/preload    two functions that let the window talk to the desktop
 src/bridge     the small program an agent starts to leave notes and look at the blueprint
 src/renderer   the screens (React)
@@ -15,8 +15,8 @@ packaging      the installer. `scripts` builds and checks it, and takes pictures
 tests          the real app used like a person would (`e2e`), tests that need Node, the Windows installer
 ```
 
-A part of the app usually has a folder in `core` for what it knows, one in `main` for what only the
-desktop can do, and one in `renderer/features` for its screens:
+Most features have a folder in `core` for their logic, one in `main` for desktop-only code, and one in
+`renderer/features` for their screens:
 
 | Part                  | Knows                 | Desktop                     | Shows                                                  |
 | --------------------- | --------------------- | --------------------------- | ------------------------------------------------------ |
@@ -35,28 +35,28 @@ desktop can do, and one in `renderer/features` for its screens:
 | Projects, settings    | `core/project.ts`     | `main/services`             | `features/home`, `features/settings`                   |
 | Opening, setup, sky   |                       |                             | `features/opening`, `features/setup`, `renderer/field` |
 
-`renderer/app` moves between the four rooms: opening, setup, home, workspace. `renderer/workspace` is the
+`renderer/app` switches between the four main screens: opening, setup, home and workspace. `renderer/workspace` is the
 frame of the IDE: tabs, sides, panels, keys, the command box. `renderer/state` mirrors the services for
 reading, `renderer/ui` has the shared pieces, `renderer/styles` the themes. How code is read is in
 `core/analysis/README.md`.
 
-Three rules keep the parts apart:
+Three rules keep these separate:
 
 - `src/core` imports no Electron, Node or React. The system comes in through `core/platform`. So the same
   code runs in the app, in the browser preview and in tests.
-- `src/shared/contracts` and `core/ports.ts` are the promises between parts. A screen calls
+- `src/shared/contracts` and `core/ports.ts` are the interfaces between parts. A screen calls
   `api.files.read(...)` and never a service.
 - One feature uses another only through its `public.tsx`. In the workspace, features register views,
   panels, commands and settings in `workspace/registry.ts`, and jump around with `goTo()`.
 
 ## How it works
 
-**Why Electron.** The opening, the dot art and the blueprint must look the same on every Windows PC,
-and the app has to run coding agents, a terminal and the TypeScript compiler. One language and one
-known browser engine do all of that. The cost is a bigger download.
+**Why Electron.** The opening, the dot art and the blueprint have to look the same on every Windows PC, and the app has
+to run coding agents, a terminal and the TypeScript compiler. Electron covers all of that with one language and one known
+browser engine. The downside is a bigger download.
 
 **How a call travels.** In the desktop app, `api.files.read('src/app.ts')` goes through the preload bridge
-to `main/rpc.ts`, which checks who's asking and what (`main/calls.ts`) and calls the service. In the
+to `main/rpc.ts`, which checks the caller and the method (`main/calls.ts`) and calls the service. In the
 browser preview it calls the same core service directly. Events come back with `api.on(name, fn)`.
 Errors are `AppError` with a code, a message for people and sometimes a hint.
 
@@ -64,29 +64,28 @@ Errors are `AppError` with a code, a message for people and sometimes a hint.
 attribution that says who changed what. Every change on disk comes in through `project.changed()`,
 whoever made it, and hearing about the same change twice does nothing.
 
-**Who did it.** Whoever is about to write a file says so first (`attribution.expect(path, actor)`).
-When the change shows up, that decides whose it is. The person's own announcement is used up by one
-change, so what happens to the file next is somebody else's. A file an agent is in the middle of changing
+**Attribution.** Whoever is about to write a file says so first (`attribution.expect(path, actor)`).
+When the change shows up, it gets credited to them. The person's own announcement is used up by one
+change, so the next change to that file is credited to someone else. A file an agent is in the middle of changing
 is that agent's, and so is an unannounced change while just one agent runs a command. Everything else is
 "another program", with who was working then (`while`): the person may be using another editor. Such a
 change waits half a second first, because some agents say what they did right after doing it.
 
-**Writing over something.** Blueprint only writes over what it has seen. Right before, the timeline
-takes in whatever is in the file that nobody noticed yet (`history.lookBefore`), and the write itself
-(`folder.write(path, bytes, over)`) checks at the very last moment that the file is still the same.
-What the timeline can't bring back (ignored and very big files) goes to the Recycle Bin instead of being
-removed.
+**Overwriting files.** Blueprint only overwrites content it has seen. Right before a write, the timeline records anything in
+the file that nobody has noticed yet (`history.lookBefore`), and the write itself (`folder.write(path, bytes, over)`) checks
+at the last moment that the file is still the same. Files the timeline can't restore (ignored and very big ones) go to the
+Recycle Bin instead of being deleted.
 
 **Speed.** The TypeScript compiler is only ever loaded by the code reader, a process of its own that also
 works out which functions a change touched. A big project shows before the timeline has read all of it
 (`project.begin()`): saving, going back and agents' turns wait for `caughtUp`, so nothing changes without
 a version to go back to. In the window, screens that the first picture doesn't need are registered with
 `later(() => import(...))` and fetched once the opening is over, and words from agents are drawn
-together about thirty times a second. A computer that can't keep up with the opening sees fewer pictures
-of it, never a longer one (`stepFor` in `field/Field.ts`).
-`tests/node/weight.test.ts` notices when something heavy sneaks into the start.
+together about thirty times a second. On a slow computer the opening drops frames instead of taking
+longer (`stepFor` in `field/Field.ts`).
+`tests/node/weight.test.ts` fails when something heavy gets loaded at startup.
 
-**The very first start.** When there's no settings file yet, a film covers the whole screen and ends in the
+**The first-run film.** When there's no settings file yet, a film covers the whole screen and ends in the
 app's window. It has a window of its own (`main/stage-window.ts`), see-through and on top of everything, with
 a page (`renderer/stage.html`) and a preload script that can only ask where the app's window is and say how
 far the film is. `main/first-opening.ts` gives the screen back: when the film is over, after a key it doesn't
@@ -101,13 +100,13 @@ unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the
 need git and never touches the project's git. Going back first saves a safety moment, so it can itself be
 undone. What it's about to do is on disk until it's done, so a crash in the middle is noticed at the next
 start. When the disk refuses the timeline, `history:held` says so and closing asks first.
-`tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
+`tests/node/crash.test.ts` interrupts all of this at arbitrary moments and checks that nothing was lost.
 
-**Git.** `main/git` runs the person's own `git`, never through a shell and never with a question it could hang on.
+**Git.** `main/git` runs the person's own `git`, never through a shell and never in a way that could hang on a prompt.
 `place.ts` and `core/git/config.ts` read a repository's settings as text first, because some of them start programs.
 Until the person said yes to those, nothing in `service.ts` runs. Looking (`look.ts`) writes nothing and has those
 settings switched off. `core/git/reading.ts` turns what Git prints into plain values, and `pieces.ts` cuts a change
-into pieces and lines, byte by byte, so a file comes out as it went in. Before something is thrown away, it's
+into pieces and lines, byte by byte, so the rest of the file stays exactly the same. Before something is thrown away, it's
 on the timeline.
 
 **Debugger.** `main/debug/service.ts` keeps the programs, the breakpoints, what they print and the way they took
@@ -118,15 +117,15 @@ through `rdbg`, C# through `netcoredbg`, and Rust, C, C++, Zig and Swift through
 session (`native.ts`) and only say how a program is built. Finding what can be started only reads files, and building
 waits for `F5`.
 
-**New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
-four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,
+**Updates.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
+four hours, and half an hour after a failed check. `service.ts` decides when and keeps what the window shows,
 `updater.ts` does the work with `electron-updater`, and `way.ts` knows which copies can replace themselves: one from
 the Windows installer, and a signed one on a Mac. The others only say that there's a new version. The number that
 `electron-updater` gives each computer is never made, and the request says `Blueprint`, English and nothing
 else. A download has to have the size and SHA-512 from the release, and a signature by the same maker once we have
 one. It goes in when the app closes, or right away with a restart, which asks about unsaved work like closing does.
-Switched off, nothing is asked, and `tests/e2e/updates.test.ts` proves it. [RELEASING.md](RELEASING.md) has the
-other side.
+When updates are switched off, no request is sent, which `tests/e2e/updates.test.ts` checks.
+[RELEASING.md](RELEASING.md) covers publishing.
 
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the
@@ -147,7 +146,7 @@ nothing runs twice. `BLUEPRINT_SYSTEM=mac` tells the app it's on a Mac, for test
 
 ## Locks
 
-[SECURITY.md](SECURITY.md) says what the app protects and what it can't. This is how. Paths are checked to
+[SECURITY.md](SECURITY.md) says what the app protects and what it can't. This section covers how. Paths are checked to
 stay inside the project, links included. Nothing in a project can make the app look at another computer
 (`main/analysis/outside.ts`, `main/platform/disk.ts`): on Windows, that alone would offer the person's
 sign-in.
@@ -174,12 +173,12 @@ The program (fuses, set in `electron-builder.config.ts` and checked after each b
   Our tests come in through Chromium's debugging port, which has to be asked for at start.
 - Cookies are encrypted, though the window keeps none. Not on a Mac without a certificate: there it would ask for
   the keychain after each update, and protect nothing.
-- **Run as Node stays on**, and that's a trade. The bridge that lets an agent leave notes is started by
+- **Run as Node stays on**, which is a tradeoff. The bridge that lets an agent leave notes is started by
   the agent's program, not by us, so it has to be a command: ours is `Blueprint.exe` with
   `ELECTRON_RUN_AS_NODE`. A `utilityProcess` only works for things we start ourselves. The cost is that
-  any program already running as you could use `Blueprint.exe` to run a script. It gains nothing it
-  couldn't do before, but on company computers that only allow known programs, it's a way around that
-  list. The way out later is a small separate program for the bridge. Then this lock can close.
+  any program already running as you could use `Blueprint.exe` to run a script. That program
+  could already do the same things, but on company computers that only allow known programs, it's a way around
+  the list. We could turn this off later by making the bridge a small separate program.
 
-What's missing: the app isn't signed. That needs certificates, and until then Windows and macOS warn people
-the first time.
+The app isn't signed yet. That needs certificates, and until we have them Windows and macOS warn people the
+first time.

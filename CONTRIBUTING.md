@@ -1,4 +1,4 @@
-# Taking part
+# Contributing
 
 <p align="center">
 <picture>
@@ -7,51 +7,47 @@
 </picture>
 </p>
 
-This goes from "I have an idea" to "it's merged", for people and for coding agents. You don't need to write
-code to help: someone who uses Blueprint for a day and tells us where it got in the way helps a lot.
+You don't have to write code to help. If you use Blueprint for a day and tell us what got in your way, that helps
+a lot.
 
-- [Tell us something](#tell-us-something)
-- [Before you build](#before-you-build)
-- [Run it](#run-it)
-- [Find your way](#find-your-way)
-- [Test it](#test-it)
-- [Look at it](#look-at-it)
-- [What a good change looks like](#what-a-good-change-looks-like)
-- [Send it](#send-it)
-- [Add a language, a theme, an agent or a debugger](#add-something)
-- [If you're a coding agent](#if-youre-a-coding-agent)
+- [Reporting things](#reporting-things)
+- [Before you build something](#before-you-build-something)
+- [Setup](#setup)
+- [Code layout](#code-layout)
+- [Tests](#tests)
+- [Checking the UI](#checking-the-ui)
+- [Guidelines](#guidelines)
+- [Pull requests](#pull-requests)
+- [Adding a language, theme, agent or debugger](#add-something)
 
-Be kind to each other. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says what we mean by that.
+Please read the [code of conduct](CODE_OF_CONDUCT.md) too.
 
-## Tell us something
+## Reporting things
 
-[Open an issue](https://github.com/Rookyard/blueprint/issues/new/choose). There's a form for something that's
-broken, one for an idea, and one for an agent that doesn't work here (or does: we want to know that too).
+[Open an issue](https://github.com/Rookyard/blueprint/issues/new/choose). There are forms for bugs, ideas, and reports
+on how a particular agent works with Blueprint. We want to hear about the agents that work, too.
 
-For something that could hurt people, use the private way in [docs/SECURITY.md](docs/SECURITY.md) instead.
+Report security problems privately, as described in [docs/SECURITY.md](docs/SECURITY.md).
 
-## Before you build
+## Before you build something
 
-Small things need no asking: a wrong word, a bug you can fix in an afternoon, a missing test. Send them.
+For small things like a typo, a missing test or a bug you can fix in an afternoon, just send a pull request.
 
-For anything bigger, open an idea first and wait for an answer. Rookyard, who started Blueprint, decides what
-goes in, and it would be a shame if you built something for a week that doesn't fit. What we ask of every
-idea:
+For anything bigger, open an idea first and wait for a reply. Rookyard started Blueprint and decides what goes in, and
+we don't want you to spend a week on something that doesn't fit. We look at whether developers would keep using it in
+real work, whether it makes it clearer what agents are building, and whether it can be done well. We leave unfinished
+features out instead of shipping them disabled.
 
-- Would a developer use it in real work, and not only look at it once?
-- Does it make it clearer what agents are building, or does it only add?
-- Can it be done well? Unfinished parts are left out here, not shown switched off.
+Some good places to start:
 
-If you're looking for something to do, these are good places to start:
+- Try an agent we couldn't test and write down what happened. [docs/AGENTS.md](docs/AGENTS.md) lists what's been
+  tested. This is worth more to us than a new feature.
+- Teach the blueprint a framework. Look for missing boxes and wires in your own projects.
+- Pick something from the [roadmap](docs/ROADMAP.md).
 
-- **Use an agent we couldn't try.** [docs/AGENTS.md](docs/AGENTS.md) says how sure we are of each. A real
-  conversation with one of them, written down, is worth more than a new feature.
-- **Teach the blueprint a framework.** Which boxes and wires are missing in your own project?
-- **Anything under "Next"** in [docs/PROGRESS.md](docs/PROGRESS.md).
+## Setup
 
-## Run it
-
-You need [Node.js](https://nodejs.org) 22.12 or newer and Git, on Windows, a Mac or Linux.
+You need [Node.js](https://nodejs.org) 22.12 or newer and Git, on Windows, macOS or Linux.
 
 ```
 git clone https://github.com/Rookyard/blueprint
@@ -60,13 +56,13 @@ npm install
 npm run dev
 ```
 
-The app opens, and reloads while you change the code. `npm run preview:web` shows the same app in a browser,
-with files in memory and only the practice agent. That's quicker for working on a screen.
+The app opens and reloads as you edit. `npm run preview:web` runs the same app in a browser, with files in memory and
+only the practice agent, which is quicker for UI work.
 
-Never try a real agent's sign-in to test something. The practice agent and the pretend programs in
-`tests/node/agents` need no account.
+Never use a real agent's sign-in for testing. The practice agent and the mock programs in `tests/node/agents` don't
+need an account.
 
-## Find your way
+## Code layout
 
 <p align="center">
 <picture>
@@ -75,165 +71,152 @@ Never try a real agent's sign-in to test something. The practice agent and the p
 </picture>
 </p>
 
-A part of the app usually has three places: what it knows in `src/core`, what only a desktop can do in
-`src/main`, and its screens in `src/renderer/features`. Between them stands a promise in
-`src/shared/contracts`, which is the best file to read first. Opening the project in Blueprint itself helps too.
+Most features live in three places: logic in `src/core`, desktop-only code in `src/main`, and screens in
+`src/renderer/features`. The interfaces between them are in `src/shared/contracts`, which is the best place to start
+reading. It also helps to open the repository in Blueprint.
 
-Read these before you change something:
+Read [docs/DESIGN.md](docs/DESIGN.md) before changing a screen, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+before changing anything else.
 
-- [docs/DESIGN.md](docs/DESIGN.md) before touching a screen: how it looks, moves and speaks
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before touching anything else: what is where, and why
-- [CLAUDE.md](CLAUDE.md) has the rules on one page
+A few rules apply everywhere:
 
-Three rules keep the parts apart, and they save you from most surprises:
+- `src/core` doesn't import Electron, Node or React. System access comes in through `src/core/platform`.
+- A feature only imports another feature through its `public.tsx`, `src/renderer/state` or `src/shared`.
+- Screens call `api.something()`, never a service directly.
+- API keys never reach the renderer, a log, an error message, or any file except the encrypted store.
+- Code never leaves the computer, except to the agent the user connected.
 
-1. `src/core` imports no Electron, Node or React.
-2. One feature uses another only through its `public.tsx`.
-3. A screen calls `api.something()`, never a service.
-
-## Test it
+## Tests
 
 ```
 npm run typecheck
 npm run lint                      npm run format fixes most of what it finds
 npm test                          npm test -- src/core/history runs one folder
-npm run build && npm run e2e      uses the real app like a person would. On Linux: xvfb-run -a npm run e2e
+npm run build && npm run e2e      drives the real app. On Linux: xvfb-run -a npm run e2e
 ```
 
-Tests sit next to the code, as `*.test.ts`. Tests of a screen start with `// @vitest-environment happy-dom`.
-They run in any order, so a test may not count on what another one left behind. They have to pass on Windows
-and macOS too: mind paths, line endings, and file names that differ only in capitals.
+Tests sit next to the code as `*.test.ts`. UI tests start with `// @vitest-environment happy-dom`. Tests run in any
+order, so they can't depend on each other. They also have to pass on Windows and macOS, so watch out for paths, line
+endings and filenames that differ only in case.
 
-On GitHub, "Check" runs the first three for every pull request. The other workflows build the real thing on
-Windows and on a Mac, install it, use it and take it off again. Those minutes are limited, so someone from
-Rookyard starts them before a change goes in that could matter there.
+The "Check" workflow runs the first three commands on every pull request. The other workflows build, install, use and
+uninstall the real app on Windows and Mac. Our minutes for those are limited, so someone from Rookyard starts them when
+a change could matter there.
 
-## Look at it
+## Checking the UI
 
-Tests don't see that something is ugly, crowded or hard to read. Take a picture and look:
+Take screenshots of what you changed and look at them:
 
 ```
 node scripts/look.mjs --at home --theme night --out shots/home.png
 node scripts/look.mjs --desktop --script my-steps.mjs      the real app, after npm run build
 ```
 
-The top of `scripts/look.mjs` lists the rest: sizes, themes, the calm motion, pretend agents. When the look
-changes, `npm run readme:pictures`, `readme:screens`, `readme:watch` and `readme:opening` make the pictures of these
-pages again. Look at every screen you changed
+The comment at the top of `scripts/look.mjs` lists the other options, including sizes, themes, calm motion and mock
+agents. Check each screen in a light theme, a dark theme and High contrast, at 1440x900 and 1000x640, using only the
+keyboard, and with calm motion on.
 
-- in a light theme, a dark one and High contrast,
-- at 1440x900 and 1000x640,
-- by keyboard alone, and with calm motion.
+If the look of the app changed, regenerate the images in the docs with `npm run readme:pictures`, `readme:screens`,
+`readme:watch` and `readme:opening`.
 
-## What a good change looks like
+## Guidelines
 
-- **It does one thing.** Two ideas are two pull requests.
-- **People notice it, or nobody does.** Either it helps someone who uses the app, or it makes the code easier to
-  work with and nothing looks different.
-- **It has a test that would catch real breakage.** A bug that's fixed gets a test that fails without the fix.
-- **It keeps work safe.** `src/core/history`, and anything else that writes over people's files, needs tests that
-  try to break it.
-- **Its words are plain.** "Words" in [docs/DESIGN.md](docs/DESIGN.md) says how the app speaks. The name of the
-  app comes from `src/shared/product.ts`, key names from `<Keys>`, and "Recycle Bin" or "Trash" from
-  `src/shared/system.ts`.
-- **It brings few packages, or none.** A new one needs a license that lets us ship it. `npm run notices` checks
-  that and credits it.
-- **The docs still tell the truth.** If you add or change a shortcut, `npm test -- src/renderer/app/guide -u`
-  writes it into the guide.
+- Keep each pull request to one change.
+- Add a test that would catch real breakage. A bug fix needs a test that fails without it.
+- Going back in the timeline must never lose work. Changes to `src/core/history`, or to anything else that overwrites
+  people's files, need tests that try to break it.
+- Every button has to do something. Leave unfinished parts out.
+- Colors come from CSS variables. Raw color values only belong in `src/renderer/styles/themes.ts`.
+- Animations check `useMotion()` and have a calm version.
+- Keep UI text plain (see "Words" in [docs/DESIGN.md](docs/DESIGN.md)). The app's name comes from
+  `src/shared/product.ts`, key names from `<Keys>`, and "Recycle Bin" or "Trash" from `src/shared/system.ts`.
+- Avoid adding packages where you can. A new one needs a license that lets us ship it. `npm run notices` checks that
+  and adds the credit.
+- Keep the docs up to date. If you add or change a shortcut, `npm test -- src/renderer/app/guide -u` updates the list
+  in the guide.
 
-## Send it
+## Pull requests
 
-1. Fork the repository and make a branch.
-2. Commit in steps that each work. The first line says what someone would notice: "Long names stay inside their
-   boxes", not "fix overflow".
-3. Open a pull request. The template asks what changed, how you tried it, and for a picture if it can be seen.
-4. "Check" has to be green. Someone from Rookyard reads it, tries it, and answers with questions, changes or a
-   yes. This is a small group, so it can take a while. Asking after a week is fine.
-5. A yes means we merge it, and it's in the next version. If it's a no, we'll say why.
+1. Fork the repository and create a branch.
+2. Make commits that each work on their own. Use the first line to describe what someone would notice, for example
+   "Long names stay inside their boxes" instead of "fix overflow".
+3. Open a pull request and fill in the template. Include a screenshot if the change is visible.
+4. Make sure "Check" passes. Someone from Rookyard will read it, try it and reply. We're a small group, so this can
+   take a while. Feel free to ask after a week.
+5. Once it's approved we merge it, and it ships in the next version. If we turn it down, we'll tell you why.
 
-Your change is shared under the same [MIT license](LICENSE) as the rest, and you keep the credit for it.
+You can use a coding agent, but the pull request is yours. Read every line, try the change in the app, and answer
+review questions yourself. Tell us which parts the agent wrote so we know where to look more closely.
+
+Contributions are released under the [MIT license](LICENSE), and you keep the credit for yours.
 
 <a id="add-something"></a>
 
-## Add a language, a theme, an agent or a debugger
+## Adding a language, theme, agent or debugger
 
 <details>
-<summary><b>A language in the blueprint</b></summary>
+<summary>A language</summary>
 <br>
 
-Rust is a good one to copy: one folder, `src/core/analysis/rust`, and one line in `src/core/analysis/table.ts`.
+Rust is a good one to copy. It's one folder, `src/core/analysis/rust`, and one line in `src/core/analysis/table.ts`.
 
-1. Add the grammar as a development package. If it comes without WebAssembly, `node scripts/grammar.mjs` makes that
-   from its source.
-2. Describe the language in a `spec.ts`: which parts of the code are functions, types and calls, and how one file
-   names another. The boxes, wires, notes and steps come from that.
-3. Write a small project in it (`sample.ts`). Every language has to pass the same checklist with its own.
+1. Add the grammar as a dev dependency. If it doesn't ship WebAssembly, `node scripts/grammar.mjs` builds it from
+   source.
+2. Describe the language in a `spec.ts`: which parts of the code are functions, types and calls, and how files refer to
+   each other. Boxes, wires, notes and steps all come from that.
+3. Write a small project in the language (`sample.ts`). Every language has to pass the same checklist with its own.
 4. Open a big open source project in that language and check a few wires by hand.
 
-[Adding a language](src/core/analysis/README.md#adding-a-language) has all of it in a page.
+If you can only guess at a wire, mark it `likely`. A missing wire is better than a wrong one.
 
-A wire that's missing is better than one that's wrong. When you can only guess, mark it `likely`.
+The full instructions are in [Adding a language](src/core/analysis/README.md#adding-a-language).
 
 </details>
 
 <details>
-<summary><b>A theme</b></summary>
+<summary>A theme</summary>
 <br>
 
 1. Add its id to `THEME_IDS` in `src/shared/contracts/settings.ts`.
-2. Copy a theme in `src/renderer/styles/themes.ts` and change every color: window, panels, kinds of boxes, agents,
-   code and sky. Flat inks only, no gradients.
-3. `npm test -- src/renderer/styles` checks that every text is readable on what's behind it.
-4. Look at the opening, home, the blueprint, the editor and the timeline in it.
+2. Copy a theme in `src/renderer/styles/themes.ts` and change every color: window, panels, kinds of boxes, agents, code
+   and sky. Use flat colors, no gradients.
+3. Run `npm test -- src/renderer/styles` to check that all text is readable on its background.
+4. Look at the opening, home, blueprint, editor and timeline in it.
 
-The four themes that follow the sky stay four. A new one should be something the eight don't have yet.
+We're keeping the time-of-day themes at four. A new theme should offer something the existing eight don't.
 
 </details>
 
 <details>
-<summary><b>An agent</b></summary>
+<summary>An agent</summary>
 <br>
 
-If its program speaks the [Agent Client Protocol](https://agentclientprotocol.com), anyone can already connect it
-with "Add another agent by its command". To put it on the list:
+Any program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) can already be connected with "Add
+another agent by its command". To put one on the built-in list:
 
-1. Read what its maker allows. We only run the program the person installed, unchanged, with its own sign-in.
+1. Read the vendor's terms. We only run the program the user installed, unmodified, with its own sign-in.
 2. Add an entry to `src/core/agents/catalog/index.ts` with its name, how to install it and what its terms say.
-3. Add how it's started and found to `src/main/agents/programs.ts`.
-4. Add it to [docs/AGENTS.md](docs/AGENTS.md), with your sources, the date, and what you really tried.
+3. Add how it's found and started to `src/main/agents/programs.ts`.
+4. Add it to [docs/AGENTS.md](docs/AGENTS.md), with your sources, the date, and what you actually tested.
 
-One that speaks its own language needs a driver, like `src/main/agents/codex.ts`. The promise is `AgentDriver` in
+An agent with its own protocol needs a driver, like `src/main/agents/codex.ts`. The interface is `AgentDriver` in
 `src/core/ports.ts`.
 
 </details>
 
 <details>
-<summary><b>A debugger</b></summary>
+<summary>A debugger</summary>
 <br>
 
-The promise is `DebugDriver` in `src/main/debug/driver.ts`: find what can be started, start it, and tell the app
-where it stops. If the language has a debugger that speaks the Debug Adapter Protocol, start from
+The interface is `DebugDriver` in `src/main/debug/driver.ts`. A driver finds what can be started, starts it, and tells
+the app where it stops. If the language has a debugger that speaks the Debug Adapter Protocol, start from
 `src/main/debug/dap`, where Python and Go are.
 
-1. Finding things to start only reads files. It never runs anything from the project.
-2. Use the person's own language and debugger. If something is missing, say what to install (`needs`), and don't
+1. Only read files when looking for things to start. Never run anything from the project at that point.
+2. Use the user's own language tools and debugger. If something is missing, say what to install (`needs`), but don't
    install it.
-3. Listen on 127.0.0.1 only, and end every program you started, with everything it started itself.
-4. Say honestly in `can` what the language can't do.
-5. Test with a small real program. Tests skip when the language isn't there.
+3. Listen on 127.0.0.1 only, and end every program you started along with everything it started.
+4. Be honest in `can` about what the language can't do.
+5. Test with a small real program. Tests should skip when the language isn't installed.
 
 </details>
-
-## If you're a coding agent
-
-Welcome. The rules above are for you too, and these come on top:
-
-- Start with [CLAUDE.md](CLAUDE.md). It has the commands and the rules on one page.
-- Do what the issue says and nothing next to it. No renames, no reformatting, no rewording of things you weren't
-  asked about.
-- Run the checks and say what you ran. If something failed or you couldn't try it, write that down.
-- Look at the picture of the screen you changed. A test that passes says nothing about how it looks.
-
-If you're the person who sent the agent: you open the pull request, and it's yours. Read every line, use the
-app with the change in it, and answer the questions yourself. Tell us which parts an agent wrote. That's fine
-here, and it helps to know where to look closely.

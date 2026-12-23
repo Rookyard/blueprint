@@ -1,9 +1,9 @@
 # Kettle
 
-A small tea timer. Pick a tea, press start, get told when it's ready.
+A small tea timer. Pick a tea, press start, and it tells you when it's ready.
 
-This is Blueprint's practice project. Change anything you like: it's a copy, and the
-timeline can take you back.
+This is Blueprint's practice project. It's your own copy, so change anything you like. You can
+always go back with the timeline.
 
 - `src/lib` works out times and remembers your brews
 - `src/hooks` runs the countdown

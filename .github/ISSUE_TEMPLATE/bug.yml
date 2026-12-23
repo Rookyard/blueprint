@@ -1,12 +1,12 @@
-name: Something doesn't work
-description: Blueprint did something wrong, or didn't do what it said it would.
+name: Bug report
+description: Something is broken or doesn't do what it should.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time. Please leave out keys, passwords and code that isn't yours to share.
-        If this could hurt people, use the [private way](https://github.com/Rookyard/blueprint/security/policy) instead.
+        Please leave out keys, passwords and code that isn't yours to share.
+        Security problems should be [reported privately](https://github.com/Rookyard/blueprint/security/policy) instead.
   - type: textarea
     id: happened
     attributes:
@@ -17,8 +17,8 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: How can we see it too?
-      description: Step by step. If it also happens in the practice project, say so, because then we can try it right away.
+      label: Steps to reproduce
+      description: If it also happens in the practice project, say so. That makes it much quicker for us to check.
       placeholder: |
         1. Open the practice project
         2. ...
@@ -46,13 +46,13 @@ body:
   - type: textarea
     id: crash
     attributes:
-      label: Crash report, if there is one
+      label: Crash report, if any
       description: |
         A file in `%APPDATA%\Blueprint\crashes` on Windows, or `~/Library/Application Support/Blueprint/crashes` on a Mac.
-        It holds no code and no keys, but please read it before you paste it here.
+        It doesn't contain code or keys, but please read it before you paste it here.
       render: text
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: Pictures help a lot. So does the kind of project, and which agent was working.
+      description: Screenshots help a lot. So does knowing what kind of project it was and which agent was working.
