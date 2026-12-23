@@ -298,6 +298,8 @@ if __name__ == "__main__":
   await page.keyboard.press('F5');
   await expect(strip).toContainText('error');
   await expect(page.getByText("There's no 'Rooibos' in what the code looks it up in.").first()).toBeVisible();
+  await expect(value('name')).toHaveAccessibleName(/^name: 'Rooibos'/);
+  await expect(value('minutes')).toBeHidden();
   await expect(said).toContainText('steeps for 360');
   await app.shot('debug-python');
   await page.keyboard.press('Shift+F5');

@@ -206,3 +206,22 @@ test('breakpoints are turned off and removed from the list, and keep what they w
   await user.click(screen.getByRole('button', { name: 'Remove the breakpoint at steep.ts:22' }));
   await waitFor(() => expect(useDebug.getState().breakpoints).toHaveLength(1));
 });
+
+test('values of the last stop never stand beside a new one for long', async () => {
+  await pauseInSteep();
+  await waitFor(() => expect(within(values()).getByRole('treeitem', { name: /^cup:/ })).toBeTruthy());
+  const real = client.debug.scopes;
+  let answer = () => {};
+  const slow = vi.spyOn(client.debug, 'scopes').mockImplementation(async (...ask) => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return real(...ask);
+  });
+  await press('debug.into');
+  await screen.findByText('Asking the program.');
+  expect(screen.queryByRole('treeitem', { name: /^cup:/ })).toBeNull();
+  answer();
+  slow.mockRestore();
+  await waitFor(() => expect(values()).toBeTruthy());
+});
