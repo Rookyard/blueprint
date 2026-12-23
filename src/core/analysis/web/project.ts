@@ -34,12 +34,15 @@ interface Mention extends Span {
   /** The very place, which can be deep inside of the box. */
   place?: { path: ProjectPath } & Span;
 }
+/** A file that another one brings along. */
+type Loaded = Span & { to: ProjectPath; from: SymbolId; kind: WireKind; isStyle: boolean };
 interface Target {
   path: ProjectPath;
   one: Defined;
   sure: boolean;
 }
 
+const MOST_LOADED = 300;
 const isModule = (path: string) => /\.module\.\w+$/i.test(path);
 const OUTSIDE = /^([a-z][a-z\d+.-]*:|\/\/|#|\?|javascript:|mailto:|tel:|data:)/i;
 
@@ -51,6 +54,7 @@ export class WebProject {
   private moved = new Map<ProjectPath, Set<string>>();
   private byName = new Map<string, Set<ProjectPath>>();
   private reached = new Map<ProjectPath, ProjectPath[]>();
+  private loaded = new Map<ProjectPath, Loaded[]>();
   private common: ProjectPath[] | undefined;
   private loaders: Map<ProjectPath, ProjectPath[]> | undefined;
 
@@ -87,6 +91,7 @@ export class WebProject {
   }
   private forget() {
     this.reached.clear();
+    this.loaded.clear();
     this.loaders = undefined;
     this.common = undefined;
   }
@@ -168,11 +173,14 @@ export class WebProject {
   }
 
   /** What a file loads, with where it's written. */
-  private loadsOf(
-    path: ProjectPath,
-  ): Array<Span & { to: ProjectPath; from: SymbolId; kind: WireKind; isStyle: boolean }> {
+  private loadsOf(path: ProjectPath): Loaded[] {
+    let known = this.loaded.get(path);
+    if (!known) this.loaded.set(path, (known = this.readLoads(path)));
+    return known;
+  }
+  private readLoads(path: ProjectPath): Loaded[] {
     const file = this.files.get(path);
-    const found: ReturnType<WebProject['loadsOf']> = [];
+    const found: Loaded[] = [];
     const put = (
       to: ProjectPath | undefined,
       { start, end }: Span,
@@ -219,14 +227,16 @@ export class WebProject {
     const known = this.reached.get(path);
     if (known) return known;
     const found = new Set<ProjectPath>();
-    const look = (at: ProjectPath, deep: number) => {
-      for (const { to, isStyle, kind } of deep > 12 ? [] : this.loadsOf(at)) {
-        if (isStyle ? found.has(to) : kind !== 'extends') continue;
+    const seen = new Set([path]);
+    // The closest first. In a tangle of a thousand that all load each other, the far ones don't matter.
+    for (const at of seen) {
+      if (found.size > MOST_LOADED) break;
+      for (const { to, isStyle, kind } of this.loadsOf(at)) {
+        if (!isStyle && kind !== 'extends') continue;
         if (isStyle) found.add(to);
-        look(to, deep + 1);
+        seen.add(to);
       }
-    };
-    look(path, 0);
+    }
     const all = [...found];
     this.reached.set(path, all);
     return all;
