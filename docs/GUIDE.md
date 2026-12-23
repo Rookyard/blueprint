@@ -101,6 +101,8 @@ people and works well with a screen reader.
 | Go                     | Yes, by type, also through interfaces                                              | Yes           | Yes      |
 | Java                   | Yes, by type, with inheritance and overloads                                       | Yes           | No       |
 | Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
+| C#                     | Yes, by type, through namespaces, interfaces, extension methods, LINQ, partial classes, what ASP.NET is told to hand out and what Unity finds. Razor and XAML files aren't read | Yes | Yes |
+| Kotlin                 | Yes, by type, through packages, extensions, flows and `with` or `apply`. A `@Composable` is a component. Calls between Kotlin and Java aren't followed yet | Yes | No |
 | Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
 | C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
 

@@ -41,21 +41,6 @@ const SILENT = /^(Spacer|HorizontalDivider|VerticalDivider|Divider)$/;
 const SHOWS =
   /^(content|title|text|label|icon|leadingIcon|topBar|bottomBar|floatingActionButton|navigationIcon|actions|confirmButton|dismissButton|placeholder|headlineContent|supportingContent)$/;
 
-function isShown(node: CodeNode, steps: CommonSteps): boolean {
-  let at: CodeNode | undefined = node;
-  while (at && at.type !== 'function_declaration') {
-    // What happens on a click shows nothing.
-    if (
-      at.type === 'value_argument' &&
-      at.parent &&
-      !SHOWS.test(steps.code(real(at).length > 1 ? real(at)[0] : undefined)) &&
-      kid(at, /lambda/)
-    )
-      return false;
-    at = at.parent;
-  }
-  return at !== undefined && /@Composable\b/.test(steps.code(at).slice(0, 400).split('{')[0] ?? '');
-}
 const blockIn = (node: CodeNode | undefined) =>
   node?.type === 'annotated_lambda' ? kid(node, /^lambda_literal$/) : node;
 const statements = (node: CodeNode | undefined) =>
@@ -106,7 +91,7 @@ function tags(node: CodeNode, steps: CommonSteps): Tag[] {
     const each = of ? { of: steps.say(of), names: names.length > 0 ? names.slice(-1) : ['it'] } : undefined;
     return [wrap(node, all(statements(block)), each ? { each } : {})];
   }
-  if (SILENT.test(name)) return [];
+  if (SILENT.test(name) || name.endsWith('Effect')) return [];
   const slots = args.flatMap((arg) => {
     const [label, value] = real(arg);
     return arg.type === 'value_argument' &&
@@ -119,7 +104,7 @@ function tags(node: CodeNode, steps: CommonSteps): Tag[] {
   const children = [...slots, ...all(statements(block))];
   if (HOLDERS.test(name)) return [wrap(node, children, /^[a-z]/.test(name) ? {} : { name: 'div' })];
   if (!/^\p{Lu}/u.test(name)) return [];
-  const known = BLOCKS[name];
+  const known = BLOCKS[name] ?? (name.endsWith('Button') ? 'button' : undefined);
   if (!known) return [wrap(node, children, { name, isOwn: true })];
   const more: Partial<Tag> = { name: known };
   if (/^(Checkbox|Switch)$/.test(name)) more.type = 'checkbox';
@@ -238,6 +223,21 @@ const answers = (all: Step[]): Step[] => {
     return [...before, { ...last, cases: last.cases.map((one) => ({ ...one, body: answers(one.body) })) }];
   return all;
 };
+const STARTS = /^(launch|LaunchedEffect|runTest)$/;
+const RUNS =
+  /^(withContext|runBlocking|coroutineScope|supervisorScope|synchronized|withLock|use|run|with|runCatching|withTimeout|transaction)$/;
+/** `withContext(IO) { ... }` is what's in there. Where it runs is said nowhere else either. */
+function opened(node: CodeNode, steps: CommonSteps, isQuiet = false): Step[] | undefined {
+  if (node.type !== 'call_expression') return undefined;
+  const { fn, args } = pieces(node);
+  const name = steps.code(fn?.type === 'navigation_expression' ? real(fn).pop() : fn);
+  const block = blockIn(args[args.length - 1]);
+  if (block?.type !== 'lambda_literal' || args.length > 2) return undefined;
+  if (!STARTS.test(name) && !RUNS.test(name)) return undefined;
+  const children = block.children.filter((child) => child.type !== 'lambda_parameters');
+  const inside = steps.steps({ ...block, type: 'block', children });
+  return isQuiet || STARTS.test(name) ? inside : answers(inside);
+}
 const isBranching = (node: CodeNode | undefined) =>
   node !== undefined && /^(if|when)_expression$/.test(node.type);
 
@@ -246,6 +246,24 @@ export const steps: StepSpec = {
     const base = steps.base(node);
     const children = real(node);
     switch (node.type) {
+      case 'shown': {
+        const found: Step[] = [];
+        const shown: Tag[] = [];
+        for (const child of children) {
+          const some = tags(child, steps);
+          if (some.length > 0) shown.push(...some);
+          else found.push(...steps.steps({ ...node, type: 'block', children: [child] }));
+        }
+        if (shown.length === 0) return found;
+        const [first, last] = [shown[0], shown[shown.length - 1]];
+        const range = {
+          start: first?.range.start ?? base.range.start,
+          end: last?.range.end ?? base.range.end,
+        };
+        const root: Tag =
+          shown.length === 1 && first ? first : { name: '', isOwn: false, range, children: shown };
+        return [...found, { s: 'return', range, gap: true, what: { t: 'markup', root } }];
+      }
       case 'given_back': {
         const [only] = children;
         if (!only) return [];
@@ -253,25 +271,8 @@ export const steps: StepSpec = {
         const isQuiet = parent && /:\s*Unit\s*=/.test(steps.code(parent).slice(0, node.start - parent.start));
         if (isBranching(only)) return isQuiet ? steps.own(only) : answers(steps.own(only));
         if (isQuiet || /^(assignment|throw_expression)$/.test(only.type)) return steps.own(only);
-        // `= withContext(IO) { ... }` is what's in there.
-        if (only.type === 'call_expression') {
-          const { fn, args } = pieces(only);
-          const block = blockIn(args[args.length - 1]);
-          if (
-            /^(withContext|runBlocking|coroutineScope|supervisorScope|runTest|synchronized|run|runCatching)$/.test(
-              steps.code(fn),
-            ) &&
-            block?.type === 'lambda_literal'
-          )
-            return answers(
-              steps.steps({
-                ...block,
-                type: 'block',
-                children: block.children.filter((child) => child.type !== 'lambda_parameters'),
-              }),
-            );
-          if (tags(only, steps).length > 0 && isShown(only, steps)) return steps.own(only);
-        }
+        const inside = opened(only, steps);
+        if (inside) return inside;
         return [{ ...base, s: 'return', what: steps.say(only), brief: true }];
       }
       case 'property_declaration': {
@@ -316,31 +317,9 @@ export const steps: StepSpec = {
         ];
       }
       case 'if_expression':
-        return isShown(node, steps) && tags(node, steps).length > 0
-          ? [
-              {
-                ...base,
-                s: 'do',
-                what: {
-                  t: 'markup',
-                  root: { name: '', isOwn: false, range: steps.range(node), children: tags(node, steps) },
-                },
-              },
-            ]
-          : choice(node, steps);
+        return choice(node, steps);
       case 'when_expression':
-        return isShown(node, steps) && tags(node, steps).length > 0
-          ? [
-              {
-                ...base,
-                s: 'do',
-                what: {
-                  t: 'markup',
-                  root: { name: '', isOwn: false, range: steps.range(node), children: tags(node, steps) },
-                },
-              },
-            ]
-          : when(node, steps);
+        return when(node, steps);
       case 'for_statement': {
         const [names, of, body] = children.filter((child) => child.type !== 'label');
         if (!names || !of) return undefined;
@@ -381,6 +360,8 @@ export const steps: StepSpec = {
         const label = field(node, 'label');
         const what = children.find((child) => child !== label);
         if (isBranching(what) && what) return answers(steps.own(what));
+        const inside = what && opened(what, steps);
+        if (inside) return inside;
         return [{ ...base, s: 'return', what: what && steps.say(what) }];
       }
       case 'labeled_expression':
@@ -397,11 +378,6 @@ export const steps: StepSpec = {
         return [];
       case 'call_expression': {
         const { fn, args } = pieces(node);
-        if (isShown(node, steps)) {
-          const shown = tags(node, steps);
-          const [root] = shown;
-          if (root) return [{ ...base, s: 'do', what: { t: 'markup', root } }];
-        }
         // `teas.forEach { tea -> ... }` is a loop.
         const block = blockIn(args[args.length - 1]);
         const name = steps.code(fn?.type === 'navigation_expression' ? real(fn).pop() : fn);
@@ -422,20 +398,7 @@ export const steps: StepSpec = {
             },
           ];
         }
-        // Whoever starts it here only says where it runs.
-        if (
-          /^(launch|withContext|runBlocking|coroutineScope|supervisorScope|LaunchedEffect|synchronized|runTest)$/.test(
-            name,
-          ) &&
-          block?.type === 'lambda_literal' &&
-          args.length <= 2
-        )
-          return steps.steps({
-            ...block,
-            type: 'block',
-            children: block.children.filter((child) => child.type !== 'lambda_parameters'),
-          });
-        return undefined;
+        return opened(node, steps, true);
       }
       default:
         return undefined;
@@ -448,6 +411,8 @@ export const steps: StepSpec = {
       case 'identifier': {
         const word = steps.code(node).replace(/`/g, '');
         if (word === 'null') return NOTHING;
+        // What it is was said by the loop or the call around it.
+        if (word === 'it') return EMPTY;
         if (word === 'true' || word === 'false') return { t: 'word', value: word };
         return { t: 'name', name: word };
       }
@@ -593,7 +558,12 @@ function called(node: CodeNode, steps: CommonSteps): Say | undefined {
           ? EMPTY
           : steps.say(last);
     }
-    if (/^(require|check)$/.test(name) && first) return phrase('Make sure it is right');
+    if (
+      /^(require|check)$/.test(name) &&
+      first &&
+      !/^(number_literal|identifier)$/.test(real(first).pop()?.type ?? '')
+    )
+      return phrase('Make sure it is right');
     if (name === 'delay' && first)
       return phrase(
         `Wait ${thing(steps.say(first)) || 'a moment'}${/^\d/.test(thing(steps.say(first))) ? ' ms' : ''}`,

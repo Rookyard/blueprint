@@ -9,13 +9,20 @@ const SOFT =
 const ADDED =
   /(?<![\w.])((?:fun|va[lr])\b(?:[ \t]*<[^()={}\n]*?>)?[ \t]+)((?:@[\w:]+[ \t]+)?[A-Z][\w.]*(?:<[^()={}\n]*>)?\??\.)(?=[\w`]+)/g;
 
+/** After two notes the grammar takes `private fun` for a sum of two names. */
+const NOTED =
+  /^((?:[ \t]*@[A-Z][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?(?:[ \t]*\r?\n|[ \t]+)){2,}[ \t]*)(private|internal|public)(?=[ \t]+(?:[a-z]+[ \t]+)*fun\b)/gm;
+
 export const ready = (text: string): string =>
   text
     .replace(ADDED, (_, before: string, type: string) => before + hidden(type))
+    .replace(NOTED, (_, before: string, word: string) => before + ' '.repeat(word.length))
     .replace(SOFT, (word) => `_${word.slice(1)}`)
     // An empty list in an annotation, and `suspend { }` as a value.
     .replace(/= \[\](?=[ \t]*[,)\r\n])/g, '= 00')
-    .replace(/(?<==[ \t]*)suspend(?=[ \t]*\{)/g, '       ');
+    .replace(/(?<![\w.])suspend(?=[ \t]*\{)/g, '       ')
+    // `get()` and `set(value)` belong to a property, `get("/teas")` is a call.
+    .replace(/(?<![\w.])[gs]et(?=[ \t]*(?:<[^()\n]*>)?\((?:[ \t]*["\w]+[ \t]*[,.(+]|[ \t]*"))/g, '_et');
 
 /** What's left when the first way doesn't do: labels, `when` with `if` in it, contexts. */
 export const repairs = [
