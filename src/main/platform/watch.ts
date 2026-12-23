@@ -238,11 +238,18 @@ class FolderWatcher {
     const before = new Set(paths.filter((at) => this.there.has(at)));
     for (const [i, at] of paths.entries()) {
       const stat = stats[i];
-      if (!stat) this.forget(at, result);
-      else await this.meet(at, stat, result);
+      if (stat) await this.meet(at, stat, result);
+      else if (!this.waitsForNewName(at)) this.forget(at, result);
     }
     await this.findOldNames(new Set(paths.filter((at) => !before.has(at))), result);
     return result.list();
+  }
+  /** macOS can also tell that the old name is gone first. So there, what's gone is looked at once more. */
+  private waitsForNewName(at: ProjectPath): boolean {
+    if (process.platform !== 'darwin' || !this.there.has(at) || this.postponed.has(at)) return false;
+    this.postponed.set(at, 1);
+    this.hints.add(at);
+    return true;
   }
   /** macOS can tell of a new name before the old one is known to be gone. Both belong in one story. */
   private async findOldNames(places: Set<ProjectPath>, result: Changes): Promise<void> {

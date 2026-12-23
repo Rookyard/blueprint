@@ -190,7 +190,8 @@ class NodeSession implements DriverSession {
         'Start it with node --inspect.',
       );
     }
-    const name = first.title ? nameOf(first.title.replaceAll('\\', '/'), this.start.root) : `port ${port}`;
+    const script = scriptOf(first.url) || first.title;
+    const name = script ? nameOf(script.replaceAll('\\', '/'), this.start.root) : `port ${port}`;
     this.title = `${name} on port ${port}`;
     if (!(await this.meet(port, first.id, name))) {
       throw new AppError(
@@ -351,7 +352,7 @@ class NodeSession implements DriverSession {
       },
       worker: ({ title, url, talk }) => {
         // Node calls them "[worker 1]", and puts a name behind it when the program gave one.
-        const given = title.replace(/^\[?worker( \d+)?\]?\s*/i, '');
+        const given = title.replace(/^\[?worker( \d+)?\]?\s*/i, '').replace(/^WorkerThread$/, '');
         const name = given || `Worker ${path.posix.basename(url.replaceAll('\\', '/'))}`;
         const worker = this.thread(`t${++this.lastThread}`, name.trim(), talk);
         this.add(worker);
@@ -541,6 +542,15 @@ const isUnder = (root: string, file: string) => {
   return inside !== '' && !inside.startsWith('..') && !path.isAbsolute(inside);
 };
 /** What a person calls a program: the file they wrote, or the tool from a package. */
+/** The file in an address like `file:///C:/kettle/tick.js`. The title has `_` for some signs on Windows. */
+export function scriptOf(url: string): string {
+  const place = /^file:\/\/\/?([A-Za-z]:.*)$/.exec(url)?.[1] ?? /^file:\/\/(\/.*)$/.exec(url)?.[1] ?? '';
+  try {
+    return decodeURIComponent(place);
+  } catch {
+    return place;
+  }
+}
 function nameOf(script: string, root: string): string {
   const tool = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(
     script.slice(script.lastIndexOf('/node_modules/')),
