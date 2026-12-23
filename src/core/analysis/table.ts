@@ -5,6 +5,7 @@ import { java } from './java';
 import type { Language } from './language';
 import { php } from './php';
 import { python } from './python';
+import { ruby } from './ruby';
 import { rust } from './rust';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
@@ -17,6 +18,7 @@ export const LANGUAGES: Language[] = [
   javascript,
   php,
   python,
+  ruby,
   rust,
   swift,
   typescript,
