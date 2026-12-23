@@ -81,6 +81,7 @@ interface Run {
   /** Lines that weren't sent yet. */
   waiting: Array<Omit<DebugLine, 'n' | 'sessionId'>>;
   n: number;
+  stops: number;
   path: SymbolId[];
   timers: { lines?: NodeJS.Timeout; running?: NodeJS.Timeout };
   over: Promise<void>;
@@ -302,6 +303,7 @@ class Service implements DebugService {
       lines: [],
       waiting: [],
       n: 0,
+      stops: 0,
       path: [],
       timers: {},
       over,
@@ -479,6 +481,7 @@ class Service implements DebugService {
     const top = frames.find((frame) => frame.from === 'project' && !frame.earlier);
     const full: DebugPause = {
       ...pause,
+      n: ++run.stops,
       ...(top?.path
         ? {
             at: {
@@ -531,8 +534,10 @@ class Service implements DebugService {
   }
   async type(sessionId: string, text: string) {
     const run = this.alive(sessionId);
-    await (await run.driver).type(text);
+    const typed = (await run.driver).type(text);
     this.write(run, { kind: 'asked', text: text.replace(/\r?\n$/, '') });
+    this.send(run);
+    await typed;
   }
 
   // Moving
@@ -606,6 +611,7 @@ class Service implements DebugService {
     if (options.look) return session.evaluate(text, options);
     // A question a person typed is part of what's written, with its answer.
     this.write(run, { kind: 'asked', text });
+    this.send(run);
     try {
       const value = await session.evaluate(text, options);
       this.write(run, { kind: 'answer', text: value.value, value });
@@ -613,6 +619,8 @@ class Service implements DebugService {
     } catch (error) {
       this.write(run, { kind: 'problem', text: error instanceof Error ? error.message : String(error) });
       throw error;
+    } finally {
+      this.send(run);
     }
   }
 

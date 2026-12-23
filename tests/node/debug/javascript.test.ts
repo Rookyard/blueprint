@@ -151,6 +151,18 @@ setInterval(() => {
 });
 
 describe('moving', () => {
+  it('tells one time around a loop from the next', async () => {
+    const w = await shop();
+    await w.stopAt('src/cart.js', 'sum');
+    const { id } = await w.start({ path: 'src/cart.js' });
+    const first = await w.paused(id);
+    await w.goOn(id);
+    const second = await w.paused(id);
+    expect(second.at).toEqual(first.at);
+    // The screen reads everything again when a stop is another one, and here nothing else says so.
+    expect(second).not.toEqual(first);
+  });
+
   it('steps over, into and out, and remembers the way', async () => {
     const w = await shop();
     await w.stopAt('src/cart.js', 'sum');
@@ -337,6 +349,25 @@ look.call({ shop: { teas: ['Mint', 'Assam'] } });
 });
 
 describe('programs', () => {
+  it('keeps what the person tells every Node, and no other debugger', async () => {
+    const before = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = '--no-deprecation --inspect-brk=127.0.0.1:1';
+    try {
+      const w = await debugWorld({ 'say.js': "console.log('quiet', process.noDeprecation === true);\n" });
+      const { id } = await w.start({ path: 'say.js' });
+      expect((await w.ended(id))?.exitCode).toBe(0);
+      expect(w.text()).toEqual(['quiet true']);
+    } finally {
+      if (before === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = before;
+    }
+  });
+
+  it('offers the file where a program without any other sign begins', async () => {
+    const w = await shop();
+    expect((await w.debug.targets()).map(({ title }) => title)).toEqual(['src/cart.js']);
+  });
+
   it('shows what a program writes while it waits for another one', async () => {
     const w = await debugWorld({
       'wait.js': `const { execFileSync } = require('child_process');
@@ -372,6 +403,8 @@ process.stdin.once('data', (d) => { console.log('Hello', String(d).trim()); proc
     await w.debug.type(id, 'Sam');
     expect((await w.ended(id))?.exitCode).toBe(3);
     expect(w.text()).toContain('Hello Sam');
+    expect(w.lines.filter((l) => l.kind === 'asked').map((l) => l.text)).toEqual(['Sam']);
+    expect(w.text().indexOf('Sam')).toBeLessThan(w.text().indexOf('Hello Sam'));
     const all = await w.debug.lines(id);
     expect(all.map((l) => l.n)).toEqual(all.map((_, i) => i + 1));
     expect(await w.debug.lines(id, all.length)).toEqual([]);

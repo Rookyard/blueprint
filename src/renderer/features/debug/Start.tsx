@@ -1,5 +1,5 @@
 /** "What do you want to run?": what the project can start, the open file, or a program that runs already. */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AppError, type DebugLanguage, type DebugTarget, type ProjectPath } from '../../../shared';
 import { api } from '../../api';
 import { Button, Choice, Dialog, Switch, TextField, toastError, Working } from '../../ui';
@@ -77,6 +77,13 @@ function Choose({ path }: { path?: ProjectPath }) {
     };
   }, []);
 
+  const form = useRef<HTMLFormElement>(null);
+  // There was nothing to choose from when the dialog opened. From here Enter runs it.
+  const here = targets !== null;
+  useEffect(() => {
+    if (here) form.current?.querySelector<HTMLElement>('input:checked')?.focus();
+  }, [here]);
+
   const target = targets?.find((t) => t.id === picked);
   const joining = picked === JOIN;
   const portNumber = Number(port || PORTS[language]);
@@ -116,6 +123,7 @@ function Choose({ path }: { path?: ProjectPath }) {
   }
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         void start();

@@ -568,10 +568,19 @@ export function pretendDebug(emitter: Emitter, project: () => OpenProject | null
     evaluate: async (id, text, options) => {
       const run = find(id);
       const place = options?.frameId ? beatOf(run)?.stack[Number(options.frameId)] : undefined;
-      return value(run, text, look(run, text, place));
+      if (options?.look) return value(run, text, look(run, text, place));
+      say(run, 'asked', text);
+      try {
+        const answer = value(run, text, look(run, text, place));
+        say(run, 'answer', answer.value, { value: answer });
+        return answer;
+      } catch (error) {
+        say(run, 'problem', error instanceof Error ? error.message : String(error));
+        throw error;
+      }
     },
     lines: async (id, after = 0) => find(id).lines.filter((l) => l.n > after),
-    type: async (id, text) => say(find(id), 'output', text),
+    type: async (id, text) => say(find(id), 'asked', text),
 
     breakpoints: async () => points,
     setBreakpoint: async ({ id, on = true, ...input }) => {

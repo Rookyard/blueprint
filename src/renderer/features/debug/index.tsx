@@ -46,5 +46,5 @@ startFollowing();
 useProject.subscribe((now, before) => {
   if (now.current?.id === before.current?.id) return;
   startOver();
-  useAsked.setState({ mine: {}, cleared: {}, history: [] });
+  useAsked.setState({ cleared: {}, history: [] });
 });

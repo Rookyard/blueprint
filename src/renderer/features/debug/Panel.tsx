@@ -230,7 +230,7 @@ function Way() {
         >
           <i aria-hidden="true" />
           <span className="code">
-            {/^<module>$/.test(frame.name) ? where : frame.name || 'without a name'}
+            {/^(<module>|\(top level\))$/.test(frame.name) ? where : frame.name || 'without a name'}
           </span>
           <small>
             {where}:{frame.line}

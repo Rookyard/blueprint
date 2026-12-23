@@ -13,6 +13,7 @@ import {
 import { findProgram, readEnv, thisComputer } from '../../agents/find';
 import { launch, programEnv, type Running, runOnce } from '../../agents/launch';
 import { endAll, familyOf } from '../../family';
+import { shellNodeOptions } from '../../login-shell';
 import type {
   DebugDriver,
   DriverBreakpoint,
@@ -141,7 +142,8 @@ class NodeSession implements DriverSession {
       const name = nameOf(hello.script, root);
       void this.meet(hello.port, hello.id, name, hello.pid);
     });
-    const theirs = input.env?.NODE_OPTIONS ?? readEnv(thisComputer.env, 'NODE_OPTIONS') ?? '';
+    const theirs =
+      input.env?.NODE_OPTIONS ?? readEnv(thisComputer.env, 'NODE_OPTIONS') ?? shellNodeOptions ?? '';
     const env = {
       ...plain,
       ...input.env,

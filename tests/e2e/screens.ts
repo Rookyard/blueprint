@@ -121,3 +121,17 @@ export const walkthrough = (page: Page) => {
     putAway: page.locator('[data-walkthrough][data-folded]'),
   };
 };
+
+export const debug = (page: Page) => ({
+  /** What to run. */
+  dialog: page.getByRole('dialog', { name: 'What do you want to run?' }),
+  /** Over the work, while something runs. */
+  strip: page.getByRole('region', { name: 'Debugging' }),
+  /** The panel on the right. */
+  values: page.getByRole('tree', { name: 'Values' }),
+  value: (name: string) =>
+    page.getByRole('tree', { name: 'Values' }).getByRole('treeitem', { name: new RegExp(`^${name}:`) }),
+  way: page.getByRole('list', { name: /^How it got here/ }),
+  said: page.getByRole('log', { name: 'What the program says' }),
+  prompt: page.locator('#debug-prompt'),
+});

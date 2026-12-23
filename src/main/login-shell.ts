@@ -113,6 +113,12 @@ export function whatToAdd(ours: Env, theirs: Record<string, string>): Record<str
   return added;
 }
 
+/**
+ * What the person tells every Node, like a larger memory. It isn't added to our own environment, because
+ * our own parts run in Node too. The debugger hands it on.
+ */
+export let shellNodeOptions: string | undefined;
+
 let asked: { at: number; answer: Promise<void> } | null = null;
 /** Programs get installed while the app is open, so an old answer isn't good enough to look with. */
 const GOOD_FOR = 60_000;
@@ -122,6 +128,7 @@ export function shellEnvironment({ again = false } = {}): Promise<void> {
   if (process.platform !== 'darwin') return Promise.resolve();
   if (asked && !(again && Date.now() - asked.at > GOOD_FOR)) return asked.answer;
   const answer = askShell(loginShell()).then((theirs) => {
+    shellNodeOptions = theirs?.NODE_OPTIONS || undefined;
     if (theirs)
       Object.assign(process.env, whatToAdd({ ...process.env, PATH: givenEnvironment.PATH }, theirs));
     else console.warn("[shell] The person's shell didn't say which folders it uses.");

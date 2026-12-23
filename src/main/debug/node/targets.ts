@@ -163,7 +163,32 @@ export async function findTargets(project: DebugProject): Promise<DebugTarget[]>
       if (found.length >= 3) break;
     }
   }
+  if (found.length === 0) {
+    for (const file of await beginnings(project, files)) {
+      const target = await targetForFile(project, file);
+      if (target) found.push(target);
+    }
+  }
   return found;
+}
+/** Files that use others and that nothing uses: that's where a program without any other sign begins. */
+async function beginnings(project: DebugProject, files: string[]): Promise<string[]> {
+  const { wires } = await project.graph();
+  const uses = new Set<string>();
+  const used = new Set<string>();
+  const fileOf = (id: string) => id.split('#', 1)[0] as string;
+  for (const { from, to } of Object.values(wires)) {
+    if (fileOf(from) === fileOf(to)) continue;
+    uses.add(fileOf(from));
+    used.add(fileOf(to));
+  }
+  const alone = files.filter(
+    (file) =>
+      CODE.test(file) && !TEST.test(file) && !/\.config\.|(^|\/)\.|\.[jt]sx$/.test(file) && !used.has(file),
+  );
+  const first = alone.filter((file) => uses.has(file));
+  const depth = (file: string) => file.split('/').length;
+  return (first.length > 0 ? first : alone).sort((a, b) => depth(a) - depth(b)).slice(0, 3);
 }
 const rankOf = (name: string) => {
   const at = FIRST.indexOf(name.split(/[:.-]/)[0] as string);

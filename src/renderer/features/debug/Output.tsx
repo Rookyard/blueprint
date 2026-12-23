@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { DebugValue } from '../../../shared';
+import type { DebugLine, DebugValue } from '../../../shared';
 import { useDebug, useDebugSession } from '../../state/debug';
 import { useProject } from '../../state/project';
 import { Button, Empty, IconButton, toast, toastError } from '../../ui';
@@ -21,7 +21,7 @@ import { placesIn } from '../terminal/public';
 import { choose, isGoing, showLine } from './actions';
 import css from './Output.module.css';
 import { Sessions } from './Strip';
-import { clearSaid, type Said, send, together, useAsked } from './said';
+import { clearSaid, send, useAsked } from './said';
 import { useOwnSource, ValueTree } from './Values';
 import { sayState, withoutColors } from './words';
 
@@ -31,11 +31,10 @@ export function OutputPanel({ visible }: { visible: boolean }) {
   const session = useDebugSession();
   const id = session?.id ?? '';
   const lines = useDebug((s) => s.lines[id]) ?? NONE;
-  const mine = useAsked((s) => s.mine[id]) ?? NONE;
   const cleared = useAsked((s) => s.cleared[id]) ?? 0;
   // A program that talks a lot is drawn as fast as the screen can keep up, and typing stays quick.
   const late = useDeferredValue(lines);
-  const all = useMemo(() => together(late, mine, cleared), [late, mine, cleared]);
+  const all = useMemo(() => (cleared ? late.filter(({ n }) => n > cleared) : late), [late, cleared]);
   if (!session) {
     return (
       <div className={css.panel}>
@@ -45,7 +44,8 @@ export function OutputPanel({ visible }: { visible: boolean }) {
       </div>
     );
   }
-  const answer = mine.at(-1);
+  const question = all.findLastIndex(({ kind }) => kind === 'asked');
+  const answer = all.slice(question + 1).find(({ kind }) => kind === 'answer' || kind === 'problem');
   return (
     <div className={css.panel}>
       <div className={css.bar}>
@@ -74,14 +74,14 @@ export function OutputPanel({ visible }: { visible: boolean }) {
       </div>
       <Lines key={id} lines={all} visible={visible} />
       <p className="visually-hidden" aria-live="polite">
-        {answer && answer.kind !== 'asked' ? answer.text : ''}
+        {question >= 0 && answer ? answer.text : ''}
       </p>
       {isGoing(session) && <Prompt paused={session.state === 'paused'} />}
     </div>
   );
 }
 
-function Lines({ lines, visible }: { lines: Said[]; visible: boolean }) {
+function Lines({ lines, visible }: { lines: DebugLine[]; visible: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   /** At the end already, so it goes along with what comes. Scrolling up stays where it is. */
   const atEnd = useRef(true);
@@ -90,7 +90,7 @@ function Lines({ lines, visible }: { lines: Said[]; visible: boolean }) {
     getScrollElement: () => box.current,
     estimateSize: () => 20,
     overscan: 24,
-    getItemKey: (index) => lines[index]?.key ?? index,
+    getItemKey: (index) => lines[index]?.n ?? index,
   });
   const height = list.getTotalSize();
   // biome-ignore lint/correctness/useExhaustiveDependencies: whenever it got longer, or came into sight
@@ -134,7 +134,7 @@ function Lines({ lines, visible }: { lines: Said[]; visible: boolean }) {
   );
 }
 
-const Line = memo(function Line({ line }: { line: Said }) {
+const Line = memo(function Line({ line }: { line: DebugLine }) {
   const { kind, value, at } = line;
   const text = withoutColors(line.text);
   return (
@@ -143,7 +143,7 @@ const Line = memo(function Line({ line }: { line: Said }) {
         {kind === 'asked' ? <CaretRight size={10} weight="bold" /> : <i />}
       </span>
       {value?.ref ? (
-        <Opened sessionId={line.sessionId} value={value} id={line.key} />
+        <Opened sessionId={line.sessionId} value={value} id={`line ${line.n}`} />
       ) : (
         <pre className="code">
           <Words text={text} />
