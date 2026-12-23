@@ -809,12 +809,16 @@ function finish(atlas: Atlas, boxes: SceneBox[], set: WireSet, hidden: number): 
 
 /**
  * A page loads its script, and the script takes hold of the page's elements. That's one thing said twice,
- * and drawn both ways the page would end up behind its own script.
+ * and drawn both ways the page would end up behind its own script. The same goes for an app whose parts use
+ * a stylesheet that lies beside the app.
  */
 function hideReachingBack(atlas: Atlas, wires: SceneWire[]) {
   const languageOf = (id: SymbolId) => atlas.graph.files[pathOfSymbol(id)]?.language;
   const isReaching = ({ links }: SceneWire) =>
-    links.every(({ from, to }) => languageOf(to) === 'html' && /script$/.test(languageOf(from) ?? ''));
+    links.every(({ from, to }) => {
+      const language = languageOf(to);
+      return isSheet(language) || (language === 'html' && /script$/.test(languageOf(from) ?? ''));
+    });
   const reaching = wires.filter(isReaching);
   if (reaching.length === 0) return;
   const next = new Map<string, string[]>();
