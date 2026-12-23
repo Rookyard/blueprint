@@ -6,12 +6,14 @@
  */
 import type { LanguageId } from '../../shared';
 import type { ScannedBox } from './python/scan';
-import type { TreeOptions } from './tree';
+import type { ReadTree, TreeOptions } from './tree';
 import type { Start, TreeFiles } from './trees';
 
 export interface LanguageReader {
   start: Start;
   tree?: TreeOptions;
+  /** Reads the text itself, without a grammar. */
+  parse?: ReadTree;
   /** Finds boxes for the timeline without a parser. Without it, the parser does that too. */
   scan?: (text: string, path: string) => ScannedBox[];
 }

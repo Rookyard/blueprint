@@ -47,7 +47,7 @@ export const symbolsField = StateField.define<Placed[]>({
 export const symbolsIn = (state: EditorState): Placed[] => state.field(symbolsField, false) ?? [];
 
 /** Kinds that count as "a function" for marks and the line above them. */
-const SHOWN = new Set(['function', 'component', 'hook', 'method', 'class']);
+const SHOWN = new Set(['function', 'component', 'hook', 'method', 'class', 'style']);
 export const isShown = (p: Placed) => SHOWN.has(p.node.kind);
 
 /** The boxes around a position, from the outside in. */

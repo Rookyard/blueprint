@@ -62,7 +62,7 @@ export function boxColor(kind: SymbolKind | null | undefined): string {
   if (kind === 'component') return 'var(--box-component)';
   if (kind === 'hook') return 'var(--box-hook)';
   if (kind === 'class') return 'var(--box-class)';
-  if (kind === 'value' || kind === 'type') return 'var(--box-value)';
+  if (kind === 'value' || kind === 'type' || kind === 'style') return 'var(--box-value)';
   if (kind === 'function' || kind === 'method') return 'var(--box-function)';
   return 'var(--box-file)';
 }
