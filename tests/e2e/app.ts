@@ -61,6 +61,25 @@ export async function makeHome({ walkthrough = false } = {}): Promise<Home> {
     for (const name of ['.profile', '.bash_profile', '.bashrc', '.zprofile', '.zshrc'])
       await writeFile(path.join(folder, name), `export PATH="${programFolders(home)}"\n`);
   }
+  if (process.platform === 'darwin') {
+    // macOS keeps keychains in the person's folder too. Without one it asks what to do, and waits.
+    const chain = 'login.keychain-db';
+    const steps = [
+      `create-keychain -p mac ${chain}`,
+      `default-keychain -s ${chain}`,
+      `list-keychains -s ${chain}`,
+    ];
+    const all = [...steps, `set-keychain-settings ${chain}`, `unlock-keychain -p mac ${chain}`];
+    await mkdir(path.join(folder, 'Library/Keychains'), { recursive: true });
+    await mkdir(path.join(folder, 'Library/Preferences'), { recursive: true });
+    for (const step of all) {
+      const { status, stderr } = spawnSync('/usr/bin/security', step.split(' '), {
+        env: { ...process.env, HOME: folder },
+        encoding: 'utf8',
+      });
+      if (status !== 0) console.log(`security ${step}: ${stderr}`);
+    }
+  }
   return home;
 }
 export const dropHome = (home: Home) =>
