@@ -460,6 +460,7 @@ export class GraphService implements GraphReader {
     for (const [path, bytes] of texts) {
       const known = this.store.files.has(path);
       const ready = parsed.get(path);
+      this.onFile(path);
       const change = ready ? this.takeText(path, ready.file.text, ready) : this.takeBytes(path, bytes);
       const now = this.store.files.has(path);
       if (known !== now) filesChanged = true;
@@ -467,6 +468,7 @@ export class GraphService implements GraphReader {
       if (now) first.add(path);
       if (change === 'outside') outside.push(path);
     }
+    this.onFile(null);
     if (this.stopped) return;
 
     // Who used these files before counts too: an import may have just been taken out.
@@ -717,9 +719,10 @@ export class GraphService implements GraphReader {
   }
 
   async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
-    if (tooMuch(text)) return [];
+    if (tooMuch(text) || this.skip.has(path)) return [];
     const language = languageOf(path, text);
     await this.prepare(language);
+    this.onFile(path);
     try {
       if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
       const parse = this.parsers.get(language);
@@ -727,6 +730,8 @@ export class GraphService implements GraphReader {
     } catch {
       // Thousands of brackets in each other are more than anyone can follow.
       return [];
+    } finally {
+      this.onFile(null);
     }
   }
 

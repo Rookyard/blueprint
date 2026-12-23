@@ -122,7 +122,7 @@ export class GraphClient implements GraphReader {
     clearInterval(this.watch);
     if (this.stopped) return;
     // Without the file it stopped at, the next one gets further.
-    if (this.at !== null && this.skip.size < MOST_SKIPPED) this.skip.add(this.at);
+    if (this.at !== null && !this.skip.has(this.at) && this.skip.size < MOST_SKIPPED) this.skip.add(this.at);
     else this.crashes++;
     console.error(`[analysis] The code reader stopped (${code}).`);
     if (this.crashes >= MOST_CRASHES) {
@@ -136,6 +136,12 @@ export class GraphClient implements GraphReader {
       return;
     }
     this.again = emptyGraph();
+    // Everything is read again anyway, and the change may be what it stopped at.
+    for (const [id, call] of this.waiting) {
+      if (call.method !== 'filesChanged') continue;
+      call.resolve(undefined);
+      this.waiting.delete(id);
+    }
     const process = this.open();
     const calls = [...this.waiting];
     if (!calls.some(([, call]) => call.method === 'get')) void this.call('get').catch(() => {});
