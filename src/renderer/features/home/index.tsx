@@ -21,6 +21,7 @@ import { useTheme } from '../../styles/ThemeProvider';
 import { Button, cx, IconButton, Menu, Tooltip } from '../../ui';
 import { registerCommands } from '../../workspace/registry';
 import { connectAgent } from '../agents/public';
+import { newProject } from '../new-project/public';
 import { openSettings } from '../settings/public';
 import { UpdateMark } from '../updates/public';
 import css from './Home.module.css';
@@ -44,7 +45,7 @@ registerCommands(
     title: 'Make a new project',
     group: 'Project',
     icon: Plus,
-    run: () => showDialog('new'),
+    run: () => newProject(),
   },
   {
     id: 'project.practice',
@@ -111,7 +112,7 @@ function Welcome() {
           </Button>
           <Menu
             items={() => [
-              { label: 'New project', icon: Plus, run: () => showDialog('new') },
+              { label: 'New project', icon: Plus, run: () => newProject() },
               { label: 'Practice project', icon: Toolbox, run: () => void openPractice() },
             ]}
             align="end"

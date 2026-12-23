@@ -3,11 +3,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { baseplates, filesOf, ignoreFor } from '../../core/baseplates';
 import type { Emitter } from '../../core/emitter';
-import type { Folder } from '../../core/platform';
+import { type Folder, toBytes } from '../../core/platform';
 import { OpenProject } from '../../core/project';
 import {
   AppError,
+  type NewProject,
+  type NewProjectCheck,
   type OpenOptions,
   type PickFor,
   PRODUCT,
@@ -439,25 +442,72 @@ export class ProjectsService implements ProjectsApi {
 
   // New ones
 
-  create({ parent, name }: { parent: string; name: string }) {
+  async baseplates() {
+    return baseplates();
+  }
+  /** Where it would be, once its name and place have nothing wrong with them. */
+  private newRoot(parent: string, name: string) {
+    const clean = name.trim();
+    const problem = folderNameProblem(clean);
+    if (problem) throw new AppError('bad-name', problem.message, problem.hint);
+    const place = cleanRoot(parent, this.system.platform);
+    const root = path.join(place, clean);
+    if (isTooLong(root, this.system.platform)) {
+      throw new AppError('path-too-long', "That folder's address gets too long.", 'Pick a higher folder.');
+    }
+    return { clean, place, root };
+  }
+  private nameTaken = (name: string) =>
+    new AppError(
+      'name-taken',
+      `There's already a folder called ${name} there.`,
+      'Use another name, or open that folder instead.',
+    );
+  async checkNew({ parent, name }: { parent: string; name: string }): Promise<NewProjectCheck> {
+    try {
+      const { clean, root } = this.newRoot(parent, name);
+      // A place that doesn't answer isn't a problem with the name. Making it says what's wrong.
+      const taken = await Promise.race([
+        fs.lstat(root).then(
+          () => true,
+          () => false,
+        ),
+        wait(PATIENCE).then(() => false),
+      ]);
+      if (taken) throw this.nameTaken(clean);
+      return { problem: null, id: await this.idFromBefore(this.key(root)) };
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      return { problem: { message: error.message, hint: error.hint }, id: null };
+    }
+  }
+  /**
+   * There was a project in this very place, and its folder is gone. What was in it can still be had back
+   * from its timeline, so whatever is made there now goes on with the same id.
+   */
+  private async idFromBefore(key: string): Promise<string | null> {
+    const listed = this.saved.recent.find((entry) => this.key(entry.root) === key);
+    if (listed) return listed.id;
+    const id = this.idFor(key);
+    return (await isFolder(path.join(this.dataRoot, 'projects', id))) ? id : null;
+  }
+  private async mayHaveId(id: string): Promise<boolean> {
+    if (!/^[\w-]{8,64}$/.test(id)) return false;
+    const taken =
+      this.saved.recent.some((entry) => entry.id === id) || Object.values(this.saved.moved).includes(id);
+    return !taken && !(await isFolder(path.join(this.dataRoot, 'projects', id)));
+  }
+
+  create({ parent, name, id, start }: NewProject) {
     return this.inTurn(async () => {
-      const clean = name.trim();
-      const problem = folderNameProblem(clean);
-      if (problem) throw new AppError('bad-name', problem.message, problem.hint);
-      const place = cleanRoot(parent, this.system.platform);
-      const root = path.join(place, clean);
-      if (isTooLong(root, this.system.platform)) {
-        throw new AppError('path-too-long', "That folder's address gets too long.", 'Pick a higher folder.');
-      }
+      const { clean, place, root } = this.newRoot(parent, name);
+      const files = start && (start.files === 'all' ? filesOf : ignoreFor)(start.baseplate, clean);
+      if (start && !files) throw new AppError('no-baseplate', "There's no baseplate like that.");
+      const key = this.key(root);
+      const before = await this.idFromBefore(key);
       await fs.mkdir(root).catch((error) => {
         const code = codeOf(error);
-        if (code === 'EEXIST') {
-          throw new AppError(
-            'name-taken',
-            `There's already a folder called ${clean} there.`,
-            'Use another name, or open that folder instead.',
-          );
-        }
+        if (code === 'EEXIST') throw this.nameTaken(clean);
         if (code === 'ENOENT') {
           throw new AppError('no-folder', "The place for it isn't there anymore.", 'Pick another place.');
         }
@@ -469,9 +519,40 @@ export class ProjectsService implements ProjectsApi {
         }
         throw error;
       });
-      this.saved = { ...this.saved, newIn: place };
-      return this.openNow(root, { force: true });
+      const written: string[] = [];
+      try {
+        const folder = new DiskFolder(root);
+        for (const [file, text] of Object.entries(files ?? {})) {
+          written.push(file);
+          await folder.write(file, toBytes(text));
+        }
+        this.saved = { ...this.saved, newIn: place };
+        // The folder has to lead to this id again, also after it was taken off the list.
+        if (!before && id && (await this.mayHaveId(id))) {
+          this.saved = { ...this.saved, moved: { ...this.saved.moved, [key]: id } };
+        }
+        return await this.openNow(root, { force: true });
+      } catch (error) {
+        await this.takeBack(root, written);
+        throw error;
+      }
     });
+  }
+  /**
+   * Making it stopped halfway, so the name is free again for the next try. Takes away only what was
+   * written a moment ago: a folder that has anything else in it stays.
+   */
+  private async takeBack(root: string, written: string[]) {
+    const folders = new Set<string>();
+    for (const file of written) {
+      await fs.rm(path.join(root, ...file.split('/')), { force: true }).catch(() => {});
+      for (let at = path.posix.dirname(file); at !== '.'; at = path.posix.dirname(at)) folders.add(at);
+    }
+    const deepest = [...folders].sort((a, b) => b.length - a.length);
+    for (const at of [...deepest, '']) await fs.rmdir(path.join(root, ...at.split('/'))).catch(() => {});
+    if (await isFolder(root)) return;
+    const { [this.key(root)]: _gone, ...moved } = this.saved.moved;
+    this.saved = { ...this.saved, moved };
   }
 
   openSample() {
