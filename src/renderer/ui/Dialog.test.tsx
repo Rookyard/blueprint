@@ -144,3 +144,25 @@ it('a button that waits stays in reach, and says that it waits', async () => {
   expect(button.hasAttribute('aria-disabled')).toBe(false);
   expect(document.activeElement).toBe(button);
 });
+
+describe('a question', () => {
+  it('that takes the place of another starts over, and answers the first with no', async () => {
+    render(
+      <UiProvider>
+        <button type="button">Page</button>
+      </UiProvider>,
+    );
+    named('Page').focus();
+    const first = askPerson({ title: 'Save it?', yes: 'Save', enter: true });
+    await keyboardIsOn(await screen.findByRole('button', { name: 'Save' }));
+    const second = askPerson({ title: 'Remove it for good?', yes: 'Remove', danger: true });
+    expect(await first).toBe('no');
+    await screen.findByRole('dialog', { name: 'Remove it for good?' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // Not on the button that was where "Save" had been.
+    await keyboardIsOn(named('Cancel'));
+    await userEvent.keyboard('{Escape}');
+    expect(await second).toBe('no');
+    await keyboardIsOn(named('Page'));
+  });
+});

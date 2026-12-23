@@ -8,7 +8,14 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { type Computer, findProgram, readEnv, thisComputer, windowsFolders } from '../../agents/find';
+import {
+  type Computer,
+  findProgram,
+  readEnv,
+  searchFolders,
+  thisComputer,
+  windowsFolders,
+} from '../../agents/find';
 import { programEnv, runOnce } from '../../agents/launch';
 
 export interface Python {
@@ -159,10 +166,18 @@ const own = (windows: boolean) => [
   { name: 'python', args: [] },
 ];
 
-async function ownPython(root: string): Promise<Python> {
+/** This one is asked what it has, so it runs. One that came with the project only runs when somebody starts it. */
+export async function ownPython(root: string, computer: Computer = thisComputer): Promise<Python> {
   const windows = process.platform === 'win32';
+  const real = await fs.realpath(root).catch(() => root);
+  const isOwn = (folder: string) =>
+    [root, real].every((top) => {
+      const inside = path.relative(top, folder);
+      return inside.startsWith('..') || path.isAbsolute(inside);
+    });
+  const folders = (await searchFolders(computer)).filter(isOwn);
   for (const { name, args } of own(windows)) {
-    const program = await findProgram([name]);
+    const program = await findProgram([name], computer, folders);
     const answer = program && (await ask(program, args));
     if (!answer) continue;
     const [file, debugpy, has, managed] = answer;
