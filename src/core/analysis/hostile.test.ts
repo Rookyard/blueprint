@@ -54,7 +54,9 @@ describe('text that a pattern could take for ever on', () => {
     });
     expect(graph.files['a.scss']?.problem).toContain('no "}"');
     for (const path of ['a.scss', 'b.less', 'c.css'])
-      expect(Object.values(graph.symbols).some((box) => box.path === path && box.name.includes('go'))).toBe(true);
+      expect(Object.values(graph.symbols).some((box) => box.path === path && box.name.includes('go'))).toBe(
+        true,
+      );
   });
   it('settings', async () => {
     const graph = await read({
@@ -103,25 +105,45 @@ describe('files that hand on what others have', () => {
 const PUMPS = [
   ...['\n', ' \n', 'a\n', '(\n', '((((\n', '{\n', '[\n', '<\n', '"\n', "'\n", '`\n', '/*\n', '*/\n', '//\n'],
   ...['#\n', '#if a\n', '@A\n', '@A(\n', '<a \n', '<!--\n', '${\n', '#{\n', '"${\n', '\\\n', ',\n', ';\n'],
-  ...['if a {\n', 'fn a(\n', 'a.b.\n', 'a: b\n', 'a = \n', 'int \n', 'class A {\n', 'do\n', '-- \n', '=begin\n'],
+  ...[
+    'if a {\n',
+    'fn a(\n',
+    'a.b.\n',
+    'a: b\n',
+    'a = \n',
+    'int \n',
+    'class A {\n',
+    'do\n',
+    '-- \n',
+    '=begin\n',
+  ],
   ...['a::b\n', '=> \n', 'a b c d\n', 'let a = b;\n', 'a(b, c)\n', '/** @a {b} */\n', '<<<A\n', '$$\n'],
 ];
 const HOSTILE = process.env.HOSTILE ?? '';
 describe.each(LANGUAGES.filter(({ id }) => HOSTILE === '1' || HOSTILE === id))('$title', ({ id }) => {
-  const sample = samples.map((one) => one.samples?.[id] ?? one.sample).find((one) => {
-    return one && Object.keys(one.files).some((path) => path.endsWith(`.${endingOf(id)}`));
-  });
+  const sample = samples
+    .map((one) => one.samples?.[id] ?? one.sample)
+    .find((one) => {
+      return one && Object.keys(one.files).some((path) => path.endsWith(`.${endingOf(id)}`));
+    });
   const start = Object.entries(sample?.files ?? {}).find(([path]) => path.endsWith(`.${endingOf(id)}`))?.[1];
-  it.each(PUMPS)('%j', async (pump) => {
-    const size = Number(process.env.SIZE ?? 200_000);
-    for (const text of [pump.repeat(size / pump.length), (start ?? '') + pump.repeat(size / pump.length)]) {
-      const at = performance.now();
-      const { service } = readProject({ [`bad.${endingOf(id)}`]: text, [`good.${endingOf(id)}`]: start ?? '' });
-      const graph = await service.get();
-      const took = performance.now() - at;
-      if (took > 4000) console.log(`SLOW ${id} ${JSON.stringify(pump)} ${Math.round(took)} ms`);
-      const good = graph.files[`good.${endingOf(id)}`];
-      if (good?.problem) console.log(`LOST ${id} ${JSON.stringify(pump)} ${good.problem}`);
-    }
-  }, 60_000);
+  it.each(PUMPS)(
+    '%j',
+    async (pump) => {
+      const size = Number(process.env.SIZE ?? 200_000);
+      for (const text of [pump.repeat(size / pump.length), (start ?? '') + pump.repeat(size / pump.length)]) {
+        const at = performance.now();
+        const { service } = readProject({
+          [`bad.${endingOf(id)}`]: text,
+          [`good.${endingOf(id)}`]: start ?? '',
+        });
+        const graph = await service.get();
+        const took = performance.now() - at;
+        if (took > 4000) console.log(`SLOW ${id} ${JSON.stringify(pump)} ${Math.round(took)} ms`);
+        const good = graph.files[`good.${endingOf(id)}`];
+        if (good?.problem) console.log(`LOST ${id} ${JSON.stringify(pump)} ${good.problem}`);
+      }
+    },
+    60_000,
+  );
 });
