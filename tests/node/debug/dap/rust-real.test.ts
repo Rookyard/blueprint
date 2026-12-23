@@ -114,7 +114,10 @@ real('A Rust program', { timeout: PATIENCE }, () => {
     ]);
     const { values, by, frameId } = await local(session);
     expect(Object.fromEntries(values.map(({ name, type, value }) => [name, `${type} = ${value}`]))).toEqual({
-      teas: 'Vec<Tea> = [Tea { name: "Assam", grams: 3.5, kind: Black { minutes: 4 } }, …]',
+      // Apple's LLDB writes what's inside of an enum closer together.
+      teas: expect.stringMatching(
+        /^Vec<Tea> = \[Tea \{ name: "Assam", grams: 3\.5, kind: Black ?\{ ?minutes: ?4 ?\} \}, /,
+      ),
       kinds: 'Kind[3] = [Mix("mint", 3), Mix("", 1), Green]',
       prices: 'HashMap<&str, i32> = {"a": 1}',
       some: 'Option<i32> = Some(4)',
