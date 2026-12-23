@@ -24,9 +24,8 @@ You're responsible for anything an agent writes under your name.
 
 ## Reporting
 
-If something happens to you, or you see it happen to someone else, write to:
-
-> **To fill in by the owner:** an email address.
+If something happens to you, or you see it happen to someone else, email
+[iluvoses@gmail.com](mailto:iluvoses@gmail.com).
 
 We read every report and talk to the people involved. We won't pass on your name without asking you. Depending on what
 happened, we may ask someone to stop, remove what they wrote, or ban them temporarily or permanently.

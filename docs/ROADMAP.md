@@ -5,8 +5,6 @@ What we want to do next. For what's in each version so far, see [releases](relea
 ## Before going public
 
 - Look into the name. At least one other coding tool is called Blueprint.
-- Add a security contact to [SECURITY.md](SECURITY.md) and one for conduct reports to
-  [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md).
 - Re-read each agent vendor's terms. [AGENTS.md](AGENTS.md) has what we found, with dates, and two open questions.
 
 ## The app

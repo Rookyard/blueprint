@@ -81,10 +81,7 @@ If you manage computers that only allow known programs, note that `Blueprint.exe
 
 ## Reporting a problem
 
-Please don't open a public issue for a security problem. Write to:
-
-> **To fill in by the owner:** an email address, or "Report a vulnerability" on GitHub (switch it on
-> under Settings, Security, Private vulnerability reporting).
+Please don't open a public issue for a security problem. Email [iluvoses@gmail.com](mailto:iluvoses@gmail.com) instead.
 
 Tell us what you did, what happened and which version you have (Settings, About). A small project that reproduces it helps most.
 Leave out real keys and private code.
