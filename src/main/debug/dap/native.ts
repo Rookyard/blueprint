@@ -497,6 +497,11 @@ export class NativeSession extends DapSession {
         indexedVariables: 0,
       };
     const address = /^0x[0-9a-f]+(?= \{|$)/i.exec(value)?.[0];
+    // On a Mac a `std::unique_ptr` comes as a thing with a pointer in it.
+    if (!address && !rust && /^std::(?:__1::)?(?:unique|shared)_ptr</.test(type)) {
+      const [kept] = await this.inOf(variable, peer, 1);
+      if (kept?.name === 'pointer') return { ...variable, value: (await this.readable(kept, peer)).value };
+    }
     if (address) {
       const plain = { ...variable, value: plainValue(address, this.language) };
       if (/^0x0*$/.test(address)) return { ...plain, variablesReference: 0 };

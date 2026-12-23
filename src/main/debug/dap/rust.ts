@@ -43,13 +43,13 @@ async function readers(rustc: string | null, kit: BuildKit, cwd: string): Promis
     );
   const text = (name: string) => JSON.stringify(path.join(etc, name));
   return {
-    ...((await has('lldb_lookup.py')) &&
-      (await has('lldb_commands')) && {
-        lldb: [
-          `command script import ${text('lldb_lookup.py')}`,
-          `command source -s 1 ${text('lldb_commands')}`,
-        ],
-      }),
+    ...((await has('lldb_lookup.py')) && {
+      lldb: [
+        `command script import ${text('lldb_lookup.py')}`,
+        // Newer ones say all of this by themselves when they're brought in.
+        ...((await has('lldb_commands')) ? [`command source -s 1 ${text('lldb_commands')}`] : []),
+      ],
+    }),
     ...((await has('gdb_lookup.py')) && {
       gdb: [
         `python import sys; sys.path.insert(0, ${JSON.stringify(etc)}); import gdb_lookup; gdb_lookup.register_printers(gdb)`,
