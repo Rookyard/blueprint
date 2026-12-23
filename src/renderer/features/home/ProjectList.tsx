@@ -56,10 +56,13 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
       className={css.wide}
       actions={
         <>
-          <Button icon={Plus} onClick={() => {
+          <Button
+            icon={Plus}
+            onClick={() => {
               closeDialog();
               newProject(arrival);
-            }}>
+            }}
+          >
             New project
           </Button>
           <Button icon={FolderOpen} onClick={() => void pickAndOpen(arrival)}>

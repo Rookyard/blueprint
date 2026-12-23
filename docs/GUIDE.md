@@ -36,7 +36,9 @@ The first time a project opens, a short walk goes through the parts of the windo
 `Escape` ends it. "Show me around" in the command box, or the button in Settings, You, brings it back.
 
 At home you find your projects as houses in a town. Open a folder with the button, or drop one on the window.
-"New project" makes an empty folder for you and an agent to fill.
+"New project" asks for a name, a place and a language, and shows a building going up while you answer. With
+"Start on a baseplate" the folder starts with a small program that runs, one test and a README. If you write a
+message, your agent starts on it when the project opens. Nothing is installed or run for you.
 
 ![The home screen: a greeting on the sky of the hour, two buttons, and a row of houses that are your projects.](pictures/screens/home.png)
 
