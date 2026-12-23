@@ -11,7 +11,7 @@ export function serveReader(line: Line<FromReader, ToReader>) {
   let counter = 0;
   const lists = new Map<number, (paths: string[]) => void>();
 
-  const open = (root: string) => {
+  const open = (root: string, skip: string[]) => {
     const emitter = new Emitter();
     emitter.on('graph:changed', (delta) => line.send({ say: 'delta', delta }));
     const list = () =>
@@ -22,6 +22,8 @@ export function serveReader(line: Line<FromReader, ToReader>) {
     service = new GraphService(new DiskFolder(root), list, emitter, {
       root: slashes(root),
       outside: outsideFilesFor(root),
+      skip,
+      onFile: (path) => line.send({ say: 'at', path }),
     });
   };
 
@@ -44,7 +46,7 @@ export function serveReader(line: Line<FromReader, ToReader>) {
   };
 
   line.listen((message) => {
-    if (message.say === 'open') open(message.root);
+    if (message.say === 'open') open(message.root, message.skip);
     else if (message.say === 'call') void answer(message);
     else {
       lists.get(message.id)?.(message.paths);
