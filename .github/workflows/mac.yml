@@ -40,6 +40,13 @@ jobs:
           restore-keys: mac-tools-
       - run: npm ci --no-audit --no-fund
 
+      - name: Debuggers to try
+        continue-on-error: true
+        run: |
+          python3 -m pip install --user --break-system-packages debugpy
+          go install github.com/go-delve/delve/cmd/dlv@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: Tests that behave differently on a Mac
         id: tests
         continue-on-error: true
@@ -93,11 +100,15 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p shots/e2e
+          # These computers ask for less motion, and then the first start is one still picture.
+          defaults read com.apple.universalaccess reduceMotion || true
+          defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceMotion -bool false || true
+          defaults read com.apple.universalaccess reduceMotion || true
           open "$APP"
           # The film of the very first start, and what's left of the screen after it.
-          for second in 03 07 11 15 24; do
-            sleep 4
-            screencapture -x "shots/e2e/00-mac-first-start-$second.png" || true
+          for picture in 01 02 03 04 05 06 07 08; do
+            sleep 2
+            screencapture -x "shots/e2e/00-mac-first-start-$picture.png" || true
           done
           pgrep -lf "$APP/Contents/MacOS/Blueprint"
           ls -la "$HOME/Library/Application Support" | grep -i blueprint || true
