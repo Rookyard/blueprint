@@ -2,6 +2,15 @@
 
 Where Blueprint stands, for whoever picks it up next.
 
+## 1.1.0, December 23, 2026
+
+- 20 more languages, all in one table (`src/core/analysis/table.ts`), and a debugger for Rust, C, C++ and Ruby.
+- The film of the very first start, over the whole screen, and popups that are boxes of the blueprint.
+- Many small things in the editor, and safer reading of projects from the internet.
+
+What was tried: the unit tests and the stories of the whole app on Linux, and on GitHub's Windows and Mac installing it,
+using it, and on Windows updating and uninstalling. C#, Zig and Swift were only debugged with a pretend debugger.
+
 ## 1.0.0, December 2026
 
 New since 0.1:
