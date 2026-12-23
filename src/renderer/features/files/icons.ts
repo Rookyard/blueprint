@@ -92,7 +92,8 @@ teach(
 teach('style', 'css scss sass less styl pcss');
 teach('markup', 'html htm xhtml xml');
 teach('data', 'json json5 jsonc ndjson jsonl geojson graphql gql proto');
-teach('setup', 'yaml yml toml ini cfg conf config properties editorconfig csproj sln slnx gradle cmake');
+teach('markup', 'heex eex leex');
+teach('setup', 'godot import tres zon yaml yml toml ini cfg conf config properties editorconfig csproj sln slnx gradle cmake');
 teach('lock', 'lock');
 teach('secret', 'pem crt cer pub pfx p12');
 teach('words', 'md mdx markdown txt rst adoc org tex log rtf doc docx');
@@ -109,6 +110,11 @@ teach('database', 'sql sqlite sqlite3 db prisma');
 const byName: Record<string, FileKind> = {
   'package.json': 'package',
   'cargo.toml': 'package',
+  'pubspec.yaml': 'package',
+  'mix.exs': 'package',
+  'build.zig.zon': 'package',
+  'mix.lock': 'lock',
+  'project.godot': 'package',
   'pyproject.toml': 'package',
   'go.mod': 'package',
   'package.swift': 'package',
