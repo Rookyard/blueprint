@@ -101,7 +101,10 @@ class Trouble extends WidgetType {
     ask.addEventListener('mousedown', (e) => e.preventDefault());
     ask.addEventListener('click', () => askAboutStop());
     box.append(words, ask);
-    return box;
+    const row = document.createElement('div');
+    row.className = 'cm-troubleRow';
+    row.append(box);
+    return row;
   }
   override ignoreEvent() {
     return true;

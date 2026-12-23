@@ -1,5 +1,5 @@
 /** What the program says, and what you say to it: questions while it stands still, input while it runs. */
-import { Broom, CaretRight, Copy } from '@phosphor-icons/react';
+import { ArrowRight, Broom, Copy } from '@phosphor-icons/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   type KeyboardEvent,
@@ -140,7 +140,7 @@ const Line = memo(function Line({ line }: { line: DebugLine }) {
   return (
     <div className={css.line} data-kind={kind}>
       <span className={css.sign} aria-hidden="true">
-        {kind === 'asked' ? <CaretRight size={10} weight="bold" /> : <i />}
+        {kind === 'asked' ? <ArrowRight size={11} weight="bold" /> : <i />}
       </span>
       {value?.ref ? (
         <Opened sessionId={line.sessionId} value={value} id={`line ${line.n}`} />

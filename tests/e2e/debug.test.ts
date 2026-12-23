@@ -2,7 +2,8 @@
  * Someone looks for a mistake in a small shop of their own: a breakpoint, a program that stops there,
  * what everything is worth, step by step through it, a question, another value, and the error at the end.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { App, dropHome, type Home, makeHome } from './app';
@@ -203,6 +204,23 @@ test('it stops at the error nobody catches, and says it in plain words', async (
   await expect(strip).toBeHidden();
 });
 
+test('a program may end in the middle of a question', async () => {
+  const { page } = app;
+  const { strip, said, prompt, values } = screens.debug(page);
+  await page.keyboard.press('F5');
+  await expect(strip).toContainText('Paused in receipt');
+  await prompt.fill('process.exit(7)');
+  await prompt.press('Enter');
+  await expect(strip).toContainText('src/shop.js ended with an error');
+  await expect(strip).toContainText('code 7');
+  await expect(values).toBeHidden();
+  await expect(prompt).toBeHidden();
+  // What it was asked last is still there.
+  await expect(said).toContainText('process.exit(7)');
+  await strip.getByRole('button', { name: 'Close' }).click();
+  await expect(strip).toBeHidden();
+});
+
 test('F5 twice is one program, and closing the project ends it', async () => {
   const { page } = app;
   const { strip } = screens.debug(page);
@@ -222,6 +240,67 @@ test('F5 twice is one program, and closing the project ends it', async () => {
   expect(alive()).toBe(true);
   await app.call('projects', 'close');
   await expect.poll(alive).toBe(false);
+  await expect(strip).toBeHidden();
+  expect(app.problems).toEqual([]);
+});
+
+const python = ['python3', 'python'].find((name) => spawnSync(name, ['--version']).status === 0) ?? '';
+const debugpy = python
+  ? spawnSync(python, ['-c', 'import debugpy; print(debugpy.__path__[0])'], {
+      encoding: 'utf8',
+    }).stdout.trim()
+  : '';
+test('Python says what it needs, and then stops where someone wants to look', async () => {
+  test.skip(!debugpy, 'There is no debugpy here');
+  const { page } = app;
+  const { strip, dialog, value, said } = screens.debug(page);
+  const folder = path.join(home.documents, 'tea-times');
+  await mkdir(folder);
+  await writeFile(
+    path.join(folder, 'steep.py'),
+    `TEAS = {"Assam": 4, "Mint": 6}
+
+
+def steep(name):
+    minutes = TEAS[name]
+    return minutes * 60
+
+
+if __name__ == "__main__":
+    print("steeps for", steep("Mint"))
+    steep("Rooibos")
+`,
+  );
+  const made = spawnSync(python, ['-m', 'venv', '--without-pip', path.join(folder, '.venv')], {
+    encoding: 'utf8',
+  });
+  expect(made.stderr).toBe('');
+  await app.call('projects', 'open', folder);
+  await expect(screens.files(page).item('steep.py')).toBeVisible({ timeout: 20_000 });
+  await goTo('steep.py', 'return minutes');
+  await page.keyboard.press('F9');
+  await page.keyboard.press('F5');
+  await expect(dialog).toContainText('needs debugpy');
+  await expect(dialog.getByRole('button', { name: 'Run it' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Put it in the terminal' })).toBeVisible();
+  await app.shot('debug-needs');
+  await page.keyboard.press('Escape');
+
+  const lib = path.join(folder, '.venv', process.platform === 'win32' ? 'Lib' : 'lib');
+  const [version = ''] = process.platform === 'win32' ? [''] : await readdir(lib);
+  await symlink(debugpy, path.join(lib, version, 'site-packages', 'debugpy'), 'junction');
+  await page.keyboard.press('F5');
+  await expect(dialog.getByRole('radio', { name: /steep\.py/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(strip).toContainText('Paused in steep', { timeout: 30_000 });
+  await expect(value('minutes')).toHaveAccessibleName('minutes: 6');
+  await page.keyboard.press('Shift+F11');
+  await page.keyboard.press('F5');
+  await expect(strip).toContainText('error');
+  await expect(page.getByText("There's no 'Rooibos' in what the code looks it up in.").first()).toBeVisible();
+  await expect(said).toContainText('steeps for 360');
+  await app.shot('debug-python');
+  await page.keyboard.press('Shift+F5');
   await expect(strip).toBeHidden();
   expect(app.problems).toEqual([]);
 });

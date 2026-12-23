@@ -76,13 +76,14 @@ export const debugLook = EditorView.theme({
     content: '""',
   },
 
+  // Room around it is a part of it. The editor doesn't count margins, and line numbers would stand wrong.
+  '.cm-troubleRow': { padding: '4px 16px 8px 4ch' },
   '.cm-trouble': {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px 14px',
     maxWidth: '760px',
-    margin: '4px 16px 8px 4ch',
     padding: '9px 10px 9px 12px',
     borderLeft: '3px solid var(--removed)',
     borderRadius: '0 var(--radius-m) var(--radius-m) 0',

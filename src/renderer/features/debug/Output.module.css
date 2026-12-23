@@ -75,6 +75,10 @@
 .sign i {
   display: none;
 }
+/* The color of the prompt it came from. The arrow of a value that opens is a thinner one. */
+.line[data-kind='asked'] .sign {
+  color: var(--changed);
+}
 .line[data-kind='error'] pre,
 .line[data-kind='problem'] pre {
   color: var(--removed);

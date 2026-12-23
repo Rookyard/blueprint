@@ -14,7 +14,7 @@ import { useDebug, useDebugSession } from '../../state/debug';
 import { useGraph } from '../../state/graph';
 import { Button, Choice, IconButton, Keys, Menu, RightClickMenu, toast, toastError, Working } from '../../ui';
 import { useKeysOf } from '../../workspace/keys';
-import { activeTab } from '../../workspace/store';
+import { activeTab, pathOfTab, useWorkspace } from '../../workspace/store';
 import { followInBlueprint, kindColor } from '../blueprint/public';
 import {
   changePoint,
@@ -46,6 +46,11 @@ export function DebugPanel() {
   const lingers = useLook((s) => s.sessionId !== null && s.sessionId === session?.id);
   const going = isGoing(session);
   const stands = going && (paused || lingers);
+  // Beside the code it says the same, right below the line.
+  const inCode = useWorkspace((s) => {
+    const tab = activeTab(s);
+    return tab?.type === 'editor' && pathOfTab(tab) === paused?.at?.path;
+  });
   return (
     <div className={css.panel}>
       <header className={css.head}>
@@ -58,7 +63,7 @@ export function DebugPanel() {
         {going && !stands && (
           <Running title={session?.title ?? ''} starting={session?.state === 'starting'} />
         )}
-        {paused?.why === 'exception' && <Trouble paused={paused} />}
+        {paused?.why === 'exception' && !inCode && <Trouble paused={paused} />}
         {stands && (
           <>
             <Section title="Where it is">
