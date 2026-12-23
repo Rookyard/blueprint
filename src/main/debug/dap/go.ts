@@ -30,6 +30,8 @@ import {
   type Variable,
 } from './session';
 
+/** What Delve calls the two ways a program ends by itself, since version 1.26. */
+const FATAL = ['unrecovered-panic', 'runtime-fatal-throw'];
 const PANIC = 'runtime.gopanic';
 
 class GoSession extends DapSession {
@@ -127,8 +129,11 @@ class GoSession extends DapSession {
   }
 
   protected errorStops(when: StopOnErrors) {
-    // Delve always stops at a panic nobody catches. See `passBy` for "never".
-    return { filters: [], functions: [...(when === 'all' ? [PANIC] : []), ...this.entry] };
+    // Older ones always stop at a panic nobody catches, and don't listen here. See `passBy` for "never".
+    return {
+      filters: when === 'never' ? [] : FATAL,
+      functions: [...(when === 'all' ? [PANIC] : []), ...this.entry],
+    };
   }
   protected override async sendFunctions(peer: Peer, names: string[]): Promise<void> {
     const body = await peer.client.request<DebugProtocol.SetFunctionBreakpointsResponse['body']>(
@@ -165,14 +170,22 @@ class GoSession extends DapSession {
   protected override async errorText(stopped: Stopped, peer: Peer): Promise<string | undefined> {
     if (this.at === PANIC) {
       const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
-      const value = await peer.client
-        .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
-          expression: 'e',
-          frameId: top?.id,
-          context: 'watch',
-        })
-        .catch(() => null);
-      return value ? `panic: ${panicText(value.result)}` : 'panic';
+      const read = (expression: string) =>
+        peer.client
+          .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
+            expression,
+            frameId: top?.id,
+            context: 'watch',
+          })
+          .catch(() => null);
+      let value = await read('e');
+      if (/unreadable/.test(value?.result ?? '')) {
+        // It looks up the kinds of things in the wrong place while they're only in a register. An error of
+        // Go's own lies in memory, and what it learns there it keeps.
+        await read('runtime.divideError');
+        value = await read('e');
+      }
+      return value && !/unreadable/.test(value.result) ? `panic: ${panicText(value.result)}` : 'panic';
     }
     const info = await peer.client
       .request<DebugProtocol.ExceptionInfoResponse['body']>('exceptionInfo', { threadId: peer.thread })
