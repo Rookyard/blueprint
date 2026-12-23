@@ -455,7 +455,8 @@ export class Reader {
       const isMethod = kind === 'function' && on !== undefined;
       const said = rule.signature?.(node, this) ?? this.signature(node, body);
       const symbol: SymbolNode = {
-        id: symbolId(this.path, this.names.take(own)),
+        // `operator bool` has no other way to be called.
+        id: symbolId(this.path, this.names.take(own.replace(/\s+/g, '_'))),
         name,
         kind: isMethod ? 'method' : kind,
         path: this.path,
@@ -527,7 +528,7 @@ export class Reader {
 
   /** Everything up to the body, on one line. */
   private signature(node: CodeNode, body: CodeNode | undefined): string {
-    const text = this.tree.text.slice(node.start, body?.start ?? node.end);
+    const text = this.tree.text.slice(this.outerOf(node).start, body?.start ?? node.end);
     return text
       .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
@@ -535,6 +536,9 @@ export class Reader {
       .replace(/,? ([)\]])/g, '$1')
       .replace(/\s*(\{|=>?|;|:)?\s*$/, '')
       .trim();
+  }
+  private outerOf(node: CodeNode): CodeNode {
+    return this.spec.outer?.(node) ?? node;
   }
   /** With what stands right before it and belongs to it, like `#[test]`. */
   private firstOf(node: CodeNode): CodeNode {
@@ -551,10 +555,11 @@ export class Reader {
     return first;
   }
   private wholeRange(node: CodeNode): Range {
-    return this.tree.lines.range(this.firstOf(node).start, node.end);
+    const outer = this.outerOf(node);
+    return this.tree.lines.range(this.firstOf(outer).start, outer.end);
   }
   docAbove(node: CodeNode): string | undefined {
-    let at: CodeNode | undefined = this.firstOf(node);
+    let at: CodeNode | undefined = this.firstOf(this.outerOf(node));
     // `export`, `template <class T>` and the like stand around it.
     while (at?.parent?.parent && at.parent.children.find((c) => c.type !== 'comment') === at) {
       const kind: unknown = this.spec.boxes[at.parent.type];
