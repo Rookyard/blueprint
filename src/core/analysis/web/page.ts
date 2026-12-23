@@ -2,6 +2,7 @@
  * Reads HTML, and the markup of Vue and Svelte files. It never gives up on a page: browsers don't
  * either. Only a tag that never ends is worth a word.
  */
+import type { Range } from '../../../shared';
 import type { Tag } from '../parts/model';
 import { Lines } from '../text';
 import { readInside, type Sheet, type SheetKind, type Span } from './sheet';
@@ -65,7 +66,11 @@ const MOST_DEEP = 200;
 export const attribute = (element: Element, name: string): string | undefined =>
   element.attributes.find((a) => a.name.toLowerCase() === name)?.value;
 
-export function readElements(text: string): { root: Element; open?: number } {
+/** `{#if open}`, `{:else}` and `{/each}`: Svelte's blocks hold elements the way elements do. */
+const BLOCK =
+  /\{\s*([#:/])(if|else(?:\s+if)?|each|await|then|catch|key|snippet)\b([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g;
+
+export function readElements(text: string, hasBlocks = false): { root: Element; open?: number } {
   const make = (tag: string, start: number, parent?: Element): Element => ({
     tag,
     start,
@@ -89,13 +94,40 @@ export function readElements(text: string): { root: Element; open?: number } {
     into = into.parent ?? root;
     deep = Math.max(0, deep - 1);
   };
+  const words = (from: number, to: number) => {
+    if (!hasBlocks) return say(text.slice(from, Math.min(to, from + 200)));
+    let last = from;
+    for (const match of text.slice(from, to).matchAll(BLOCK)) {
+      const place = from + match.index;
+      say(text.slice(last, place));
+      last = place + match[0].length;
+      const [whole, sign, name = '', rest = ''] = match;
+      // Whatever stands open in here ends with the block.
+      let block: Element | undefined = into;
+      while (sign !== '#' && block && !block.tag.startsWith('#')) block = block.parent;
+      if (sign !== '#' && block) {
+        while (into !== block) leave(place);
+        leave(sign === '/' ? last : place);
+      }
+      if (sign === '/' || deep >= MOST_DEEP) continue;
+      const element = make(`#${name.replace(/\s+/g, ' ')}`, place, into);
+      const code = rest.trim();
+      const start = place + whole.indexOf(rest) + (rest.length - rest.trimStart().length);
+      element.attributes.push({ name: 'code', value: code, start, end: start + code.length, at: start });
+      element.opened = last;
+      into.children.push(element);
+      into = element;
+      deep++;
+    }
+    say(text.slice(last, Math.min(to, last + 200)));
+  };
   while (at < text.length) {
     const next = text.indexOf('<', at);
     if (next === -1) {
-      say(text.slice(at, at + 200));
+      words(at, text.length);
       break;
     }
-    if (next > at) say(text.slice(at, Math.min(next, at + 200)));
+    if (next > at) words(at, next);
     if (text.startsWith('<!--', next)) {
       const end = text.indexOf('-->', next + 4);
       at = end === -1 ? text.length : end + 3;
@@ -302,7 +334,7 @@ export function styleKind(style: Element): SheetKind {
 }
 
 /** An element as the parts of a component are told, so both sound the same. */
-export function tagOf(element: Element, lines: Lines, most = 400): Tag {
+export function tagOf(element: Element, range: (start: number, end: number) => Range, most = 400): Tag {
   let left = most;
   const make = (one: Element): Tag => {
     left--;
@@ -313,8 +345,8 @@ export function tagOf(element: Element, lines: Lines, most = 400): Tag {
     return {
       name: tag,
       isOwn: false,
-      range: lines.range(one.start, one.end),
-      text: words && !/^[{<]/.test(words) ? words : undefined,
+      range: range(one.start, one.end),
+      text: words && !/[{<]/.test(words) ? words : undefined,
       label: label && !/[{}<>]/.test(label) ? label : undefined,
       type: attribute(one, 'type'),
       children:

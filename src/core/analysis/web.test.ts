@@ -216,6 +216,67 @@ import './look.css';
   });
 });
 
+describe('taking markup apart', () => {
+  const told = async (path: string, text: string) => {
+    const name = path.replace(/\.\w+$/, '');
+    const parts = await readProject({ [path]: text }).service.parts(`${path}#${name}`);
+    const say = (list: typeof parts, deep = 0): string[] =>
+      list.flatMap((part) => [`${'  '.repeat(deep)}${part.label}`, ...say(part.children, deep + 1)]);
+    return say(parts);
+  };
+  it('tells a Vue template', async () => {
+    expect(
+      await told(
+        'Shelf.vue',
+        `<script setup>
+const teas = ref([]);
+</script>
+<template>
+  <section>
+    <h2>Our teas</h2>
+    <p v-if="teas.length === 0">Nothing here</p>
+    <ul v-else><TeaTin v-for="tea in teas" :key="tea.id" :tea="tea" /></ul>
+    <button @click="add()">Add one</button>
+  </section>
+</template>
+`,
+      ),
+    ).toEqual([
+      'Remember teas',
+      'Show a heading "Our teas", "Nothing here", a tea tin for each tea and a button "Add one"',
+      '  Show a heading "Our teas"',
+      '  If there are no teas, show "Nothing here"',
+      '  If there are teas, show a list',
+      '    For each tea, show the tea tin',
+      '  Show a button "Add one"',
+    ]);
+  });
+  it('tells the blocks of a Svelte file', async () => {
+    expect(
+      await told(
+        'Shelf.svelte',
+        `<script>let teas = [];</script>
+<h2>Our teas</h2>
+{#if teas.length > 0}
+  <ul>{#each teas as tea, i (tea.id)}<li>{tea.name}</li>{/each}</ul>
+{:else}
+  <p>Nothing here</p>
+{/if}
+`,
+      ),
+    ).toEqual([
+      'Start with no teas',
+      'Show a heading "Our teas", a tea name for each tea and "Nothing here"',
+      '  Show a heading "Our teas"',
+      '  If there are teas',
+      '    For each tea',
+      '      Show the tea name',
+      '  If there are no teas',
+      '    Show "Nothing here"',
+    ]);
+  });
+});
+
 describe('templates on a server', () => {
   it('finds styles through a layout, and what a template puts in is no name', async () => {
     const wires = await wiresOf({

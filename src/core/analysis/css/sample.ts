@@ -53,9 +53,9 @@ export const sample: Sample = {
   parts: {
     id: 'css/shop.css#.card',
     are: [
-      'markup: A grid, 3 beside each other, 1 on small screens, a border and round corners',
+      'markup: A grid, 3 beside each other, 1 on small screens, with a border and round corners',
       'markup: When pointed at: a shadow',
-      'markup: Its title: letters of 18 px and bold',
+      'markup: Its title: letters of 18 px, bold',
       'choice: On screens up to 600 px wide',
     ],
   },

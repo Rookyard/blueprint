@@ -163,10 +163,9 @@ export function pageParts(id: SymbolId, page: Page, lines: Lines, around: Around
   const [first] = loads;
   if (first) {
     const names = [...new Set(loads.map(({ value }) => baseName(value.replace(/[?#].*$/, ''))))];
-    const end = loads.reduce((most, { end }) => Math.max(most, end), first.end);
     // Scripts often stand at the very end, and a part around the whole page would say nothing.
-    const isNear = lines.at(end).line - lines.at(first.start).line < 40;
-    const near = isNear ? end : first.end;
+    let near = first.end;
+    for (const { end } of loads) if (lines.at(end).line - lines.at(near).line < 6) near = Math.max(near, end);
     drafts.push({
       kind: 'input',
       label: `Load ${listed(names, 4)}`,
@@ -177,7 +176,8 @@ export function pageParts(id: SymbolId, page: Page, lines: Lines, around: Around
   const body = [...everyElement(page.root)].find(({ tag }) => tag.toLowerCase() === 'body') ?? page.root;
   const parts = shown(id, body, lines, usesIn);
   const start = drafts.length;
-  const loaded = number(drafts as Parameters<typeof number>[0], id, usesIn);
+  const uses = [...new Set(loads.flatMap(({ start, end }) => usesIn(lines.range(start, end))))];
+  const loaded = number(drafts as Parameters<typeof number>[0], id, () => uses);
   const moved = parts.map((part, index) => renamed(part, `${id}/part${start + index + 1}`));
   const boxes = around.symbols
     .filter((box) => !box.parentId && box.kind !== 'component')
@@ -213,7 +213,12 @@ function shown(id: SymbolId, element: Element, lines: Lines, usesIn: (range: Ran
             s: 'return',
             what: {
               t: 'markup',
-              root: { ...tagOf(one, lines), name: '', text: undefined, label: undefined },
+              root: {
+                ...tagOf(one, (from, to) => lines.range(from, to)),
+                name: '',
+                text: undefined,
+                label: undefined,
+              },
             },
             range: lines.range(one.start, one.end),
             gap: true,

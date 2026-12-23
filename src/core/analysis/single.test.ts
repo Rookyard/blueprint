@@ -105,7 +105,7 @@ describe('Vue and Svelte files', () => {
       'state: Remember chosen',
       'step: Use timer',
       'handler: Choose',
-      'markup: Show the tea tin',
+      'markup: Show a tea tin for each tea and a button with the chosen',
     ]);
     expect((await service.parts('src/TeaTin.vue#TeaTin')).map((p) => `${p.kind}: ${p.label}`)).toEqual([
       'input: Take name',

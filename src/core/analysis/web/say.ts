@@ -46,10 +46,10 @@ function layout(rule: Rule, small?: number): string[] {
     const wraps = /^wrap|\swrap/.test(last(rule, 'flex-wrap', 'flex-flow') ?? '');
     said.push(isDown ? 'things below each other' : `things in a row${wraps ? ' that can break' : ''}`);
   } else if (/block|inline/.test(display ?? '') && rule.declarations.length === 1) said.push('shown');
-  if (position === 'sticky') said.push('stays in view');
-  else if (position === 'fixed') said.push('stays in place on the screen');
+  if (position === 'sticky') said.push('staying in view');
+  else if (position === 'fixed') said.push('staying in place on the screen');
   else if (position === 'absolute') said.push('placed over what it is in');
-  if (/^(auto|scroll)/.test(last(rule, 'overflow', 'overflow-x', 'overflow-y') ?? '')) said.push('scrolls');
+  if (/^(auto|scroll)/.test(last(rule, 'overflow', 'overflow-x', 'overflow-y') ?? '')) said.push('scrolling');
   return said;
 }
 function looks(rule: Rule): string[] {
@@ -77,12 +77,16 @@ function looks(rule: Rule): string[] {
   if (round && !/^0\b/.test(round))
     said.push(/^(50%|9{3,}|100)/.test(round) ? 'fully round' : 'round corners');
   if (last(rule, 'box-shadow') && last(rule, 'box-shadow') !== 'none') said.push('a shadow');
+  return said;
+}
+function changes(rule: Rule): string[] {
+  const said: string[] = [];
   const see = last(rule, 'opacity');
   if (see !== undefined)
     said.push(/^(0|0%)$/.test(see) ? 'see-through' : /^(1|100%)$/.test(see) ? 'fully visible' : 'fainter');
   const moved = last(rule, 'transform', 'translate', 'scale', 'rotate');
   if (moved && moved !== 'none')
-    said.push(/scale/.test(moved) || last(rule, 'scale') ? 'another size' : 'moved a little');
+    said.push(/scale/.test(moved) || last(rule, 'scale') ? 'in another size' : 'moved a little');
   return said;
 }
 function letters(rule: Rule): string[] {
@@ -106,15 +110,30 @@ function moves(rule: Rule): string[] {
       (word) =>
         /^[a-zA-Z][-\w]*$/.test(word) && !/^(ease|linear|infinite|both|forwards|none|alternate)/.test(word),
     );
-  if (name) return [`plays ${words(name)}`];
+  if (name) return [`playing "${words(name)}"`];
   const change = last(rule, 'transition', 'transition-property');
-  return change && !/^none/.test(change) ? ['changes smoothly'] : [];
+  return change && !/^none/.test(change) ? ['changing smoothly'] : [];
 }
 
 /** Everything a rule does, the most telling first. */
 export function ruleInWords(rule: Rule, small?: number): string {
-  const all = [...layout(rule, small), ...looks(rule), ...letters(rule), ...moves(rule)];
-  if (all.length > 0) return listed(all, 4);
+  const seen = looks(rule);
+  const [first, ...more] = [
+    ...layout(rule, small),
+    ...(seen.length > 0 ? [`with ${listed(seen, 4)}`] : []),
+    ...changes(rule),
+    ...letters(rule),
+    ...moves(rule),
+  ];
+  // "A grid with a border", but "letters of 18 px, bold".
+  if (first) {
+    const start = first.replace(/^with /, '');
+    const isShort = start === first && !first.includes(',');
+    return more.reduce(
+      (all, next, i) => `${all}${/^with /.test(next) && i === 0 && isShort ? ' ' : ', '}${next}`,
+      start,
+    );
+  }
   const sized = rule.declarations.some(({ name }) =>
     /^(min-|max-)?(width|height|inline-size|block-size)$|^flex|^grid-(area|column|row)/.test(name),
   );
