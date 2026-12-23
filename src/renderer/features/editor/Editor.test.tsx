@@ -386,3 +386,33 @@ it('leaves the place where a thing is made out of its uses', async () => {
   expect(list.textContent).toContain('pour(3);');
   await user.keyboard('{Escape}');
 });
+
+it('keeps the words that were looked for when replacing starts from the bar', async () => {
+  const user = userEvent.setup();
+  await openTab();
+  act(() => activeSession()?.openBar('find'));
+  const field = await screen.findByRole('textbox', { name: 'Find in this file' });
+  await user.clear(field);
+  await user.type(field, 'cup');
+  // The match that shows is selected in the file. It isn't what they typed.
+  act(() => activeSession()?.view?.dispatch({ selection: { anchor: 0, head: 5 } }));
+  act(() => activeSession()?.openBar('replace'));
+  expect((field as HTMLInputElement).value).toBe('cup');
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Replace with' })),
+  );
+});
+
+it('stays where the person is when the bar only opens, and closes the line bar when they click elsewhere', async () => {
+  const user = userEvent.setup();
+  const { view } = await openTab();
+  act(() => view.dispatch({ selection: { anchor: text.length } }));
+  act(() => activeSession()?.openBar('find'));
+  await screen.findByRole('textbox', { name: 'Find in this file' });
+  await settle();
+  expect(view.state.selection.main.head).toBe(text.length);
+  act(() => activeSession()?.openBar('line'));
+  await user.type(await screen.findByRole('textbox', { name: /^Go to a line/ }), '3');
+  act(() => view.contentDOM.focus());
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Go to a line/ })).toBeNull());
+});
