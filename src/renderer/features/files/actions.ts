@@ -6,7 +6,7 @@ import { useAgents } from '../../state/agents';
 import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { useSettings } from '../../state/settings';
-import { askPerson, toast, toastError } from '../../ui';
+import { askPerson, takeToastAway, toast, toastError } from '../../ui';
 import { goTo, useWorkspace } from '../../workspace/store';
 import { askAgent } from '../chat/public';
 import type { Naming, Row } from './rows';
@@ -45,9 +45,10 @@ function usersOf(paths: readonly ProjectPath[]): ProjectPath[] {
 
 /** What Ctrl+Z in the list takes back: the last thing done here, once. The file's own text has its own undo. */
 let undoLast: (() => Promise<void>) | null = null;
-function canUndo(work: () => Promise<void>): () => void {
+function canUndo(work: () => Promise<void>, said?: string): () => void {
   const once = async () => {
     if (undoLast === once) undoLast = null;
+    if (said) takeToastAway(said);
     await work();
   };
   undoLast = once;
@@ -133,9 +134,10 @@ export async function putInto(
   selectMany(done.map(({ to }) => to));
   if (copy) return;
   const place = folder === '' ? 'the top of the project' : baseName(folder);
-  toast(`Moved ${some(done.map(({ to }) => to))} to ${place}.`, {
+  const said = `Moved ${some(done.map(({ to }) => to))} to ${place}.`;
+  toast(said, {
     hint: users.length > 0 ? stillUse(users) : undefined,
-    action: { label: 'Undo', run: canUndo(() => moveBack(done)) },
+    action: { label: 'Undo', run: canUndo(() => moveBack(done), said) },
   });
 }
 async function moveBack(done: Array<{ from: ProjectPath; to: ProjectPath }>): Promise<void> {
@@ -149,11 +151,13 @@ async function moveBack(done: Array<{ from: ProjectPath; to: ProjectPath }>): Pr
 }
 const selectMany = (paths: ProjectPath[]) =>
   useTree.setState({ selected: new Set(paths), focus: paths[0] ?? null, anchor: paths[0] ?? null });
+/** "a.ts and b.ts", or "a.ts, b.ts and 3 more". */
+const sayUsers = (users: readonly ProjectPath[]) => {
+  const names = users.slice(0, 2).map(baseName);
+  return users.length > 2 ? `${names.join(', ')} and ${users.length - 2} more` : names.join(' and ');
+};
 const stillUse = (users: readonly ProjectPath[]) => {
-  const names = users.slice(0, 2).map(baseName).join(' and ');
-  const more = users.length - 2;
-  const who = more > 0 ? `${names} and ${more} more` : names;
-  return `${who} still ${users.length === 1 ? 'looks' : 'look'} for it in the old place.`;
+  return `${sayUsers(users)} still ${users.length === 1 ? 'looks' : 'look'} for it in the old place.`;
 };
 function tellUsers(users: ProjectPath[], moved: Array<{ from: ProjectPath; to: ProjectPath }>): void {
   if (users.length === 0) return;
@@ -219,9 +223,7 @@ export async function trash(sources: readonly ProjectPath[], next: string | null
     const lines = [
       unsaved.length > 0 && `${some(unsaved)} has edits that aren't saved. They will be lost.`,
       users.length > 0 &&
-        `${users.slice(0, 2).map(baseName).join(' and ')}${
-          users.length > 2 ? ` and ${users.length - 2} more` : ''
-        } ${users.length === 1 ? 'uses' : 'use'} ${paths.length === 1 ? 'it' : 'them'}.`,
+        `${sayUsers(users)} ${users.length === 1 ? 'uses' : 'use'} ${paths.length === 1 ? 'it' : 'them'}.`,
       `You can bring it back from the timeline or the ${system.trash}.`,
     ];
     const answer = await askPerson({
@@ -238,21 +240,37 @@ export async function trash(sources: readonly ProjectPath[], next: string | null
     await api.files.trash(paths);
     selectOnly(next);
     if (next) askForFocus();
-    toast(`${some(paths, 'things')} ${paths.length === 1 ? 'is' : 'are'} in the ${system.trash}.`, {
-      action: { label: 'Undo', run: canUndo(() => bringBack(paths, kept)) },
+    const said = `${some(paths, 'things')} ${paths.length === 1 ? 'is' : 'are'} in the ${system.trash}.`;
+    toast(said, {
+      action: { label: 'Undo', run: canUndo(() => bringBack(paths, kept), said) },
     });
   } catch (error) {
     toastError(error);
   }
 }
 type Kept = Map<ProjectPath, { text: string | null; hash: string; eol: 'lf' | 'crlf' }>;
-const MOST_KEPT = 40;
-/** What single files had in them, to be sure that undoing gives back exactly that. */
+const MOST_KEPT = 400;
+/**
+ * What the files had in them, also those in folders, to be sure that undoing gives back exactly that: the
+ * timeline may not know yet about something that was made or named a second ago.
+ */
 async function contentsOf(paths: readonly ProjectPath[]): Promise<Kept> {
   const kept: Kept = new Map();
-  for (const path of paths.slice(0, MOST_KEPT)) {
+  const read = async (path: ProjectPath): Promise<boolean> => {
     const file = await api.files.read(path).catch(() => null);
     if (file?.hash) kept.set(path, file);
+    return file !== null;
+  };
+  const folders: ProjectPath[] = [];
+  for (const path of paths.slice(0, MOST_KEPT)) if (!(await read(path))) folders.push(path);
+  for (let folder = folders.shift(); folder !== undefined; folder = folders.shift()) {
+    for (const entry of await api.files.list(folder).catch(() => [])) {
+      if (kept.size >= MOST_KEPT) return kept;
+      // What's ignored can be made again, and there may be a hundred thousand of them.
+      if (entry.ignored || entry.isLink) continue;
+      if (entry.kind === 'folder') folders.push(entry.path);
+      else await read(entry.path);
+    }
   }
   return kept;
 }
@@ -286,8 +304,11 @@ async function bringBack(paths: readonly ProjectPath[], kept: Kept): Promise<voi
       if (text === null || now?.hash === hash) continue;
       await api.files.save({ path, text, eol, baseHash: now?.hash ?? null });
     }
-    const back = await Promise.all(paths.map((path) => api.files.list(folderOf(path)).catch(() => [])));
-    const missing = paths.filter((path, i) => !back[i]?.some((entry: FileEntry) => entry.path === path));
+    const wanted = [...new Set([...paths, ...kept.keys()])];
+    const folders = [...new Set(wanted.map(folderOf))];
+    const lists = await Promise.all(folders.map((folder) => api.files.list(folder).catch(() => [])));
+    const there = new Set(lists.flat().map((entry: FileEntry) => entry.path));
+    const missing = wanted.filter((path) => !there.has(path));
     if (missing.length > 0) {
       toast(`${some(missing)} isn't on the timeline.`, {
         tone: 'problem',
