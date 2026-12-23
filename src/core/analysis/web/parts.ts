@@ -6,7 +6,7 @@ import { type Around, connections } from '../parts/members';
 import { capital, listed, words } from '../parts/words';
 import type { Lines } from '../text';
 import { attribute, type Element, everyElement, type Page, tagOf, titleIn, wordsOf } from './page';
-import { condition, describe, smallColumns, subject, tokens } from './say';
+import { condition, ruleInWords, smallColumns, subject, tokens } from './say';
 import { commas, type Rule, type Sheet } from './sheet';
 
 interface Draft {
@@ -75,7 +75,7 @@ export function sheetParts(id: SymbolId, sheet: Sheet, lines: Lines, around: Aro
     if (/^@(-\w+-)?keyframes/.test(rule.head)) {
       return rule.children.map((step) => ({
         kind: 'step',
-        label: `${moment(step.head)}: ${describe(step)}`,
+        label: `${moment(step.head)}: ${ruleInWords(step)}`,
         range: range(step),
         children: [],
       }));
@@ -100,7 +100,7 @@ export function sheetParts(id: SymbolId, sheet: Sheet, lines: Lines, around: Aro
         ? [
             {
               kind: 'markup',
-              label: capital(describe(rule, smallColumns(sheet, rule))),
+              label: capital(ruleInWords(rule, smallColumns(sheet, rule))),
               range: range({ start: first.start, end: end.end }),
               children: [],
             },
@@ -127,12 +127,12 @@ export function sheetParts(id: SymbolId, sheet: Sheet, lines: Lines, around: Aro
     }
     const children = rule.children.flatMap((child) => said(child, name));
     if (rule.head.startsWith('@')) {
-      const direct = rule.declarations.length > 0 ? describe(rule) : '';
+      const direct = rule.declarations.length > 0 ? ruleInWords(rule) : '';
       const label = `${condition(rule.head)}${direct ? `: ${direct}` : ''}`;
       return [{ kind: 'choice', label, range: range(rule), children }];
     }
     const about = subject(rule, name);
-    const does = describe(rule, smallColumns(sheet, rule));
+    const does = ruleInWords(rule, smallColumns(sheet, rule));
     const [only] = children;
     if (!does && only && children.length === 1 && about) {
       const label = `${capital(about)}: ${only.label.charAt(0).toLowerCase()}${only.label.slice(1)}`;

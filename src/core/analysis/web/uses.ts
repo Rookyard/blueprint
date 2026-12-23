@@ -71,11 +71,13 @@ export function readUses(path: string, source: ts.SourceFile, outline: Outline):
       )
         return;
       if (kind !== ts.SyntaxKind.AmpersandAmpersandToken) given(from, node.left);
-      return given(from, node.right);
+      given(from, node.right);
+      return;
     }
     if (ts.isConditionalExpression(node)) {
       given(from, node.whenTrue);
-      return given(from, node.whenFalse);
+      given(from, node.whenFalse);
+      return;
     }
     if (ts.isObjectLiteralExpression(node)) {
       for (const { name } of node.properties) {
@@ -220,8 +222,8 @@ function markup(path: string, { text }: SingleFile, from: SymbolId, found: Scrip
         put({ name: name.slice(6), start: start + 6, end: start + name.length });
       if (name === 'class' && !value.startsWith('{')) {
         // `card {open ? 'open' : ''}` in Svelte holds code between the names.
-        const plain = value.replace(/\{[^}]*\}/g, (m) => '\u0000'.repeat(m.length));
-        for (const match of plain.matchAll(/(?<![^\s])[^\s\u0000]+(?![^\s])/g))
+        const plain = value.replace(/\{[^}]*\}/g, (m) => '{'.repeat(m.length));
+        for (const match of plain.matchAll(/(?<![^\s])[^\s{]+(?![^\s])/g))
           put({ name: match[0], start: at + match.index, end: at + match.index + match[0].length });
         for (const match of value.matchAll(/\{[^}]*\}/g)) quoted(match[0], at + match.index).forEach(put);
       } else if (name === 'class' || /^(:|v-bind:)class$/.test(name)) quoted(value, at).forEach(put);

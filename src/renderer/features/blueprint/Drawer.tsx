@@ -80,7 +80,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
       <header className={css.head} style={{ '--kind': kindColor(box.kind) } as CSSProperties}>
         <Glyph size={16} aria-hidden="true" />
         <strong className="code">{box.name}</strong>
-        <span>{kindWord(box.kind)}</span>
+        <span>{kindWord(box.kind, box.name)}</span>
         <IconButton icon={CrosshairSimple} size="s" label="Focus on this" onClick={() => onFocusOn(id)} />
         <IconButton icon={X} size="s" label="Close" onClick={onClose} />
       </header>

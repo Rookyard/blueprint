@@ -112,7 +112,7 @@ function moves(rule: Rule): string[] {
 }
 
 /** Everything a rule does, the most telling first. */
-export function describe(rule: Rule, small?: number): string {
+export function ruleInWords(rule: Rule, small?: number): string {
   const all = [...layout(rule, small), ...looks(rule), ...letters(rule), ...moves(rule)];
   if (all.length > 0) return listed(all, 4);
   const sized = rule.declarations.some(({ name }) =>

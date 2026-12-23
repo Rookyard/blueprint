@@ -77,7 +77,7 @@ describe('looking at the blueprint', () => {
     expect(price).toContain('- Cart.total in src/cart.ts, line 5 calls it');
     expect(price).toContain('Uses nothing else in the project.');
     expect(describeConnections(graph, 'src/price.ts')).toContain('Used by these files:\n- src/cart.ts');
-    expect(describeConnections(graph, 'src/look.css')).toContain("isn't in the blueprint");
+    expect(describeConnections(graph, 'src/look.txt')).toContain("isn't in the blueprint");
   });
 });
 

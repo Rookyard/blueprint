@@ -29,6 +29,8 @@ interface Mention extends Span {
   to: SymbolId;
   kind: WireKind;
   sure: boolean;
+  /** There's a place to go to, and too little to go on for a wire. */
+  isVague?: boolean;
   /** The very place, which can be deep inside of the box. */
   place?: { path: ProjectPath } & Span;
 }
@@ -49,6 +51,7 @@ export class WebProject {
   private moved = new Map<ProjectPath, Set<string>>();
   private byName = new Map<string, Set<ProjectPath>>();
   private reached = new Map<ProjectPath, ProjectPath[]>();
+  private common: ProjectPath[] | undefined;
   private loaders: Map<ProjectPath, ProjectPath[]> | undefined;
 
   setSheet(path: ProjectPath, text: string, sheet: Sheet) {
@@ -85,6 +88,7 @@ export class WebProject {
   private forget() {
     this.reached.clear();
     this.loaders = undefined;
+    this.common = undefined;
   }
   /** `gives` holds a name and the box behind it, so a rule that moved into another box counts too. */
   private index(path: ProjectPath, next: Known | undefined) {
@@ -263,8 +267,18 @@ export class WebProject {
     const all = [...(this.givers.get(key) ?? [])];
     const real = isTestFile(from) ? all : all.filter((path) => !isTestFile(path));
     const best = real.length === 1 ? real[0] : closest(real, folderOf(from));
-    const found = best && this.inSheets([best], find);
-    return found ? { ...found, sure: false } : undefined;
+    const found = best ? this.inSheets([best], find) : undefined;
+    // `--ink` that's set once, for the whole page, holds everywhere.
+    const isWide = key.startsWith('--') && real.length === 1 && isForAll(found?.one);
+    const isOnly = key.startsWith('.') && real.length === 1 && this.commonSheets().length === 1;
+    return found ? { ...found, sure: isWide || isOnly } : undefined;
+  }
+  /** Stylesheets whose classes hold for every file. */
+  private commonSheets(): ProjectPath[] {
+    this.common ??= [...this.files].flatMap(([path, { sheet }]) =>
+      sheet && sheet.classes.size > 0 && !isModule(path) && !isTestFile(path) ? [path] : [],
+    );
+    return this.common;
   }
   private classFor(path: ProjectPath, name: string): Target | undefined {
     const find = (sheet: Sheet) => sheet.classes.get(name);
@@ -311,7 +325,8 @@ export class WebProject {
       const to =
         target.path === path && !file.sheet ? { ...target, one: { ...target.one, box: from } } : target;
       const place = { path: to.path, start: to.one.start, end: to.one.end };
-      found.push({ from, to: to.one.box, kind, sure: to.sure, start, end, place });
+      const { box, isShared } = to.one;
+      found.push({ from, to: box, kind, sure: to.sure, isVague: isShared, start, end, place });
     };
     const sheet = (own: Sheet, from?: SymbolId) => {
       for (const use of own.uses) {
@@ -358,8 +373,8 @@ export class WebProject {
             );
         } else if (t === 'composes') {
           const target = use.from ? this.sheetAt(path, use.from) : path;
-          const known = target === path ? own : target && this.files.get(target)?.sheet;
-          const one = known && known.classes.get(name);
+          const known = target === path ? own : this.files.get(target ?? '')?.sheet;
+          const one = known?.classes.get(name);
           if (one && target) put(by, use, 'extends', { path: target, one, sure: true });
         }
       }
@@ -412,8 +427,8 @@ export class WebProject {
     if (!file) return [];
     const wires: Wires = [];
     const reached = new Set<ProjectPath>();
-    for (const { from, to, kind, sure, start, end } of this.mentionsIn(path)) {
-      if (from === to) continue;
+    for (const { from, to, kind, sure, start, end, isVague } of this.mentionsIn(path)) {
+      if (from === to || isVague) continue;
       reached.add(to.split('#')[0] ?? to);
       wires.push({ from, to, kind, sure, site: file.lines.range(start, end) });
     }
@@ -448,7 +463,7 @@ export class WebProject {
     const own = this.definedAt(path, offset, read.file);
     return own ? [{ path, range: read.file.lines.range(own.start, own.end) }] : [];
   }
-  private definedAt(path: ProjectPath, offset: number, file: Known): (Span & { key: string }) | undefined {
+  private definedAt(_path: ProjectPath, offset: number, file: Known): (Span & { key: string }) | undefined {
     const isAt = ({ start, end }: Span) => start <= offset && offset <= end;
     for (const sheet of file.sheet
       ? [file.sheet]
@@ -587,6 +602,7 @@ const asked = (script: ScriptUses | undefined): string[] =>
   (script?.uses ?? []).flatMap(({ t, name }) =>
     t === 'class' ? [`.${name}`] : t === 'element' ? [`<${name}`] : [],
   );
+const isForAll = (one: Defined | undefined) => /:root|^html\b|^@theme/.test(one?.rule.head ?? '');
 const nameOnly = (given: string) => given.slice(0, given.indexOf('\n'));
 const dashed = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 function add(map: Map<string, Set<ProjectPath>>, key: string, path: ProjectPath) {
