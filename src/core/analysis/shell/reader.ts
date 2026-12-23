@@ -4,7 +4,8 @@ import { spec } from './spec';
 import { isWhole } from './whole';
 
 /** Zsh has much of its own that the grammar has never seen. Nothing can be said about such a script. */
-const ZSH = /\$\{[+(]|\b(zmodload|setopt|autoload|zstyle|compdef|bindkey)\b|\}\s*always\b|\*\([NDF./]+\)|\$\+\w/;
+const ZSH =
+  /\$\{[+(]|\b(zmodload|setopt|autoload|zstyle|compdef|bindkey)\b|\}\s*always\b|\*\([NDF./]+\)|\$\+\w/;
 
 /** It's asked for each place where the grammar stumbles, always about the same text. */
 let last = { text: '', isWhole: true };

@@ -12,7 +12,8 @@ const nameOf = (node: CodeNode, steps: CommonSteps) => steps.code(field(node, 'n
 const without = (text: string) => text.replace(/^["']|["']$/g, '');
 /** Functions made in this file. Everything else is a program. */
 const isOwn = (name: string, steps: CommonSteps) =>
-  /^[\w-]+$/.test(name) && new RegExp(`(^|\\n)\\s*(function\\s+${name}\\b|${name}\\s*\\(\\s*\\))`).test(steps.whole);
+  /^[\w-]+$/.test(name) &&
+  new RegExp(`(^|\\n)\\s*(function\\s+${name}\\b|${name}\\s*\\(\\s*\\))`).test(steps.whole);
 
 /** `git push origin main` with as much as fits. */
 function short(node: CodeNode, steps: CommonSteps): string {
@@ -67,7 +68,11 @@ function run(node: CodeNode, steps: CommonSteps): Say {
       return thing(second);
   }
   if (isOwn(name, steps))
-    return { t: 'call', fn: { t: 'name', name: name.replaceAll('-', '_') }, args: plain.map((arg) => steps.say(arg)) };
+    return {
+      t: 'call',
+      fn: { t: 'name', name: name.replaceAll('-', '_') },
+      args: plain.map((arg) => steps.say(arg)),
+    };
   return phrase(`Run ${short(node, steps)}`);
 }
 /** What a line has to say for the next one to run. */
@@ -75,10 +80,14 @@ function asks(node: CodeNode, steps: CommonSteps): Say {
   if (node.type !== 'command') return steps.say(node);
   const name = nameOf(node, steps);
   if (isOwn(name, steps)) return run(node, steps);
-  return name === 'command' ? phrase(`${without(steps.code(fields(node, 'argument').pop()))} is installed`) : phrase(`${short(node, steps)} works`);
+  return name === 'command'
+    ? phrase(`${without(steps.code(fields(node, 'argument').pop()))} is installed`)
+    : phrase(`${short(node, steps)} works`);
 }
 const not = (of: Say): Say =>
-  of.t === 'phrase' ? phrase(of.words.replace(/ works$/, ' fails').replace(/ is installed$/, " isn't installed")) : { t: 'not', of };
+  of.t === 'phrase'
+    ? phrase(of.words.replace(/ works$/, ' fails').replace(/ is installed$/, " isn't installed"))
+    : { t: 'not', of };
 
 function choice(node: CodeNode, others: CodeNode[], steps: CommonSteps): Step[] {
   const [cond, ...lines] =
@@ -118,26 +127,46 @@ export const steps: StepSpec = {
     const base = steps.base(node);
     switch (node.type) {
       case 'if_statement':
-        return choice(node, node.children.filter((child) => /^(elif|else)_clause$/.test(child.type)), steps);
+        return choice(
+          node,
+          node.children.filter((child) => /^(elif|else)_clause$/.test(child.type)),
+          steps,
+        );
       case 'for_statement': {
         const values = fields(node, 'value');
-        const of: Say = values.length === 1 && values[0] ? steps.say(values[0]) : { t: 'list', items: values.map((one) => steps.say(one)) };
-        const isAll = values.length === 0 || (values.length === 1 && /^"?\$[@*]"?$/.test(steps.code(values[0])));
+        const of: Say =
+          values.length === 1 && values[0]
+            ? steps.say(values[0])
+            : { t: 'list', items: values.map((one) => steps.say(one)) };
+        const isAll =
+          values.length === 0 || (values.length === 1 && /^"?\$[@*]"?$/.test(steps.code(values[0])));
         const names = [steps.code(field(node, 'variable'))];
-        return [{ ...base, s: 'each', names, of: isAll ? EMPTY : of, body: steps.steps(field(node, 'body')) }];
+        return [
+          { ...base, s: 'each', names, of: isAll ? EMPTY : of, body: steps.steps(field(node, 'body')) },
+        ];
       }
       case 'c_style_for_statement':
-        return [{ ...base, s: 'while', cond: steps.say(field(node, 'condition') ?? node), body: steps.steps(field(node, 'body')) }];
+        return [
+          {
+            ...base,
+            s: 'while',
+            cond: steps.say(field(node, 'condition') ?? node),
+            body: steps.steps(field(node, 'body')),
+          },
+        ];
       case 'while_statement': {
         const cond = field(node, 'condition');
         const body = steps.steps(field(node, 'body'));
         if (cond?.type === 'command' && nameOf(cond, steps) === 'read') {
-          const name = fields(cond, 'argument').filter((arg) => !/^-/.test(steps.code(arg))).pop();
+          const name = fields(cond, 'argument')
+            .filter((arg) => !/^-/.test(steps.code(arg)))
+            .pop();
           return [{ ...base, s: 'each', names: [name ? steps.code(name) : 'line'], of: EMPTY, body }];
         }
         const said = cond ? asks(cond, steps) : EMPTY;
         const isUntil = steps.code(node).startsWith('until');
-        if (cond && /^(true|:)$/.test(steps.code(cond))) return [{ ...base, s: 'while', cond: { t: 'word', value: 'true' }, body }];
+        if (cond && /^(true|:)$/.test(steps.code(cond)))
+          return [{ ...base, s: 'while', cond: { t: 'word', value: 'true' }, body }];
         return [{ ...base, s: 'while', cond: isUntil ? not(said) : said, body }];
       }
       case 'case_statement': {
@@ -154,8 +183,13 @@ export const steps: StepSpec = {
                 const isRest = values.some((value) => steps.code(value) === '*');
                 return {
                   range: steps.range(one),
-                  values: isRest ? [] : values.map((value) => ({ t: 'text' as const, value: without(steps.code(value)) })),
-                  body: steps.steps({ ...one, children: one.children.filter((child) => !values.includes(child)) }),
+                  values: isRest
+                    ? []
+                    : values.map((value) => ({ t: 'text' as const, value: without(steps.code(value)) })),
+                  body: steps.steps({
+                    ...one,
+                    children: one.children.filter((child) => !values.includes(child)),
+                  }),
                 };
               }),
           },
@@ -172,7 +206,10 @@ export const steps: StepSpec = {
       case 'declaration_command':
       case 'variable_assignment':
       case 'variable_assignments': {
-        const sets = node.type === 'variable_assignment' ? [node] : real(node).filter((one) => one.type === 'variable_assignment');
+        const sets =
+          node.type === 'variable_assignment'
+            ? [node]
+            : real(node).filter((one) => one.type === 'variable_assignment');
         const parent = node.parent?.type === 'compound_statement' ? node.parent : undefined;
         const given = parent?.parent?.type === 'function_definition' ? givenIn(parent) : [];
         return sets
@@ -186,7 +223,11 @@ export const steps: StepSpec = {
                 s: 'do' as const,
                 what: {
                   t: 'call' as const,
-                  fn: { t: 'member' as const, of: { t: 'name' as const, name: names[0] ?? '' }, name: 'push' },
+                  fn: {
+                    t: 'member' as const,
+                    of: { t: 'name' as const, name: names[0] ?? '' },
+                    name: 'push',
+                  },
                   args: [steps.say(value.type === 'array' && value.children[0] ? value.children[0] : value)],
                 },
               };
@@ -203,7 +244,9 @@ export const steps: StepSpec = {
         if (left.type === 'list') return [...steps.own(left), ...steps.own(right)];
         const cond = asks(left, steps);
         const yes = steps.own(right);
-        return [{ ...base, s: 'if', cond: isAnd ? cond : not(cond), yes, yesRange: steps.range(right), no: [] }];
+        return [
+          { ...base, s: 'if', cond: isAnd ? cond : not(cond), yes, yesRange: steps.range(right), no: [] },
+        ];
       }
       case 'pipeline': {
         const [first] = real(node);
@@ -213,10 +256,16 @@ export const steps: StepSpec = {
         const name = nameOf(node, steps);
         const [first] = fields(node, 'argument');
         const code = first && steps.code(first);
-        if (name === 'exit') return [code && code !== '0' ? { ...base, s: 'throw' } : { ...base, s: 'return' }];
+        if (name === 'exit')
+          return [code && code !== '0' ? { ...base, s: 'throw' } : { ...base, s: 'return' }];
         if (name === 'return')
-          return [code && /^[1-9]/.test(code) ? { ...base, s: 'return', what: { t: 'word', value: 'false' } } : { ...base, s: 'return' }];
-        if (name === 'break' || name === 'continue') return [{ ...base, s: 'stop', next: name === 'continue' }];
+          return [
+            code && /^[1-9]/.test(code)
+              ? { ...base, s: 'return', what: { t: 'word', value: 'false' } }
+              : { ...base, s: 'return' },
+          ];
+        if (name === 'break' || name === 'continue')
+          return [{ ...base, s: 'stop', next: name === 'continue' }];
         if (/^(set|shift|:|true|shopt|setopt|export)$/.test(name)) return [];
         return steps.does(node, run(node, steps));
       }
@@ -232,8 +281,12 @@ export const steps: StepSpec = {
       case 'string':
       case 'concatenation': {
         const [only, ...more] = real(node);
-        if (only && more.length === 0) return only.type === 'string_content' ? { t: 'text', value: steps.code(only) } : steps.say(only);
-        return { t: 'template', pieces: real(node).map((one) => (one.type === 'string_content' ? steps.code(one) : steps.say(one))) };
+        if (only && more.length === 0)
+          return only.type === 'string_content' ? { t: 'text', value: steps.code(only) } : steps.say(only);
+        return {
+          t: 'template',
+          pieces: real(node).map((one) => (one.type === 'string_content' ? steps.code(one) : steps.say(one))),
+        };
       }
       case 'raw_string':
       case 'word':
@@ -242,9 +295,11 @@ export const steps: StepSpec = {
       case 'expansion': {
         const name = node.children.find((child) => /variable_name$/.test(child.type));
         const said = steps.code(name);
-        if (/^\$\{#/.test(steps.code(node))) return { t: 'member', of: { t: 'name', name: said }, name: 'length' };
+        if (/^\$\{#/.test(steps.code(node)))
+          return { t: 'member', of: { t: 'name', name: said }, name: 'length' };
         if (said === '#') return phrase('the number of arguments');
-        if (/^\d$/.test(said)) return { t: 'name', name: ['', 'first', 'second', 'third'][Number(said)] || 'argument' };
+        if (/^\d$/.test(said))
+          return { t: 'name', name: ['', 'first', 'second', 'third'][Number(said)] || 'argument' };
         return /^\w+$/.test(said) ? { t: 'name', name: said.toLowerCase() } : EMPTY;
       }
       case 'command_substitution': {

@@ -7,7 +7,11 @@ const real = (node: CodeNode | undefined) =>
   (node?.children ?? []).filter((child) => child.type !== 'comment');
 const EMPTY: Say = { t: 'other', code: '' };
 const argumentsOf = (node: CodeNode) => real(field(node, 'arguments'));
-const push = (of: Say, value: Say): Say => ({ t: 'call', fn: { t: 'member', of, name: 'push' }, args: [value] });
+const push = (of: Say, value: Say): Say => ({
+  t: 'call',
+  fn: { t: 'member', of, name: 'push' },
+  args: [value],
+});
 
 /** `elseif` and `else` stand beside each other in the tree. */
 function choice(node: CodeNode, others: CodeNode[], steps: CommonSteps): Step[] {
@@ -38,17 +42,45 @@ function set(node: CodeNode, isLocal: boolean, steps: CommonSteps): Step[] {
   const base = steps.base(node);
   if (!name) return [];
   // `count = count + 1`
-  const [left, right] = value?.type === 'binary_expression' ? [field(value, 'left'), field(value, 'right')] : [];
-  if (!isLocal && value && left && right && steps.code(left) === steps.code(name) && /^[+-]$/.test(steps.signOf(value, left, right)))
-    return [{ ...base, s: 'set', target: steps.say(name), op: `${steps.signOf(value, left, right)}=`, value: steps.say(right) }];
+  const [left, right] =
+    value?.type === 'binary_expression' ? [field(value, 'left'), field(value, 'right')] : [];
+  if (
+    !isLocal &&
+    value &&
+    left &&
+    right &&
+    steps.code(left) === steps.code(name) &&
+    /^[+-]$/.test(steps.signOf(value, left, right))
+  )
+    return [
+      {
+        ...base,
+        s: 'set',
+        target: steps.say(name),
+        op: `${steps.signOf(value, left, right)}=`,
+        value: steps.say(right),
+      },
+    ];
   if (isLocal || name.type === 'identifier')
     return [
-      { ...base, s: 'make', names: names.flatMap((one) => steps.namesIn(one)), from: value && steps.say(value), taken: false },
+      {
+        ...base,
+        s: 'make',
+        names: names.flatMap((one) => steps.namesIn(one)),
+        from: value && steps.say(value),
+        taken: false,
+      },
     ];
   // `items[#items + 1] = item`
   const table = field(name, 'table');
   const at = field(name, 'field');
-  if (value && table && at && name.type === 'bracket_index_expression' && steps.code(at).startsWith(`#${steps.code(table)}`))
+  if (
+    value &&
+    table &&
+    at &&
+    name.type === 'bracket_index_expression' &&
+    steps.code(at).startsWith(`#${steps.code(table)}`)
+  )
     return steps.does(node, push(steps.say(table), steps.say(value)));
   if (value && steps.code(value) === 'nil') return [{ ...base, s: 'delete', what: steps.say(name) }];
   return names.map((one, index) => {
@@ -82,7 +114,16 @@ export const steps: StepSpec = {
         if (clause?.type !== 'for_generic_clause') {
           const [from, to] = [field(clause, 'start'), field(clause, 'end')];
           const name = steps.code(field(clause, 'name'));
-          return [{ ...base, s: 'count', name, from: from ? steps.say(from) : EMPTY, to: to ? steps.say(to) : EMPTY, body }];
+          return [
+            {
+              ...base,
+              s: 'count',
+              name,
+              from: from ? steps.say(from) : EMPTY,
+              to: to ? steps.say(to) : EMPTY,
+              body,
+            },
+          ];
         }
         const [names, values] = real(clause);
         const [value] = real(values);
@@ -98,7 +139,9 @@ export const steps: StepSpec = {
       case 'return_statement': {
         const values = real(node.children[0]);
         const what: Say | undefined =
-          values.length > 1 ? { t: 'list', items: values.map((one) => steps.say(one)) } : values[0] && steps.say(values[0]);
+          values.length > 1
+            ? { t: 'list', items: values.map((one) => steps.say(one)) }
+            : values[0] && steps.say(values[0]);
         return [{ ...base, s: 'return', ...(what && what !== NOTHING ? { what } : {}) }];
       }
       case 'function_call': {
@@ -131,7 +174,8 @@ export const steps: StepSpec = {
       case 'bracket_index_expression': {
         const [of, at] = [field(node, 'table'), field(node, 'field')];
         // Counting starts at 1 here.
-        if (of && at && steps.code(at) === '1') return { t: 'index', of: steps.say(of), at: { t: 'number', value: '0' } };
+        if (of && at && steps.code(at) === '1')
+          return { t: 'index', of: steps.say(of), at: { t: 'number', value: '0' } };
         return of && at && { t: 'index', of: steps.say(of), at: steps.say(at) };
       }
       case 'function_call': {
@@ -141,8 +185,10 @@ export const steps: StepSpec = {
         const [first, second] = args;
         if (/^(tostring|tonumber|ipairs|pairs)$/.test(name) && first) return first;
         if (name === 'print' || name === 'warn') return { t: 'phrase', words: 'Print a message' };
-        if (name === 'table.concat' && first) return { t: 'call', fn: { t: 'member', of: first, name: 'join' }, args: second ? [second] : [] };
-        if (name === 'table.remove' && first && !second) return { t: 'call', fn: { t: 'member', of: first, name: 'pop' }, args: [] };
+        if (name === 'table.concat' && first)
+          return { t: 'call', fn: { t: 'member', of: first, name: 'join' }, args: second ? [second] : [] };
+        if (name === 'table.remove' && first && !second)
+          return { t: 'call', fn: { t: 'member', of: first, name: 'pop' }, args: [] };
         if (name === 'setmetatable') return { t: 'phrase', words: 'Make a new one' };
         if (/[.:]new$/.test(name)) {
           const table = field(fn, 'table');
@@ -167,7 +213,10 @@ export const steps: StepSpec = {
         const all = real(node);
         if (all.length > 0 && all.every((one) => field(one, 'name')))
           return { t: 'object', keys: all.map((one) => steps.code(field(one, 'name'))) };
-        return { t: 'list', items: all.flatMap((one) => field(one, 'value') ?? []).map((one) => steps.say(one)) };
+        return {
+          t: 'list',
+          items: all.flatMap((one) => field(one, 'value') ?? []).map((one) => steps.say(one)),
+        };
       }
       case 'function_definition':
         return {

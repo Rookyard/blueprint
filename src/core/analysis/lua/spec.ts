@@ -69,7 +69,11 @@ function required(node: CodeNode | undefined, read: Reader): string | undefined 
   const up = rest.filter((part) => part === 'Parent').length;
   const down = rest.filter((part) => part !== 'Parent');
   const back = isInit ? up : up - 1;
-  return down.length === 0 ? undefined : back < 0 ? down.join('/') : `./${'../'.repeat(back)}${down.join('/')}`;
+  return down.length === 0
+    ? undefined
+    : back < 0
+      ? down.join('/')
+      : `./${'../'.repeat(back)}${down.join('/')}`;
 }
 const isPackage = (file: string) => !/^[./]/.test(file) && file !== '';
 
@@ -162,7 +166,13 @@ function boxFunction(node: CodeNode, whole: CodeNode, table: string[] | undefine
   const isOf = table && (classes.has(first) || bases.has(first) || isMethod);
   if (table && !isOf) read.scope = { path: table, wall: 0 };
   const rule: BoxRule = isOf ? { ...functionRule, on: () => ({ path: table }) } : functionRule;
-  read.box(whole, name, 'function', { ...rule, isHidden: () => !table && functionRule.isHidden?.(node, read) === true }, bodyOf(codeOf(node)));
+  read.box(
+    whole,
+    name,
+    'function',
+    { ...rule, isHidden: () => !table && functionRule.isHidden?.(node, read) === true },
+    bodyOf(codeOf(node)),
+  );
   read.scope = scope;
 }
 const closure = (node: CodeNode, read: Reader): Ex => {
@@ -204,7 +214,8 @@ function classFields(name: string, read: Reader) {
           const key = read.say(field(to, 'field'));
           const path = value?.type === 'function_call' ? pathOf(field(value, 'name'), read) : undefined;
           const last = path?.[path.length - 1] ?? '';
-          const isMade = path && (/^(new|create)$/.test(last) || (path.length === 1 && /^\p{Lu}/u.test(last)));
+          const isMade =
+            path && (/^(new|create)$/.test(last) || (path.length === 1 && /^\p{Lu}/u.test(last)));
           const ty = isMade ? typeAt(path.length > 1 ? path.slice(0, -1) : path, read) : undefined;
           const before = found.get(key);
           const at = field(to, 'field');
@@ -247,7 +258,12 @@ const setBox: OwnRule = Object.assign(
       }
       const said = read.say(name);
       if (value?.type === 'function_definition' && name.type !== 'bracket_index_expression') {
-        boxFunction(node, whole, name.type === 'identifier' ? undefined : pathOf(field(name, 'table'), read), read);
+        boxFunction(
+          node,
+          whole,
+          name.type === 'identifier' ? undefined : pathOf(field(name, 'table'), read),
+          read,
+        );
         continue;
       }
       if (name.type === 'identifier') {
@@ -257,16 +273,22 @@ const setBox: OwnRule = Object.assign(
           // `Entity:extend()` is said by what the class is made on top of.
           const inside = value?.type === 'function_call' ? field(value, 'arguments') : value;
           if (inside) within(inside, { path: [], wall: 0 }, read, { path: [said] });
-          if (isLocal) read.module.imports.push({ path: [said], as: LOCAL, isQuiet: true, scope: read.scope });
+          if (isLocal)
+            read.module.imports.push({ path: [said], as: LOCAL, isQuiet: true, scope: read.scope });
           continue;
         }
         const isConstant = /^\p{Lu}[\p{Lu}\p{N}_]+$/u.test(said) && value && value.type !== 'function_call';
         if (isConstant) {
-          read.box(whole, name, 'value', { ...constantRule, isHidden: () => isLocal, inside: () => read.walk(value) });
+          read.box(whole, name, 'value', {
+            ...constantRule,
+            isHidden: () => isLocal,
+            inside: () => read.walk(value),
+          });
           continue;
         }
         if (value?.type === 'table_constructor') {
-          if (isLocal) read.module.imports.push({ path: [said], as: LOCAL, isQuiet: true, scope: read.scope });
+          if (isLocal)
+            read.module.imports.push({ path: [said], as: LOCAL, isQuiet: true, scope: read.scope });
           within(value, { path: [said], wall: 0 }, read);
           continue;
         }
@@ -291,7 +313,8 @@ const setBox: OwnRule = Object.assign(
   { rule: functionRule },
 );
 /** `local insert = table.insert` only gets a wire where `insert` is used. */
-const isOtherName = (isLocal: boolean, value: CodeNode) => isLocal && /^(identifier|dot_index_expression)$/.test(value.type);
+const isOtherName = (isLocal: boolean, value: CodeNode) =>
+  isLocal && /^(identifier|dot_index_expression)$/.test(value.type);
 /** Goes through a table whose functions belong to `scope`, or are methods of `on`. */
 function within(value: CodeNode, scope: Reader['scope'], read: Reader, on?: Ty) {
   const was = read.scope;
@@ -374,7 +397,11 @@ function call(node: CodeNode, read: Reader): Ex {
     read.walk(args);
     return UNKNOWN;
   }
-  return read.called({ k: 'member', of: read.ex(field(fn, 'table'), true), name: read.say(name) }, args, name);
+  return read.called(
+    { k: 'member', of: read.ex(field(fn, 'table'), true), name: read.say(name) },
+    args,
+    name,
+  );
 }
 
 export const spec: Spec = {
@@ -409,7 +436,13 @@ export const spec: Spec = {
     binary_expression: (node, read) => {
       const [left, right] = [read.ex(field(node, 'left')), read.ex(field(node, 'right'))];
       const sign = read.tree.text.slice(node.start, node.end);
-      return /\bor\b/.test(sign) ? (left.k === 'unknown' ? right : left) : /\band\b/.test(sign) ? right : UNKNOWN;
+      return /\bor\b/.test(sign)
+        ? left.k === 'unknown'
+          ? right
+          : left
+        : /\band\b/.test(sign)
+          ? right
+          : UNKNOWN;
     },
     for_statement: (node, read) => {
       const clause = field(node, 'clause');
@@ -446,7 +479,8 @@ export const spec: Spec = {
     },
   },
   makers: list('new create New'),
-  common: list(`new init update draw load get set add remove insert create destroy start stop run open close read
+  common:
+    list(`new init update draw load get set add remove insert create destroy start stop run open close read
     write print error assert pairs ipairs next type tostring tonumber select unpack pcall xpcall require find match
     gsub sub format rep len lower upper byte char concat sort push pop clear reset name id key value count size
     Connect Disconnect Wait Fire Destroy Clone IsA GetService WaitForChild FindFirstChild GetChildren Play Stop

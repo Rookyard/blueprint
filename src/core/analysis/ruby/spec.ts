@@ -67,7 +67,12 @@ function told(text: string | undefined): Ty | undefined {
   return { path: base.split('::').map((part) => part || TOP), ...(held ? { args: [held] } : {}) };
 }
 const paramTold = (doc: string, name: string) =>
-  told(new RegExp(`@param\\s+(?:${name}\\s+\\[([^\\]]+)\\]|\\[([^\\]]+)\\]\\s+${name}\\b)`).exec(doc)?.slice(1).find(Boolean));
+  told(
+    new RegExp(`@param\\s+(?:${name}\\s+\\[([^\\]]+)\\]|\\[([^\\]]+)\\]\\s+${name}\\b)`)
+      .exec(doc)
+      ?.slice(1)
+      .find(Boolean),
+  );
 
 // What a value is, without following it: enough for `@cart = Cart.new`
 
@@ -76,8 +81,10 @@ const GIVES_ONE =
 const GIVES_MANY = /^(where|all|order|includes|limit|joins|not|preload)$/;
 function plainly(node: CodeNode | undefined, read: Reader): Ty | undefined {
   if (!node) return undefined;
-  if (node.type === 'binary') return plainly(field(node, 'left'), read) ?? plainly(field(node, 'right'), read);
-  if (node.type === 'parenthesized_statements' && node.children.length === 1) return plainly(node.children[0], read);
+  if (node.type === 'binary')
+    return plainly(field(node, 'left'), read) ?? plainly(field(node, 'right'), read);
+  if (node.type === 'parenthesized_statements' && node.children.length === 1)
+    return plainly(node.children[0], read);
   if (node.type !== 'call') return undefined;
   const receiver = field(node, 'receiver');
   const name = methodOf(node, read);
@@ -102,13 +109,15 @@ const EMPTY_BODY = (node: CodeNode, after: CodeNode | undefined): CodeNode => ({
   parent: node,
 });
 const bodyOf = (node: CodeNode) =>
-  field(node, 'body') ?? EMPTY_BODY(node, field(node, 'parameters') ?? field(node, 'superclass') ?? field(node, 'name'));
+  field(node, 'body') ??
+  EMPTY_BODY(node, field(node, 'parameters') ?? field(node, 'superclass') ?? field(node, 'name'));
 /** Everything that's called right in a class: `has_many :items`. */
 const linesOf = (node: CodeNode) => {
   const body = field(node, 'body');
   return body?.type === 'body_statement' || body?.type === 'block_body' ? real(body) : body ? [body] : [];
 };
-const RELATED = /^(has_many|has_one|belongs_to|has_and_belongs_to_many|embeds_many|embeds_one|has_one_attached)$/;
+const RELATED =
+  /^(has_many|has_one|belongs_to|has_and_belongs_to_many|embeds_many|embeds_one|has_one_attached)$/;
 function relatedTo(line: CodeNode, read: Reader): { name: CodeNode; one: Ty; ty: Ty } | undefined {
   const how = methodOf(line, read);
   if (!RELATED.test(how) || field(line, 'receiver')) return undefined;
@@ -118,7 +127,9 @@ function relatedTo(line: CodeNode, read: Reader): { name: CodeNode; one: Ty; ty:
   const said = read.say(name);
   const written = option(args, 'class_name', read);
   const isMany = /many$/.test(how);
-  const path = written ? read.say(written).replace(/['"]/g, '').split('::').filter(Boolean) : typeName(isMany ? single(said) : said);
+  const path = written
+    ? read.say(written).replace(/['"]/g, '').split('::').filter(Boolean)
+    : typeName(isMany ? single(said) : said);
   return { name, one: { path }, ty: isMany ? many({ path }) : { path } };
 }
 
@@ -152,7 +163,12 @@ function classFields(node: CodeNode, read: Reader) {
   const body = field(node, 'body');
   if (body) look(body, '');
   for (const line of lines.flatMap((one) => [one, ...argumentsOf(one)])) {
-    if (!/^(attr_(accessor|reader|writer)|attribute|delegate|mattr_accessor|cattr_accessor)$/.test(methodOf(line, read))) continue;
+    if (
+      !/^(attr_(accessor|reader|writer)|attribute|delegate|mattr_accessor|cattr_accessor)$/.test(
+        methodOf(line, read),
+      )
+    )
+      continue;
     const ty = told(/@return\s+\[([^\]]+)\]/.exec(docOf(line, read))?.[1]);
     for (const arg of argumentsOf(line)) {
       const name = nameIn(arg);
@@ -174,7 +190,10 @@ const classRule: BoxRule = {
   },
   body: bodyOf,
   fields: classFields,
-  bases: (node, read) => [...real(field(node, 'superclass')).filter((at) => at.type !== 'call'), ...included(node, read)],
+  bases: (node, read) => [
+    ...real(field(node, 'superclass')).filter((at) => at.type !== 'call'),
+    ...included(node, read),
+  ],
 };
 /** Only a name around other things, as opposed to one that can do something itself. */
 const isOnlySpace = (node: CodeNode, read: Reader): boolean => {
@@ -226,7 +245,8 @@ const madeRule: BoxRule = {
       return name ? [{ name, ty: { path: [ANYTHING] } }] : [];
     }),
   bases: (node, read) =>
-    methodOf(field(node, 'right'), read) === 'new' && read.say(field(field(node, 'right'), 'receiver')) === 'Class'
+    methodOf(field(node, 'right'), read) === 'new' &&
+    read.say(field(field(node, 'right'), 'receiver')) === 'Class'
       ? argumentsOf(field(node, 'right')).filter((arg) => pathOf(arg, read))
       : [],
 };
@@ -263,7 +283,9 @@ function givenBack(node: CodeNode, read: Reader): Ty | undefined {
   if (last?.type === 'self') return read.scope.on;
   if (last && /^(operator_)?assignment$/.test(last.type)) return plainly(field(last, 'right'), read);
   if (last?.type !== 'identifier') return plainly(last, read);
-  const set = lines.findLast((line) => line.type === 'assignment' && read.say(field(line, 'left')) === read.say(last));
+  const set = lines.findLast(
+    (line) => line.type === 'assignment' && read.say(field(line, 'left')) === read.say(last),
+  );
   const value = field(set, 'right');
   const isOwn = methodOf(value, read) === 'new' && !field(value, 'receiver');
   return isOwn ? read.scope.on : plainly(value, read);
@@ -294,7 +316,8 @@ const namedCall: BoxRule = {
   ty: (node, read) => (methodOf(node, read) === 'scope' ? read.scope.on : undefined),
 };
 const blockIn = (node: CodeNode) =>
-  field(node, 'block') ?? argumentsOf(node).find((arg) => arg.type === 'lambda' || /^(do_)?block$/.test(arg.type));
+  field(node, 'block') ??
+  argumentsOf(node).find((arg) => arg.type === 'lambda' || /^(do_)?block$/.test(arg.type));
 function codeIn(node: CodeNode): CodeNode | undefined {
   const block = blockIn(node);
   const body = field(block, 'body');
@@ -345,7 +368,9 @@ function call(node: CodeNode, read: Reader): Ex {
   }
   const name = read.say(method);
   const inside = [...real(args), ...(block ? [block] : [])];
-  const all: CodeNode = args ? { ...args, children: inside } : { ...node, type: 'argument_list', children: inside };
+  const all: CodeNode = args
+    ? { ...args, children: inside }
+    : { ...node, type: 'argument_list', children: inside };
   if (method.type === 'super') return above(node, all, read);
   const [first] = real(args);
   if (!receiver) {
@@ -375,11 +400,18 @@ function call(node: CodeNode, read: Reader): Ex {
     if (name === 'alias_method') alias(real(args)[1], first, read);
     const related = relatedTo(node, read);
     if (related)
-      read.use({ k: 'member', of: { k: 'name', path: related.one.path }, name: ':class' }, 'calls', related.name);
-    if (/(^|\/)config\/routes(\/[^/]+)?\.rb$|(^|\/)routes\.rb$/.test(read.path))
-      routed(node, name, read);
+      read.use(
+        { k: 'member', of: { k: 'name', path: related.one.path }, name: ':class' },
+        'calls',
+        related.name,
+      );
+    if (/(^|\/)config\/routes(\/[^/]+)?\.rb$|(^|\/)routes\.rb$/.test(read.path)) routed(node, name, read);
   }
-  if (receiver && read.say(receiver) === 'RSpec' && /^(shared_\w+|\w*describe|\w*context|feature)$/.test(name)) {
+  if (
+    receiver &&
+    read.say(receiver) === 'RSpec' &&
+    /^(shared_\w+|\w*describe|\w*context|feature)$/.test(name)
+  ) {
     described(first, block, read);
     return UNKNOWN;
   }
@@ -453,7 +485,9 @@ function routed(node: CodeNode, how: string, read: Reader) {
   }
   if (!/^(get|post|put|patch|delete|match|root)$/.test(how)) return;
   const [first] = args;
-  const to = option(args, 'to', read) ?? (first?.type === 'pair' ? field(first, 'value') : how === 'root' ? first : undefined);
+  const to =
+    option(args, 'to', read) ??
+    (first?.type === 'pair' ? field(first, 'value') : how === 'root' ? first : undefined);
   const [, controller, action] = /^['"]([\w/]+)#(\w+)['"]$/.exec(to ? read.say(to) : '') ?? [];
   if (to && controller && action) lead(controller, action, to);
 }
@@ -468,7 +502,11 @@ function above(node: CodeNode, args: CodeNode | undefined, read: Reader): Ex {
     read.walk(args);
     return UNKNOWN;
   }
-  return read.called({ k: 'member', of: typed(type), name }, args, node.type === 'call' ? lastSuper(node) : node);
+  return read.called(
+    { k: 'member', of: typed(type), name },
+    args,
+    node.type === 'call' ? lastSuper(node) : node,
+  );
 }
 const lastSuper = (node: CodeNode) => field(node, 'method') ?? node;
 
@@ -621,7 +659,8 @@ export const spec: Spec = {
     readonly extending from with sorted order_by`),
   one: list(`first last find find_by find_by! first! last! detect min_by max_by min max sample pop shift take take!
     sole fetch create create! build find_or_create_by find_or_create_by! find_or_initialize_by delete_at at next`),
-  common: list(`new call run get set add put name id key value data type size length count first last each map find
+  common:
+    list(`new call run get set add put name id key value data type size length count first last each map find
     where all to_s to_i to_h to_a to_sym to_json inspect hash eql? == save save! update update! destroy destroy!
     delete create build initialize perform execute process start stop open close read write render redirect_to
     params request response session flash head format url path title text body message messages error errors log

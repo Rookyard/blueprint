@@ -16,7 +16,12 @@ export function filesOf({ file = '' }: Pick<Import, 'file'>, from: ProjectPath, 
   const parts = file.split('/');
   // Roblox' `ReplicatedStorage.Shared.Cart` starts with things that aren't folders here.
   for (let i = 0; i < Math.max(1, parts.length); i++) {
-    const found = project.files.find(parts.slice(i).join('/'), from, ['.lua', '.luau', '/init.lua', '/init.luau']);
+    const found = project.files.find(parts.slice(i).join('/'), from, [
+      '.lua',
+      '.luau',
+      '/init.lua',
+      '/init.luau',
+    ]);
     if (found.length > 0 || file.startsWith('.')) return found;
   }
   return [];
@@ -41,7 +46,11 @@ function sharedIn(project: CommonProject): Map<string, string | undefined> {
   return shared;
 }
 
-export function absolute(path: string[], { module, scope }: Place, project: CommonProject): string[] | undefined {
+export function absolute(
+  path: string[],
+  { module, scope }: Place,
+  project: CommonProject,
+): string[] | undefined {
   const [first = '', ...rest] = path;
   const home = homeOf(module.path);
   if (first.startsWith(REQUIRED)) {
@@ -95,12 +104,16 @@ export function tablesIn(read: Reader): Tables {
         if (of?.type === 'identifier') stand.set(said, read.say(of));
       }
       const base = value && baseOf(value, read);
-      if (value?.type !== 'function_call' || base || read.say(field(value, 'name')) === 'setmetatable') made.add(said);
+      if (value?.type !== 'function_call' || base || read.say(field(value, 'name')) === 'setmetatable')
+        made.add(said);
       if (base) {
         classes.add(said);
         if (base !== value) bases.set(said, base);
       }
-    } else if (line.type === 'function_declaration' && field(line, 'name')?.type === 'method_index_expression') {
+    } else if (
+      line.type === 'function_declaration' &&
+      field(line, 'name')?.type === 'method_index_expression'
+    ) {
       const table = field(field(line, 'name'), 'table');
       if (table && made.has(read.say(table))) classes.add(read.say(table));
     } else if (line.type === 'function_call' && read.say(field(line, 'name')) === 'setmetatable') {
@@ -122,7 +135,10 @@ function baseOf(value: CodeNode, read: Reader): CodeNode | undefined {
   const fn = field(value, 'name');
   const args = field(value, 'arguments')?.children ?? [];
   const said = read.say(fn);
-  if (fn?.type === 'method_index_expression' && /^(extend|subclass|derive)$/.test(read.say(field(fn, 'method')))) {
+  if (
+    fn?.type === 'method_index_expression' &&
+    /^(extend|subclass|derive)$/.test(read.say(field(fn, 'method')))
+  ) {
     const table = field(fn, 'table');
     return table?.type === 'identifier' ? table : value;
   }

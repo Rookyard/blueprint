@@ -62,16 +62,25 @@ function arms(node: CodeNode, steps: CommonSteps, isGiven = false): Step[] {
       const cond = more.reduce<Say>((a, b) => ({ t: 'pair', op: '||', a, b }), first);
       if (no[0]?.s === 'if') no[0].inline = true;
       const range = at === 0 ? steps.range(node) : one.range;
-      return [{ range, gap: false, s: 'if', cond, yes: one.body, yesRange: one.range, no, noRange: last?.range }];
+      return [
+        { range, gap: false, s: 'if', cond, yes: one.body, yesRange: one.range, no, noRange: last?.range },
+      ];
     }, last?.body ?? []);
 }
 function pieces(node: CodeNode, steps: CommonSteps): Say {
-  const values = node.children.filter((child) => !/^(string_content|escape_sequence|heredoc_)/.test(child.type));
+  const values = node.children.filter(
+    (child) => !/^(string_content|escape_sequence|heredoc_)/.test(child.type),
+  );
   if (values.length === 0) return { t: 'text', value: steps.code(node).replace(/^["']|["']$/g, '') };
   return {
     t: 'template',
-    pieces: node.children.flatMap((child): Array<Say | string> =>
-      values.includes(child) ? [steps.say(child)] : child.type === 'string_content' ? [steps.code(child)] : [],
+    pieces: node.children.flatMap(
+      (child): Array<Say | string> =>
+        values.includes(child)
+          ? [steps.say(child)]
+          : child.type === 'string_content'
+            ? [steps.code(child)]
+            : [],
     ),
   };
 }
@@ -102,7 +111,14 @@ export const steps: StepSpec = {
         const body = steps.body(field(node, 'body'));
         if (name && from && to && steps.code(field(cond, 'left')) === steps.code(name))
           return [
-            { ...base, s: 'count', name: steps.code(name).slice(1), from: steps.say(from), to: steps.say(to), body },
+            {
+              ...base,
+              s: 'count',
+              name: steps.code(name).slice(1),
+              from: steps.say(from),
+              to: steps.say(to),
+              body,
+            },
           ];
         return [{ ...base, s: 'while', cond: cond ? steps.condition(cond) : EMPTY, body }];
       }
@@ -172,7 +188,9 @@ export const steps: StepSpec = {
         });
       }
       case 'function_call_expression':
-        return /^(exit|die)$/.test(steps.code(field(node, 'function'))) ? [{ ...base, s: 'return' }] : undefined;
+        return /^(exit|die)$/.test(steps.code(field(node, 'function')))
+          ? [{ ...base, s: 'return' }]
+          : undefined;
       default:
         return undefined;
     }
@@ -250,7 +268,9 @@ export const steps: StepSpec = {
           return { t: 'type', of: steps.say(left), name: steps.code(right).split('\\').pop() ?? '' };
         const [a, b] = [steps.say(left), steps.say(right)];
         if (sign === '.') {
-          const parts = [a, b].flatMap((one) => (one.t === 'template' ? one.pieces : one.t === 'text' ? [one.value] : [one]));
+          const parts = [a, b].flatMap((one) =>
+            one.t === 'template' ? one.pieces : one.t === 'text' ? [one.value] : [one],
+          );
           return { t: 'template', pieces: parts };
         }
         const op = { and: '&&', or: '||', '<>': '!=' }[sign.toLowerCase()] ?? sign;
@@ -300,9 +320,13 @@ export const steps: StepSpec = {
       case 'empty':
         return { t: 'not', of: it() };
       case 'in_array':
-        return second && { t: 'call', fn: { t: 'member', of: steps.say(second), name: 'includes' }, args: [it()] };
+        return (
+          second && { t: 'call', fn: { t: 'member', of: steps.say(second), name: 'includes' }, args: [it()] }
+        );
       case 'array_push':
-        return second && { t: 'call', fn: { t: 'member', of: it(), name: 'push' }, args: [steps.say(second)] };
+        return (
+          second && { t: 'call', fn: { t: 'member', of: it(), name: 'push' }, args: [steps.say(second)] }
+        );
       case 'intval':
       case 'floatval':
       case 'strval':
