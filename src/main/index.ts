@@ -11,6 +11,7 @@ import { commandRunner } from './agents/runner';
 import { diskCopies } from './copies';
 import { CrashLog } from './crash-log';
 import { createDebugService } from './debug/service';
+import { FirstOpening } from './first-opening';
 import { createGitService } from './git/service';
 import { closeLocks, prepareLocks } from './locks';
 import { createMenu } from './menu';
@@ -19,6 +20,7 @@ import { sender, serveApi } from './rpc';
 import { appService } from './services/app';
 import { ProjectsService } from './services/projects';
 import { followScale, SettingsService } from './services/settings';
+import { openStage, serveStage } from './stage-window';
 import { createTerminalService } from './terminal/service';
 import { createUpdatesService } from './updates/service';
 import { createWindow } from './window';
@@ -102,6 +104,24 @@ async function start() {
   const settings = new SettingsService(data, emitter);
   const projects = new ProjectsService(data, path.join(dataRoot, 'data'), emitter, () => settings.now());
   await Promise.all([settings.load(), projects.load()]);
+  /** The very first start takes over the whole screen. */
+  const film = new FirstOpening({
+    open: () => (window ? openStage(window) : null),
+    show: (how) => {
+      if (!window) return;
+      if (how === 'front') {
+        window.webContents.setBackgroundThrottling(true);
+        window.show();
+        window.focus();
+      } else if (!window.isVisible()) window.showInactive();
+    },
+    inUse: () => window?.isFocused() ?? false,
+  });
+  serveStage(
+    film,
+    () => window,
+    () => settings.now(),
+  );
   const terminal = createTerminalService(emitter, () => current?.root ?? null, {
     version: app.getVersion(),
   });
@@ -204,6 +224,7 @@ async function start() {
           listening = true;
           for (const tell of waiting.splice(0)) tell();
         },
+        film,
       ),
       settings,
       projects,
@@ -222,8 +243,8 @@ async function start() {
 
   /** What the question about unsaved work is for: closing the window, or stopping altogether. */
   let leaving = false;
-  const openWindow = () => {
-    const opened = createWindow();
+  const openWindow = ({ first = false } = {}) => {
+    const opened = createWindow({ quiet: first });
     window = opened;
     mayClose = false;
     followScale(opened.webContents, emitter, () => settings.now());
@@ -259,6 +280,8 @@ async function start() {
       emitter.emit('app:before-close', { reason: leaving ? 'quit' : 'window' });
     });
     opened.on('closed', () => {
+      film.end();
+      film.forget();
       window = null;
       listening = false;
       menu?.show({ open: false });
@@ -266,12 +289,19 @@ async function start() {
     menu?.show({ open: true });
   };
   reveal = () => {
+    film.end();
     if (!window) return openWindow();
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
   };
-  openWindow();
+  const first = settings.firstStart && settings.now().appearance.opening !== 'never';
+  openWindow({ first });
+  if (first) {
+    film.play();
+    // Only once, also when they close the app before they answered anything.
+    void settings.update({}).catch(() => {});
+  }
   openDropped = (at) => void openFolder(at);
   for (const at of dropped.splice(0)) openDropped(at);
   // A click on the Dock icon.
@@ -279,6 +309,7 @@ async function start() {
     if (!window) openWindow();
   });
   app.on('before-quit', () => {
+    film.end();
     quitting = true;
   });
 

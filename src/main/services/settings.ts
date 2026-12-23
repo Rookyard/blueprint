@@ -55,6 +55,8 @@ export function readSettings(document: unknown): Settings {
 }
 
 export class SettingsService implements SettingsApi {
+  /** There was no settings file, so nobody has ever used this here. */
+  firstStart = false;
   private value: Settings = defaultSettings();
   /** What's in the file, with anything this version doesn't know. */
   private document: Json = {};
@@ -71,6 +73,7 @@ export class SettingsService implements SettingsApi {
   async load() {
     try {
       const bytes = await this.data.read(FILE);
+      this.firstStart = !bytes;
       if (!bytes) return;
       const document: unknown = JSON.parse(toText(bytes));
       if (!isObject(document)) throw new Error('The settings file holds something else.');

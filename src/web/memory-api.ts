@@ -61,6 +61,8 @@ const noTerminal = async (): Promise<never> => {
 };
 
 export interface MemoryApiOptions {
+  /** As if the film of the very first start plays over this page, until this is settled. */
+  firstOpening?: Promise<void>;
   settings?: SettingsPatch;
   agents?: ConnectedAgent[];
   /** Programs to pretend are on this computer. */
@@ -170,6 +172,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         platform: 'web',
         isPreview: true,
         suggestedName: options.suggestedName ?? null,
+        firstOpening: options.firstOpening !== undefined,
         ...(isMac && { home: HOME }),
       }),
       windowState: async () => ({ maximized: false, fullscreen: false, focused: true }),
@@ -185,6 +188,9 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       quit: async () => {},
       confirmClose: async () => {},
       menuBar: async () => {},
+      // The preview has one page and no screen of its own, so the page plays the film itself.
+      playFirstOpening: async () => {},
+      behindFirstOpening: async () => options.firstOpening,
     },
     settings: {
       get: async () => settings,
