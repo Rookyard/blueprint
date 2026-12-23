@@ -21,6 +21,10 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "notices": "node scripts/notices.mjs",
+    "readme:pictures": "node scripts/readme/pictures.mjs",
+    "readme:screens": "node scripts/look.mjs --size 1280x800 --sharp 2 --script scripts/readme/screens.mjs",
+    "readme:watch": "node scripts/look.mjs --size 1120x700 --sharp 1.7 --script scripts/readme/watch.mjs",
+    "readme:opening": "node scripts/look.mjs --at opening --size 1440x900 --script scripts/readme/opening.mjs",
     "dist:win": "node scripts/dist-win.mjs",
     "dist:mac": "node scripts/dist-mac.mjs"
   },

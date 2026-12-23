@@ -20,8 +20,8 @@ Codex and other agents you already have, and there's no account to make.
 
 ![An agent gets a request in the chat. The function it writes appears line by line on the right, and new boxes and wires join the blueprint in the middle.](docs/pictures/watch.gif)
 
-<sub>The real app with its practice project, a small tea timer. This agent follows a script, so you can play
-the same thing yourself in two minutes, without an account.</sub>
+<sub>The app's own screens with its practice project, a small tea timer, at up to twice the speed. This agent follows
+a script, so you can play the same thing yourself in two minutes, without an account.</sub>
 
 ## Why
 
@@ -66,7 +66,9 @@ back can be undone too. It doesn't need Git, and it also keeps what happens betw
 
 Claude Code, Codex, GitHub Copilot CLI, Antigravity CLI, Gemini CLI, Grok Build, OpenCode and goose run as
 the programs you installed, with their own sign-in. So does any other program that speaks the
-[Agent Client Protocol](https://agentclientprotocol.com). Or use an API key, or a model on your own computer.
+[Agent Client Protocol](https://agentclientprotocol.com). If you only have the Claude or ChatGPT desktop app,
+Blueprint looks for the Claude Code or Codex that came with it, and can install one next to it when that one
+doesn't start. Or use an API key, or a model on your own computer.
 Commands, deleting and anything outside the project wait for your yes, and you see exactly what would run.
 
 When you ask for something, "Watch your agent build" shows the one function that's being written, letter by
@@ -129,8 +131,8 @@ The timeline, notes on files, Git, search, agents and terminals work with every 
 | Your computer                         | The file                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------- |
 | Windows 10 or 11                      | `Blueprint-Setup-...-x64.exe`, or the zip to run it without installing |
-| Mac with Apple silicon (M1 and later) | `Blueprint-...-arm64.dmg`                                              |
-| Mac with an Intel processor           | `Blueprint-...-x64.dmg`                                                |
+| Mac with Apple silicon (M1 and later) | `Blueprint-...-mac-arm64.dmg`                                          |
+| Mac with an Intel processor           | `Blueprint-...-mac-x64.dmg`                                            |
 
 **2. Open it.** We don't have signing certificates yet, so your system warns you the first time:
 
@@ -218,6 +220,8 @@ If one doesn't work for you, or if it does,
 [tell us](https://github.com/Rookyard/blueprint/issues/new?template=agent.yml). Right now, nothing helps more.
 Versions, sources and what each maker allows are in [docs/AGENTS.md](docs/AGENTS.md).
 
+The copies that come with the Claude and ChatGPT desktop apps were tried with stand-ins, not with the real apps.
+
 Blueprint starts your own copy of each program, unchanged. It never sees your password and never copies a
 sign-in. None of the companies named here made or endorse Blueprint.
 
@@ -243,8 +247,8 @@ keys in the `crashes` folder. It's never sent anywhere. You can read it, delete 
 
 ## On a Mac
 
-The Mac version is new. It's built and tested on GitHub's Macs, and hardly anyone has used it for a day's
-work. If something feels wrong on yours, please [tell us](https://github.com/Rookyard/blueprint/issues/new/choose).
+The Mac version is new. On one of GitHub's Macs, with Apple silicon and macOS 26, it was built, opened and used
+by our tests. It hasn't seen a day of real work yet. If something feels wrong on yours, please [tell us](https://github.com/Rookyard/blueprint/issues/new/choose).
 What was and wasn't tested is in [docs/MAC.md](docs/MAC.md).
 
 macOS only lets signed apps replace themselves. So until ours is signed, Blueprint says when there's a new

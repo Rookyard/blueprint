@@ -96,6 +96,19 @@ undone. What it's about to do is on disk until it's done, so a crash in the midd
 start. When the disk refuses the timeline, `history:held` says so and closing asks first.
 `tests/node/crash.test.ts` stops all of this at any moment and looks for losses.
 
+**Git.** `main/git` runs the person's own `git`, never through a shell and never with a question it could hang on.
+`place.ts` and `core/git/config.ts` read a repository's settings as text first, because some of them start programs.
+Until the person said yes to those, nothing in `service.ts` runs. Looking (`look.ts`) writes nothing and has those
+settings switched off. `core/git/reading.ts` turns what Git prints into plain values, and `pieces.ts` cuts a change
+into pieces and lines, byte by byte, so a file comes out as it went in. Before something is thrown away, it's
+on the timeline.
+
+**Debugger.** `main/debug/service.ts` keeps the programs, the breakpoints, what they print and the way they took
+(`core/debug/path.ts`), and a driver for each language does the rest. The one for Node loads a small script into every
+Node that a command starts (`NODE_OPTIONS`), which opens Node's own debugger on 127.0.0.1 and waits for the
+breakpoints. Python and Go go through debugpy and Delve, in the Debug Adapter Protocol (`dap`). Finding what can be
+started only reads files.
+
 **New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
 four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,
 `updater.ts` does the work with `electron-updater`, and `way.ts` knows which copies can replace themselves: one from
@@ -142,7 +155,7 @@ The window (`src/main/locks.ts`):
 - It can't navigate, open windows, or get permissions, apart from the clipboard for copy and paste.
 - A web address to load from (`ELECTRON_RENDERER_URL`) only counts while developing.
 - Chromium's habit of fetching a spelling dictionary is switched off. The one thing the app asks the network
-  by itself is which version is the newest, below.
+  by itself is which version is the newest, above.
 
 The program (fuses, set in `electron-builder.config.ts` and checked after each build):
 
@@ -159,5 +172,5 @@ The program (fuses, set in `electron-builder.config.ts` and checked after each b
   couldn't do before, but on company computers that only allow known programs, it's a way around that
   list. The way out later is a small separate program for the bridge. Then this lock can close.
 
-What's missing: the installer isn't signed. That needs a certificate, and until then Windows warns
-people the first time.
+What's missing: the app isn't signed. That needs certificates, and until then Windows and macOS warn people
+the first time.

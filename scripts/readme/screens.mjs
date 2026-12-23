@@ -19,10 +19,6 @@ export default async ({ page, shot, open }) => {
     page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) });
   const box = (name) =>
     page.locator('[data-view]:visible .react-flow__node').getByText(name, { exact: true });
-  const camera = await page.context().newCDPSession(page);
-  /** Twice as many pixels as it's wide, for screens that have them. */
-  const sharp = (times, size = SIZE) =>
-    camera.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: times, mobile: false });
   const take = async (name) => {
     await page.evaluate(() => document.fonts.ready);
     await shot(path.join(folder, `${name}.png`), { scale: 'device' });
@@ -87,11 +83,17 @@ export default async ({ page, shot, open }) => {
     await wait(700);
   };
 
+  // A morning at work, whenever this runs. Time goes on from there.
+  await page.clock.install({ time: new Date('2026-06-05T10:12:00') });
+
   const pictures = {
     async home() {
+      await page.clock.setSystemTime(new Date('2026-06-05T19:40:00'));
+      await page.evaluate(() => localStorage.clear());
       await open({ at: 'home', theme: 'sunset', projects: '6' });
       await wait(2500);
       await take('home');
+      await page.clock.setSystemTime(new Date('2026-06-05T10:12:00'));
     },
     async blueprint() {
       await workspace('day');
@@ -138,28 +140,45 @@ export default async ({ page, shot, open }) => {
       await view('Git').click();
       await wait(1200);
       await page.locator('[data-view]:visible').getByText('steep.ts').first().click();
-      await page.getByPlaceholder('What does this commit do?').fill('Round steep times to five seconds');
+      await page.getByPlaceholder('What does this commit do?').fill("Count today's brews in the log");
       await wait(1500);
       await take('git');
     },
     async debug() {
       await workspace('cyanotype');
-      await alone();
-      await call('debug', 'setBreakpoint', { path: 'src/lib/steep.ts', line: 22 });
+      await call('debug', 'setBreakpoint', { path: 'src/lib/steep.ts', line: 12 });
       await page.keyboard.press('Alt+1');
       await wait(900);
       await page.keyboard.press('F5');
+      await page.getByRole('button', { name: 'Run it' }).click();
       await page.getByRole('list', { name: /^How it got here/ }).waitFor({ timeout: 15_000 });
-      await wait(1800);
+      await wait(900);
+      // The drawing on the left, and on the right the line it waits at, with values beside the code.
+      await page.evaluate(async (file) => {
+        const { goTo, toggleSidebar, togglePanel, useWorkspace } = await import(file);
+        toggleSidebar();
+        togglePanel('bottom', undefined, false);
+        togglePanel('right', undefined, false);
+        useWorkspace.setState({ split: 0.52 });
+        const range = { start: { line: 12, column: 1 }, end: { line: 12, column: 1 } };
+        goTo({ path: 'src/lib/steep.ts', range }, { beside: true, quietly: true });
+      }, `/@fs${root}/src/renderer/workspace/store.ts`);
+      await wait(900);
+      await run('blueprint.fit');
+      await wait(1500);
       await take('debug');
     },
     async swarm() {
       await workspace('carbon');
       const first = (await call('agents', 'connected'))[0].id;
+      await call('agents', 'update', first, { name: 'Practice A' });
       const others = [];
-      for (const color of [1, 3]) {
+      for (const [name, color] of [
+        ['Practice B', 1],
+        ['Practice C', 3],
+      ]) {
         const { id } = await call('agents', 'connect', { kind: 'practice', auth: 'none' });
-        await call('agents', 'update', id, { color });
+        await call('agents', 'update', id, { name, color });
         others.push(id);
       }
       const parts = [
@@ -183,7 +202,6 @@ export default async ({ page, shot, open }) => {
     async themes() {
       const names = ['Sunrise', 'Day', 'Sunset', 'Night', 'Cyanotype', 'Vellum', 'Carbon', 'High contrast'];
       const files = [];
-      await sharp(1.5);
       for (const theme of names) {
         await workspace(theme === 'High contrast' ? 'contrast' : theme.toLowerCase());
         await alone();
@@ -195,7 +213,9 @@ export default async ({ page, shot, open }) => {
           `data:image/png;base64,${(await page.screenshot({ scale: 'device' })).toString('base64')}`,
         );
       }
-      await sharp(2, { width: SIZE.width, height: SIZE.height + 44 });
+      const camera = await page.context().newCDPSession(page);
+      const taller = { width: SIZE.width, height: SIZE.height + 44, deviceScaleFactor: 0, mobile: false };
+      await camera.send('Emulation.setDeviceMetricsOverride', taller);
       // Into the open page, because that has the typeface.
       await page.evaluate(
         (html) => {
@@ -212,7 +232,6 @@ export default async ({ page, shot, open }) => {
   const only = process.env.ONLY?.split(',');
   for (const [name, make] of Object.entries(pictures)) {
     if (only && !only.includes(name)) continue;
-    await sharp(2);
     await make().catch((error) => {
       process.exitCode = 1;
       console.error(`No picture of ${name}: ${error.message.split('\n')[0]}`);

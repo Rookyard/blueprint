@@ -18,7 +18,11 @@ wouldn't run a project's code yourself, don't let an agent run it either.
 **From a project someone else made.** Opening a project runs nothing of it. Its code is read, never
 started. Names, notes and Markdown are shown as text: no scripts, no pictures from the web. Links that
 lead out of the project aren't followed. When a project brings settings that would let Claude Code run
-commands by itself, you're asked first, and again when they change.
+commands by itself, you're asked first, and again when they change. Git has settings like that too. They're
+read as plain text before Git sees them, and nothing they'd start runs until you said yes.
+
+**From a program you debug.** Looking for what can be started only reads files. A program runs when you
+start it, with your rights, like in a terminal. Its debugger listens on this computer only.
 
 **From an agent that makes a mistake, or was talked into something.** Text in a file or on a web page
 can try to give an agent orders, so your yes is what counts:
@@ -32,7 +36,8 @@ can try to give an agent orders, so your yes is what counts:
 - Letters you can't see, or that turn text around, show up as their number.
 - A copy of the project for an agent leaves private files out unless you tick the box.
 
-**Your API keys.** Windows encrypts them for your account. The window never gets a saved key back. A key
+**Your API keys.** Windows encrypts them for your account. On a Mac, the key that opens them is in your
+keychain. The window never gets a saved key back. A key
 goes to the one program it's for, or straight to the provider you chose: over a secure connection, or to
 a server on this computer. It doesn't follow an agent to a new address. Keys are taken out of what's
 shown, saved in a conversation or written in a crash report.
@@ -51,16 +56,16 @@ desktop side for a fixed list of things and nothing else. "Locks" in
   careful side, but a program can hide what it does. With asking switched off, that check is all there is.
 - **From other programs running as you.** They can read your projects and Blueprint's folder, like they
   can read everything else of yours. Saved keys are encrypted, but a program running as you can ask
-  Windows to open them.
+  the system to open them.
 - **From someone at your unlocked computer.** The timeline keeps older versions of your files in
-  `%APPDATA%\Blueprint`, and they aren't encrypted. A key you once saved in a file git doesn't ignore is
+  Blueprint's own folder, and they aren't encrypted. A key you once saved in a file git doesn't ignore is
   still in there after you delete it.
 - **In the terminal.** It's a real one. Pasting several lines asks first, and invisible characters are
   taken out, but what you run is up to you.
 - **A plain connection at home.** A model server on your own network may answer without encryption, and
   then others on that network could read along. A key is never sent that way.
 
-The installer isn't signed yet, so Windows can't tell you who made it. Get it only from the project's own
+The app isn't signed yet, so Windows and macOS can't tell you who made it. Get it only from the project's own
 page. New versions come from there too, over an encrypted connection, and are thrown away when they aren't exactly
 what the release says. Until they're signed, that protects against a broken download, not against someone who
 can publish on that page. On company computers that allow only known programs, note that `Blueprint.exe` can also run scripts.
