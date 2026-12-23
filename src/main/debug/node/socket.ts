@@ -147,16 +147,25 @@ function talk(socket: Socket, head: Buffer, events: LineEvents): Line {
       let length = second & 0x7f;
       let at = 2;
       if (length === 126) {
-        if (held < 4) return void (wanted = 4);
+        if (held < 4) {
+          wanted = 4;
+          return;
+        }
         length = data.readUInt16BE(2);
         at = 4;
       } else if (length === 127) {
-        if (held < 10) return void (wanted = 10);
+        if (held < 10) {
+          wanted = 10;
+          return;
+        }
         length = Number(data.readBigUInt64BE(2));
         at = 10;
       }
       if (length > LONGEST || masked) return void socket.destroy();
-      if (held < at + length) return void (wanted = at + length);
+      if (held < at + length) {
+        wanted = at + length;
+        return;
+      }
       const body = data.subarray(at, at + length);
       const rest = data.subarray(at + length);
       chunks = rest.length > 0 ? [rest] : [];

@@ -3,7 +3,7 @@ import { AppError, type DebugValue } from '../../../shared';
 import type { DriverScope } from '../driver';
 import type { Protocol } from './protocol';
 import { type Frame, type Thread, Thrown } from './thread';
-import { asArgument, describe, hasInside, quote, sizeIn } from './values';
+import { asArgument, hasInside, quote, sizeIn, wordsFor } from './values';
 
 type Remote = Protocol.RemoteObject;
 type Property = Protocol.PropertyDescriptor;
@@ -85,7 +85,7 @@ export class OpenedValues {
     return {
       ref: opens ? this.keep({ kind: 'object', thread, object, group }) : null,
       name,
-      ...describe(object),
+      ...wordsFor(object),
       ...(canSet ? { canSet: true } : {}),
     };
   }
@@ -204,7 +204,7 @@ export class OpenedValues {
         isMap && key
           ? key.type === 'string'
             ? quote(String(key.value))
-            : describe(key).value
+            : wordsFor(key).value
           : String(from + i);
       return this.value(one.thread, name, item, one.group);
     });
@@ -319,7 +319,7 @@ export class OpenedValues {
   }
 }
 const describeProblem = (details: Protocol.ExceptionDetails) =>
-  details.exception ? describe(details.exception).value : details.text;
+  details.exception ? wordsFor(details.exception).value : details.text;
 
 function part(all: DebugValue[], from: number, count: number) {
   return { values: all.slice(from, from + count), more: from + count < all.length };

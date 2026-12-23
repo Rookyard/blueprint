@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-api';
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeWorlds, debugWorld } from './world';
 
@@ -95,11 +95,22 @@ describe('TypeScript', () => {
     expect(target).toMatchObject({ kind: 'file', path: 'dist/app.js' });
     const { back } = await follow(w, { targetId: target?.id as string });
     expect(back.at).toMatchObject({ path: 'src/app.ts', line: 4 });
+
+    // The very first thing a compiled file does can be stopped at too.
+    await w.debug.removeAllBreakpoints();
+    await w.debug.setBreakpoint({ path: 'src/app.ts', line: 1, when: 'typeof require === "function"' });
+    const again = await w.debug.start({ targetId: target?.id as string });
+    expect(await w.paused(again.id)).toMatchObject({
+      why: 'breakpoint',
+      at: { path: 'src/app.ts', line: 1 },
+    });
+    // Going over a line that loads another file stays in this one.
+    expect((await w.step(again.id, 'over')).at).toMatchObject({ path: 'src/app.ts', line: 3 });
   });
 
   it('runs through a tool that compiles on the way, started by a script', async () => {
     // What tsx and ts-node do, in a few lines.
-    const register = `const ts = require('typescript');
+    const register = `const ts = require('typescript-api');
 require('module')._extensions['.ts'] = (module, file) => {
   const { outputText, sourceMapText } = ts.transpileModule(require('fs').readFileSync(file, 'utf8'), {
     fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, sourceMap: true, inlineSources: true } });
@@ -158,7 +169,8 @@ test('brews', () => {
       command: 'vitest run src/brew.test.ts',
     });
     const { back, ended } = await follow(w, { path: 'src/brew.test.ts' });
-    expect(back.at).toMatchObject({ path: 'src/brew.test.ts', line: 4 });
+    // Nothing else happens on the line it was called from.
+    expect(back.at).toMatchObject({ path: 'src/brew.test.ts', line: 5 });
     expect(ended?.exitCode).toBe(0);
   }, 40_000);
 

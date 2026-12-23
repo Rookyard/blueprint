@@ -25,6 +25,8 @@ interface Placed {
   id: string;
   point: DriverBreakpoint;
   file: string;
+  /** Where it was put, for one that came in while its script was about to run. */
+  at?: Protocol.Location;
 }
 export interface Frame {
   /** V8's own, for asking. Missing for what came before an `await`. */
@@ -69,6 +71,12 @@ export interface ThreadOptions {
 }
 
 const STATES = { uncaught: 'uncaught', all: 'all', never: 'none' } as const;
+/**
+ * Every script but those of packages and of Node itself. Tools keep the project's own code in folders
+ * like `node_modules/.vite`, and pnpm keeps packages in `node_modules/.pnpm`.
+ */
+const NOT_PACKAGES = '[\\\\/]node_modules[\\\\/](?!\\.(?!pnpm|bun|store))';
+const GATE = `^(?!node:)(?!.*${NOT_PACKAGES}).+`;
 /** How far below its line a breakpoint may move. */
 const REACH = 60;
 
@@ -87,6 +95,13 @@ export class Thread {
   private tries = 0;
   private turn = 0;
   private starting: string | null = null;
+  /**
+   * V8 stops before a script with a map runs, but not for files that `require` loads. Those have a stop at
+   * the first thing they do instead, so their breakpoints are in place before anything else happens.
+   */
+  private gate: string | null = null;
+  private gateTimer: NodeJS.Timeout | undefined;
+  private passed = new Map<string, number>();
   private workers = new Map<string, { talk: Talk; gone: () => void }>();
   private states = new Map<string, PointState>();
 
@@ -147,6 +162,7 @@ export class Thread {
         instrumentation: 'beforeScriptWithSourceMapExecution',
       }),
       this.options.stopAtStart() ? this.watchStart() : null,
+      this.openGate(),
       talk.tell('NodeRuntime.notifyWhenWaitingForDisconnect', { enabled: true }),
       talk.tell('NodeWorker.enable', { waitForDebuggerOnStart: true }),
       ...[...this.options.points.values()].map(({ file, list }) => this.setPoints(file, list)),
@@ -157,6 +173,7 @@ export class Thread {
     if (this.over) return;
     this.over = true;
     this.paused = null;
+    clearTimeout(this.gateTimer);
     this.talk.closed();
     for (const worker of this.workers.values()) {
       worker.talk.closed();
@@ -181,7 +198,7 @@ export class Thread {
   /** Maps of packages aren't worth reading: there are hundreds. Tools keep the project's own in `.vite` and the like. */
   private isRead(script: Script) {
     if (!script.address) return false;
-    return !script.file || !/[\\/]node_modules[\\/](?!\.(?!pnpm|bun|store))/.test(script.file);
+    return !script.file || !new RegExp(NOT_PACKAGES).test(script.file);
   }
   private mapOf(script: Script): Promise<ScriptMap | null> {
     if (!script.address || !this.isRead(script)) return Promise.resolve(null);
@@ -220,9 +237,30 @@ export class Thread {
 
   // Breakpoints
 
+  private async openGate() {
+    clearTimeout(this.gateTimer);
+    if (this.gate !== null || this.over) return;
+    if (this.options.points.size === 0 && !this.options.stopAtStart()) return;
+    this.gate = '';
+    const answer = await this.talk.tell('Debugger.setBreakpointByUrl', {
+      urlRegex: GATE,
+      lineNumber: 0,
+      // Only what `require` loads has this name. The rest is stopped by V8 itself.
+      condition: "typeof __filename === 'string'",
+    });
+    this.gate = answer?.breakpointId ?? null;
+  }
+  private async closeGate() {
+    const breakpointId = this.gate;
+    if (!breakpointId) return;
+    this.gate = null;
+    await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
+  }
+
   /** Replaces the breakpoints of one file. */
   async setPoints(file: string, list: DriverBreakpoint[]): Promise<void> {
     const key = fileKey(file);
+    if (list.length > 0) void this.openGate();
     const old = [...this.placed].filter(([, placed]) => fileKey(placed.file) === key).map(([id]) => id);
     old.push(...(this.byAddress.get(key) ?? []));
     this.byAddress.delete(key);
@@ -329,7 +367,12 @@ export class Thread {
             ...(condition ? { condition } : {}),
           });
           if (!answer) continue;
-          this.placed.set(answer.breakpointId, { id: answer.breakpointId, point, file });
+          this.placed.set(answer.breakpointId, {
+            id: answer.breakpointId,
+            point,
+            file,
+            at: answer.actualLocation,
+          });
           this.say(point.id, { state: 'set', line: found.line });
         }
       }),
@@ -393,6 +436,54 @@ export class Thread {
     const first = map.first();
     return (first && (await from(first.line, first.column))) ?? null;
   }
+  /** At the first thing a file does. Gives the breakpoints that are right here, because they came in too late. */
+  private async atGate(top: Protocol.CallFrame): Promise<string[]> {
+    const script = this.scripts.get(top.location.scriptId);
+    if (!script) return [];
+    const map = await this.mapOf(script);
+    if (map) await this.place(script, map);
+    const times = (this.passed.get(script.id) ?? 0) + 1;
+    this.passed.set(script.id, times);
+    // The first thing is inside a loop. Everything is in place by now, so it's better to stay out of the way.
+    if (times > 20) await this.closeGate();
+    const here = (at?: Protocol.Location) =>
+      at?.scriptId === top.location.scriptId &&
+      at.lineNumber === top.location.lineNumber &&
+      (at.columnNumber ?? 0) === (top.location.columnNumber ?? 0);
+    const found: string[] = [];
+    for (const { id, point, at } of map && times === 1 ? [...this.placed.values()] : []) {
+      if (!here(at)) continue;
+      const condition = conditionOf(point);
+      const answer = condition
+        ? await this.talk.tell('Debugger.evaluateOnCallFrame', {
+            callFrameId: top.callFrameId,
+            expression: condition,
+            silent: true,
+          })
+        : null;
+      if (!condition || answer?.result.value === true) found.push(id);
+    }
+    if (this.starting && this.options.stopAtStart() && this.isTheirs(script, map)) {
+      const location = await this.firstIn(script, map);
+      if (location) {
+        const id = await this.beginAt(location, here(location));
+        if (id) found.push(id);
+      }
+    }
+    return found;
+  }
+  /** The place to stop at first is known. Gives its name when the program stands there already. */
+  private async beginAt(location: Protocol.Location, isHere: boolean): Promise<string | null> {
+    const answer = await this.talk.tell('Debugger.setBreakpoint', { location });
+    const breakpointId = this.starting;
+    if (!answer || !breakpointId) return null;
+    this.starting = null;
+    this.options.started();
+    this.once.push(answer.breakpointId);
+    this.asked = 'start';
+    await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
+    return isHere ? answer.breakpointId : null;
+  }
   private async stopped(event: Protocol.Paused) {
     const reasons =
       event.reason === 'ambiguous'
@@ -406,25 +497,28 @@ export class Thread {
       if (script && map) await this.place(script, map);
       if (script && this.starting && this.options.stopAtStart() && this.isTheirs(script, map)) {
         const location = await this.firstIn(script, map);
-        const breakpointId = this.starting;
-        const answer = location ? await this.talk.tell('Debugger.setBreakpoint', { location }) : null;
-        if (answer) {
-          this.starting = null;
-          this.options.started();
-          this.once.push(answer.breakpointId);
-          this.asked = 'start';
-          await this.talk.tell('Debugger.removeBreakpoint', { breakpointId });
-        }
+        if (location) await this.beginAt(location, false);
       }
       await this.talk.tell('Debugger.resume', {});
       return;
     }
 
     const top = event.callFrames[0];
+    let given = event.hitBreakpoints ?? [];
+    if (top && this.gate && given.includes(this.gate)) {
+      const { gate } = this;
+      given = [...given.filter((id) => id !== gate), ...(await this.atGate(top))];
+      const plain = reasons.every((one) => one.reason === 'other');
+      if (given.length === 0 && plain && this.asked !== 'pause') {
+        await this.talk.tell('Debugger.resume', {});
+        return;
+      }
+    }
+    void this.openGate();
     const where = top ? await this.spot(top.location) : null;
-    const hits = (event.hitBreakpoints ?? []).filter((id) => !this.once.includes(id));
+    const hits = given.filter((id) => !this.once.includes(id));
     const points = hits.map((id) => this.placed.get(id)).filter((placed) => placed !== undefined);
-    const ran = (event.hitBreakpoints ?? []).some((id) => this.once.includes(id));
+    const ran = given.some((id) => this.once.includes(id));
     const error = reasons.find((one) => one.reason === 'exception' || one.reason === 'promiseRejection');
     // One that was meant for the file a person wrote, and hit the code made from it.
     if (hits.length > 0 && points.length === 0 && !error && !ran && !this.asked) {
@@ -513,6 +607,9 @@ export class Thread {
     this.asked = 'step';
     this.stepKind = kind;
     this.tries = 0;
+    // Files that load during the step would stop it. This is over in a moment, or the program runs on.
+    void this.closeGate();
+    this.gateTimer = setTimeout(() => void this.openGate(), 300);
     const going = this.move(kind);
     this.goes();
     await going;

@@ -9,7 +9,7 @@ import { isChatter } from './hook';
 import { LASTING, type OpenedValues } from './opened';
 import type { Protocol } from './protocol';
 import type { Thread } from './thread';
-import { describe, hasInside, messageOf } from './values';
+import { hasInside, messageOf, wordsFor } from './values';
 
 type Kind = 'output' | 'error';
 interface Printed {
@@ -99,7 +99,7 @@ export class Output {
     };
     if (this.onlyCalls) {
       const text = call.args
-        .map((one) => (one.type === 'string' ? String(one.value) : describe(one).value))
+        .map((one) => (one.type === 'string' ? String(one.value) : wordsFor(one).value))
         .join(' ');
       this.work = this.work.then(() => this.tell({ kind, text }, entry));
       return;
@@ -145,7 +145,7 @@ export class Output {
       // Spread over lines by Node, and shown as one that can be opened.
       this.folding = 5000;
       const before = call.head.slice(0, call.head.length - startOf(call.value).length);
-      return this.tell({ kind: line.kind, text: before + describe(call.value).value }, call);
+      return this.tell({ kind: line.kind, text: before + wordsFor(call.value).value }, call);
     }
     return this.tell(line, call);
   }
@@ -174,7 +174,7 @@ export function headOf(args: Protocol.RemoteObject[]): Pick<Call, 'head' | 'whol
   for (const [i, one] of args.entries()) {
     if (i > 0) head += ' ';
     if (hasInside(one)) return { head: firstLine(head + startOf(one)), whole: false, ...value };
-    head += one.type === 'string' ? String(one.value) : describe(one).value;
+    head += one.type === 'string' ? String(one.value) : wordsFor(one).value;
     if (head.includes('\n')) break;
   }
   return { head: firstLine(plain(head)), whole: true, ...value };

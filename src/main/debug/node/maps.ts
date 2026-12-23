@@ -1,5 +1,5 @@
 /** From the code that runs to the code a person wrote, and back. */
-import { promises as fs } from 'node:fs';
+import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -45,7 +45,7 @@ export function fileOf(url: string): string | null {
     }
   }
   const plain = url.replace(/\?.*$/, '');
-  return path.isAbsolute(plain) ? path.normalize(plain) : null;
+  return path.isAbsolute(plain) ? asOnDisk(path.normalize(plain)) : null;
 }
 
 /** Where a name in a map leads. `from` is the folder of the script, `root` the one of the project. */
@@ -64,9 +64,13 @@ export function sourceFile(source: string, base: string, root: string): string |
   if (/^file:/i.test(source)) return fileOf(source);
   if (/^[a-z][\w+.-]+:/i.test(source) && !/^[a-z]:[\\/]/i.test(source)) return null;
   const plain = source.replace(/[?#].*$/, '');
-  // A name with a character that's written as %20 in addresses.
-  const read = /%[0-9a-f]{2}/i.test(plain) ? safelyDecoded(plain) : plain;
-  return path.resolve(base, read);
+  return asOnDisk(path.resolve(base, plain));
+}
+/** Some tools write a space as %20 in a path that isn't an address, and some files have a % in their name. */
+function asOnDisk(file: string): string {
+  if (!/%[0-9a-f]{2}/i.test(file) || existsSync(file)) return file;
+  const read = safelyDecoded(file);
+  return existsSync(read) ? read : file;
 }
 function safelyDecoded(text: string) {
   try {
@@ -198,10 +202,10 @@ export async function readMap(
 
 /** What the debugger may call this file: an address or a path, with something behind a "?" or not. */
 export function addressPattern(file: string): string {
-  const escape = (text: string) => {
+  const literal = (text: string) => {
     const safe = text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
     // `C:` and `c:` are one drive, and so on.
     return loose ? safe.replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`) : safe;
   };
-  return `^(?:${escape(pathToFileURL(file).href)}|${escape(file)})(?:\\?.*)?$`;
+  return `^(?:${literal(pathToFileURL(file).href)}|${literal(file)})(?:\\?.*)?$`;
 }

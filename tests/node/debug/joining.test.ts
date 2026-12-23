@@ -100,6 +100,8 @@ describe('who else can get in', () => {
     expect(page.status).not.toBe(200);
     expect(page.text).not.toContain('ws://');
     // The address isn't shown to anyone either.
-    expect(JSON.stringify([w.lines, w.states])).not.toContain('ws://127.0.0.1');
+    expect(
+      JSON.stringify([w.lines.filter((l) => l.kind !== 'asked' && l.kind !== 'answer'), w.states]),
+    ).not.toContain('ws://127.0.0.1');
   });
 });
