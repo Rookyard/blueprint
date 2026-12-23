@@ -16,7 +16,10 @@ export const HOOK = `'use strict';
     var fs = require('fs'), path = require('path');
     var threads = require('worker_threads');
     if (!threads.isMainThread || process.versions.electron) return;
-    var script = String(process.argv[1] || '').replace(/\\\\/g, '/');
+    var script = String(process.argv[1] || '');
+    // \`npm\` and the tools in \`.bin\` are links. What they lead to says what they are.
+    try { if (script) script = fs.realpathSync(script); } catch (error) {}
+    script = script.replace(/\\\\/g, '/');
     // Programs that only start others. Nobody wants to stop inside those.
     if (/(^|\\/)(npm|npx)-cli\\.js$|\\/node_modules\\/(npm|pnpm|yarn|corepack|cross-env|nodemon|concurrently|npm-run-all2?|dotenv-cli|env-cmd|nx|turbo|lerna|wireit)\\/|\\/\\.yarn\\/releases\\/|\\/corepack\\/|(^|\\/)(yarn|pnpm)(-[\\w.]+)?\\.c?js$|\\/tsx\\/dist\\/cli\\.mjs$/.test(script)) return;
     // Left from a time when somebody was listening.

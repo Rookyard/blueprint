@@ -28,8 +28,8 @@ interface Call {
   time: number;
 }
 
-/** The two ways take different times. This is how long the text waits for the call. */
-const PATIENCE = 40;
+/** Lines are handed on together, this often. */
+const TOGETHER = 40;
 /** A call whose text never came, because the program sends its output somewhere else. */
 const FORGOTTEN = 3000;
 /** A question without a line break at its end is shown after this long. */
@@ -54,6 +54,8 @@ export class Output {
   private work: Promise<void> = Promise.resolve();
   /** The lines of an object that's shown as one value. */
   private folding = 0;
+  /** Stops waiting for the debugger, because the program waits for us. */
+  private hurry: () => void = () => {};
 
   constructor(
     private line: DriverEvents['line'],
@@ -61,6 +63,8 @@ export class Output {
     /** Only the debugger is connected, so there's no text to go by. */
     private onlyCalls: boolean,
     private hold: (on: boolean) => void = () => {},
+    /** Resolves once the debugger has told of everything the program did until now. */
+    private heardAll: () => Promise<void> = async () => {},
   ) {}
 
   text(chunk: string, kind: Kind) {
@@ -69,7 +73,11 @@ export class Output {
     this.half[kind] = lines.pop() ?? '';
     for (const line of lines) this.print(line, kind);
     if (this.half[kind]) this.halfTimers[kind] = setTimeout(() => this.endHalf(kind), HALF_LINE);
-    if (this.printed.length > MOST_WAITING) this.hold(true);
+    if (this.printed.length > MOST_WAITING) {
+      // It stands still now and can't answer its debugger either.
+      this.hold(true);
+      this.hurry();
+    }
   }
   private endHalf(kind: Kind) {
     clearTimeout(this.halfTimers[kind]);
@@ -81,7 +89,7 @@ export class Output {
     const text = plain(raw);
     if (kind === 'error' && isChatter(text)) return;
     this.printed.push({ kind, text });
-    this.timer ??= setTimeout(() => void this.flush(), PATIENCE);
+    this.timer ??= setTimeout(() => void this.flush(), TOGETHER);
   }
 
   called(thread: Thread, call: Protocol.Events['Runtime.consoleAPICalled']) {
@@ -121,6 +129,12 @@ export class Output {
     const lines = this.printed;
     this.printed = [];
     this.work = this.work.then(async () => {
+      // The two ways take different times. Node tells the debugger first, so by now it's on its way.
+      const enough = new Promise<void>((resolve) => {
+        this.hurry = resolve;
+      });
+      if (lines.length > 0 && lines.length <= MOST_WAITING && this.printed.length <= MOST_WAITING)
+        await Promise.race([this.heardAll(), enough]);
       for (const line of lines) await this.show(line);
       this.hold(false);
     });

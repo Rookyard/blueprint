@@ -92,6 +92,7 @@ export namespace Protocol {
 
   export interface Methods {
     'Runtime.enable': None;
+    'Runtime.getIsolateId': None;
     'Runtime.runIfWaitingForDebugger': None;
     'Runtime.addBinding': Does<{ name: string }>;
     'Runtime.evaluate': {
