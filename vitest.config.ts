@@ -13,6 +13,8 @@ export default defineConfig({
     // Screen tests start with: // @vitest-environment happy-dom
     // The first test that needs types reads all of TypeScript's own, which takes seconds on a busy computer.
     testTimeout: 20_000,
+    // Stylesheets are empty in tests. These are read as words, and have to be whole.
+    css: { include: [/resources\/baseplates/] },
     maxWorkers: Number(process.env.TEST_WORKERS ?? 2),
   },
 });

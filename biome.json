@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!resources/sample", "!**/*.svg", "!docs/GUIDE.md"]
+    "includes": ["**", "!resources/sample", "!resources/baseplates", "!**/*.svg", "!docs/GUIDE.md"]
   },
   "formatter": {
     "indentStyle": "space",

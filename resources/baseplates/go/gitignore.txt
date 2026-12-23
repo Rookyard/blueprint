@@ -1,0 +1,5 @@
+/__kebab__
+/__kebab__.exe
+*.test
+*.out
+.DS_Store

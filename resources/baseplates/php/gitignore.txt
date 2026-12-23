@@ -1,0 +1,5 @@
+/vendor/
+.env
+*.log
+.phpunit.cache/
+.DS_Store
