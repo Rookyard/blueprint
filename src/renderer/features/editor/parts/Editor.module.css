@@ -166,7 +166,7 @@
   max-height: min(420px, 60vh);
   padding: 5px;
   overflow-y: auto;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);
@@ -424,7 +424,7 @@
   width: min(620px, calc(100vw - 32px));
   max-height: min(360px, 60vh);
   overflow: hidden;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);

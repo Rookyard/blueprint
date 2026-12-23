@@ -16,13 +16,15 @@
     border-color var(--fast),
     transform var(--fast);
 }
-.button:active:not(:disabled) {
+.button:active:not(:disabled, [aria-disabled='true']) {
   transform: translateY(1px);
 }
-.button:disabled {
-  color: var(--ink-3);
-  background: var(--panel-2);
-  border-color: var(--line);
+/* Drawn, but not inked yet: the same dashed line as a box that's only a plan. */
+.button:disabled,
+.button[aria-disabled='true'] {
+  border: 1px dashed var(--ink-3);
+  background: transparent;
+  color: var(--ink-2);
 }
 .l {
   height: var(--big-control);
@@ -33,24 +35,24 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--accent-hover);
 }
 .plain {
   background: var(--panel);
   border-color: var(--line-2);
 }
-.plain:hover:not(:disabled) {
+.plain:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--panel-2);
 }
-.quiet:hover:not(:disabled) {
+.quiet:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--panel-3);
 }
 .danger {
   border-color: var(--removed);
   color: var(--removed);
 }
-.danger:hover:not(:disabled) {
+.danger:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--removed-soft);
 }
 

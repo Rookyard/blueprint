@@ -49,6 +49,7 @@ export function WriteDialog() {
       open={job !== null}
       onClose={close}
       title={job?.note ? 'Edit this note' : 'Write a note'}
+      art="note"
       className={css.dialog}
     >
       {job && <Form key={jobKey(job)} job={job} />}
@@ -91,7 +92,8 @@ function Form({ job }: { job: WriteJob }) {
     drafts.set(key, next);
   };
   const save = async () => {
-    if (empty || saving || !place) return;
+    if (empty) return title.current?.focus();
+    if (saving || !place) return;
     setSaving(true);
     try {
       const note = job.note
@@ -170,7 +172,12 @@ function Form({ job }: { job: WriteJob }) {
         >
           Cancel
         </Button>
-        <Button look="primary" onClick={() => void save()} disabled={empty || saving}>
+        <Button
+          look="primary"
+          onClick={() => void save()}
+          disabled={saving}
+          waits={empty && 'Write a few words first'}
+        >
           Save note <Keys keys="Ctrl+Enter" />
         </Button>
       </div>

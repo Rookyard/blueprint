@@ -6,7 +6,7 @@
   width: min(432px, calc(100vw - 16px));
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   outline: none;
   background: var(--panel);
   box-shadow: var(--lift);

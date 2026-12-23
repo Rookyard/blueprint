@@ -54,5 +54,6 @@
   translate: -50% 0;
 }
 .newest button {
+  border-radius: var(--radius-float);
   box-shadow: var(--lift);
 }

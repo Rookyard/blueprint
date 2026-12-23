@@ -13,7 +13,7 @@ export function Details() {
     ? `${editing.point ? 'The breakpoint' : 'A breakpoint'} on line ${editing.line} of ${baseName(editing.path)}`
     : '';
   return (
-    <Dialog open={editing !== null} onClose={close} title={title} className={css.details}>
+    <Dialog open={editing !== null} onClose={close} title={title} art="run" className={css.details}>
       {editing && <Fields {...editing} />}
     </Dialog>
   );

@@ -4,6 +4,7 @@ import type { ReactElement, RefObject } from 'react';
 import { cx } from './cx';
 import { Keys } from './Keys';
 import css from './Surface.module.css';
+import { Hook } from './Wire';
 
 export type MenuItem =
   | {
@@ -65,10 +66,12 @@ function Fresh({ kit, items, under }: { kit: Kit; items: MenuProps['items']; und
   const now = typeof items === 'function' ? items() : items;
   const inside = <Items kit={kit} items={now} />;
   const wide = under?.current?.offsetWidth;
-  return wide ? <div style={{ minWidth: wide - PADDING * 2 }}>{inside}</div> : inside;
+  return (
+    <div className={css.inMenu} style={wide ? { minWidth: wide } : undefined}>
+      {inside}
+    </div>
+  );
 }
-/** Around the items, in Surface.module.css. */
-const PADDING = 5;
 
 interface MenuProps {
   items: MenuItem[] | (() => MenuItem[]);
@@ -87,10 +90,14 @@ export function Menu({ items, children, align = 'start', side, under }: MenuProp
           className={css.menu}
           align={align}
           side={side}
-          sideOffset={5}
+          sideOffset={1}
           collisionPadding={8}
+          arrowPadding={8}
         >
           <Fresh kit={DropdownMenu} items={items} under={under} />
+          <DropdownMenu.Arrow asChild>
+            <Hook />
+          </DropdownMenu.Arrow>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

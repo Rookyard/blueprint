@@ -78,13 +78,21 @@
   --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
   --ease-both: cubic-bezier(0.65, 0, 0.25, 1);
 
-  /* Menus and dialogs lift off the page with a hard edge, not a soft cloud. */
-  --lift: 0 0 0 1px var(--line-2), 0 6px 0 -2px color-mix(in srgb, var(--ink) 10%, transparent);
+  /*
+   * What floats is printed in the same dots as the sky: a strong line with a dot missing at each corner.
+   * `--lift` is that line, and belongs with `--radius-float`. `ui/Surface.module.css` has the rest.
+   */
+  --float-line: color-mix(in srgb, var(--ink) 52%, var(--panel));
+  --radius-float: 0;
+  --lift:
+    0 -2px 0 0 var(--float-line), 0 2px 0 0 var(--float-line), -2px 0 0 0 var(--float-line),
+    2px 0 0 0 var(--float-line);
   /* Panels touch the frame without a line, except where hard edges were asked for. */
   --edge: 0 0 0 0 transparent;
 }
 :root[data-theme='contrast'] {
   --edge: 0 0 0 1px var(--line-2);
+  --float-line: var(--ink);
 }
 :root[data-motion='calm'] {
   --fast: 1ms;
@@ -287,7 +295,7 @@ textarea:focus-visible {
   :root[data-theme] {
     forced-color-adjust: none;
     --edge: 0 0 0 1px CanvasText;
-    --lift: 0 0 0 2px CanvasText;
+    --float-line: CanvasText;
   }
   a {
     text-decoration: underline;
