@@ -154,9 +154,14 @@ export async function findRustTargets(project: DebugProject): Promise<RustFound[
           found.push(shown(run, path, packages.length > 1));
       } else if (run.kind !== 'test' || HAS_TESTS.test(texts.get(path) ?? '')) {
         found.push(shown(run, path, packages.length > 1));
-        const mine = run.kind === 'bin' && (within.some(([file]) => file === path) || !programs.some(isLib));
-        if (mine && within.length)
-          found.push(shown({ ...run, kind: 'unit' }, undefined, packages.length > 1));
+        // Its own, or those of the pieces it's made of.
+        const pieces = path.endsWith('src/main.rs') && !programs.some(isLib);
+        const mine =
+          run.kind === 'bin' &&
+          within.some(
+            ([file]) => file === path || (pieces && !roots.includes(file) && !file.includes('/bin/')),
+          );
+        if (mine) found.push(shown({ ...run, kind: 'unit' }, undefined, packages.length > 1));
       }
     }
   }

@@ -191,9 +191,10 @@ export abstract class DapSession implements DriverSession {
     const skipped = (frame: Frame | undefined) => !!frame?.source?.path && this.start.skip(frame.source.path);
     if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
       stepping.detours++;
-      stepping.back = true;
       // Nothing of the project is left below: the function that was stepped through has ended.
-      await this.quietly(peer, frames.every(skipped) ? 'continue' : 'stepOut');
+      const way = frames.every(skipped) ? 'continue' : this.wayOut(frames, stepping.kind);
+      stepping.back = way === 'stepOut';
+      await this.quietly(peer, way);
       return true;
     }
     if (stepping.back && stepping.kind === 'into') {
@@ -203,6 +204,11 @@ export abstract class DapSession implements DriverSession {
     }
     this.stepping = null;
     return false;
+  }
+
+  /** The way out of a function nobody wants to be in. */
+  protected wayOut(_frames: Frame[], _kind: StepKind): string {
+    return 'stepOut';
   }
 
   // Joining programs.
@@ -329,7 +335,7 @@ export abstract class DapSession implements DriverSession {
     else this.files.delete(file);
     await Promise.all(this.peers.map((peer) => this.sendBreakpoints(peer, file)));
   }
-  private async sendBreakpoints(peer: Peer, file: string): Promise<void> {
+  protected async sendBreakpoints(peer: Peer, file: string): Promise<void> {
     if (peer.client.closed || !peer.ready) return;
     const key = `${peer.key} ${file}`;
     const round = (this.rounds.get(key) ?? 0) + 1;
@@ -708,8 +714,12 @@ export abstract class DapSession implements DriverSession {
   }
   async inside(ref: string, from: number, count: number): Promise<{ values: DebugValue[]; more: boolean }> {
     const held = this.holding(ref);
-    // One more than asked for, to know whether there is more.
-    const part = held.indexed ? { filter: 'indexed', start: from, count: count + 1 } : undefined;
+    if (held.indexed && from >= held.indexed) return { values: [], more: false };
+    // One more than asked for, to know whether there is more. Past the end some give an error, or things
+    // that aren't there.
+    const part = held.indexed
+      ? { filter: 'indexed', start: from, count: Math.min(count + 1, held.indexed - from) }
+      : undefined;
     const got = await this.variables(held, part);
     const page = part ? got : got.slice(from, from + count + 1);
     return { values: this.toValues(page.slice(0, count), held), more: page.length > count };

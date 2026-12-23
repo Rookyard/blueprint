@@ -374,10 +374,7 @@ export class NativeSession extends DapSession {
     };
   }
   protected override async variables(held: Held, page?: object): Promise<Variable[]> {
-    const { start = 0, count = 0 } = (page ?? {}) as { start?: number; count?: number };
-    // GDB takes a number that's too high for a mistake.
-    const some = page && { ...page, count: Math.max(1, Math.min(count, (held.indexed ?? count) - start)) };
-    const got = await super.variables(held, some);
+    const got = await super.variables(held, page);
     if (!this.isLldb && isMap(held.type ?? '')) return this.pairs(got, held.peer, 0);
     if (held.type === 'Registers') return got;
     const named = got.map((one) => ({ ...one, evaluateName: this.textFor(one, held) }));
