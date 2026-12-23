@@ -4,7 +4,7 @@ import { arrange, keepArranged, laneBack, laneThrough, type Point, stillClear, w
 import { pinIn, pinOut, sizeOf } from './measure';
 import { buildScene, groupFiles, MOST_BOXES, type Scene, splitParam } from './scene';
 import type { Scope } from './scope';
-import { bigGraph, makeGraph } from './testing';
+import { bigGraph, makeGraph, OTHERS } from './testing';
 import { sayBox, sayLink } from './words';
 
 const sceneOf = (graph: ReturnType<typeof makeGraph>, scope: Scope, options = {}) =>
@@ -23,6 +23,7 @@ const kettle = () =>
       'src/lib/brews.ts': 'addBrew loadBrews KEY:value',
       'src/lib/store.ts': 'readStore writeStore',
       'src/hooks/timer.ts': 'useTimer:hook',
+      ...OTHERS,
     },
     [
       'App>useTimer calls 5',
@@ -76,7 +77,7 @@ describe('pins', () => {
 describe('the whole project', () => {
   it('counts connections between areas and leaves out the ones inside', () => {
     const scene = sceneOf(kettle(), { at: 'project' });
-    expect(ids(scene)).toEqual(['area:src/app', 'area:src/hooks', 'area:src/lib']);
+    expect(ids(scene)).toEqual(['area:src/app', 'area:src/hooks', 'area:src/lib', 'area:src/other']);
     const wire = scene.wires.find((w) => w.to === 'area:src/lib');
     expect(wire?.from).toBe('area:src/app');
     expect(wire?.links).toHaveLength(2);
@@ -109,6 +110,7 @@ describe('the whole project', () => {
     expect(box(scene, 'area:tests')).toMatchObject({ look: 'short', outside: true });
     // The same with more folders: the project's own ones are what the picture is about.
     graph.areas.push({ id: 'area:src/b', name: 'B', folder: 'src/b', files: ['src/a/words.ts'] });
+    graph.areas.push({ id: 'area:src/other', name: 'Other', folder: '', files: Object.keys(OTHERS) });
     const both = sceneOf({ ...graph }, { at: 'project' });
     expect(both.boxes.map((b) => [b.name, b.look])).toEqual(
       expect.arrayContaining([
@@ -116,6 +118,108 @@ describe('the whole project', () => {
         ['B', 'group'],
       ]),
     );
+  });
+});
+
+describe('a small project', () => {
+  const languages = (graph: ReturnType<typeof makeGraph>) => {
+    for (const file of Object.values(graph.files)) {
+      const end = file.path.split('.').pop() ?? '';
+      file.language = ({ html: 'html', css: 'css', cpp: 'cpp', h: 'cpp' } as const)[end] ?? 'javascript';
+    }
+    return graph;
+  };
+  const drawn = (scene: Scene) =>
+    scene.wires
+      .filter((w) => !w.minor)
+      .map((w) => `${w.from} > ${w.to}`)
+      .sort();
+
+  it('shows its files, also one that only starts the others', () => {
+    const scene = sceneOf(
+      makeGraph({ 'src/a/x.ts': 'one', 'src/b/y.ts': 'two', 'main.ts': '' }, ['main.ts>one']),
+      {
+        at: 'project',
+      },
+    );
+    expect(ids(scene)).toEqual(['main.ts', 'src/a/x.ts', 'src/b/y.ts']);
+    expect(drawn(scene)).toEqual(['main.ts > src/a/x.ts']);
+  });
+  it('says once what a page loads, with the pages first', () => {
+    const graph = makeGraph(
+      {
+        'index.html': 'menu:component',
+        'order.html': '',
+        'css/base.css': 'top:style root:value',
+        'css/order.css': 'form:style',
+        'js/menu.js': 'draw',
+        'js/basket.js': 'read',
+      },
+      [
+        'index.html>order.html uses',
+        'order.html>index.html uses',
+        'index.html>css/base.css uses',
+        'index.html>js/menu.js uses',
+        'order.html>css/base.css uses',
+        'order.html>css/order.css uses',
+        // Said already by the page that loads both.
+        'form>root uses',
+        'draw>top uses',
+        'draw>menu uses',
+        'draw>read calls',
+      ],
+    );
+    const scene = sceneOf(languages(graph), { at: 'project' });
+    expect(drawn(scene)).toEqual([
+      'index.html > css/base.css',
+      'index.html > js/menu.js',
+      'js/menu.js > js/basket.js',
+      'order.html > css/base.css',
+      'order.html > css/order.css',
+    ]);
+    const { places } = arrange(scene);
+    const left = (id: string) => places.get(id)?.x ?? Number.NaN;
+    expect(left('index.html')).toBe(left('order.html'));
+    expect(left('index.html')).toBeLessThan(left('css/base.css'));
+    expect(left('index.html')).toBeLessThan(left('js/menu.js'));
+  });
+  it('keeps an app in front of its parts when they use the stylesheet beside it', () => {
+    const files = {
+      'src/App.tsx': 'App:component',
+      'src/styles.css': 'card:style',
+      'src/parts/Card.tsx': 'Card',
+    };
+    const graph = languages(makeGraph({ ...files, ...OTHERS }, ['App>Card renders', 'Card>card uses']));
+    const [app, parts] = [
+      graph.areas.find((area) => area.files.includes('src/App.tsx'))?.id,
+      graph.areas.find((area) => area.files.includes('src/parts/Card.tsx'))?.id,
+    ];
+    expect(graph.areas.find((area) => area.id === app)?.files).toContain('src/styles.css');
+    expect(drawn(sceneOf(graph, { at: 'project' }))).toEqual([`${app} > ${parts}`]);
+  });
+  it('keeps the wires between pages when they say something', () => {
+    const files = { 'index.html': '', 'about.html': '', 'base.html': '' };
+    const only = sceneOf(languages(makeGraph(files, ['index.html>about.html uses'])), { at: 'project' });
+    expect(drawn(only)).toEqual(['index.html > about.html']);
+    const styled = { ...files, 'look.css': 'heading:style' };
+    const calls = ['about.html>base.html extends', 'about.html>heading uses', 'base.html>look.css uses'];
+    const built = sceneOf(languages(makeGraph(styled, calls)), { at: 'project' });
+    expect(drawn(built)).toEqual(['about.html > base.html', 'about.html > look.css', 'base.html > look.css']);
+  });
+  it('puts a header into the box of the code it announces', () => {
+    const graph = makeGraph(
+      {
+        'include/mix.h': 'Mixer:class',
+        'include/voice.h': 'Voice:class',
+        'src/mix.cpp': 'add',
+        'src/main.cpp': 'main',
+      },
+      ['main>Mixer creates', 'main>add calls'],
+    );
+    const scene = sceneOf(languages(graph), { at: 'project' });
+    expect(ids(scene)).toEqual(['include/voice.h', 'src/main.cpp', 'src/mix.cpp']);
+    expect(box(scene, 'src/mix.cpp').rows.map((row) => row.id)).toEqual(['src/mix.cpp#add', 'include/mix.h']);
+    expect(scene.wires.map((w) => w.toPin).sort()).toEqual(['include/mix.h', 'src/mix.cpp#add']);
   });
 });
 
@@ -132,7 +236,7 @@ describe('an area', () => {
     );
   });
   it('says when a folder was only listed', () => {
-    const graph = makeGraph({ 'src/a/x.ts': 'one', 'src/b/y.ts': '', 'src/b/z.ts': '' });
+    const graph = makeGraph({ 'src/a/x.ts': 'one', 'src/b/y.ts': '', 'src/b/z.ts': '', ...OTHERS });
     const where = () => box(sceneOf({ ...graph }, { at: 'project' }), 'area:src/b').where;
     expect(where()).toBe('2 files, 0 boxes');
     const file = graph.files['src/b/z.ts'];
@@ -352,7 +456,8 @@ describe('places', () => {
     expectNoOverlap(after);
   });
   it('keep the space between them when one grows by a row', () => {
-    const files = { 'src/ui/a.ts': 'a', 'src/ui/b.ts': 'b', 'src/data/d.ts': 'd', 'src/app/m.ts': 'm' };
+    const own = { 'src/ui/a.ts': 'a', 'src/ui/b.ts': 'b', 'src/data/d.ts': 'd', 'src/app/m.ts': 'm' };
+    const files = { ...own, ...OTHERS };
     const calls = ['m>a', 'm>b', 'm>d'];
     const before = arrange(sceneOf(makeGraph(files, calls), { at: 'project' }));
     const after = keepArranged(
@@ -375,7 +480,7 @@ describe('places', () => {
   });
   it('take the wires that run under a growing box along', () => {
     const scope: Scope = { at: 'project' };
-    const files = { 'src/ui/a.ts': 'a', 'src/app/m.ts': 'm' };
+    const files = { 'src/ui/a.ts': 'a', 'src/app/m.ts': 'm', ...OTHERS };
     const before = arrange(sceneOf(makeGraph(files, ['m>a']), scope));
     const [[id, at]] = [...before.places].filter(([box]) => box.includes('ui')) as [[string, Point]];
     const under = (layout: typeof before) => {

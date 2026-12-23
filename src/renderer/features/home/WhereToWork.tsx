@@ -1,7 +1,7 @@
 /** "Chat with your agents" before there is any project: agents need a folder to work in. */
-import { FolderOpen, type Icon, Plus, Toolbox } from '@phosphor-icons/react';
+import { CaretRight, FolderOpen, type Icon, Plus, Toolbox } from '@phosphor-icons/react';
 import { useProject } from '../../state/project';
-import { Dialog } from '../../ui';
+import { Button, Dialog } from '../../ui';
 import css from './Dialogs.module.css';
 import { type Arrival, closeDialog, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
 
@@ -35,6 +35,11 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
       title="Where should your agents work?"
       art="agent"
       text="They need a project: one folder with everything that belongs together."
+      actions={
+        <Button look="quiet" onClick={closeDialog}>
+          Cancel
+        </Button>
+      }
     >
       <ul className={css.ways}>
         {ways
@@ -47,6 +52,7 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
                   <strong>{title}</strong>
                   <span>{text}</span>
                 </span>
+                <CaretRight size={14} aria-hidden="true" />
               </button>
             </li>
           ))}

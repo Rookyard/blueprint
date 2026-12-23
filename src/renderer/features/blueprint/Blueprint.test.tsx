@@ -13,7 +13,7 @@ import { registerView } from '../../workspace/registry';
 import { activeTab, openView, resetWorkspace, retrace, useWorkspace } from '../../workspace/store';
 import { forgetArrangements } from './arrangements';
 import { Blueprint } from './Blueprint';
-import { makeGraph } from './model/testing';
+import { makeGraph, OTHERS } from './model/testing';
 import { MiniBlueprint } from './public';
 
 const graph = () =>
@@ -23,6 +23,7 @@ const graph = () =>
       'src/lib/brews.ts': 'addBrew loadBrews',
       'src/lib/store.ts': 'readStore writeStore',
       'src/hooks/timer.ts': 'useTimer:hook',
+      ...OTHERS,
     },
     [
       'App>useTimer calls 5',
@@ -108,7 +109,7 @@ const box = (id: string) => {
 describe('walking through the blueprint', () => {
   it('starts with areas, goes in with Enter and out with Escape', async () => {
     show();
-    expect(boxes().sort()).toEqual(['area:src/app', 'area:src/hooks', 'area:src/lib']);
+    expect(boxes().sort()).toEqual(['area:src/app', 'area:src/hooks', 'area:src/lib', 'area:src/other']);
     fireEvent.keyDown(box('area:src/lib'), { key: 'Enter' });
     await waitFor(() => expect(boxes()).toContain('src/lib/brews.ts'));
     fireEvent.keyDown(box('src/lib/brews.ts'), { key: 'Enter' });
@@ -135,12 +136,12 @@ describe('walking through the blueprint', () => {
     const { rerender } = render(view(false));
     expect(boxes()).toEqual([]);
     rerender(view(true));
-    expect(boxes()).toHaveLength(3);
+    expect(boxes()).toHaveLength(4);
     rerender(view(false));
     act(() => put(makeGraph({ 'src/new/a.ts': 'one', 'src/other/b.ts': 'two' })));
     expect(boxes()).toContain('area:src/hooks');
     rerender(view(true));
-    await waitFor(() => expect(boxes().sort()).toEqual(['area:src/new', 'area:src/other']));
+    await waitFor(() => expect(boxes().sort()).toEqual(['src/new/a.ts', 'src/other/b.ts']));
   });
   it("goes back and forward with the app's own arrows, through boxes and code", async () => {
     openView('blueprint', { focus: null });

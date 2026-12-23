@@ -107,7 +107,8 @@ export function outOf(scope: Scope, atlas: Atlas): Scope | null {
         : { at: 'area', area: scope.area };
     }
     case 'file': {
-      const area = atlas.areaOf(scope.path);
+      // Where the project itself shows its files, there is nothing in between.
+      const area = atlas.small?.includes(scope.path) ? undefined : atlas.areaOf(scope.path);
       return area ? { at: 'area', area: area.id } : PROJECT;
     }
     case 'box':

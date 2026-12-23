@@ -675,13 +675,17 @@ export function lastName(node: CodeNode): CodeNode {
 
 /** Takes the signs off a comment, whatever the language. */
 export function plainComment(text: string): string {
-  return text
-    .replace(/^[ \t]*(\/\*+!?|\*+\/|\/\/[/!]?|\*(?!\*)|#+[:|]?|--+[|[]*|;+|%+|"""|''')[ \t]?/gm, '')
-    .replace(/[ \t]*\*+\/[ \t]*$/gm, '')
-    .replace(/^[ \t]*[-=*~_]{4,}[ \t]*$/gm, '')
-    .replace(/<(param|returns|exception|typeparam|value|example)\b[^>]*>.*?<\/\1>/gs, '')
-    .replace(/<\w+ (?:cref|name|langword|href)="(?:\w:)?(?:[^"]*\.)?([^".]*)"\s*\/>/g, '$1')
-    .replace(/<\/?(summary|remarks|inheritdoc|para|p|c|code|b|i)\s*\/?>/g, '')
-    .replace(/^\s*[@\\](brief|description|desc)\s+/i, '')
-    .trim();
+  return (
+    text
+      .replace(/^[ \t]*(\/\*+!?|\*+\/|\/\/[/!]?|\*(?!\*)|#+[:|]?|--+[|[]*|;+|%+|"""|''')[ \t]?/gm, '')
+      .replace(/[ \t]*\*+\/[ \t]*$/gm, '')
+      .replace(/^[ \t]*[-=*~_]{4,}[ \t]*$/gm, '')
+      .replace(/<(param|returns|exception|typeparam|value|example)\b[^>]*>.*?<\/\1>/gs, '')
+      .replace(/<\w+ (?:cref|name|langword|href)="(?:\w:)?(?:[^"]*\.)?([^".]*)"\s*\/>/g, '$1')
+      .replace(/<\/?(summary|remarks|inheritdoc|para|p|c|code|b|i)\s*\/?>/g, '')
+      .replace(/^\s*[@\\](brief|description|desc)\s+/i, '')
+      // From the first tag on it's a list for tools: `@return Book[]`.
+      .replace(/(^|\n)[ \t]*[@\\](param|returns?|var|throws?|template|tparam|retval|see|since)\b[\s\S]*$/, '')
+      .trim()
+  );
 }

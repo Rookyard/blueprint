@@ -381,6 +381,7 @@ function splitByName(group: Group, room: number): Group[] {
     const name = stem(path);
     if (/^use[A-Z-]/.test(name)) put('Hooks', path);
     else if (/\.(tsx|jsx|vue|svelte)$/.test(path) && /^[A-Z]/.test(name)) put('Components', path);
+    else if (/\.(css|scss|less)$/.test(path)) put('Styles', path);
     else if ((heads.get(headOf(path)) ?? 0) >= 2 && headOf(path).length > 2)
       put(friendlyName(headOf(path)), path);
     else if (/^(types?|interfaces?|constants?)$|\.d$/.test(name)) put('Types', path);
@@ -420,6 +421,10 @@ function splitByName(group: Group, room: number): Group[] {
 const stem = (path: ProjectPath) => baseName(path).replace(/(\.module)?\.[^.]+$/, '');
 
 function nameFor(group: Group): string {
+  if (group.files.length > 1 && group.files.every((path) => /\.(h|hh|hpp|hxx)$/i.test(path)))
+    return 'Headers';
+  if (group.files.length > 0 && group.files.every((path) => /\.html?$/.test(path)) && group.folder === '')
+    return 'Pages';
   if (group.folder === '') return group.rest || group.files.length > 0 ? 'Main files' : 'Project';
   const parts = group.folder.split('/');
   // `packages/cart/src` is about the cart.

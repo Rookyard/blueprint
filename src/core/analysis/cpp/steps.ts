@@ -51,6 +51,18 @@ function streamOf(node: CodeNode, steps: CommonSteps): string | undefined {
   const name = steps.code(nameIn(at?.type === 'call_expression' ? field(at, 'function') : at));
   return /^\w+$/.test(name) ? name : undefined;
 }
+/** `a` and `b` in `in >> a >> b`. */
+function readInto(node: CodeNode, steps: CommonSteps): Say[] {
+  const into: Say[] = [];
+  let at: CodeNode | undefined = node;
+  while (at?.type === 'binary_expression') {
+    const [left, right]: Array<CodeNode | undefined> = [field(at, 'left'), field(at, 'right')];
+    if (!left || !right || steps.signOf(at, left, right) !== '>>') return [];
+    into.unshift(steps.say(right));
+    at = left;
+  }
+  return into;
+}
 const nameOf = (node: CodeNode | undefined): CodeNode | undefined => {
   let at = node;
   while (at && /_declarator$/.test(at.type) && at.type !== 'structured_binding_declarator')
@@ -90,6 +102,17 @@ export const cppSteps: StepSpec = {
         const body = steps.body(field(node, 'body'));
         return of ? [{ ...base, s: 'each', names, of: steps.say(of), body }] : body;
       }
+      case 'while_statement': {
+        // `while (std::getline(in, line))`
+        const condition = field(node, 'condition');
+        const call = field(condition, 'value') ?? condition;
+        if (call?.type !== 'call_expression' || steps.code(nameIn(field(call, 'function'))) !== 'getline')
+          return cSteps.step?.(node, steps);
+        const [of, line] = real(field(call, 'arguments'));
+        if (!of || !line) return undefined;
+        const body = steps.body(field(node, 'body'));
+        return [{ ...base, s: 'each', names: [steps.code(line)], of: steps.say(of), body }];
+      }
       case 'field_initializer': {
         const [name, values] = node.children;
         const all = real(values);
@@ -111,6 +134,12 @@ export const cppSteps: StepSpec = {
         return [{ ...base, s: 'do', what: phrase('Hand out the next one') }];
       }
       case 'binary_expression': {
+        const into = readInto(node, steps);
+        // As a statement of its own it can't be about bits.
+        if (into.length > 0) {
+          const what: Say = { t: 'call', fn: { t: 'name', name: 'read' }, args: into };
+          return [{ ...base, s: 'do', what: into.length > 1 ? phrase('Read the next values') : what }];
+        }
         const to = streamOf(node, steps);
         if (!to) return undefined;
         const words = /err|log/.test(to) ? 'Print an error' : 'Print a message';

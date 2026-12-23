@@ -82,7 +82,7 @@ export const Box = memo(function Box(props: BoxProps) {
             <span className={cx('code', css.name)}>{box.name}</span>
             {box.look === 'full' && (
               <span className={css.kind}>
-                {box.change === 'added' ? 'new' : kindWord(box.kind, box.name)}
+                {box.change === 'added' ? 'new' : kindWord(box.kind, box.name, box.node)}
               </span>
             )}
           </header>

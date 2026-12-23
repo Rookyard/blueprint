@@ -617,4 +617,15 @@ struct Msg { level::level_enum level{level::debug}; std::string toString; int go
       ]
     `);
   });
+
+  it('says what is read from a stream', async () => {
+    const { service } = readProject({
+      'a.cpp':
+        '#include <iostream>\nint load(std::istream& in) {\n  int tempo = 0;\n  in >> tempo;\n  std::string line;\n  while (std::getline(in, line)) use(line);\n  while (tempo > 9) tempo--;\n  return tempo >> 1;\n}\n',
+    });
+    const labels = (await service.parts('a.cpp#load')).map((part) => part.label);
+    expect(labels).toContain('Read the tempo');
+    expect(labels).toContain('For each line');
+    expect(labels).toContain('Repeat while tempo is more than 9');
+  });
 });

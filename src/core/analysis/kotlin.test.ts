@@ -220,4 +220,13 @@ fun go(open: Boolean, data: Int) {
     expect(Object.keys(graph.symbols)).toContain('a.kt#List.payAll');
     expect(Object.keys(graph.symbols)).toContain('a.kt#Cart.orNone');
   });
+
+  it('sees what was split through a check on it', async () => {
+    const { service } = readProject({
+      'Row.kt':
+        'fun parse(row: String): Bus? {\n  val (line, stop) = row.split(",").takeIf { it.size == 2 } ?: return null\n  return Bus(line, stop)\n}\n',
+    });
+    const labels = (await service.parts('Row.kt#parse')).map((part) => part.label);
+    expect(labels).toContain('Split row into line and stop');
+  });
 });
