@@ -659,11 +659,16 @@ export class GraphService implements GraphReader {
 
   async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
     if (tooMuch(text)) return [];
-    if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
     const language = languageOf(path, text);
     await this.prepare(language);
-    const parse = this.parsers.get(language);
-    return (parse && this.trees.get(language)?.read(path, parse(text)).module.symbols) ?? [];
+    try {
+      if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
+      const parse = this.parsers.get(language);
+      return (parse && this.trees.get(language)?.read(path, parse(text)).module.symbols) ?? [];
+    } catch {
+      // Thousands of brackets in each other are more than anyone can follow.
+      return [];
+    }
   }
 
   async touched(path: ProjectPath, before: string | null, after: string | null) {

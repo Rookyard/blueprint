@@ -17,5 +17,6 @@ export const rust: Language = {
   made: { path: /(^|\/)target\/(debug|release|doc|package|tmp|[\w-]+-[\w-]+-[\w-]+)\// },
   tests: /(^|\/)tests?\.rs$|_tests?\.rs$/,
   setup: /(^|\/)build\.rs$/,
+  joiner: spec.joiner,
   comments: { line: '//', block: ['/*', '*/'] },
 };

@@ -32,5 +32,7 @@ export interface Language {
   tests?: RegExp;
   /** Files that only set the project up. */
   setup?: RegExp;
+  /** Between a type and its method when someone says it: `Cart::add`. A dot when it's left out. */
+  joiner?: string;
   comments: { line?: string; block?: [string, string] };
 }
