@@ -381,6 +381,7 @@ give them one.
 | Move lines in | `Ctrl+]` | `⌘]` |
 | Move lines out | `Ctrl+[` | `⌘[` |
 | Move lines up | `Alt+Up` | `⌥↑` |
+| New line above | `Ctrl+Shift+Enter` | `⇧⌘↩` |
 | New line below | `Ctrl+Enter` | `⌘↩` |
 | Next match | `F3` | `⌘G` |
 | Replace in this file | `Ctrl+H` | `⌥⌘F` |

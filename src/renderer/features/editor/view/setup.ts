@@ -3,7 +3,6 @@ import { acceptCompletion, closeBrackets, closeBracketsKeymap } from '@codemirro
 import {
   cursorMatchingBracket,
   indentLess,
-  indentMore,
   selectParentSyntax,
   selectSyntaxLeft,
   selectSyntaxRight,
@@ -23,7 +22,6 @@ import {
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
-  lineNumbers,
   rectangularSelection,
   scrollPastEnd,
   tooltips,
@@ -44,6 +42,7 @@ import { ruler } from './ruler';
 import { type Session, sessionFacet } from './session';
 import { stickyFunctions } from './sticky';
 import { symbolReader, symbolsField } from './symbols';
+import { numbers, starOnEnter, tabKey } from './typing';
 
 /** Parts that can be swapped while the editor is open. */
 export class Parts {
@@ -95,7 +94,7 @@ export function settingsPart(settings: Settings['editor']): Extension {
     settings.wrap ? EditorView.lineWrapping : [],
     // Inside everything else, so a joined symbol takes the color of what it's in.
     settings.ligatures ? Prec.lowest(joinedSymbols) : [],
-    settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
+    settings.lineNumbers ? [numbers, highlightActiveLineGutter()] : [],
     EditorView.editorAttributes.of({
       style: [`--code-size: ${settings.fontSize}px`, `--code-line: ${settings.lineHeight}`].join('; '),
     }),
@@ -126,7 +125,8 @@ export const basics = (session: Session): Extension => [
     { key: 'Mod-z', run: (view) => session.buffer.undo(view), preventDefault: true },
     { key: 'Mod-y', run: (view) => session.buffer.redo(view), preventDefault: true },
     { key: 'Mod-Shift-z', run: (view) => session.buffer.redo(view), preventDefault: true },
-    { key: 'Tab', run: indentMore, shift: indentLess },
+    { key: 'Tab', run: tabKey, shift: indentLess },
+    { key: 'Enter', run: starOnEnter },
     { key: 'Escape', run: simplifySelection },
     // On a Mac, Option with Shift and an arrow selects a word.
     { key: 'Shift-Alt-ArrowLeft', mac: 'Shift-Ctrl-Cmd-ArrowLeft', run: selectSyntaxLeft },

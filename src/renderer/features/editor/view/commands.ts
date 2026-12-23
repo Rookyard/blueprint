@@ -10,7 +10,6 @@ import {
   insertBlankLine,
   moveLineDown,
   moveLineUp,
-  selectLine,
   toggleBlockComment,
   toggleComment,
 } from '@codemirror/commands';
@@ -31,6 +30,7 @@ import { factsAbout } from './margins';
 import { nextProblem } from './problems';
 import type { Session } from './session';
 import { around, isShown } from './symbols';
+import { lineAbove, selectLines } from './typing';
 
 export interface EditorCommand {
   id: string;
@@ -182,7 +182,14 @@ export const editorCommands: EditorCommand[] = [
     keys: 'Ctrl+Enter',
     run: insertBlankLine,
   },
-  { id: 'editor.selectLine', title: 'Select the line', group: 'Selection', keys: 'Ctrl+L', run: selectLine },
+  {
+    id: 'editor.lineAbove',
+    title: 'New line above',
+    group: 'Edit',
+    keys: 'Ctrl+Shift+Enter',
+    run: lineAbove,
+  },
+  { id: 'editor.selectLine', title: 'Select the line', group: 'Selection', keys: 'Ctrl+L', run: selectLines },
   {
     id: 'editor.selectNext',
     title: 'Also select the next one like this',

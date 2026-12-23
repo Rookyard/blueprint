@@ -7,6 +7,17 @@ import { codeHighlighter } from '../code/highlight';
 const soft = (color: string, percent: number, on = 'var(--panel)') =>
   `color-mix(in srgb, ${color} ${percent}%, ${on})`;
 
+/**
+ * A line with a color of its own keeps it under everything else: the selection is drawn behind the lines,
+ * and a colored line would cover it.
+ */
+export const UNDER = {
+  position: 'absolute',
+  inset: '0',
+  zIndex: '-9',
+  content: '""',
+};
+
 const theme = EditorView.theme({
   '&': {
     height: '100%',
@@ -116,16 +127,15 @@ const theme = EditorView.theme({
   },
   '.cm-theirs': { position: 'relative' },
   '.cm-theirs::before': {
-    position: 'absolute',
-    inset: '0',
-    zIndex: '-1',
+    ...UNDER,
     background: soft('var(--who)', 11),
-    content: '""',
     opacity: '1',
     transition: 'opacity 1600ms linear',
   },
   '.cm-theirs[data-age="old"]::before': { opacity: '0' },
-  '.cm-revealed': { background: 'var(--accent-soft) !important' },
+  // Not the color of the line the cursor is on, which would cover this one.
+  '.cm-line.cm-line.cm-line.cm-revealed': { position: 'relative', background: 'transparent' },
+  '.cm-revealed::after': { ...UNDER, background: 'var(--accent-soft)' },
 
   // Marks beside functions
   '.cm-aboutGutter .cm-gutterElement': {
