@@ -434,7 +434,7 @@ function fileBox(
     id: path,
     look: 'file',
     kind: 'file',
-    tint: file?.language === 'html' ? 'component' : mostly(tops, 'file'),
+    tint: file?.language === 'html' ? fileTint('html') : mostly(tops, 'file'),
     name: nameOfSymbol(path),
     where: home && home !== folder ? home : count(file?.lines ?? 0, 'line'),
     rows,
@@ -510,7 +510,12 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
     for (const wire of sheet.wires)
       if (ownIds.has(wire.from)) users.set(wire.to, (users.get(wire.to) ?? 0) + 1);
     for (const wire of sheet.wires)
-      if (ownIds.has(wire.from) && (users.get(wire.to) ?? 0) > 5) wire.minor = true;
+      if (ownIds.has(wire.from) && (users.get(wire.to) ?? 0) > 5) {
+        wire.minor = true;
+        wire.fromPin = null;
+        const box = sheet.boxes.find((b) => b.id === wire.from);
+        if (box) box.outputs = box.outputs.filter((pin) => pin.id !== wire.to);
+      }
   }
   return sheet;
 }
@@ -665,7 +670,7 @@ function symbolBox(
     id: node.id,
     look,
     kind: node.kind,
-    tint: node.kind,
+    tint: node.kind === 'file' ? fileTint(atlas.graph.files[node.path]?.language) : node.kind,
     name: node.name,
     where:
       node.kind === 'file'
@@ -711,6 +716,9 @@ const wholeWords = (language: LanguageId | undefined) => {
   if (language === 'html') return 'page';
   return isSheet(language) ? 'stylesheet' : 'code outside functions';
 };
+
+const fileTint = (language: LanguageId | undefined): BoxKind =>
+  language === 'html' ? 'component' : isSheet(language) ? 'style' : 'file';
 
 /** `{ teas, chosen }: Props` becomes one pin for each name, like the props of a component read best. */
 export function splitParam(param: Param): Pin[] {
@@ -849,7 +857,7 @@ function hideSecondHand(atlas: Atlas, wires: SceneWire[]) {
  */
 function setAside(boxes: SceneBox[], wires: SceneWire[]) {
   const places = !boxes.some((b) => b.look === 'full');
-  const most = places ? Math.max(14, Math.round(boxes.length * 1.5)) : 64;
+  const most = places ? Math.max(20, Math.round(boxes.length * 1.5)) : 64;
   if (wires.filter((w) => !w.minor).length <= most) return;
   // Tests touch everything, so theirs would be the thickest wires. What they test matters more.
   const weight = (w: SceneWire) => (BESIDE.has(w.from) ? w.links.length / 1000 : w.links.length);
