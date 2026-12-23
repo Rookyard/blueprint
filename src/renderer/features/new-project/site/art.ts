@@ -1,138 +1,94 @@
 /** Small drawings on the site, and what walls look like from near. */
-import { type Dots, type Ink, threshold } from '../../../field/dots';
+import type { Dots, Ink } from '../../../field/dots';
 import type { Building } from '../../../field/town';
 import { doorOf, unitsOf } from '../../../field/town';
 import type { Material } from './score';
 
-/** `#` clothes, `o` helmet, `s` skin, `v` vest, `t` tool, `w` paper. */
-const BODY = {
-  stands: [
-    '....ooo...',
-    '...ooooo..',
-    '..ooooooo.',
-    '....sss...',
-    '....sss...',
-    '...vvvvv..',
-    '..#vvvvv#.',
-    '..#vvvvv#.',
-    '..#vvvvv#.',
-    '..s#####s.',
-    '....###...',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '..###.###.',
-  ],
-  up: [
-    '.s..ooo...',
-    '.#.ooooo..',
-    '.#ooooooo.',
-    '.#..sss...',
-    '.##.sss...',
-    '..#vvvvv..',
-    '...vvvvv#.',
-    '...vvvvv#.',
-    '...vvvvv#.',
-    '...#####s.',
-    '....###...',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '..###.###.',
-  ],
-  walks: [
-    '....ooo...',
-    '...ooooo..',
-    '..ooooooo.',
-    '....sss...',
-    '....sss...',
-    '...vvvvv..',
-    '...vvvv#..',
-    '...vvvv##.',
-    '..#vvvvvs.',
-    '..s####...',
-    '....###...',
-    '....####..',
-    '...##.##..',
-    '..##...##.',
-    '.##....##.',
-    '.#.....###',
-  ],
-  hits: [
-    '.ttt.ooo..',
-    '.ttt.oooo.',
-    '..t.oooooo',
-    '..t..sss..',
-    '..s..sss..',
-    '..##vvvvv.',
-    '...#vvvv#.',
-    '....vvvv#.',
-    '....vvvv#.',
-    '....####s.',
-    '....###...',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '..###.###.',
-  ],
-  hit: [
-    '.....ooo..',
-    '.....oooo.',
-    '....oooooo',
-    '.....sss..',
-    '.....sss..',
-    '....vvvvv.',
-    '...#vvvv#.',
-    '..##vvvv#.',
-    'ttts.vvv#.',
-    'ttt.####s.',
-    '....###...',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '...##.##..',
-    '..###.###.',
-  ],
-};
-export type Pose = keyof typeof BODY;
-
-const LETTER = ['#########', '#ww...ww#', '#..w.w..#', '#...w...#', '#.......#', '#########'];
-
-export type Palette = Record<string, Ink>;
-/** Draws one with its feet on a row. `size` 1 is dot for dot, less leaves some of them out. */
-function stamp(
-  dots: Dots,
-  rows: string[],
-  x: number,
-  foot: number,
-  inks: Palette,
-  size: number,
-  share: number,
-  mirrored: boolean,
-) {
-  const wide = rows[0]?.length ?? 0;
-  const [w, h] = [Math.round(wide * size), Math.round(rows.length * size)];
-  const [left, top] = [Math.round(x - w / 2), Math.round(foot) - h];
-  for (let row = 0; row < h; row++) {
-    const line = rows[Math.min(rows.length - 1, Math.floor((row + 0.5) / size))] ?? '';
-    for (let col = 0; col < w; col++) {
-      const at = Math.min(wide - 1, Math.floor((col + 0.5) / size));
-      const ink = inks[line[mirrored ? wide - 1 - at : at] ?? '.'];
-      if (ink !== undefined && threshold(left + col, top + row) < share) dots.set(left + col, top + row, ink);
-    }
-  }
+export type Pose = 'stands' | 'up' | 'walks' | 'hits' | 'hit';
+export interface PersonInks {
+  clothes: Ink;
+  helmet: Ink;
+  skin: Ink;
+  vest: Ink;
 }
-export const drawPerson = (
+/** Someone who works here, `high` dots tall. They look to the left, or to the right. */
+export function drawPerson(
   dots: Dots,
   pose: Pose,
-  at: { x: number; ground: number; size: number; share: number; left: boolean },
-  inks: Palette,
-) => stamp(dots, BODY[pose], at.x, at.ground, inks, at.size, at.share, !at.left);
-export const drawLetter = (dots: Dots, x: number, y: number, line: Ink, paper: Ink) =>
-  stamp(dots, LETTER, x, y + 3, { '#': line, w: line, '.': paper }, 1, 1, false);
+  at: { x: number; ground: number; high: number; share: number; left: boolean; step: number },
+  inks: PersonInks,
+) {
+  const n = at.high / 26;
+  const face = at.left ? -1 : 1;
+  /** From the middle of the body towards where they look, and up from the ground. */
+  const part = (x: number, up: number, w: number, h: number, ink: Ink) => {
+    const wide = Math.max(1, Math.round(w * n));
+    const middle = at.x + (x + (w / 2) * 1) * n * face;
+    const top = Math.round(at.ground - (up + h) * n);
+    const end = Math.round(at.ground - up * n);
+    dots.tone(Math.round(middle - wide / 2), top, wide, Math.max(1, end - top), ink, at.share);
+  };
+  const limb = (from: [number, number], to: [number, number], thick: number, ink: Ink) => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * n));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      part(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, thick, thick, ink);
+    }
+  };
+  const { clothes, helmet, skin, vest } = inks;
+  const stride = pose === 'walks' ? Math.sin(at.step) * 3 : 0;
+  // Legs, with shoes that point where they go.
+  for (const [hip, way] of [
+    [-3, -1],
+    [0.4, 1],
+  ] as const) {
+    const foot = hip + (pose === 'walks' ? stride * way : way * 0.5);
+    limb([hip, 7.4], [foot, 1], 2.6, clothes);
+    part(foot, 0, 3.8, 1.6, clothes);
+  }
+  const lean = pose === 'hit' ? 0.8 : 0;
+  part(-3.4 + lean, 8.6, 7, 8.4, vest);
+  part(-3.4 + lean, 8.6, 7, 1.4, clothes);
+  // Head and helmet, with the brim to the front.
+  part(-2.2 + lean, 17, 4.8, 4.4, skin);
+  part(-3 + lean, 20.6, 6.2, 2, helmet);
+  part(-2.2 + lean, 22, 4.6, 1.8, helmet);
+  part(-3 + lean, 20.6, 8, 1, helmet);
+  const shoulder: [number, number] = [-1.2 + lean, 14.4];
+  if (pose === 'up') {
+    limb(shoulder, [4.2, 20], 2.2, clothes);
+    part(4.4, 21, 2.2, 2.4, skin);
+  } else if (pose === 'hits') {
+    limb(shoulder, [4, 18.6], 2.2, clothes);
+    part(4.4, 19, 1.4, 5, clothes);
+    part(2.4, 23.4, 5.4, 2.6, clothes);
+  } else if (pose === 'hit') {
+    limb(shoulder, [5.4, 12.6], 2.2, clothes);
+    part(6.6, 12.6, 4.6, 1.4, clothes);
+    part(10.4, 10.8, 2.6, 5, clothes);
+  } else {
+    const swing = pose === 'walks' ? -stride * 0.8 : 0;
+    limb(shoulder, [-1.4 + swing, 9.4], 2.2, clothes);
+    part(-1.4 + swing, 8, 2, 2, skin);
+  }
+}
+
+const LETTER = [
+  '#############',
+  '#w.........w#',
+  '#.ww.....ww.#',
+  '#...ww.ww...#',
+  '#.....w.....#',
+  '#...........#',
+  '#...........#',
+  '#############',
+];
+
+export function drawLetter(dots: Dots, x: number, y: number, line: Ink, paper: Ink) {
+  for (const [row, marks] of LETTER.entries())
+    for (const [col, mark] of [...marks].entries())
+      dots.set(x + col - 6, y + row - 4, mark === '.' ? paper : line);
+}
 
 /** Is this dot a gap between two bricks, boards or stones? `x` from the left, `up` from the ground. */
 export function isJoint(material: Material, x: number, up: number, unit: number): boolean {
@@ -187,8 +143,17 @@ export interface Room {
   width: number;
   height: number;
 }
-/** The window where someone reads. From the building's left side and up from the ground. */
-export function roomOf(b: Building): Room {
+/** The window where someone reads, which is bigger than the others from near, where people can see in. */
+export function roomOf(b: Building, near = 0): Room {
+  const room = smallRoom(b);
+  const most = Math.min(1.3, Math.max(0, 5.2 * b.scale - room.width) / room.width);
+  const more = room.width * most * near;
+  const [x, up] = [Math.round(room.x - more / 2), Math.round(room.up - more / 2)];
+  const [width, height] = [Math.round(room.width + more), Math.round(room.height + more)];
+  return { x, up: Math.max(up, 1), width, height };
+}
+/** From the building's left side and up from the ground. */
+function smallRoom(b: Building): Room {
   const { width: w, height: h } = b;
   const u = (n: number) => unitsOf(b, n);
   if (b.windows.length > 0) {

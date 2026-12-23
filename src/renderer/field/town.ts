@@ -806,7 +806,14 @@ function crane(pen: Pen, b: Building, inks: TownInks, pose: CranePose) {
   pen.rect(way < 0 ? to - u(b, 3) : from, top - u(b, 2), u(b, 3), u(b, 2), inks.town);
   if (near) pen.rect(hook - n(1), top - beam, n(2), beam * 2, inks.town);
   pen.rect(hook, top - rope, 1, rope, inks.town);
-  pen.rect(hook - n(1), top - rope - n(2), n(3), n(2), inks.window);
+  if (!near) return pen.rect(hook - 1, top - rope - 2, 3, 2, inks.window);
+  // A block with a stripe, and the hook under it.
+  const low = top - rope;
+  pen.rect(hook - n(0.9), low - n(1.1), n(1.8), n(1.1), inks.town);
+  pen.rect(hook - n(0.9), low - n(0.8), n(1.8), n(0.4), inks.window);
+  pen.rect(hook - n(0.2), low - n(1.8), n(0.45), n(0.9), inks.town);
+  pen.rect(hook - n(0.9), low - n(2.2), n(1.3), n(0.45), inks.town);
+  pen.rect(hook - n(0.9), low - n(1.9), n(0.45), n(0.4), inks.town);
 }
 function flag(pen: Pen, b: Building, inks: TownInks, light: Light) {
   const x =
