@@ -64,7 +64,7 @@ function inEntry(preview: Preview): string {
 }
 
 /** Puts as many as fit on the line, and three dots for the rest. */
-function fit(items: string[], more: boolean, limit: number): string {
+function asMany(items: string[], more: boolean, limit: number): string {
   const shown: string[] = [];
   let length = 0;
   for (const item of items) {
@@ -94,24 +94,24 @@ function lineOf(preview: Preview, limit = LONG_LINE): string {
   if (isList(subtype)) {
     const items = properties.filter((p) => isIndex(p.name)).map(inPreview);
     if ((sizeIn(description) ?? items.length) === 0) return `${description} []`;
-    return `${description} [${fit(items, overflow, limit)}]`;
+    return `${description} [${asMany(items, overflow, limit)}]`;
   }
   const name = description === 'Object' ? '' : `${description} `;
   if (entries) {
     const items = entries.map((entry) =>
       entry.key ? `${inEntry(entry.key)} => ${inEntry(entry.value)}` : inEntry(entry.value),
     );
-    return items.length === 0 ? `${name}{}` : `${name}{ ${fit(items, overflow, limit)} }`;
+    return items.length === 0 ? `${name}{}` : `${name}{ ${asMany(items, overflow, limit)} }`;
   }
   // Private fields are there when it's opened. Up here they'd take the place of the ones people know it by.
   const items = properties
     .filter((p) => !p.name.startsWith('#'))
     .map((p) => `${key(p.name)}: ${inPreview(p)}`);
-  return items.length === 0 && !overflow ? `${name}{}` : `${name}{ ${fit(items, overflow, limit)} }`;
+  return items.length === 0 && !overflow ? `${name}{}` : `${name}{ ${asMany(items, overflow, limit)} }`;
 }
 
 /** The text, the type and the size of something the program has. */
-export function describe(value: Remote): Pick<DebugValue, 'value' | 'type' | 'size'> {
+export function wordsFor(value: Remote): Pick<DebugValue, 'value' | 'type' | 'size'> {
   const { type, subtype, description = '' } = value;
   switch (type) {
     case 'undefined':
@@ -163,5 +163,5 @@ export function problemOf(details: Protocol.ExceptionDetails): string {
   const thrown = details.exception;
   if (!thrown) return details.text;
   if (thrown.subtype === 'error') return messageOf(thrown.description ?? details.text);
-  return describe(thrown).value;
+  return wordsFor(thrown).value;
 }
