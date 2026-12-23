@@ -390,7 +390,7 @@ export const STOPS: Record<StopId, Stop> = {
       const more = [has('git') && 'Git', has('debug') && 'the debugger'].filter(Boolean).join(' and ');
       return {
         title: 'The rest is in one box',
-        text: `Type a name to go there. Start with \`>\` for every command${more ? `, ${more} too` : ''}: \`> show me around\` brings this back.`,
+        text: `Type a name to go there, or \`>\` for every command${more ? `, ${more} too` : ''}. \`> show me around\` brings this back.`,
         keys: 'go.anywhere',
         act: { label: 'Done', run: () => {} },
       };

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ApiClient, GitReady } from '../../../shared';
 import { createMemoryApi } from '../../../web/memory-api';
 import type { GitStory } from '../../../web/pretend-git';
@@ -9,6 +9,8 @@ import { connectApi } from '../../api';
 import { startGit, useGit } from '../../state/git';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
+import { commandById } from '../../workspace/registry';
+import './index';
 import { Git } from './Git';
 import { useGitView } from './store';
 
@@ -77,6 +79,21 @@ test('files go in the commit and out of it with the keyboard alone, and a commit
   // What wasn't chosen is still open.
   expect(git().files.map((f) => f.path)).toContain('tools/import_teas.py');
   expect(screen.getByRole('textbox', { name: 'What this commit does' })).toHaveProperty('value', '');
+});
+
+test('asking for the history by command brings the keyboard to it', async () => {
+  await show('ready');
+  await find(/^import_teas.py/);
+  // The page itself is known by the frame around it, which isn't here.
+  document.body.dataset.view = 'git';
+  const rects = vi.spyOn(Element.prototype, 'getClientRects');
+  rects.mockReturnValue([{}] as unknown as DOMRectList);
+  await act(async () => void commandById('git.history')?.run());
+  await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Commits/));
+  await act(async () => void commandById('git.changes')?.run());
+  await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Changed files'));
+  rects.mockRestore();
+  delete document.body.dataset.view;
 });
 
 test('a commit without words asks for them instead of being made', async () => {
