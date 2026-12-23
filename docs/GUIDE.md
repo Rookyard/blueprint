@@ -52,7 +52,8 @@ At home you find your projects as houses in a town. Open a folder with the butto
 - **The bottom** holds the terminal, and beside it what a program says that you run with the debugger.
 
 `Ctrl+\` puts a tab beside another one. `Shift+F11` leaves only the tab in front. `F6` goes from part to part by
-keyboard, and `Alt+Left` goes back to where you were.
+keyboard, and `Alt+Left` goes back to where you were. Drag the edge of a panel to change its size, and double-click the
+edge for the usual size.
 
 ## The blueprint
 
@@ -71,7 +72,8 @@ the code doesn't say for sure.
 - **Focus on this** (`F`) leaves only what's connected to a box, one to three steps around it.
 - **What changed** shows only the boxes that changed today, by you or by one agent, with what they're connected
   to.
-- **Move a box** and it stays where you put it. "Tidy up", with a right-click on the paper, puts everything back.
+- **Move a box** and it stays where you put it. `Ctrl+Z` puts it back, and "Tidy up", with a right-click on the paper,
+  puts everything back.
 - **Put a frame** around boxes that belong together (`C`), and give it a title.
 - **Save a picture** of what you see, as PNG or SVG, with a right-click on the paper.
 
@@ -260,6 +262,7 @@ show who changed a file lately. Start typing in the list to find a file. Drag to
 | `F2`        | Rename                                         |
 | `Ctrl+D`    | Duplicate                                      |
 | `Delete`    | Move to the Recycle Bin, or the Trash on a Mac |
+| `Ctrl+Z`    | Take back the last delete, move or new name    |
 
 `Ctrl+Shift+F` searches in all files. Whole words, capitals and patterns are the buttons in the field, and replacing goes
 on the timeline as one change you can take back. `F4` goes to the next result from anywhere.
