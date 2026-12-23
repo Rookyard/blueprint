@@ -182,7 +182,7 @@ export function netAt(time: number, width: number, height: number): Net {
     const turn = Math.round((start.x + end.x) / 2);
     const path = [start, { x: turn, y: start.y }, { x: turn, y: end.y }, end];
     const opens = opensAt(to);
-    const lasts = from < 0 ? BEATS.box - BEATS.pen : Math.min(300, opens - opensAt(from) - 90);
+    const lasts = from < 0 ? BEATS.box - BEATS.pen : Math.max(110, Math.min(300, opens - opensAt(from) - 60));
     return [{ path, from, to, starts: opens - lasts, lasts }];
   });
   return { boxes, wires };
