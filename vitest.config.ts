@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { packed } from './packaging/packed';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), packed()],
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tests/node/**/*.test.ts'],
     environment: 'node',
