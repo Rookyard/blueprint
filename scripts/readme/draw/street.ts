@@ -35,7 +35,12 @@ export function street(
     const up = reach(b) + 6;
     const name =
       rolls ??
-      sheet.enter({ from: `transform:translateY(${up}px)`, ms: 600, delay, ease: `steps(${Math.min(24, up)})` });
+      sheet.enter({
+        from: `transform:translateY(${up}px)`,
+        ms: 600,
+        delay,
+        ease: `steps(${Math.min(24, up)})`,
+      });
     parts.push(`<g class="${name}">${house(b, across, sky.ground - wheels, sky.inks, lit, 1)}</g>`);
   }
   parts.push(before, sky.grass);

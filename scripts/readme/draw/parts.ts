@@ -54,8 +54,14 @@ export function parts(theme: Theme): string {
     ['notes/', 'the reasons'],
     ['agents/', 'conversations'],
   ]);
-  const web = part('src/web', LEFT, LOW, 'file', 'The same screens', ['in a browser, for quick', 'looks and for tests']);
-  const bridge = part('src/bridge', MIDDLE, LOW, 'file', 'What agents start', ['to leave you notes and', 'see what’s connected']);
+  const web = part('src/web', LEFT, LOW, 'file', 'The same screens', [
+    'in a browser, for quick',
+    'looks and for tests',
+  ]);
+  const bridge = part('src/bridge', MIDDLE, LOW, 'file', 'What agents start', [
+    'to leave you notes and',
+    'see what’s connected',
+  ]);
   const around = part('Around them', RIGHT, LOW, 'file', '', [
     ['resources/', 'the sample'],
     ['packaging/', 'installers'],
@@ -118,7 +124,9 @@ export function parts(theme: Theme): string {
       inside += sheet.text(folder, left, y, { size: SMALL - 1, weight: 520, mono: 1 }, c.ink);
       inside += sheet.text(does, plan.x + plan.w - 17, y, { size: SMALL - 1, weight: 480 }, c.ink2, 'right');
     }
-    sheet.add(`<g class="${sheet.enter({ from: 'opacity:0;transform:translateY(12px)', ms: 350, delay: i * 90 })}">${inside}</g>`);
+    sheet.add(
+      `<g class="${sheet.enter({ from: 'opacity:0;transform:translateY(12px)', ms: 350, delay: i * 90 })}">${inside}</g>`,
+    );
   }
 
   const tall = 64;

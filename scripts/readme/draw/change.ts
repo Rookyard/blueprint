@@ -74,12 +74,22 @@ export function change(theme: Theme): string {
     truck.rect(x, GROUND - 3, 3, 3, town);
     truck.rect(x + 1, GROUND - 2, 1, 1, ink(theme.sky.ground));
   }
-  const rolls = sheet.enter({ from: 'transform:translateX(-26px)', ms: 1500, delay: 1900, ease: 'steps(26)' });
+  const rolls = sheet.enter({
+    from: 'transform:translateX(-26px)',
+    ms: 1500,
+    delay: 1900,
+    ease: 'steps(26)',
+  });
 
   street(
     sheet,
     theme,
-    plots.map((house, i) => ({ house, delay: 100 + i * 450, lit: lit[i], ...(i === 3 && { wheels: WHEELS, rolls }) })),
+    plots.map((house, i) => ({
+      house,
+      delay: 100 + i * 450,
+      lit: lit[i],
+      ...(i === 3 && { wheels: WHEELS, rolls }),
+    })),
     GROUND,
     {
       behind: `${drawn(poles)}<g class="${shines}"><g transform="translate(${above.x} ${above.y})">${half}</g></g>`,
