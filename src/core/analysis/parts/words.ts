@@ -40,8 +40,8 @@ const CAPITALS = new Set(
 /** Words that describe a state, so "it's running" rather than "there's a running". */
 const STATES = new Set(
   `active alive allowed asleep available awake blank broken busy checked chosen clean closed complete dark dead dirty disabled done down
-  empty enabled equal expanded expired external failed final finished fresh full hidden idle inline internal invalid last late
-  local locked mounted muted new offline ok on online open optional paused pending pressed primary private public quiet ready
+  empty enabled equal expanded expired external failed final finished free fresh full hidden idle inline internal invalid last late
+  local locked mounted muted new offline ok on online open optional paid paused pending pressed primary private public quiet ready
   readonly recursive required reversed running same selected silent sorted stale strict stuck success typed valid verbose visible
   waiting`.split(/\s+/),
 );
@@ -52,21 +52,26 @@ const STATE_NOUNS = new Set(
 );
 
 export function wordsIn(name: string): string[] {
-  const clean = name.replace(/^[_$#]+|[_$]+$/g, '');
+  // That someone may wait for it says nothing about what it does.
+  const clean = name.replace(/^[_$#]+|[_$]+$/g, '').replace(/(?<=\p{Ll})Async$/u, '');
   if (!clean) return [name];
   // A shouted constant is read like any other name.
   const plain = /^[A-Z0-9_]+$/.test(clean) && clean.length > 1 ? clean.toLowerCase() : clean;
-  return plain
-    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .split(/[\s_$-]+/)
-    .filter(Boolean)
-    .map((word) => {
-      const low = word.toLowerCase();
-      if (!CAPITALS.has(low)) return low;
-      // `ids` is "IDs", but `dns` and `css` have no plural in them.
-      return /^(ids|uris|urls)$/.test(low) ? `${low.slice(0, -1).toUpperCase()}s` : low.toUpperCase();
-    });
+  return (
+    plain
+      .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      // `Enter2D` is about two dimensions.
+      .replace(/([a-z])([23]) D(?=\s|$)/g, '$1 $2D')
+      .split(/[\s_$-]+/)
+      .filter(Boolean)
+      .map((word) => {
+        const low = word.toLowerCase();
+        if (!CAPITALS.has(low)) return low;
+        // `ids` is "IDs", but `dns` and `css` have no plural in them.
+        return /^(ids|uris|urls)$/.test(low) ? `${low.slice(0, -1).toUpperCase()}s` : low.toUpperCase();
+      })
+  );
 }
 /** `onChoose` stays as it is: it's the name of something to call, not a sentence. */
 export const words = (name: string) => (/^on[A-Z]/.test(name) ? name : wordsIn(name).join(' '));

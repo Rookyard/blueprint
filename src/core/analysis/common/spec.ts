@@ -15,6 +15,10 @@ export interface Ty {
   args?: Ty[];
   /** Something to call: a function pointer, a closure. It gives the first of `args`. */
   calls?: boolean;
+  /** It stands for whatever is given in place of this name: `T`. The path is what's known of it anyway. */
+  own?: string;
+  /** Where it was written, when that's somewhere else than the type around it. */
+  at?: Place;
 }
 
 /** An expression, reduced to what can be followed. */
@@ -58,6 +62,8 @@ export interface Decl {
   isHidden?: boolean;
   /** Says more about a type that's written somewhere else: `impl`, `extension`, `partial class`. */
   isMore?: boolean;
+  /** What stands between its brackets: `T` in `class Shelf<T>`. */
+  open?: string[];
   isAlias?: boolean;
   /** One of several pieces that are one type together: `partial class`. */
   isPart?: boolean;

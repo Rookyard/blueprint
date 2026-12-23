@@ -101,7 +101,7 @@ const signature =
     const start = notes[notes.length - 1]?.end ?? node.start;
     return read.tree.text
       .slice(start, body(node, read)?.start ?? node.end)
-      .replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, ' ')
+      .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
       .replace(/([([]) /g, '$1')
       .replace(/ ([)\]])/g, '$1')
@@ -353,8 +353,9 @@ function call(node: CodeNode, read: Reader): Ex {
   if (/^Try(Get|Dequeue|Pop|Peek|Remove|Take)/.test(said) && ex.k === 'call' && ex.of.k === 'member') {
     const last = real(list[list.length - 1])[0];
     const out = last?.type === 'declaration_expression' ? field(last, 'name') : undefined;
+    const [type] = argsOf(nameNode(fn));
     if (out && field(last, 'type')?.type === 'implicit_type')
-      read.name(read.say(out), { k: 'each', of: ex.of.of });
+      read.name(read.say(out), type ? typed(read.type(type)) : { k: 'each', of: ex.of.of });
   }
   // A copy of a bullet is a bullet.
   if (said === 'Instantiate') {

@@ -1,7 +1,7 @@
 /** Statements of C# in plain words. */
 import { type CommonSteps, NOTHING, type StepSpec } from '../common';
 import type { Say, Step } from '../parts/model';
-import { thing } from '../parts/words';
+import { thing, wordsIn } from '../parts/words';
 import { type CodeNode, field, fields } from '../tree';
 
 const real = (node: CodeNode | undefined) =>
@@ -29,13 +29,50 @@ const ANSWERS: Record<string, string> = {
 const lower = (name: string) => name.replace(/^_+/, '').replace(/^\p{Lu}(?=\p{Ll})/u, (a) => a.toLowerCase());
 
 /** The name in `Find<Cart>`, without the types. */
-const bare = (node: CodeNode | undefined, steps: CommonSteps) => steps.code(node).replace(/\s*<[^]*$/, '');
+const bare = (node: CodeNode | undefined, steps: CommonSteps) => steps.code(node).replace(/\s*<.*$/s, '');
 
-/** What `new()` makes, as far as it stands right there. */
+/** What `new()` makes, by where it stands. */
 function madeHere(node: CodeNode, steps: CommonSteps): string {
-  const at = node.parent?.type === 'variable_declarator' ? node.parent.parent : node.parent;
+  let at = node.parent;
+  if (at?.type === 'variable_declarator') at = at.parent;
+  if (at && /^(return_statement|arrow_expression_clause)$/.test(at.type)) {
+    while (at && !/^(method|property)_declaration$|^local_function|lambda|anonymous/.test(at.type))
+      at = at.parent;
+    const gives = at && (field(at, 'returns') ?? field(at, 'type'));
+    return /lambda|anonymous/.test(at?.type ?? '')
+      ? ''
+      : bare(gives, steps) === 'Task'
+        ? steps.code(gives).replace(/^Task<|(<.*)?>$/g, '')
+        : bare(gives, steps);
+  }
   const written = at && /^(variable|property)_declaration$/.test(at.type) ? field(at, 'type') : undefined;
   return written ? bare(written, steps) : '';
+}
+/** `return size switch { > 3 => "big", _ => "small" }` gives back one of several. */
+function chosen(node: CodeNode, steps: CommonSteps): Step[] {
+  const [on, ...arms] = real(node);
+  return [
+    {
+      ...steps.base(node),
+      s: 'switch',
+      on: on ? steps.say(on) : EMPTY,
+      cases: arms.map((arm) => {
+        const parts = real(arm);
+        const [first] = parts;
+        const what = parts[parts.length - 1];
+        const isRest = first?.type === 'discard';
+        return {
+          range: steps.range(arm),
+          values: isRest ? [] : [caseOf(first, steps)],
+          body: !what
+            ? []
+            : what.type === 'throw_expression'
+              ? steps.own(what)
+              : [{ ...steps.base(what), s: 'return', what: steps.say(what) }],
+        };
+      }),
+    },
+  ];
 }
 /** What comes before `?.`, for the names after it. */
 let before: Say = EMPTY;
@@ -111,6 +148,11 @@ function caseOf(node: CodeNode | undefined, steps: CommonSteps): Say {
   if (!node) return EMPTY;
   const [first] = real(node);
   if (node.type === 'constant_pattern' && first) return steps.say(first);
+  if (node.type === 'relational_pattern' && first) {
+    const sign = /^[<>]=?/.exec(steps.code(node))?.[0] ?? '';
+    const words = { '>': 'more than', '<': 'less than', '>=': 'at least', '<=': 'at most' }[sign] ?? '';
+    return { t: 'name', name: `${words} ${steps.code(first)}` };
+  }
   if (/^(declaration|type|recursive)_pattern$/.test(node.type)) {
     const written = field(node, 'type');
     if (written) return { t: 'name', name: lower(bare(written, steps)) };
@@ -128,6 +170,8 @@ export const steps: StepSpec = {
         return children.flatMap((child) => (child.type === 'variable_declaration' ? make(child, steps) : []));
       case 'variable_declaration':
         return make(node, steps);
+      case 'return_statement':
+        return children[0]?.type === 'switch_expression' ? chosen(children[0], steps) : undefined;
       case 'constructor_initializer':
       case 'local_function_statement':
         return [];
@@ -135,6 +179,7 @@ export const steps: StepSpec = {
         const [only] = children;
         if (!only) return [];
         if (!givesBack(node, steps) || only.type === 'throw_expression') return steps.own(only);
+        if (only.type === 'switch_expression') return chosen(only, steps);
         return [{ ...base, s: 'return', what: steps.say(only), brief: true }];
       }
       // Reading it says what it is. What happens when it's set comes second.
@@ -150,6 +195,23 @@ export const steps: StepSpec = {
       case 'checked_statement':
       case 'unsafe_statement':
         return steps.body(children[children.length - 1]);
+      // `shop.Added += OnAdded`
+      case 'assignment_expression': {
+        const [left, right] = [field(node, 'left'), field(node, 'right')];
+        if (!left || !right) return undefined;
+        const sign = steps.signOf(node, left, right);
+        const isHandler =
+          /^(lambda|anonymous_method)_expression$/.test(right.type) ||
+          (right.type === 'identifier' && /^\p{Lu}\w*\p{Ll}/u.test(steps.code(right)));
+        if (!/^[+-]=$/.test(sign) || !isHandler) return undefined;
+        const name = bare(left.type === 'member_access_expression' ? field(left, 'name') : left, steps);
+        const said: Say = { t: 'text', value: wordsIn(name.replace(/^On(?=\p{Lu})/u, '')).join(' ') };
+        const fn = sign === '+=' ? 'addEventListener' : 'removeEventListener';
+        const of = left.type === 'member_access_expression' ? field(left, 'expression') : undefined;
+        const on: Say = of ? steps.say(of) : { t: 'name', name: 'this' };
+        const args = [said, steps.say(right)];
+        return steps.does(node, { t: 'call', fn: { t: 'member', of: on, name: fn }, args });
+      }
       case 'yield_statement': {
         const [what] = children;
         if (!what) return [{ ...base, s: 'return' }];
@@ -416,23 +478,49 @@ function called(node: CodeNode, steps: CommonSteps): Say | undefined {
     return phrase(
       `Remove ${steps.code(first) === 'gameObject' ? 'itself' : thing(steps.say(first)) || 'it'} from the game`,
     );
+  // `services.AddScoped<IStore, FileStore>()`
+  const types = real(
+    (fn.type === 'generic_name' ? fn : field(fn, 'name'))?.children.find(
+      (one) => one.type === 'type_argument_list',
+    ),
+  );
+  const last = types[types.length - 1];
+  if (
+    last &&
+    /^(Try)?Add(Keyed)?(Scoped|Singleton|Transient|HostedService|DbContext\w*|HttpClient)$/.test(name)
+  )
+    return phrase(`Register ${wordsIn(bare(last, steps)).join(' ')}`);
+  if (of === 'Input' && /^Get(Mouse)?(Button|Key)(Down|Up)?$/.test(name) && first)
+    return {
+      t: 'pair',
+      op: '==',
+      a: steps.say(first),
+      b: { t: 'name', name: name.endsWith('Up') ? 'released' : 'pressed' },
+    };
+  if (name === 'Instantiate' && first)
+    return { t: 'call', fn: { t: 'name', name: 'create' }, args: [steps.say(first)] };
+  if (name === 'CompareTag' && first)
+    return { t: 'pair', op: '==', a: { t: 'name', name: 'tag' }, b: steps.say(first) };
+  // `if (map.TryGetValue(id, out var cart))` asks whether there's a cart.
+  const out = args[args.length - 1];
+  if (/^Try\p{Lu}/u.test(name) && out?.type === 'declaration_expression')
+    return { t: 'pair', op: '!=', a: steps.say(out), b: NOTHING };
   if (name === 'StartCoroutine' && first) return steps.say(first);
   if (name === 'Invoke' && hasOne) {
     // `Added?.Invoke(cart)` tells everyone who waits for it.
     const event = onSay();
     const said = event.t === 'member' ? event.name : event.t === 'name' ? event.name : '';
-    return said
-      ? phrase(`Tell others about ${said.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase()}`)
-      : undefined;
+    const about = wordsIn(said.replace(/^on(?=\p{Lu})/iu, '')).join(' ');
+    return said ? phrase(`Tell others about ${about}`) : undefined;
   }
   if (!hasOne || /^(Results|TypedResults|Result)$/.test(of)) {
-    if (Object.hasOwn(ANSWERS, name) && args.length < 3) return phrase(ANSWERS[name] ?? '');
+    if (Object.hasOwn(ANSWERS, name) && args.length < 3) return { t: 'text', value: ANSWERS[name] ?? '' };
     if (
       /^(Ok|Json|Content|View|Page|PartialView|Success)$/.test(name) &&
       (hasOne || node.parent?.type !== 'expression_statement')
     ) {
       if (first) return steps.say(first);
-      return phrase(/View|Page/.test(name) ? 'the page' : 'that it worked');
+      return { t: 'text', value: /View|Page/.test(name) ? 'the page' : 'done' };
     }
     if (/^(CreatedAt(Action|Route)|Created)$/.test(name)) {
       const last = args[args.length - 1];
@@ -442,7 +530,7 @@ function called(node: CodeNode, steps: CommonSteps): Say | undefined {
   }
   if (!hasOne)
     return { t: 'call', fn: { t: 'name', name: isMember ? lower(name) : lower(name) }, args: values() };
-  if (PLAIN.test(name)) return onSay();
+  if (PLAIN.test(name) || (/^To\p{Lu}/u.test(name) && args.length === 0)) return onSay();
   const length: Say = { t: 'member', of: onSay(), name: 'length' };
   if (name === 'Count' && args.length === 0) return length;
   if (/^Any(Async)?$/.test(name) && (args.length === 0 || first?.type !== 'lambda_expression'))
@@ -472,5 +560,6 @@ const LINQ: Record<string, string> = {
   SingleOrDefaultAsync: 'find',
   Single: 'find',
   Aggregate: 'reduce',
+  Remove: 'delete',
 };
 const linq = (name: string) => LINQ[name] ?? lower(name).replace(/(?<=\w{3})Async$/, '');

@@ -18,7 +18,10 @@ export interface Place {
 interface Found {
   decl: Decl;
   module: CommonModule;
+  /** What stands for the open names of the type it was found in: `T` is `Cart`. */
+  given?: Given;
 }
+type Given = Map<string, Ty>;
 interface Typed {
   type: Ty;
   place: Place;
@@ -77,6 +80,23 @@ const within = ({ scope, on, name }: Decl, isInside = false): Scope =>
   on || isInside
     ? { ...scope, path: [...scope.path, ...(on?.path ?? []), ...(isInside ? [name] : [])] }
     : scope;
+/** `Task<T>` with what's known of `T` filled in. */
+const filled = (type: Ty, given: Given | undefined): Ty => {
+  if (!given) return type;
+  const own = type.own === undefined ? undefined : given.get(type.own);
+  if (own) return own;
+  return type.args ? { ...type, args: type.args.map((arg) => filled(arg, given)) } : type;
+};
+const givenBy = (type: Ty, place: Place, { decl }: Found, around?: Given): Given | undefined =>
+  decl.open && type.args?.length
+    ? new Map(
+        decl.open.flatMap((name, i) => {
+          const arg = type.args?.[i];
+          const is = arg && filled(arg, around);
+          return is ? [[name, { ...is, at: is.at ?? place }] as const] : [];
+        }),
+      )
+    : undefined;
 /** Of the pieces of one type the one that's named like its file, then the one that says what it's made on. */
 const mainPiece = (all: Found[]): Found | undefined => {
   const score = ({ decl, module }: Found) =>
@@ -484,7 +504,8 @@ export class CommonProject {
     return found && this.keyOf(found);
   }
   /** Follows other names for a type to the type itself. */
-  private typeOf({ type, place }: Typed, depth = 0): Found | undefined {
+  private typeOf({ type, place: around }: Typed, depth = 0): Found | undefined {
+    const place = type.at ?? around;
     const value = depth < DEEPEST ? this.look(type.path, place, false, true) : undefined;
     if (value?.k !== 'found') return undefined;
     const types = value.found.filter((one) => isType(one.decl));
@@ -509,7 +530,7 @@ export class CommonProject {
     return type === is.type ? is : { type, place: is.place };
   }
   private aliasOf(is: Typed): Typed {
-    const value = this.look(is.type.path, is.place, false, true);
+    const value = this.look(is.type.path, is.type.at ?? is.place, false, true);
     const found = value?.k === 'found' ? value.found[0] : undefined;
     return found?.decl.isAlias && found.decl.gives && !found.decl.fields
       ? { type: found.decl.gives, place: { module: found.module, scope: found.decl.scope } }
@@ -533,7 +554,7 @@ export class CommonProject {
     }
     if (!first.decl.gives || (first.decl.kind !== 'value' && !first.decl.isRead)) return undefined;
     const at = { module: first.module, scope: within(first.decl) };
-    return this.memberIn({ type: first.decl.gives, place: at }, name, of.sure);
+    return this.memberIn({ type: filled(first.decl.gives, first.given), place: at }, name, of.sure);
   }
   /** Undefined when nothing is known, so a guess by name may follow. */
   private memberIn(typed: Typed, name: string, sure: boolean): Value | undefined {
@@ -542,7 +563,8 @@ export class CommonProject {
     const found = this.typeOf(is);
     if (found) {
       const whole = this.index.wholes.get(this.keyOf(found));
-      const own = whole && this.memberOfWhole(whole, name, sure, 0);
+      const given = givenBy(is.type, is.type.at ?? is.place, found);
+      const own = whole && this.memberOfWhole(whole, name, sure, 0, given);
       if (own) return own;
     } else {
       const added = this.index.wholes.get(`?${is.type.path[is.type.path.length - 1]}`)?.members.get(name);
@@ -556,22 +578,31 @@ export class CommonProject {
     // Written for `IEnumerable<Item>`, used on a `List<Item>`.
     const added = spec.hasAdded && !spec.common?.has(name) ? this.index.added.get(name) : undefined;
     if (added?.length === 1) return { k: 'found', found: added, sure: false };
+    if (is.type.own !== undefined) return undefined;
     return found && !found.decl.isAlias ? undefined : OUTSIDE;
   }
-  private memberOfWhole(whole: Whole, name: string, sure: boolean, depth: number): Value | undefined {
+  private memberOfWhole(
+    whole: Whole,
+    name: string,
+    sure: boolean,
+    depth: number,
+    given?: Given,
+  ): Value | undefined {
     const all = whole.members.get(name) ?? [];
     const made = all.filter((found) => found.decl.id);
-    if (made.length > 0) return { k: 'found', found: made, sure };
+    if (made.length > 0)
+      return { k: 'found', found: given ? made.map((one) => ({ ...one, given })) : made, sure };
     const [asked] = all;
     if (asked) {
       const place = { module: asked.module, scope: within(asked.decl) };
-      const gives = asked.decl.gives && { type: asked.decl.gives, place };
+      const gives = asked.decl.gives && { type: filled(asked.decl.gives, given), place };
       return { k: 'promised', member: `${whole.key}.${name}`, gives };
     }
     const has = (one: Found | undefined) =>
       one?.decl.fields !== undefined && Object.hasOwn(one.decl.fields, name);
     const keeper = has(whole.main) ? whole.main : whole.pieces.find(has);
-    const type = keeper?.decl.fields?.[name];
+    const kept = keeper?.decl.fields?.[name];
+    const type = kept && filled(kept, given);
     if (type && keeper) {
       const place = { module: keeper.module, scope: within(keeper.decl, true) };
       const is = type.calls ? type : this.aliasOf({ type, place }).type;
@@ -583,7 +614,9 @@ export class CommonProject {
     for (const base of whole.bases) {
       const found = this.typeOf(base);
       const other = found && this.index.wholes.get(this.keyOf(found));
-      const inherited = other && other !== whole && this.memberOfWhole(other, name, sure, depth + 1);
+      if (!found || !other || other === whole) continue;
+      const passed = givenBy(base.type, base.type.at ?? base.place, found, given);
+      const inherited = this.memberOfWhole(other, name, sure, depth + 1, passed);
       if (inherited) return inherited;
     }
     return undefined;
@@ -633,7 +666,7 @@ export class CommonProject {
         if (isType(first.decl))
           return { k: 'typed', is: { type: { path: [first.decl.name] }, place: at }, sure: of.sure };
         const { gives } = first.decl;
-        return gives && { k: 'typed', is: { type: gives, place: at }, sure: of.sure };
+        return gives && { k: 'typed', is: { type: filled(gives, first.given), place: at }, sure: of.sure };
       }
       default:
         return undefined;
@@ -643,7 +676,8 @@ export class CommonProject {
     if (of.k === 'typed') return of.is;
     const [first] = of.k === 'found' ? of.found : [];
     if (!first?.decl.gives || (first.decl.kind !== 'value' && !first.decl.isRead)) return undefined;
-    return { type: first.decl.gives, place: { module: first.module, scope: within(first.decl) } };
+    const place = { module: first.module, scope: within(first.decl) };
+    return { type: filled(first.decl.gives, first.given), place };
   }
   /** Nothing is known about what it's called on, but only one thing in the project has that name. */
   private memberByName(name: string, module: CommonModule): Value | undefined {
