@@ -450,7 +450,7 @@ class SheetReader {
   private statement(rule: Rule) {
     const found = /^@(import|use|forward|reference|config|plugin)\b/.exec(rule.head);
     if (!found || /^(config|plugin)$/.test(found[1] ?? '')) return;
-    const written = /url\(\s*["']?([^"')]+)["']?\s*\)|"([^"]+)"|'([^']+)'/g;
+    const written = /url\(\s*([^\s"')]+)\s*\)|"([^"]+)"|'([^']+)'/g;
     for (const match of rule.head.matchAll(written)) {
       const path = match[1] ?? match[2] ?? match[3] ?? '';
       if (match.index > 0 && /\bwith\s*\(|\bas\s/.test(rule.head.slice(0, match.index))) break;

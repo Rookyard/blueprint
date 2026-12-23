@@ -38,6 +38,14 @@ describe('text that a pattern could take for ever on', () => {
     const graph = await read({ [path]: text });
     expect(Object.values(graph.symbols).some((box) => /\b(go|on)\b/.test(box.id))).toBe(true);
   });
+  it('an address in a stylesheet', async () => {
+    const graph = await read({
+      'a.css': `@import url(${' '.repeat(14_000)};\n@import url( "b.css" );\n@import url(c.css);\n.go { color: red; }\n`,
+      'b.css': '.b { color: red; }\n',
+      'c.css': '.c { color: red; }\n',
+    });
+    expect(graph.files['a.css']?.imports).toEqual(['b.css', 'c.css']);
+  });
   it('settings', async () => {
     const graph = await read({
       'CMakeLists.txt': `${'set('.repeat(40_000)}${'a'.repeat(14_000)}`,
