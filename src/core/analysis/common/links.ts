@@ -55,6 +55,8 @@ interface Hands {
   files: Map<ProjectPath, number>;
   /** Files of which only one name is handed on. */
   named: Map<string | undefined, ProjectPath[]>;
+  /** Files whose own imports weren't looked at yet. */
+  next: CommonModule[];
 }
 interface Index {
   /** By full name, `shop.cart.Cart`, without members. */
@@ -590,8 +592,17 @@ export class CommonProject {
       if (found) return found;
       if (rest.length > 0) return OUTSIDE;
     }
-    for (const item of items) {
-      if (!item.all) continue;
+    const whole = items.filter((item) => item.all);
+    // What's written in a file that this one brings in comes before what such a file only hands on.
+    const files = module.spec.isGlobal
+      ? []
+      : whole.flatMap((item) => (item.path ? [] : this.filesOf(item, module)));
+    for (const file of files) {
+      const other = this.modules.get(file);
+      const found = other && this.inFile(other, path);
+      if (found) return found;
+    }
+    for (const item of whole) {
       const found = item.path
         ? this.lookPath([...item.path, ...path], { module, scope: item.scope })
         : module.spec.isGlobal
@@ -624,51 +635,59 @@ export class CommonProject {
   }
   /** What it hands on from other files, the nearest first. */
   private handedIn(module: CommonModule, path: string[]): Value | undefined {
-    const { files, named } = this.handsOn(module);
     // The first may be a namespace, which is only known by what's in it.
-    for (const name of new Set([path[0] ?? '', path[path.length - 1] ?? ''])) {
-      let nearest: CommonModule | undefined;
-      let order = Number.POSITIVE_INFINITY;
-      for (const { decl, module: other } of this.index.name.get(name) ?? []) {
-        const at = files.get(other.path);
-        if (at === undefined || at >= order || decl.isHidden) continue;
-        [nearest, order] = [other, at];
+    const names = new Set([path[0] ?? '', path[path.length - 1] ?? '']);
+    const hands = this.handsOn(module);
+    for (const name of names) {
+      const having = (this.index.name.get(name) ?? []).filter(({ decl }) => !decl.isHidden);
+      if (having.length === 0) continue;
+      for (;;) {
+        let nearest: CommonModule | undefined;
+        let order = Number.POSITIVE_INFINITY;
+        for (const { module: other } of having) {
+          const at = hands.files.get(other.path);
+          if (at !== undefined && at < order) [nearest, order] = [other, at];
+        }
+        const found = nearest && this.inFile(nearest, path);
+        if (found) return found;
+        if (nearest || !this.reachFurther(module, hands)) break;
       }
-      const found = nearest && this.inFile(nearest, path);
-      if (found) return found;
     }
-    for (const file of named.get(path[0]) ?? []) {
+    for (const file of hands.named.get(path[0]) ?? []) {
       const other = this.modules.get(file);
       const inside = other && this.inFile(other, path);
       if (inside) return inside;
     }
     return undefined;
   }
-  /** Files can bring each other in, in circles too, and thousands of them. So it's worked out once for each. */
   private handsOn(module: CommonModule): Hands {
-    const known = this.index.hands.get(module.path);
-    if (known) return known;
-    const hands: Hands = { files: new Map(), named: new Map() };
+    let hands = this.index.hands.get(module.path);
+    if (hands) return hands;
+    hands = { files: new Map(), named: new Map(), next: [module] };
     this.index.hands.set(module.path, hands);
-    let next = [module];
-    while (next.length > 0 && hands.files.size < MOST_HANDED) {
-      const after: CommonModule[] = [];
-      for (const one of next) {
-        for (const item of one.imports) {
-          if (!item.isPublic) continue;
-          for (const path of this.filesOf(item, one)) {
-            const other = this.modules.get(path);
-            if (!other || other === module || hands.files.has(path)) continue;
-            if (item.all) {
-              hands.files.set(path, hands.files.size);
-              after.push(other);
-            } else push(hands.named, nameOf(item), path);
-          }
+    this.reachFurther(module, hands);
+    return hands;
+  }
+  /**
+   * Files can bring each other in, in circles too, and thousands of them. So this goes one step at a
+   * time, only as far as a name needs it, and never twice.
+   */
+  private reachFurther(module: CommonModule, { files, named, next }: Hands): boolean {
+    if (next.length === 0 || files.size > MOST_HANDED) return false;
+    for (const one of next.splice(0)) {
+      for (const item of one.imports) {
+        if (!item.isPublic) continue;
+        for (const path of this.filesOf(item, one)) {
+          const other = this.modules.get(path);
+          if (!other || other === module || files.has(path)) continue;
+          if (item.all) {
+            files.set(path, files.size);
+            next.push(other);
+          } else push(named, nameOf(item), path);
         }
       }
-      next = after;
     }
-    return hands;
+    return true;
   }
   /** The only one in the whole project. */
   private uniqueNamed(name: string, module: CommonModule): Value | undefined {
