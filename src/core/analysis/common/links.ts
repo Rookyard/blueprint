@@ -40,6 +40,8 @@ interface Whole {
   main?: Found;
   members: Map<string, Found[]>;
   bases: Typed[];
+  /** What keeps more in it: an extension of the same type. */
+  added: Found[];
   /** Where names in it are looked up from. */
   place?: Place;
 }
@@ -188,6 +190,7 @@ export class CommonProject {
       const whole = this.wholeOf(on ?? `?${decl.on?.path[decl.on.path.length - 1]}`);
       if (decl.isMore) {
         for (const base of decl.bases ?? []) whole.bases.push({ type: base, place });
+        if (decl.fields) whole.added.push(found);
         continue;
       }
       push(whole.members, decl.name, found);
@@ -203,7 +206,7 @@ export class CommonProject {
     const wholes = this.made?.wholes ?? new Map<string, Whole>();
     let whole = wholes.get(key);
     if (!whole) {
-      whole = { key, members: new Map(), bases: [] };
+      whole = { key, members: new Map(), bases: [], added: [] };
       wholes.set(key, whole);
     }
     if (main && (!whole.main || (!whole.main.decl.fields && main.decl.fields) || !whole.main.decl.id)) {
@@ -645,11 +648,15 @@ export class CommonProject {
       const gives = asked.decl.gives && { type: asked.decl.gives, place };
       return { k: 'promised', member: `${whole.key}.${name}`, gives };
     }
-    const fields = whole.main?.decl.fields;
     // `toString` and the like are in every object there is.
-    const type = fields && Object.hasOwn(fields, name) ? fields[name] : undefined;
-    if (type && whole.main) {
-      const place = this.placeIn(whole, whole.main);
+    const keeps = (one: Found | undefined) => one?.decl.fields && Object.hasOwn(one.decl.fields, name);
+    const keeper = keeps(whole.main) ? whole.main : whole.added.find(keeps);
+    const type = keeper?.decl.fields?.[name];
+    if (type && keeper) {
+      const place =
+        keeper === whole.main
+          ? this.placeIn(whole, keeper)
+          : { module: keeper.module, scope: keeper.decl.scope };
       const is = type.calls ? type : this.aliasOf({ type, place }).type;
       const gives = is.args?.[0] && { type: is.args[0], place };
       if (is.calls) return { k: 'promised', member: `${whole.key}.${name}`, gives };

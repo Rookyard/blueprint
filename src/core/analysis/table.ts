@@ -4,6 +4,7 @@ import { cpp } from './cpp';
 import { go } from './go';
 import { java } from './java';
 import type { Language } from './language';
+import { objc } from './objc';
 import { python } from './python';
 import { rust } from './rust';
 import { swift } from './swift';
@@ -16,6 +17,7 @@ export const LANGUAGES: Language[] = [
   go,
   java,
   javascript,
+  objc,
   python,
   rust,
   swift,

@@ -17,6 +17,7 @@ export const reader: LanguageReader = {
       both,
       (text) => withoutMiddle(both(text)),
       (text) => withoutElse(middle(text)),
+      (text) => withoutMiddle(both(text), true),
     ],
     isBroken: isHalfWritten,
   },

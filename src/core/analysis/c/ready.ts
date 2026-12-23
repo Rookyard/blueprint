@@ -112,9 +112,9 @@ export function isHalfWritten(text: string): boolean {
 
 /**
  * An `#if` in the middle of a list or an expression: `Limiter(int most) :` and the next line only counts
- * in some builds. The first side stays, as if it always did.
+ * in some builds. The first side stays, as if it always did. With `isEvery` that's so for all of them.
  */
-export function withoutMiddle(text: string): string | undefined {
+export function withoutMiddle(text: string, isEvery = false): string | undefined {
   if (!/^[ \t]*#[ \t]*if/m.test(text)) return undefined;
   const lines = text.split('\n');
   const bare = withoutText(text).split('\n');
@@ -134,6 +134,7 @@ export function withoutMiddle(text: string): string | undefined {
     }
     if (word.startsWith('if')) {
       const isMiddle =
+        isEvery ||
         (block?.isMiddle === true && !block.isFirst) ||
         (/[^;{}\s]\s*$/.test(before) &&
           !/(\b(public|private|protected|slots|signals|Q_SIGNALS|Q_SLOTS|default)|\bcase\b[^;{}]*[^:]|^\s*\w+)\s*:$/.test(

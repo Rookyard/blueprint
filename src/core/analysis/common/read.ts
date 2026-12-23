@@ -398,7 +398,10 @@ export class Reader {
       this.from = from;
       const all = bases.flatMap(({ type }) => type ?? []);
       const { scope } = this;
-      if (all.length > 0) this.module.decls.push({ name, kind: 'type', scope, on, bases: all, isMore: true });
+      const fields = this.fieldsOf(node, rule);
+      const more = { ...(all.length > 0 ? { bases: all } : {}), ...(rule.fields ? { fields } : {}) };
+      if (all.length > 0 || Object.keys(fields).length > 0)
+        this.module.decls.push({ name, kind: 'type', scope, on, ...more, isMore: true });
       this.members(on, body);
     } else this.walk(body);
     this.generics.pop();
@@ -415,7 +418,7 @@ export class Reader {
   /** Adds a box and goes through what's in it. */
   box(node: CodeNode, nameNode: CodeNode, kind: SymbolKind, rule: BoxRule, body?: CodeNode) {
     const { spec, module, scope } = this;
-    const name = this.say(nameNode).trim();
+    const name = rule.called?.(node, this) ?? this.say(nameNode).trim();
     if (!name || name === '_') return;
     const isType = kind === 'class' || kind === 'type';
     const isValue = kind === 'value';
@@ -440,13 +443,7 @@ export class Reader {
       decl.takes = [params.filter((param) => !param.optional && !param.many).length, most];
     }
     if (bases.length > 0) decl.bases = bases.flatMap(({ type }) => type ?? []);
-    if (rule.fields) {
-      decl.fields = {};
-      for (const { name: at, type, ty } of rule.fields(node, this)) {
-        const is = ty ?? this.type(type);
-        if (is) decl.fields[this.say(at)] = is;
-      }
-    }
+    if (rule.fields) decl.fields = this.fieldsOf(node, rule);
     module.decls.push(decl);
 
     const isAnnounced = !isType && !isValue && !body;
@@ -472,7 +469,7 @@ export class Reader {
         async: rule.isAsync?.(node, this) ?? false,
         lines: range.end.line - range.start.line + 1,
         parentId: this.holder?.id,
-        bodyHash: this.hash(node, name),
+        bodyHash: this.hash(node, this.say(nameNode).trim()),
       };
       module.symbols.push(symbol);
       decl.id = symbol.id;
@@ -488,6 +485,14 @@ export class Reader {
       });
     }
     this.generics.pop();
+  }
+  private fieldsOf(node: CodeNode, rule: BoxRule): Record<string, Ty> {
+    const fields: Record<string, Ty> = {};
+    for (const { name, type, ty, as } of rule.fields?.(node, this) ?? []) {
+      const is = ty ?? this.type(type);
+      if (is) fields[as ?? this.say(name)] = is;
+    }
+    return fields;
   }
   get isInFunction(): boolean {
     return this.locals.length > 0;
