@@ -163,13 +163,16 @@ const gives = (node: CodeNode) => {
   const at = node.children.indexOf(taken(node) as CodeNode);
   return node.children.slice(at + 1).find((child) => TYPE.test(child.type));
 };
+const isScreen = (node: CodeNode, read: Reader) =>
+  /@Composable\b/.test(head(node, read)) && isCapital(read.say(nameNode(node, read)));
 const callable: BoxRule = {
-  kind: (node, read) =>
-    /@Composable\b/.test(head(node, read)) && isCapital(read.say(nameNode(node, read)))
-      ? 'component'
-      : 'function',
+  kind: (node, read) => (isScreen(node, read) ? 'component' : 'function'),
   name: nameNode,
-  body: bodyOf,
+  body: (node, read) => {
+    const body = bodyOf(node);
+    // What a composable calls is what it shows.
+    return body && isScreen(node, read) ? { ...body, type: 'shown' } : body;
+  },
   params: taken,
   returns: gives,
   ty: (node, read) => {
