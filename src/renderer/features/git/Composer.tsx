@@ -5,6 +5,7 @@ import type { GitReady } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useGit } from '../../state/git';
 import { useProject } from '../../state/project';
+import { useSettings } from '../../state/settings';
 import { Button, Menu, type MenuItem, TextField, Working } from '../../ui';
 import { commit, finish, setMe, startAgain, writeMessage } from './actions';
 import css from './Composer.module.css';
@@ -191,7 +192,9 @@ function Middle({ git, clashes }: { git: GitReady; clashes: number }) {
 
 /** Git signs every commit. The first time it has to be told with what. */
 function WhoAreYou() {
-  const mine = useProject((s) => s.app.suggestedName) ?? '';
+  const called = useSettings((s) => s.name);
+  const account = useProject((s) => s.app.suggestedName) ?? '';
+  const mine = called || account;
   const [name, setName] = useState(mine);
   const [email, setEmail] = useState('');
   const [tried, setTried] = useState(false);

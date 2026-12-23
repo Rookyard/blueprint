@@ -6,7 +6,8 @@ import { useProject } from '../../state/project';
 import { changeSettings, settingsNow } from '../../state/settings';
 import { toast } from '../../ui';
 import { activeTab, useWorkspace } from '../../workspace/store';
-import { pickExample } from './examples';
+import { isAside, pickExample } from './examples';
+import { filesInSight, wayTo } from './places';
 import {
   codeNow,
   functionsInFront,
@@ -56,6 +57,13 @@ const save = (state: 'going' | 'done', step: string) => {
   void changeSettings({ walkthrough: { state, step } }).catch(() => {});
 };
 
+/** The best one that can be pointed at. A big project doesn't fit on the sheet all at once. */
+function firstExample(): SymbolId | null {
+  const code = codeNow();
+  const best = pickExample(code);
+  const sight = best && !wayTo(best, true) ? filesInSight() : null;
+  return (sight && pickExample(code, (p) => sight.has(p) && !isAside(p))) ?? best;
+}
 /** What the person went to is a better example than the one picked at the start. */
 function exampleNow(old: SymbolId | null): SymbolId | null {
   const code = codeNow();
@@ -104,7 +112,7 @@ export function begin(step = '', asked = false): void {
   if (!useProject.getState().current) return;
   const id = STOP_IDS.find((known) => known === step) ?? STOP_IDS[0];
   if (asked) keyboard.onNote = true;
-  set({ story: { ...blank, example: pickExample(codeNow()) } });
+  set({ story: { ...blank, example: firstExample() } });
   enter(id, asked);
 }
 /** The project closed. The place is kept for the next time. */

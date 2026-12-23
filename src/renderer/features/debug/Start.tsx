@@ -193,7 +193,7 @@ function Needs({ needs }: { needs: NonNullable<DebugTarget['needs']> }) {
   return (
     <div className={css.needs}>
       <p>
-        This needs {what}, and it isn't here yet.{fix && ' You can read the command before you run it.'}
+        This needs {what} first.{fix && ' You can read the command before you run it.'}
       </p>
       {fix && (
         <>

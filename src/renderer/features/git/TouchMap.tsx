@@ -11,6 +11,8 @@ import { lookAtSymbol, type Source, useGitView } from './store';
 import css from './TouchMap.module.css';
 import { many } from './words';
 
+const FUNCTIONS: ReadonlySet<string> = new Set(['function', 'method', 'component', 'hook']);
+
 export function TouchMap({
   source,
   paths,
@@ -37,9 +39,12 @@ export function TouchMap({
   const gone = touches.filter((t) => !known[t.id]);
   const count = Object.keys(marks).length;
   const pathOf = (id: SymbolId) => touches.find((t) => t.id === id)?.path;
+  // Values and types are boxes too.
+  const values = touches.some((t) => known[t.id] && !FUNCTIONS.has(known[t.id]?.kind ?? ''));
+  const touched = values ? many(touches.length, 'box', 'boxes') : many(touches.length, 'function');
   const says =
     touches.length > 0
-      ? `touches ${many(touches.length, 'function')} in ${many(new Set(touches.map((t) => t.path)).size, 'file')}`
+      ? `touches ${touched} in ${many(new Set(touches.map((t) => t.path)).size, 'file')}`
       : reading
         ? ''
         : "doesn't touch any function";
