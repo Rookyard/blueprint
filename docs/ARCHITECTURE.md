@@ -86,6 +86,13 @@ together about thirty times a second. A computer that can't keep up with the ope
 of it, never a longer one (`stepFor` in `field/Field.ts`).
 `tests/node/weight.test.ts` notices when something heavy sneaks into the start.
 
+**The very first start.** When there's no settings file yet, a film covers the whole screen and ends in the
+app's window. It has a window of its own (`main/stage-window.ts`), see-through and on top of everything, with
+a page (`renderer/stage.html`) and a preload script that can only ask where the app's window is and say how
+far the film is. `main/first-opening.ts` gives the screen back: when the film is over, after a key it doesn't
+react to, when someone goes to another app, when its page breaks, and after 30 seconds whatever happens. The
+app gets ready behind it meanwhile (`app.behindFirstOpening()`).
+
 **Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A driver
 (`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has run
 unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the facts.

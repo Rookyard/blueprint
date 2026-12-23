@@ -26,7 +26,8 @@ Keys are written the Windows way. On a Mac, read `Ctrl` as ⌘ and `Alt` as ⌥.
 
 ## The first start
 
-After the opening, which any key skips, Blueprint asks three things: what to call you, which look you like, and
+The very first time, a short film takes over the whole screen. Any key or click skips it, and Settings, You can play
+it again. After that, Blueprint asks three things: what to call you, which look you like, and
 which agent you'd like to use. You can leave the last one for later. **Look around with the practice agent** opens
 a small project, a tea timer called Kettle, with an agent that follows a script. You get your own copy, so change
 anything you like.
