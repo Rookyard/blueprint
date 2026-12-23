@@ -3,6 +3,7 @@ import { motion, type Variants } from 'motion/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { AgentsAloud } from '../features/chat/public';
+import { DebugStrip } from '../features/debug/public';
 import { Walkthrough } from '../features/walkthrough/public';
 import { Splitter } from '../ui';
 import { focusSettles } from './focus';
@@ -130,6 +131,9 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           />
         )}
         <motion.main className={css.middle} variants={calm ? undefined : card} custom={1}>
+          <Safe name="The debugger">
+            <DebugStrip />
+          </Safe>
           <Safe name="This part">
             <Stage />
           </Safe>

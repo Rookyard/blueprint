@@ -28,6 +28,7 @@ import { type MenuItem, toastError } from '../../ui';
 import { keysHere } from '../../workspace/keys';
 import { goTo, openView } from '../../workspace/store';
 import { askAgent } from '../chat/public';
+import { debugMenu } from '../debug/public';
 import { writeNote } from '../notes/public';
 import { takeApart } from '../parts/public';
 import { copyPath, duplicate, hold, paste, trash } from './actions';
@@ -153,6 +154,7 @@ export function menuFor(
       run: afterMenu(() => goTo({ path }, { beside: true })),
     },
     ...inBlueprint,
+    ...debugMenu(path),
     {
       label: 'See its changes',
       icon: ClockCounterClockwise,

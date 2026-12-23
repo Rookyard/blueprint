@@ -8,7 +8,7 @@ export { DiffView, type DiffViewProps } from './code/DiffView';
 export { planDiff } from './code/diff';
 export { Pieces as CodePieces } from './code/Row';
 export { markInside, type TokenLine, useTokens } from './code/tokens';
-export { addToEditor, type EditorPart, openEditors } from './plug';
+export { addToEditor, drawIn, type EditorPart, openEditors } from './plug';
 
 /** Files with changes that aren't on disk yet. */
 export const unsavedFiles = (): ProjectPath[] => unsaved().map((buffer) => buffer.path);

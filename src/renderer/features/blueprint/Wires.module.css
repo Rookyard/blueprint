@@ -57,6 +57,26 @@
     stroke-dashoffset: 0;
   }
 }
+.went {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: calc(var(--width) * 1px + 2px);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: draw var(--slow) var(--ease-both) calc(var(--turn) * 0.7 * var(--slow)) backwards;
+}
+/* On the way back out of a call it runs the other way. */
+.went[data-back] {
+  animation-name: draw-back;
+}
+@keyframes draw-back {
+  from {
+    stroke-dashoffset: -1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 .reach {
   fill: none;
   stroke: transparent;
