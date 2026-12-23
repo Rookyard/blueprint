@@ -18,7 +18,7 @@ export default defineConfig({
   preload: {
     build: {
       rollupOptions: {
-        input: { index: 'src/preload/index.ts' },
+        input: { index: 'src/preload/index.ts', stage: 'src/preload/stage.ts' },
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
     },
@@ -26,7 +26,11 @@ export default defineConfig({
   renderer: {
     root: 'src/renderer',
     // electron-vite leaves code as long as it was written. Shorter code starts faster.
-    build: { minify: true, rollupOptions: { input: 'src/renderer/index.html' } },
+    build: {
+      minify: true,
+      // `stage` is the film of the very first start, in a window of its own.
+      rollupOptions: { input: { index: 'src/renderer/index.html', stage: 'src/renderer/stage.html' } },
+    },
     plugins: [react()],
   },
 });

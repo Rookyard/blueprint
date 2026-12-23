@@ -139,6 +139,9 @@
 .text {
   width: 220px;
 }
+.control > button + button {
+  margin-inline-start: 8px;
+}
 .control output {
   text-align: right;
 }

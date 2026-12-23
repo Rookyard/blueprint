@@ -100,6 +100,9 @@ one, and look at it by day, at night and in high contrast, also at 860x560. A te
 - 110ms for feedback, 200ms for things arriving, 420ms for big moves. Leaving is faster than arriving.
   Nothing bounces. Only `opacity` and `transform` animate in the IDE.
 - The outside may take its time: the opening is about 3.5 seconds, and any key or click skips it.
+- The very first start is a film of 15 to 17 seconds over the whole screen, once. Its beats are written down
+  at the top of `features/opening/first/score.ts`. It's one shot: things turn into other things, nothing is
+  cut. There's a still part before every big one. Skipping it is also one move, in under 400ms.
 - Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
 - Character marks (`<Working kind="write" />`) show that something is busy. They look like
   letters in a terminal but are drawn, so they're the same on every computer. Never spin a circle.

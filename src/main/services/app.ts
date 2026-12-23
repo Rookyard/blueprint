@@ -4,6 +4,7 @@ import path from 'node:path';
 import { app, type BrowserWindow, shell } from 'electron';
 import type { AppApi, MenuBarInput, Project } from '../../shared';
 import { AppError, toProjectPath } from '../../shared';
+import type { FirstOpening } from '../first-opening';
 import { TITLE_BAR_HEIGHT, trafficLights } from '../window';
 import { hours24 } from './date-habits';
 
@@ -12,6 +13,7 @@ export function appService(
   project: () => Project | null,
   allowClose: () => void,
   menu?: (input: MenuBarInput) => void,
+  film?: Pick<FirstOpening, 'playing' | 'play' | 'behind'>,
 ): AppApi {
   /** What the title bar looks like now. Parts that a call leaves out stay as they were. */
   const bar = { background: '#0E1628', symbols: '#C9D5EC', height: TITLE_BAR_HEIGHT, seeThrough: false };
@@ -32,6 +34,12 @@ export function appService(
     async menuBar(input) {
       menu?.(input);
     },
+    async playFirstOpening() {
+      film?.play();
+    },
+    async behindFirstOpening() {
+      await film?.behind();
+    },
     async info() {
       let suggestedName: string | null = null;
       try {
@@ -50,6 +58,7 @@ export function appService(
         region: app.getSystemLocale() || undefined,
         hours24: await hours24(),
         home: os.homedir(),
+        firstOpening: film?.playing ?? false,
       };
     },
     async windowState() {
