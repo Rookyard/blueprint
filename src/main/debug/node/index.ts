@@ -191,7 +191,9 @@ class NodeSession implements DriverSession {
       );
     }
     const script = scriptOf(first.url) || first.title;
-    const name = script ? nameOf(script.replaceAll('\\', '/'), this.start.root) : `port ${port}`;
+    const name = script
+      ? nameOf(realPlace(script, this.start.root).replaceAll('\\', '/'), this.start.root)
+      : `port ${port}`;
     this.title = `${name} on port ${port}`;
     if (!(await this.meet(port, first.id, name))) {
       throw new AppError(
@@ -550,6 +552,13 @@ export function scriptOf(url: string): string {
   } catch {
     return place;
   }
+}
+/** On Windows, Node writes `_` for every `\` there. Inside the project, the start of it can be put right. */
+export function realPlace(script: string, root: string): string {
+  if (!/^[A-Za-z]:_/.test(script)) return script;
+  const start = `${root.replace(/[\\/]+$/, '').replace(/[\\/]/g, '_')}_`;
+  if (!script.toLowerCase().startsWith(start.toLowerCase())) return script;
+  return `${root.replace(/[\\/]+$/, '')}/${script.slice(start.length)}`;
 }
 function nameOf(script: string, root: string): string {
   const tool = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(
