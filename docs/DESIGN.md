@@ -81,6 +81,8 @@ What opens over the work is printed by the same hand as the sky, and wired like 
 - They're quick: 90ms for a menu, 160ms for a dialog, no bounce. Closing gives the keyboard back at once.
 - A main button that can't work yet is drawn but not inked, with a dashed line like a planned box. Give it
   `waits`, a few words on what's missing. It stays in reach, and pressing it goes to the empty field.
+- Making a project isn't a dialog. It's a page over the whole window (`features/new-project`): the picture
+  left, the questions right on a panel of their own, and a wire from every answered one into the picture.
 - No native lists or boxes: `Select` or `Menu` instead of `<select>` and `<datalist>`, `askPerson` instead
   of `confirm`.
 

@@ -179,13 +179,14 @@
   white-space: pre;
 }
 .where output span {
-  flex: 0 1 auto;
+  /* The name is what someone is typing, so the way there gets shorter first. */
+  flex: 0 100 auto;
   min-width: 40px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .where output b {
-  flex: 0 100 auto;
+  flex: 0 1 auto;
   min-width: 60px;
   overflow: hidden;
   font-weight: 600;
@@ -327,7 +328,7 @@
 }
 
 /* A small window: the site is a strip on top, and the questions stand in two columns under it. */
-@media (width < 1000px) or (height < 640px) {
+@media (width < 1080px) or (height < 690px) {
   .page {
     grid-template: clamp(110px, 24vh, 190px) minmax(0, 1fr) / minmax(0, 1fr);
   }
