@@ -1,7 +1,5 @@
-/** Python, Go, Java and Swift source as a small plain tree. The real parser runs in WebAssembly and is asked only once. */
-import type { Language, Parser, TreeCursor } from 'web-tree-sitter';
-import type { AnalysisAssets } from './assets';
-import { readySwift } from './swift/ready';
+/** Source as a small plain tree. The real parser runs in WebAssembly and is asked only once, see `load.ts`. */
+import type { TreeCursor } from 'web-tree-sitter';
 import { Lines } from './text';
 
 export interface CodeNode {
@@ -29,56 +27,27 @@ export interface CodeTree {
 
 export type ReadTree = (text: string) => CodeTree;
 
-export type TreeLanguage = 'python' | 'go' | 'java' | 'swift';
-const TITLE: Record<TreeLanguage, string> = { python: 'Python', go: 'Go', java: 'Java', swift: 'Swift' };
-
-const loading = new Map<TreeLanguage, Promise<ReadTree>>();
-let starting: Promise<void> | undefined;
-
-/** Loads a parser the first time a project has a file in that language. */
-export function loadTree(language: TreeLanguage, assets: AnalysisAssets): Promise<ReadTree> {
-  let promise = loading.get(language);
-  if (!promise) {
-    promise = load(language, assets).catch((error) => {
-      loading.delete(language);
-      throw error;
-    });
-    loading.set(language, promise);
-  }
-  return promise;
+/** What is special about the tree of one language. */
+export interface TreeOptions {
+  /** Hides what the grammar can't follow. Every letter has to stay where it is. */
+  ready?: (text: string) => string;
+  /** Other ways to make it ready, tried one by one while the grammar still finds something wrong. */
+  repairs?: Array<(text: string) => string | undefined>;
+  /** Blocks are only indented. */
+  indented?: boolean;
+  /** Text is one piece, and what's in it doesn't matter. */
+  texts?: boolean;
+  /** Something the grammar misses here is fine. */
+  mayMiss?: (text: string, at: number) => boolean;
+  /**
+   * For languages with macros, where a grammar never understands everything: says itself whether the
+   * code is half written. Gets the text and where the grammar stopped.
+   */
+  isBroken?: (text: string, at: number) => boolean;
 }
 
-async function load(name: TreeLanguage, assets: AnalysisAssets): Promise<ReadTree> {
-  const [{ Parser, Language }, engine, grammar] = await Promise.all([
-    import('web-tree-sitter'),
-    assets.engine(),
-    assets.grammar(name),
-  ]);
-  starting ??= Parser.init({ wasmBinary: engine });
-  await starting;
-  const language: Language = await Language.load(grammar);
-  const parser: Parser = new Parser();
-  parser.setLanguage(language);
-  return (text) => {
-    // Old Windows line ends confuse nothing here, but a tab-only file still needs its real columns.
-    let tree = parser.parse(name === 'swift' ? readySwift(text) : text);
-    if (name === 'swift' && tree?.rootNode.hasError && /#else/.test(text)) {
-      // Both sides of an `#else` don't always make sense together.
-      const other = parser.parse(readySwift(text, true));
-      const isBetter = other && !other.rootNode.hasError;
-      (isBetter ? tree : other)?.delete();
-      if (isBetter) tree = other;
-    }
-    if (!tree) throw new Error(`The ${TITLE[name]} parser gave no answer.`);
-    try {
-      return plain(tree.walk(), text, name);
-    } finally {
-      tree.delete();
-    }
-  };
-}
-
-function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTree {
+/** The text is the one from the file, not the one that was made ready. */
+export function plain(cursor: TreeCursor, text: string, title: string, options: TreeOptions = {}): CodeTree {
   const lines = new Lines(text);
   const tokens: CodeToken[] = [];
   let problem: string | undefined;
@@ -89,10 +58,9 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
     do {
       const { nodeType, startIndex: start, endIndex: end } = cursor;
       const type = /^(line|block|multiline)_comment$/.test(nodeType) ? 'comment' : nodeType;
-      // Swift's `()` is nothing at all, and the grammar misses something in it.
-      const isEmpty = cursor.nodeIsMissing && language === 'swift' && text[start - 1] === '(';
-      if ((cursor.nodeIsMissing && !isEmpty) || type === 'ERROR') {
-        problem ??= `Line ${lines.at(start).line}: this doesn't read as ${TITLE[language]}.`;
+      const isMissing = cursor.nodeIsMissing && !options.mayMiss?.(text, start);
+      if ((isMissing || type === 'ERROR') && options.isBroken?.(text, start) !== false) {
+        problem ??= `Line ${lines.at(start).line}: this doesn't read as ${title}.`;
       }
       if (type === 'comment') {
         parent.children.push({ type, start, end, children: [], parent });
@@ -111,7 +79,7 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
         parent,
       };
       parent.children.push(node);
-      if (type === 'string') {
+      if (options.texts && type === 'string') {
         // Its pieces matter only for f-strings, which hold code.
         if (isDocumentation(node)) continue;
         tokens.push({ start, text: text.slice(start, end) });
@@ -122,12 +90,11 @@ function plain(cursor: TreeCursor, text: string, language: TreeLanguage): CodeTr
         }
         continue;
       }
-      if (/^((interpreted_|raw_)?string|rune|character)_literal$/.test(type)) {
+      if (options.texts && /^((interpreted_|raw_)?string|rune|character)_literal$/.test(type)) {
         tokens.push({ start, text: text.slice(start, end) });
         continue;
       }
-      // Python's blocks are only indented.
-      const isIndented = type === 'block' && language === 'python';
+      const isIndented = options.indented && type === 'block';
       if (isIndented) tokens.push({ start, text: '{' });
       const before = tokens.length;
       enter(node);

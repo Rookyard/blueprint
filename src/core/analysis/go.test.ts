@@ -5,7 +5,7 @@ import { scanGo } from './go/scan';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './tree';
+import { loadTree } from './load';
 
 const files = {
   'go.mod': 'module example.com/shop\n\ngo 1.24\n',

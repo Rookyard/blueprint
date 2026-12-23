@@ -1,6 +1,7 @@
 /** Groups a project's files the way a person would explain it: "Screens", "Hooks", "Data". */
 import type { Area, ProjectPath } from '../../shared';
 import { baseName, folderOf } from '../../shared';
+import { languageFor } from './languages';
 
 const MOST = 12;
 /** So many files fit in one picture. More need groups. */
@@ -112,14 +113,11 @@ export function isTestFile(path: ProjectPath): boolean {
   )
     return true;
   const name = baseName(path);
-  return (
-    /\.(test|spec|e2e|cy|stories)\.[a-z]+$/i.test(name) ||
-    /^test_.+\.py$|_test\.(py|go)$|^conftest\.py$|[a-z]Tests?\.swift$/.test(name)
-  );
+  return /\.(test|spec|e2e|cy|stories)\.[a-z]+$/i.test(name) || languageFor(path)?.tests?.test(path) === true;
 }
 const isSetupFile = (path: ProjectPath) =>
-  /(^|\/)Package(@swift-[\d.]+)?\.swift$/.test(path) ||
-  /^\.[^/]+\/|(^|\/)docs?\/(source\/)?conf\.py$|(^|\/)([^/]*\.config|\.[^/]*rc|jest\.preset)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
+  languageFor(path)?.setup?.test(path) === true ||
+  /^\.[^/]+\/|(^|\/)([^/]*\.config|\.[^/]*rc|jest\.preset)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
     path,
   );
 

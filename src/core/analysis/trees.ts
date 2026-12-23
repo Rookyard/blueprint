@@ -1,16 +1,9 @@
-/** Python, Go, Java and Swift behind one shape, so the service needs to know only that. */
-import type { Part, ProjectPath, SymbolId, SymbolNode } from '../../shared';
-import { GoProject } from './go/links';
-import { readGo } from './go/read';
-import { JavaProject } from './java/links';
-import { readJava } from './java/read';
+/** Every language with a syntax tree behind one shape, so the service needs to know only that. */
+import type { LanguageId, Part, ProjectPath, SymbolId, SymbolNode } from '../../shared';
 import type { FileLinks } from './links';
-import { type Around, goParts, javaParts, pythonParts, swiftParts } from './parts';
-import { PythonProject } from './python/links';
-import { readPython } from './python/read';
-import { SwiftProject } from './swift/links';
-import { readSwift } from './swift/read';
-import type { CodeTree, TreeLanguage } from './tree';
+import type { Around } from './parts/members';
+import { LANGUAGES } from './table';
+import type { CodeTree } from './tree';
 
 export interface TreeModule {
   path: ProjectPath;
@@ -38,8 +31,10 @@ export interface TreeFiles {
   /** Settings of the language itself, like go.mod. */
   setConfigs(configs: Map<ProjectPath, string>): void;
 }
+/** Starts reading for one project. What's `shared` is the same for every language in that project. */
+export type Start = (shared: Map<string, unknown>) => TreeFiles;
 
-function files<M extends TreeModule>(
+export function files<M extends TreeModule>(
   project: Project<M>,
   read: (path: ProjectPath, tree: CodeTree) => M,
   parts: TreeFiles['parts'],
@@ -62,12 +57,7 @@ function files<M extends TreeModule>(
   };
 }
 
-export function treeLanguages(): Record<TreeLanguage, TreeFiles> {
-  const go = new GoProject();
-  return {
-    python: files(new PythonProject(), readPython, pythonParts),
-    go: files(go, readGo, goParts, (configs) => go.setRoots(configs)),
-    java: files(new JavaProject(), readJava, javaParts),
-    swift: files(new SwiftProject(), readSwift, swiftParts),
-  };
+export function startReaders(): Map<LanguageId, TreeFiles> {
+  const shared = new Map<string, unknown>();
+  return new Map(LANGUAGES.flatMap(({ id, start }) => (start ? [[id, start(shared)] as const] : [])));
 }

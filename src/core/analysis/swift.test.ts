@@ -6,7 +6,7 @@ import { scanSwift } from './swift/scan';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './tree';
+import { loadTree } from './load';
 
 /** An app with a package of its own. */
 const files = {
