@@ -59,6 +59,10 @@ export interface Decl {
   /** Says more about a type that's written somewhere else: `impl`, `extension`, `partial class`. */
   isMore?: boolean;
   isAlias?: boolean;
+  /** A type that's a component: making one shows it. */
+  isShown?: boolean;
+  /** Used like a value, although there's code behind it: a getter. */
+  isRead?: boolean;
 }
 
 export interface Import {
@@ -102,6 +106,10 @@ export interface BoxRule {
   ty?: From<Ty | undefined>;
   /** Goes through what's in it, in place of the usual way. */
   inside?: () => void;
+  /** A type that people see on the screen. Its box is a component, and `shows` is the code that says what it shows. */
+  isShown?: From<boolean>;
+  shows?: From<CodeNode | undefined>;
+  isRead?: From<boolean>;
   isHidden?: From<boolean>;
   isExported?: From<boolean>;
   isAsync?: From<boolean>;
@@ -149,8 +157,12 @@ export interface Spec {
   absolute?: (path: string[], place: Place, project: CommonProject) => string[] | undefined;
   /** Files that an import means, the likeliest first. Without it, `files.ts` looks. */
   locate?: (item: Import, from: ProjectPath, project: CommonProject) => ProjectPath[];
+  /** Another file whose imports count here as well: the one that this is a `part of`. */
+  borrows?: (path: ProjectPath, project: CommonProject) => ProjectPath | undefined;
   /** What a package from outside is called. Undefined for what comes with the language. */
   packageOf?: (item: Import) => string | undefined;
+  /** A name from another file is always brought in, so one that nobody brought isn't looked for by name alone. */
+  isExact?: boolean;
   /** Functions are shared by the whole program and only visible where they're announced, as in C. */
   isGlobal?: boolean;
   /** Both files are in one program, as far as the settings say. */
