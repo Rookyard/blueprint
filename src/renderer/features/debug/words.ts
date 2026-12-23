@@ -13,7 +13,7 @@ export function whereOf(pause: DebugPause, frame?: Pick<DebugFrame, 'name' | 'pa
   const { at } = pause;
   if (at?.symbolId?.includes('#')) return nameOfSymbol(at.symbolId);
   // Names debuggers give to code that has none.
-  if (frame?.name && !/^[<(]|^module$|anonymous/i.test(frame.name)) return frame.name;
+  if (frame?.name && !/^[<(]|^module$|^the file itself$|anonymous/i.test(frame.name)) return frame.name;
   return at ? baseName(at.path) : 'code outside the project';
 }
 
