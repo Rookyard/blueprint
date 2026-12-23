@@ -259,6 +259,14 @@ export class NativeSession extends DapSession {
   override async pause(): Promise<void> {
     this.pausing = true;
     await super.pause();
+    if (this.isLldb) return;
+    // GDB says yes and forgets it when the program is only just going on.
+    const [peer] = this.followed;
+    const { turn } = peer ?? {};
+    setTimeout(() => {
+      if (peer && this.pausing && !peer.paused && peer.turn === turn && !peer.client.closed)
+        peer.client.request('pause', { threadId: peer.thread || 1 }, 5000).catch(() => {});
+    }, 700).unref();
   }
   protected override why(stopped: Stopped, hit: string | undefined): DriverPause['why'] {
     return this.because && !(hit && this.because === 'start') ? this.because : super.why(stopped, hit);

@@ -20,7 +20,9 @@ const running: DriverSession[] = [];
 /** What was said between the app and the debugger last. A failure on another computer can only be read. */
 let talk: string[] = [];
 overheard.take = (way, message) => {
-  talk.push(`${way} ${JSON.stringify(message).slice(0, 400)}`);
+  // Not the environment: a computer that only runs tests has secrets in there, and its logs are read.
+  const text = JSON.stringify(message, (key, value) => (key === 'env' ? undefined : value));
+  talk.push(`${way} ${text.slice(0, 400)}`);
   if (talk.length > 40) talk.shift();
 };
 afterEach(async () => {
