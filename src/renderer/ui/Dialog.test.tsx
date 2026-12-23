@@ -108,4 +108,15 @@ describe('closing a dialog gives the keyboard back', () => {
     expect(await answer).toBe('no');
     await keyboardIsOn(named('Straight'));
   });
+  it('answers with Enter only where that was allowed', async () => {
+    render(<Page />);
+    const safe = askPerson({ title: 'Move it?', yes: 'Move it', enter: true });
+    await screen.findByRole('dialog', { name: 'Move it?' });
+    await userEvent.keyboard('{Enter}');
+    expect(await safe).toBe('yes');
+    const unsafe = askPerson({ title: 'Throw it away?', yes: 'Throw it away', danger: true });
+    await screen.findByRole('dialog', { name: 'Throw it away?' });
+    await userEvent.keyboard('{Enter}');
+    expect(await unsafe).toBe('no');
+  });
 });

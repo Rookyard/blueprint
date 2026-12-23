@@ -252,3 +252,31 @@ describe('searching in files', () => {
     expect(await section.findByText("That pattern isn't complete yet.")).toBeTruthy();
   });
 });
+
+describe('taking something back in the list', () => {
+  const top = () => names('');
+  it('deletes with two keys, goes on to the next file, and Ctrl+Z brings it back', async () => {
+    const user = userEvent.setup();
+    await user.click(item('index.html'));
+    await user.keyboard('{Delete}');
+    await screen.findByRole('dialog');
+    await user.keyboard('{Enter}');
+    await waitFor(async () => expect(await top()).not.toContain('index.html'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('package.json'));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(async () => expect(await top()).toContain('index.html'));
+    // Once. What was done before that isn't on the list.
+    await user.keyboard('{Control>}z{/Control}');
+    expect(await top()).toContain('index.html');
+  });
+  it('gives a renamed file its old name', async () => {
+    const user = userEvent.setup();
+    await user.click(item('README.md'));
+    await user.keyboard('{F2}');
+    await user.keyboard('GUIDE{Enter}');
+    await waitFor(async () => expect(await top()).toContain('GUIDE.md'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('GUIDE.md'));
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(async () => expect(await top()).toContain('README.md'));
+  });
+});

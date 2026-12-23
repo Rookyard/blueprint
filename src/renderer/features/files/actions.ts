@@ -9,7 +9,7 @@ import { useSettings } from '../../state/settings';
 import { askPerson, toast, toastError } from '../../ui';
 import { goTo, useWorkspace } from '../../workspace/store';
 import { askAgent } from '../chat/public';
-import type { Naming } from './rows';
+import type { Naming, Row } from './rows';
 import { askForFocus, selectOnly, stopNaming, useTree } from './tree';
 
 const some = (paths: readonly ProjectPath[], what = 'files') =>
@@ -41,6 +41,33 @@ function usersOf(paths: readonly ProjectPath[]): ProjectPath[] {
   return Object.values(useGraph.getState().graph.files)
     .filter((file) => !within(file.path) && file.imports.some(within))
     .map((file) => file.path);
+}
+
+/** What Ctrl+Z in the list takes back: the last thing done here, once. The file's own text has its own undo. */
+let undoLast: (() => Promise<void>) | null = null;
+function canUndo(work: () => Promise<void>): () => void {
+  const once = async () => {
+    if (undoLast === once) undoLast = null;
+    await work();
+  };
+  undoLast = once;
+  return () => void once();
+}
+/** False when there's nothing to take back. */
+export function undoInList(): boolean {
+  if (!undoLast) return false;
+  void undoLast();
+  return true;
+}
+/** The row to be on once these are gone, so the keyboard isn't lost: the next one, or the one before. */
+export function rowBeside(rows: readonly Row[], paths: readonly ProjectPath[]): string | null {
+  const goes = (row: Row) => paths.some((path) => isInside(row.path, path));
+  const stays = (row: Row | undefined) =>
+    row && (row.kind === 'file' || row.kind === 'folder') && !row.removed && !goes(row);
+  const last = rows.findLastIndex(goes);
+  if (last === -1) return null;
+  const next = rows.slice(last + 1).find(stays);
+  return (next ?? rows.slice(0, last).findLast(stays))?.key ?? null;
 }
 
 // Making and naming
@@ -77,6 +104,7 @@ async function moveOne(from: ProjectPath, to: ProjectPath): Promise<void> {
   const users = usersOf([from]);
   await api.files.move(from, to);
   selectOnly(to);
+  canUndo(() => moveBack([{ from, to }]));
   tellUsers(users, [{ from, to }]);
 }
 /** Moves or copies into a folder. Moving can be undone from the message it leaves. */
@@ -107,10 +135,11 @@ export async function putInto(
   const place = folder === '' ? 'the top of the project' : baseName(folder);
   toast(`Moved ${some(done.map(({ to }) => to))} to ${place}.`, {
     hint: users.length > 0 ? stillUse(users) : undefined,
-    action: { label: 'Undo', run: () => void moveBack(done) },
+    action: { label: 'Undo', run: canUndo(() => moveBack(done)) },
   });
 }
 async function moveBack(done: Array<{ from: ProjectPath; to: ProjectPath }>): Promise<void> {
+  if (refusesUnsaved(done.map(({ to }) => to))) return;
   try {
     for (const { from, to } of [...done].reverse()) await api.files.move(to, from);
     selectMany(done.map(({ from }) => from));
@@ -181,7 +210,7 @@ export async function copyPath(path: ProjectPath, whole: boolean): Promise<void>
 
 // The Recycle Bin
 
-export async function trash(sources: readonly ProjectPath[]): Promise<void> {
+export async function trash(sources: readonly ProjectPath[], next: string | null = null): Promise<void> {
   const paths = outermost(sources);
   if (paths.length === 0) return;
   const unsaved = unsavedIn(paths);
@@ -200,15 +229,17 @@ export async function trash(sources: readonly ProjectPath[]): Promise<void> {
       text: lines.filter(Boolean).join(' '),
       yes: `Move to ${system.trash}`,
       danger: unsaved.length > 0,
+      enter: unsaved.length === 0,
     });
     if (answer !== 'yes') return;
   }
   const kept = await contentsOf(paths);
   try {
     await api.files.trash(paths);
-    selectOnly(null);
+    selectOnly(next);
+    if (next) askForFocus();
     toast(`${some(paths, 'things')} ${paths.length === 1 ? 'is' : 'are'} in the ${system.trash}.`, {
-      action: { label: 'Undo', run: () => void bringBack(paths, kept) },
+      action: { label: 'Undo', run: canUndo(() => bringBack(paths, kept)) },
     });
   } catch (error) {
     toastError(error);

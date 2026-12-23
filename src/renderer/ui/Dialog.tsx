@@ -52,6 +52,8 @@ interface Question {
   /** A third way out, such as "Don't save". */
   other?: string;
   danger?: boolean;
+  /** Enter does it right away. Only for something that can be undone. Otherwise Enter is the way out. */
+  enter?: boolean;
 }
 type Answer = 'yes' | 'no' | 'other';
 const useQuestion = create<{ question: Question | null; settle: (answer: Answer) => void }>(() => ({
@@ -84,7 +86,11 @@ export function QuestionHost() {
             {question?.no ?? 'Cancel'}
           </Button>
           {question?.other && <Button onClick={() => settle('other')}>{question.other}</Button>}
-          <Button look={question?.danger ? 'danger' : 'primary'} onClick={() => settle('yes')}>
+          <Button
+            look={question?.danger ? 'danger' : 'primary'}
+            autoFocus={question?.enter}
+            onClick={() => settle('yes')}
+          >
             {question?.yes}
           </Button>
         </>
