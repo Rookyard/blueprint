@@ -263,6 +263,68 @@ check();
   });
 });
 
+describe('errors in ES modules', () => {
+  const start = async (files: Record<string, string>) => {
+    const w = await debugWorld({ 'package.json': '{"type":"module"}', ...files });
+    const { id } = await w.start({ path: 'start.js' });
+    return { w, id };
+  };
+  it.each([
+    ['a function', 'function make(o) {\n  return o.a.b;\n}\nmake({});\n'],
+    ['one that is awaited', 'async function make(o) {\n  return o.a.b;\n}\nawait make({});\n'],
+    [
+      'one that waited itself, called by another',
+      'async function make(o) {\n  await 1; return o.a.b;\n}\nasync function all() { await make({}); }\nawait all();\n',
+    ],
+  ])('stops at the one from %s, with its values', async (_, text) => {
+    const { w, id } = await start({ 'start.js': text });
+    expect(await w.paused(id)).toMatchObject({
+      why: 'exception',
+      text: expect.stringContaining("reading 'b'"),
+      at: { path: 'start.js', line: 2, symbolId: 'start.js#make' },
+    });
+    expect((await w.values(id)).o?.value).toBe('{}');
+    await w.goOn(id);
+    // Once is enough.
+    expect((await w.ended(id))?.exitCode).toBe(1);
+    expect(w.states.filter((s) => s.paused).every((s) => s.paused?.n === 1)).toBe(true);
+  });
+  it('stops at the end when it comes from the language itself, and shows where it was', async () => {
+    const { w, id } = await start({
+      'start.js': `import { readFileSync } from 'node:fs';\nfunction read() {\n  return readFileSync('gone.txt');\n}\nread();\n`,
+    });
+    expect(await w.paused(id)).toMatchObject({
+      why: 'exception',
+      text: expect.stringContaining('ENOENT'),
+      at: { path: 'start.js', line: 3, symbolId: 'start.js#read' },
+    });
+    expect((await w.debug.stack(id)).filter((f) => f.path).map((f) => f.line)).toEqual([3, 5]);
+    await w.goOn(id);
+    expect((await w.ended(id))?.exitCode).toBe(1);
+  });
+  it('leaves alone what is caught, also while it steps', async () => {
+    const { w, id } = await start({
+      'start.js': `import { helper } from './helper.js';
+const bad = (o) => o.a.b;
+async function late() { await 1; return bad({}); }
+for (let i = 0; i < 500; i++) try { bad({}); } catch {}
+late().catch(() => {});
+try { await late(); } catch {}
+debugger;
+helper();
+console.log('fine');
+`,
+      'helper.js': 'export function helper() {\n  try {\n    null.x();\n  } catch {}\n  return 1;\n}\n',
+    });
+    expect(await w.paused(id)).toMatchObject({ why: 'statement', at: { line: 7 } });
+    expect((await w.step(id, 'over')).at?.line).toBe(8);
+    expect((await w.step(id, 'over')).at?.line).toBe(9);
+    await w.goOn(id);
+    expect((await w.ended(id))?.exitCode).toBe(0);
+    expect(w.text()).toContain('fine');
+  });
+});
+
 describe('values', () => {
   it('reads like a person would write it', async () => {
     const w = await debugWorld({

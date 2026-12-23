@@ -204,7 +204,7 @@ class NodeSession implements DriverSession {
 
   private async meet(port: number, address: string, name: string, pid?: number): Promise<boolean> {
     const id = `t${++this.lastThread}`;
-    const talk = new Talk((text) => this.lines.get(id)?.send(text));
+    const talk = new Talk((text) => this.lines.get(id)?.send(text), true);
     const thread = this.thread(id, name, talk);
     let line: Line | null = null;
     for (let tries = 0; !line && tries < 3 && !this.over; tries++) {

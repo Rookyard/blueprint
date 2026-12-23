@@ -8,6 +8,7 @@ import { codeIn, conditionOf, readTold, TELL } from './conditions';
 import { addressPattern, fileKey, fileOf, readMap, type ScriptMap, type Spot } from './maps';
 import type { Protocol } from './protocol';
 import { Talk } from './talk';
+import { isNodeLoader, LAST_WORDS, LISTEN, leavesFile, placesOf, type Step } from './uncaught';
 import { asArgument, messageOf, problemOf } from './values';
 
 type Remote = Protocol.RemoteObject;
@@ -70,15 +71,16 @@ export interface ThreadOptions {
   started(): void;
 }
 
-const STATES = { uncaught: 'uncaught', all: 'all', never: 'none' } as const;
 /**
  * Every script but those of packages and of Node itself. Tools keep the project's own code in folders
  * like `node_modules/.vite`, and pnpm keeps packages in `node_modules/.pnpm`.
  */
 const NOT_PACKAGES = '[\\\\/]node_modules[\\\\/](?!\\.(?!pnpm|bun|store))';
 const GATE = `^(?!node:)(?!.*${NOT_PACKAGES}).+`;
-/** A program that's busy outside of JavaScript can't answer. Nobody waits longer for it than this. */
+/** A program that's busy outside of JavaScript can't answer. Nobody waits longer for it than this, and less the next time. */
 const ANSWERS = 400;
+/** So many caught errors are looked at for one that isn't. A program that throws all the time stays quick. */
+const MOST_ERRORS = 200;
 /** How far below its line a breakpoint may move. */
 const REACH = 60;
 
@@ -86,6 +88,8 @@ export class Thread {
   paused: {
     frames: Protocol.CallFrame[];
     came?: Protocol.StackTrace;
+    /** The way there, told by the error itself, when the program has left all of it. */
+    past?: Protocol.StackTrace['callFrames'];
     group: string;
     /** Something was changed since it stopped, so what V8 noted down about the variables may be old. */
     touched?: boolean;
@@ -169,6 +173,7 @@ export class Thread {
       talk.tell('Debugger.setInstrumentationBreakpoint', {
         instrumentation: 'beforeScriptWithSourceMapExecution',
       }),
+      talk.tell('Runtime.evaluate', { expression: LISTEN, silent: true }),
       this.options.stopAtStart() ? this.watchStart() : null,
       this.openGate(),
       talk.tell('NodeRuntime.notifyWhenWaitingForDisconnect', { enabled: true }),
@@ -193,17 +198,20 @@ export class Thread {
   private silent = false;
   /** What it tells comes in order, so once it answers, everything it told before has been heard. */
   async heardAll(): Promise<void> {
-    if (this.over || this.silent) return;
+    if (this.over) return;
     const answer = this.talk.tell('Runtime.getIsolateId').then(() => {
       this.silent = false;
     });
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<void>((resolve) => {
-      timer = setTimeout(() => {
-        this.silent = true;
-        // If it was us who were busy, the answer lies here already and is read before this is over.
-        setImmediate(() => setImmediate(resolve));
-      }, ANSWERS);
+      timer = setTimeout(
+        () => {
+          this.silent = true;
+          // If it was us who were busy, the answer lies here already and is read before this is over.
+          setImmediate(() => setImmediate(resolve));
+        },
+        this.silent ? ANSWERS / 5 : ANSWERS,
+      );
     });
     await Promise.race([answer, late]);
     clearTimeout(timer);
@@ -435,8 +443,62 @@ export class Thread {
 
   // Stopping
 
-  async setStopOnErrors(when: StopOnErrors) {
-    await this.talk.tell('Debugger.setPauseOnExceptions', { state: STATES[when] });
+  async setStopOnErrors(when: StopOnErrors, plainly = false) {
+    // What V8 calls caught is looked at again. See `uncaught.ts`.
+    const state = when === 'never' ? 'none' : when === 'all' || !plainly ? 'all' : 'uncaught';
+    if (state === this.stopsAt) return;
+    this.stopsAt = state;
+    await this.talk.tell('Debugger.setPauseOnExceptions', { state });
+  }
+  private stopsAt: 'none' | 'uncaught' | 'all' = 'none';
+  private caught = 0;
+  /** What was shown already, so the program's last words don't say it again. */
+  private lastError: string | null = null;
+  private async isCaught(event: Protocol.Paused): Promise<boolean> {
+    if (this.caught++ > MOST_ERRORS) void this.setStopOnErrors(this.options.stopOnErrors(), true);
+    const frames: Array<Protocol.Location & { url?: string }> = event.callFrames.map((f) => f.location);
+    for (let came = event.asyncStackTrace; came; came = came.parent) frames.push(...came.callFrames);
+    const end = frames.findIndex(({ scriptId }) => isNodeLoader(this.scripts.get(scriptId)?.url));
+    if (end === -1) return true;
+    const way = await Promise.all(
+      frames.slice(0, end).map(async ({ scriptId, lineNumber, columnNumber }): Promise<Step> => {
+        const isNodes = this.scripts.get(scriptId)?.url.startsWith('node:');
+        const answer = isNodes ? null : await this.talk.tell('Debugger.getScriptSource', { scriptId });
+        return { source: answer?.scriptSource ?? null, line: lineNumber, column: columnNumber ?? 0 };
+      }),
+    );
+    return !(await leavesFile(way).catch(() => false));
+  }
+  /** The program is about to end, and what threw is gone from the stack. The error still knows where it was. */
+  private async lastWords(event: Protocol.Paused): Promise<boolean> {
+    const [frame] = event.callFrames;
+    if (this.options.stopOnErrors() === 'never' || !frame) return false;
+    const answer = await this.talk.tell('Debugger.evaluateOnCallFrame', {
+      callFrameId: frame.callFrameId,
+      expression: 'thrown',
+      silent: true,
+    });
+    const thrown = answer?.result;
+    if (!thrown || thrown.description === this.lastError) return false;
+    const byAddress = new Map([...this.scripts.values()].map((script) => [script.url, script.id]));
+    const past = placesOf(thrown.description ?? '').flatMap(({ name, url, line, column }) => {
+      const scriptId = byAddress.get(url);
+      return scriptId
+        ? [{ functionName: name, scriptId, url, lineNumber: line - 1, columnNumber: column }]
+        : [];
+    });
+    const theirs = past.some(({ scriptId }) => {
+      const file = this.scripts.get(scriptId)?.file;
+      return file && !this.options.skip(file);
+    });
+    // An error without any place in the project, like a package that isn't there, is in the output.
+    if (!theirs) return false;
+    this.asked = null;
+    this.forgetOnce();
+    this.thrown = thrown;
+    this.paused = { frames: [], past, group: `pause-${++this.turn}` };
+    this.events.paused({ why: 'exception', text: textOf(thrown) });
+    return true;
   }
   private async watchStart() {
     const answer = await this.talk.tell('Debugger.setInstrumentationBreakpoint', {
@@ -531,6 +593,19 @@ export class Thread {
     }
 
     const top = event.callFrames[0];
+    if (top && this.scripts.get(top.location.scriptId)?.url === LAST_WORDS) {
+      if (!(await this.lastWords(event))) await this.talk.tell('Debugger.resume', {});
+      return;
+    }
+    const isError = (reason: string) => reason === 'exception' || reason === 'promiseRejection';
+    const doubted = reasons.findIndex(({ reason, auxData }) => isError(reason) && auxData?.uncaught !== true);
+    if (doubted !== -1 && this.options.stopOnErrors() !== 'all' && (await this.isCaught(event))) {
+      reasons.splice(doubted, 1);
+      if (reasons.length === 0 && !event.hitBreakpoints?.length && !this.asked) {
+        await this.talk.tell('Debugger.resume', {});
+        return;
+      }
+    }
     let given = event.hitBreakpoints ?? [];
     if (top && this.gate && given.includes(this.gate)) {
       const { gate } = this;
@@ -546,7 +621,7 @@ export class Thread {
     const hits = given.filter((id) => !this.once.includes(id));
     const points = hits.map((id) => this.placed.get(id)).filter((placed) => placed !== undefined);
     const ran = given.some((id) => this.once.includes(id));
-    const error = reasons.find((one) => one.reason === 'exception' || one.reason === 'promiseRejection');
+    const error = reasons.find((one) => isError(one.reason));
     // One that was meant for the file a person wrote, and hit the code made from it.
     if (hits.length > 0 && points.length === 0 && !error && !ran && !this.asked) {
       await this.talk.tell('Debugger.resume', {});
@@ -590,8 +665,9 @@ export class Thread {
       group: `pause-${++this.turn}`,
     };
     const thrown = error?.auxData as (Remote & { uncaught?: boolean }) | undefined;
-    if (thrown) this.thrown = thrown;
-    else this.thrown = null;
+    this.thrown = thrown ?? null;
+    if (thrown) this.lastError = thrown.description ?? null;
+    void this.setStopOnErrors(this.options.stopOnErrors(), this.caught > MOST_ERRORS);
     for (const { point } of points) if ((point.after ?? 1) <= 1) this.events.hit(point.id);
     this.events.paused({
       why,
@@ -634,6 +710,8 @@ export class Thread {
     this.asked = 'step';
     this.stepKind = kind;
     this.tries = 0;
+    // Going on after an error that's caught would end the step too.
+    void this.setStopOnErrors(this.options.stopOnErrors(), true);
     // Files that load during the step would stop it. This is over in a moment, or the program runs on.
     void this.closeGate();
     this.gateTimer = setTimeout(() => void this.openGate(), 300);
@@ -696,18 +774,20 @@ export class Thread {
         };
       }),
     );
+    const add = async (one: Protocol.StackTrace['callFrames'][number], isAsync: boolean) => {
+      const { spot } = await this.spot(one);
+      frames.push({
+        name: one.functionName || (isAsync ? '(anonymous)' : '(top level)'),
+        spot,
+        url: one.url,
+        line: one.lineNumber + 1,
+        column: one.columnNumber,
+        isAsync,
+      });
+    };
+    for (const one of paused.past ?? []) await add(one, false);
     for (let came = paused.came; came; came = came.parent) {
-      for (const one of came.callFrames) {
-        const { spot } = await this.spot(one);
-        frames.push({
-          name: one.functionName || '(anonymous)',
-          spot,
-          url: one.url,
-          line: one.lineNumber + 1,
-          column: one.columnNumber,
-          isAsync: true,
-        });
-      }
+      for (const one of came.callFrames) await add(one, true);
     }
     return frames;
   }
