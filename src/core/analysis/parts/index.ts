@@ -15,6 +15,7 @@ import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
 import { SwiftSteps } from './swift';
+import { templateTags } from './template';
 import { capital, listed, question, verbPhrase, words } from './words';
 
 export function scriptParts(id: SymbolId, source: ts.SourceFile, outline: Outline, around: Around): Part[] {
@@ -78,11 +79,12 @@ function singleParts(
   const shown: Step[] = [];
   const [open, close] = single.markup ?? [0, 0];
   if (close > open) {
-    const root: Tag = { name: '', isOwn: false, range: steps.between(open, close), children: [] };
-    for (const { tag, at } of single.tags) {
-      const written = /^[\w.-]+/.exec(single.text.slice(at))?.[0].length ?? tag.length;
-      root.children.push({ name: tag, isOwn: true, range: steps.between(at, at + written), children: [] });
-    }
+    const tags = templateTags(single.text, source.fileName, (from, to) => steps.between(from, to));
+    const [only] = tags;
+    // One element around everything is the page itself, as in a React component.
+    const isWhole = tags.length === 1 && only && !only.when && !only.each;
+    const all: Tag = { name: '', isOwn: false, range: steps.between(open, close), children: tags };
+    const root = isWhole ? { ...only, range: all.range } : all;
     shown.push({ s: 'return', what: { t: 'markup', root }, range: root.range, gap: true });
   }
   const does = steps.steps(statements.filter((node) => !isTaken(node)));
