@@ -17,6 +17,8 @@ interface Props extends Stage {
 const only = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock']);
 /** A key that's still held down would go on typing in the window. It gets this long to come up. */
 const HELD = 700;
+/** The mouse pointer isn't in the picture unless it's used. */
+const POINTS = 1500;
 /** Screens differ a lot in size, and the picture is made of dots. This many are plenty. */
 const DOTS = 240_000;
 
@@ -80,10 +82,23 @@ export function FirstOpening({ theme, calm, onPlaying, ...stage }: Props) {
       held = '';
       tell();
     };
+    let resting: ReturnType<typeof setTimeout>;
+    const hide = () => {
+      if (whole.current) whole.current.style.cursor = 'none';
+    };
+    const move = () => {
+      clearTimeout(resting);
+      if (whole.current) whole.current.style.cursor = '';
+      resting = setTimeout(hide, POINTS);
+    };
+    resting = setTimeout(hide, POINTS);
+    window.addEventListener('pointermove', move, { passive: true });
     window.addEventListener('keydown', key, true);
     window.addEventListener('keyup', keyUp, true);
     window.addEventListener('pointerdown', playing.skip, true);
     return () => {
+      clearTimeout(resting);
+      window.removeEventListener('pointermove', move);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('keyup', keyUp, true);
       window.removeEventListener('pointerdown', playing.skip, true);
