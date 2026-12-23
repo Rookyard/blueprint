@@ -33,6 +33,7 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
       open
       onClose={closeDialog}
       title="Where should your agents work?"
+      art="agent"
       text="They need a project: one folder with everything that belongs together."
     >
       <ul className={css.ways}>

@@ -52,6 +52,7 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
       open
       onClose={closeDialog}
       title="Your projects"
+      art="town"
       className={css.wide}
       actions={
         <>

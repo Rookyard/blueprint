@@ -16,7 +16,7 @@
   width: min(620px, calc(100% - 32px));
   max-height: min(540px, calc(100% - 24px));
   overflow: hidden;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);
@@ -75,7 +75,7 @@
   align-items: center;
   height: 30px;
   padding: 0 9px;
-  border-radius: var(--radius-m);
+  border-radius: 2px;
   white-space: nowrap;
 }
 .row[aria-selected='true'] {

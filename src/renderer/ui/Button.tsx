@@ -12,6 +12,12 @@ interface ButtonProps extends Native {
   look?: 'primary' | 'plain' | 'quiet' | 'danger';
   size?: 'm' | 'l';
   icon?: Icon;
+  /**
+   * What has to be there first, in a few words: "It needs a name". The button stays in reach and says
+   * so, and pressing it goes to the field that's empty. For anything else that can't be done now, use
+   * `disabled`.
+   */
+  waits?: string | false;
   ref?: Ref<HTMLButtonElement>;
 }
 export function Button({
@@ -20,13 +26,26 @@ export function Button({
   icon: Glyph,
   className,
   children,
+  waits,
   ...rest
 }: ButtonProps) {
-  return (
-    <button type="button" {...rest} className={cx(css.button, css[look], css[size], className)}>
+  const button = (
+    <button
+      type="button"
+      {...rest}
+      {...(waits && { 'aria-disabled': true })}
+      className={cx(css.button, css[look], css[size], className)}
+    >
       {Glyph && <Glyph size={size === 'l' ? 18 : 15} aria-hidden="true" />}
       {children}
     </button>
+  );
+  return waits === undefined ? (
+    button
+  ) : (
+    <Tooltip text={waits || ''} side="top">
+      {button}
+    </Tooltip>
   );
 }
 

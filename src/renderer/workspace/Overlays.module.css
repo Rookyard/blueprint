@@ -7,7 +7,7 @@
   max-height: calc(100% - 120px);
   padding: 5px;
   overflow: auto;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);
@@ -19,7 +19,7 @@
   align-items: center;
   height: 30px;
   padding: 0 9px;
-  border-radius: var(--radius-m);
+  border-radius: 2px;
   white-space: nowrap;
 }
 .row svg {

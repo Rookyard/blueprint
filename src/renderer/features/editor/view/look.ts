@@ -197,7 +197,7 @@ const theme = EditorView.theme({
   // Things that float
   '.cm-tooltip': {
     border: '0',
-    borderRadius: 'var(--radius-m)',
+    borderRadius: 'var(--radius-float)',
     background: 'var(--panel)',
     boxShadow: 'var(--lift)',
     color: 'var(--ink)',

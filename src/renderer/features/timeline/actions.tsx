@@ -38,6 +38,7 @@ export async function goBackTo(input: GoBackInput): Promise<Moment | null> {
         return null;
       }
       const answer = await askPerson({
+        art: 'point',
         title: question(moment, input),
         text: <PlanText {...{ plan, moment, unsaved, changedMeanwhile }} />,
         yes: input.scope.kind === 'project' ? 'Go back to here' : 'Bring it back',
@@ -153,6 +154,7 @@ export async function takeOut(moment: Moment, paths?: ProjectPath[]): Promise<Mo
   try {
     const count = paths?.length ?? moment.files.length;
     const answer = await askPerson({
+      art: 'point',
       title: 'Take out just this change?',
       text: (
         <span className={css.plan}>

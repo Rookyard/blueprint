@@ -77,6 +77,7 @@ export function PromptHost() {
       open={question !== null}
       onClose={() => settle(null)}
       title={question?.title ?? ''}
+      art="git"
       text={question?.text}
     >
       {question && <Form key={question.title} question={question} settle={settle} />}

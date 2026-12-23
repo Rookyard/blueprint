@@ -22,6 +22,7 @@ export function AllowedDialog({ open, onClose }: { open: boolean; onClose: () =>
       open={open}
       onClose={onClose}
       title="What you always allow"
+      art="allow"
       text={
         list?.length === 0
           ? 'Nothing yet. When an agent asks for something, you can say "always", and it shows up here.'

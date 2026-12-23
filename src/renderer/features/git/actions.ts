@@ -41,6 +41,7 @@ async function savedFirst(): Promise<boolean> {
   const paths = unsavedFiles();
   if (paths.length === 0) return true;
   const answer = await askPerson({
+    art: 'git',
     title: `Save ${listed(paths)} first?`,
     text: `Git only sees what is saved. ${paths.length === 1 ? 'This file has' : 'These files have'} changes that aren't on the disk yet.`,
     yes: 'Save and go on',
@@ -158,6 +159,7 @@ export async function startAgain(on: boolean): Promise<void> {
 }
 export async function takeBack(last: Pick<GitCommit, 'title' | 'body'>): Promise<void> {
   const answer = await askPerson({
+    art: 'git',
     title: `Take back "${last.title}"?`,
     text: 'The commit goes away. Everything in it stays in your files, chosen for the next commit.',
     yes: 'Take it back',
@@ -175,6 +177,7 @@ export async function writeMessage(agentId?: string): Promise<void> {
   const { message } = useGitView.getState();
   if (message.title.trim() || message.body.trim()) {
     const answer = await askPerson({
+      art: 'git',
       title: 'Write over your message?',
       text: "What you typed makes way for the agent's words.",
       yes: 'Write over it',
@@ -205,6 +208,7 @@ export async function pushNow(options: { replace?: boolean } = {}): Promise<void
     if (isOne(error, 'stopped', 'cancelled')) toast((error as AppError).message);
     else if (isOne(error, 'behind', 'rejected')) {
       const answer = await askPerson({
+        art: 'git',
         title: 'The server has commits you don’t have',
         text: 'Someone sent commits to this branch since you last looked. Get them first, and then send yours.',
         yes: 'Get them now',
@@ -286,6 +290,7 @@ export async function addServer(): Promise<void> {
 }
 export async function removeServer(name: string): Promise<void> {
   const answer = await askPerson({
+    art: 'git',
     title: `Forget ${name}?`,
     text: 'Only this computer forgets its address. Nothing on the server changes.',
     yes: 'Forget it',
@@ -304,6 +309,7 @@ async function whatAboutOpen(where: string): Promise<{ open?: 'take' | 'shelve' 
   const open = openFiles(readyGit());
   if (open.length === 0) return {};
   const answer = await askPerson({
+    art: 'git',
     title: `Bring your open changes to ${where}?`,
     text: `${listed(open.map((f) => f.path))} ${open.length === 1 ? 'has' : 'have'} changes that aren't in a commit yet. They can come along, or wait on the shelf until you're back.`,
     yes: 'Bring them along',
@@ -368,6 +374,7 @@ export async function renameBranch(branch: GitBranch): Promise<void> {
 }
 export async function removeBranch(branch: GitBranch): Promise<void> {
   const answer = await askPerson({
+    art: 'git',
     title: `Remove ${branch.name}?`,
     text: 'Only the name goes. Commits that are on another branch or on the server stay.',
     yes: 'Remove it',
@@ -396,6 +403,7 @@ export async function mergeIn(branch: Pick<GitBranch, 'name'>): Promise<void> {
   const git = readyGit();
   if (!git || !(await savedFirst())) return;
   const answer = await askPerson({
+    art: 'git',
     title: `Merge ${branch.name} into ${git.branch ?? 'here'}?`,
     text: `Everything from ${branch.name} comes into ${git.branch ?? 'the commit you are on'}. ${branch.name} itself stays as it is.`,
     yes: 'Merge',
@@ -431,6 +439,7 @@ export async function finish(how: 'go-on' | 'give-up'): Promise<void> {
 export async function takeOut(commit: GitCommit): Promise<void> {
   if (!(await savedFirst())) return;
   const answer = await askPerson({
+    art: 'git',
     title: `Take out "${commit.title}"?`,
     text: 'This makes a new commit that does the opposite. The old one stays in the history, and everything after it is kept.',
     yes: 'Take it out',

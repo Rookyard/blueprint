@@ -64,6 +64,7 @@ export function NewsDialog({
       open={open}
       onClose={onClose}
       title={`New in ${version}`}
+      art="news"
       className={css.news}
       actions={
         <>

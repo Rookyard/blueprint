@@ -1,9 +1,10 @@
 import { Tooltip as Base } from 'radix-ui';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { type ComponentProps, type ReactElement, type ReactNode, useState } from 'react';
 import { Keys } from './Keys';
 import css from './Surface.module.css';
 
 interface Props {
+  /** With no words there's nothing to show right now, and it stays around the button all the same. */
   text: ReactNode;
   keys?: string;
   side?: 'top' | 'bottom' | 'left' | 'right';
@@ -26,8 +27,9 @@ export function Tip(props: ComponentProps<'svg'>) {
   );
 }
 export function Tooltip({ text, keys, side = 'bottom', children }: Props) {
+  const [open, setOpen] = useState(false);
   return (
-    <Base.Root>
+    <Base.Root open={open && text !== ''} onOpenChange={setOpen}>
       <Base.Trigger asChild>{children}</Base.Trigger>
       <Base.Portal>
         <Base.Content className={css.tooltip} side={side} sideOffset={3} collisionPadding={8}>

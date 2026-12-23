@@ -226,7 +226,7 @@
   position: absolute;
   display: flex;
   align-items: center;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);

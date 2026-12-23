@@ -14,7 +14,7 @@ const close = () => useDebugUi.setState({ choosing: null });
 export function Start() {
   const choosing = useDebugUi((s) => s.choosing);
   return (
-    <Dialog open={choosing !== null} onClose={close} title="What do you want to run?" className={css.start}>
+    <Dialog open={choosing !== null} onClose={close} title="What do you want to run?" art="run" className={css.start}>
       {choosing && <Choose path={choosing.path} />}
     </Dialog>
   );

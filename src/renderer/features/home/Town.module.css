@@ -59,7 +59,7 @@
   width: max-content;
   max-width: 300px;
   padding: 9px var(--space-3) 10px;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink-2);
