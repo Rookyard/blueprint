@@ -9,6 +9,10 @@ import { allCommands, allTiles } from '../workspace/registry';
 /** The same keys on purpose: each does the same kind of thing in its own place. */
 const SHARED = [
   ['blueprint.find', 'editor.find'],
+  // While a program stands still, these walk through it.
+  ['debug.goOn', 'debug.start'],
+  ['debug.into', 'view.fullscreen'],
+  ['debug.out', 'view.focus'],
   ['editor.about', 'notes.about'],
 ];
 
