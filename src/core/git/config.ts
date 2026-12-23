@@ -93,11 +93,20 @@ export const settingOf = (settings: Setting[], key: string): string | undefined 
 
 const SWITCH = /^(true|false|yes|no|on|off|\d+|)$/i;
 const said = (value: string) => {
-  const line = hideTokens(value).replace(/\s+/g, ' ').trim();
+  const line = hideTokens(value)
+    // A helper made of one line often has the password right in it.
+    .replace(/\b(\w*(?:password|passwd|token|secret)\s*[=:]\s*)[^\s;"']+/gi, '$1[hidden]')
+    .replace(/\s+/g, ' ')
+    .trim();
   return `"${line.length > 120 ? `${line.slice(0, 119)}…` : line}"`;
 };
 
-/** What one setting would run, in plain words. Null when it runs nothing. */
+const isOff = (value: string) => /^(false|no|off|0+)$/i.test(value.trim());
+
+/**
+ * What one setting would run, in plain words. Also what it does behind someone's back when they send
+ * something: another server than the one that's shown, or none of the checks. Null for all the others.
+ */
 export function runs({ key, value }: Setting): string | null {
   const section = key.slice(0, key.indexOf('.'));
   const name = key.slice(key.lastIndexOf('.') + 1);
@@ -112,6 +121,17 @@ export function runs({ key, value }: Setting): string | null {
   }
   if (section === 'filter' && ['clean', 'smudge', 'process'].includes(name)) {
     return `It runs ${what} on files on their way in and out of git.`;
+  }
+  if (section === 'url' && (name === 'insteadof' || name === 'pushinsteadof')) {
+    return `It goes to ${said(between)} ${name === 'insteadof' ? 'instead of' : 'when you send something to'} ${what}.`;
+  }
+  if (section === 'http' || (section === 'remote' && name.startsWith('proxy'))) {
+    if (name === 'sslverify' && isOff(value))
+      return "It doesn't check that a server is the one it says it is.";
+    if (name === 'proxy') return `It sends everything for the server through ${what}.`;
+    if (name === 'curloptresolve') return `It decides where a server is: ${what}.`;
+    if (['sslcainfo', 'sslcapath'].includes(name)) return `It trusts servers that ${what} vouches for.`;
+    if (name === 'savecookies' && !isOff(value)) return 'It writes what a server says into a file.';
   }
   if (section === 'credential' && name === 'helper') return `It asks ${what} for your sign-in.`;
   if (section === 'core') {

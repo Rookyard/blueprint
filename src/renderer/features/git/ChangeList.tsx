@@ -318,7 +318,7 @@ function FileCells({ row: { side, file } }: { row: Extract<ChangeRow, { type: 'f
         </span>
       )}
       {/* The numbers are for the whole file, so they'd be wrong on both halves. */}
-      {file.chosen && file.open ? (
+      {file.clash ? null : file.chosen && file.open ? (
         <span className={css.word}>part of it</span>
       ) : (
         <span className={css.counts}>

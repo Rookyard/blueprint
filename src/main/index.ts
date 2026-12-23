@@ -148,6 +148,7 @@ async function start() {
     root,
     data,
     ask: (agentId, text) => agents.askOnce({ agentId, text, otherwise: 'write the message yourself' }),
+    mayFetch: () => settings.now().git.fetch,
   });
   const debug = createDebugService({
     emitter,
@@ -283,10 +284,15 @@ async function start() {
 
   let putAway = false;
   const finish = () => {
-    void projects.close().finally(() => {
-      putAway = true;
-      app.quit();
-    });
+    // Whatever git is changing in the project right now gets to its end first.
+    const close = () => projects.close();
+    void git
+      .stop()
+      .then(close, close)
+      .finally(() => {
+        putAway = true;
+        app.quit();
+      });
   };
   app.on('will-quit', (event) => {
     // On a Mac, the app can be stopped long after its window was closed, with the project still open.
@@ -296,7 +302,6 @@ async function start() {
     }
     terminal.closeAll();
     void debug.stopAll();
-    void git.stop();
   });
   updates.begin();
   app.on('window-all-closed', () => {

@@ -18,14 +18,14 @@ import { keysNow } from '../../workspace/keys';
 import { addServer, fetchNow, openPage, pullNow, pushNow, replaceThere, shelve, stop } from './actions';
 import { openSwitcher } from './BranchSwitcher';
 import css from './Git.module.css';
-import { MIDDLE_WORDS, shortId } from './words';
+import { BUSY_WORDS, MIDDLE_WORDS, shortId } from './words';
 
 /** What to do next with the server, or null when both have the same. */
 function nextStep(git: GitReady): { label: string; run: () => void } | null {
   if (!git.head) return null;
   if (git.remotes.length === 0) return { label: 'Add a server', run: () => void addServer() };
   if (!git.branch) return null;
-  if (!git.upstream) return { label: 'Send this branch', run: () => void pushNow() };
+  if (!git.upstream) return { label: 'Send it', run: () => void pushNow() };
   if (git.behind > 0) return { label: `Get ${git.behind.toLocaleString()}`, run: () => void pullNow() };
   if (git.ahead > 0) return { label: `Send ${git.ahead.toLocaleString()}`, run: () => void pushNow() };
   return null;
@@ -34,7 +34,7 @@ export function sayServer(git: GitReady): string {
   if (!git.head) return 'No commit yet';
   if (!git.branch) return 'On one commit, not on a branch';
   if (git.remotes.length === 0) return 'Only on this computer';
-  if (!git.upstream) return 'Not on the server yet';
+  if (!git.upstream) return 'Only here';
   const parts = [
     git.behind > 0 && `${git.behind.toLocaleString()} to get`,
     git.ahead > 0 && `${git.ahead.toLocaleString()} to send`,
@@ -104,10 +104,12 @@ export function Server({ git }: { git: GitReady }) {
   if (busy) {
     return (
       <div className={css.server}>
-        <Working kind="wire" label={busy.words ?? 'Working'} />
-        <Button look="quiet" onClick={stop}>
-          Stop
-        </Button>
+        <Working kind="wire" label={busy.words ?? BUSY_WORDS[busy.doing]} />
+        {busy.mayStop && (
+          <Button look="quiet" onClick={stop}>
+            Stop
+          </Button>
+        )}
       </div>
     );
   }

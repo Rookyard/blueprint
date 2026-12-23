@@ -288,6 +288,10 @@ it('shows progress, and stops a push with everything it started', async () => {
   w.emitter.on('git:busy', (now) => busy.push(now));
   if (process.platform !== 'win32') {
     writeFileSync(path.join(server, 'hooks/pre-receive'), '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+    // A server in a folder here runs its scripts on this computer, so they need a yes like all the others.
+    const state = await w.git.refresh();
+    expect(state).toMatchObject({ kind: 'held', why: [expect.stringContaining('pre-receive')] });
+    await w.git.trust();
     await commit(w, 'a.txt', 'b\n');
     const push = codeOf(w.git.push());
     await expect.poll(() => busy.at(-1)?.doing).toBe('push');
@@ -301,4 +305,123 @@ it('shows progress, and stops a push with everything it started', async () => {
     expect(Date.now() - began).toBeLessThan(5000);
     expect(busy.at(-1)).toBeNull();
   }
+});
+
+it('never writes over a file git was told to ignore, which nobody else has a copy of', async () => {
+  const { w, theirs } = await withServer({ 'a.txt': 'a\n', 'old.env': 'old\n' });
+  const mine = async (text: string) => {
+    w.write('.env', text);
+    w.write('.gitignore', '.env\nbuild/\n');
+    w.write('build/out.txt', 'mine\n');
+    await commit(w, '.gitignore', '.env\nbuild/\n');
+  };
+  await mine('KEY=mine\n');
+  theirs('.env', 'KEY=theirs\n');
+  const refused = {
+    code: 'in-the-way',
+    message: expect.stringMatching(/^\.env would be written over/),
+  };
+  await expect(w.git.pull()).rejects.toMatchObject(refused);
+  await expect(w.git.merge('origin/main')).rejects.toMatchObject(refused);
+  w.sh('config', 'pull.rebase', 'true');
+  await expect(w.git.pull()).rejects.toMatchObject(refused);
+  w.sh('config', 'pull.rebase', 'false');
+  expect(await codeOf(w.git.switchTo('origin/main', { create: false }))).toBe('fine');
+  expect(w.read('.env')).toBe('KEY=mine\n');
+  // The same words on both sides are no loss.
+  w.write('.env', 'KEY=theirs\n');
+  expect(await w.git.pull()).toEqual({ clashes: [] });
+  expect(w.read('build/out.txt')).toBe('mine\n');
+  // Taken out of git and ignored. Taking that commit back would bring the old one.
+  w.sh('rm', '-q', '--cached', '.env');
+  w.sh('commit', '-qm', 'Not in git');
+  w.write('.env', 'KEY=newer\n');
+  await expect(w.git.revert('HEAD')).rejects.toMatchObject(refused);
+  expect(w.read('.env')).toBe('KEY=newer\n');
+});
+
+it('leaves no notes for people who write merges by hand in the message', async () => {
+  const w = await world({ 'a.txt': '1\n2\n3\n' });
+  await w.git.switchTo('menu', { create: true });
+  await commit(w, 'a.txt', '1\nmenu\n3\n');
+  await w.git.switchTo('main');
+  const mine = await commit(w, 'a.txt', '1\nmain\n3\n');
+  expect(await w.git.merge('menu')).toEqual({ clashes: ['a.txt'] });
+  await w.git.settle('a.txt', 'theirs');
+  expect(await w.git.finish('go-on')).toEqual({ clashes: [] });
+  expect(w.sh('log', '-1', '--format=%B').trim()).toBe("Merge branch 'menu'");
+  await commit(w, 'a.txt', '1\nlater\n3\n');
+  expect(await w.git.revert(mine.id)).toEqual({ clashes: ['a.txt'] });
+  await w.git.settle('a.txt', 'ours');
+  w.write('b.txt', 'b\n');
+  await w.git.choose(['b.txt']);
+  expect(await w.git.finish('go-on')).toEqual({ clashes: [] });
+  expect(w.sh('log', '-1', '--format=%B')).not.toMatch(/#|Conflicts/);
+});
+
+it('says on the timeline how to get back the commits of a removed branch', async () => {
+  const w = await world({ 'a.txt': 'a\n' });
+  await w.git.switchTo('menu', { create: true });
+  const { id } = await commit(w, 'a.txt', 'menu\n');
+  await w.git.switchTo('main');
+  expect(await codeOf(w.git.removeBranch('menu'))).toBe('only-here');
+  await w.git.removeBranch('menu', true);
+  const { moments } = await w.project.history.list({});
+  expect(moments[0]).toMatchObject({ title: 'Removed branch menu, with 1 commit only it had' });
+  expect(JSON.stringify(moments[0])).toContain(`git branch menu ${id}`);
+});
+
+it('puts the choice back when a commit is stopped, and never stops halfway through a switch', async () => {
+  const w = await world({ 'a.txt': 'a\n', 'b.txt': 'b\n' });
+  w.write('a.txt', '2\n');
+  w.write('b.txt', '2\n');
+  await w.git.choose(['a.txt']);
+  if (process.platform !== 'win32') {
+    writeFileSync(path.join(w.top, '.git/hooks/pre-commit'), '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+    await w.git.refresh();
+    await w.git.trust();
+    const going = codeOf(w.git.commit({ message: 'Both', all: true }));
+    await expect.poll(() => gitIn(w.top, ['diff', '--cached', '--name-only']).split('\n').length).toBe(3);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await w.git.cancel();
+    expect(await going).toBe('cancelled');
+    expect(await w.marks()).toEqual({ 'a.txt': 'M.', 'b.txt': '.M' });
+    writeFileSync(path.join(w.top, '.git/hooks/pre-commit'), '#!/bin/sh\n', { mode: 0o755 });
+    writeFileSync(path.join(w.top, '.git/hooks/post-checkout'), '#!/bin/sh\nsleep 1\n', { mode: 0o755 });
+    await w.git.refresh();
+    await w.git.trust();
+    const busy = new Promise((resolve) => w.emitter.on('git:busy', (now) => now && resolve(now)));
+    const change = codeOf(w.git.switchTo('menu', { create: true, open: 'take' }));
+    await busy;
+    await expect.poll(() => gitIn(w.top, ['branch', '--show-current'])).toBe('menu\n');
+    await w.git.cancel();
+    expect(await change).toBe('fine');
+  }
+});
+
+it('looks on the server by itself when it may, and says when any branch or tag moved', async () => {
+  let may = false;
+  const server = newFolder('server.git');
+  gitIn(server, ['init', '-q', '--bare', '-b', 'main']);
+  const w = await world({ 'a.txt': 'a\n' }, { parts: { mayFetch: () => may, fetchEvery: 60 } });
+  w.sh('remote', 'add', 'origin', server);
+  w.sh('push', '-qu', 'origin', 'main');
+  const other = path.join(newFolder(), 'other');
+  gitIn(path.dirname(other), ['clone', '-q', server, other]);
+  gitIn(other, ['commit', '-q', '--allow-empty', '-m', 'Theirs']);
+  gitIn(other, ['push', '-q']);
+  const busy: unknown[] = [];
+  w.emitter.on('git:busy', (now) => busy.push(now));
+  const first = await w.ready();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect((await w.ready()).behind).toBe(0);
+  may = true;
+  await expect.poll(() => w.states.at(-1)).toMatchObject({ kind: 'ready', behind: 1 });
+  expect(busy).toEqual([]);
+  const { names, version } = await w.ready();
+  expect(names).not.toBe(first.names);
+  await w.git.tag('v1', 'HEAD');
+  const tagged = await w.ready();
+  expect(tagged.names).not.toBe(names);
+  expect(tagged.version).toBeGreaterThan(version);
 });

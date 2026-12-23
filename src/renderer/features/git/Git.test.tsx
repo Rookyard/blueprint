@@ -163,7 +163,7 @@ test('a clash is settled piece by piece, and nothing is written before the last 
 test.each([
   ['no-program', "Git isn't on this computer"],
   ['no-repository', /doesn't use git yet/],
-  ['held', 'This project wants to run something'],
+  ['held', 'This project brought git settings of its own'],
   ['clean', 'Everything is in a commit'],
 ] satisfies Array<[GitStory, string | RegExp]>)('says what to do when it is %s', async (story, words) => {
   await show(story);
