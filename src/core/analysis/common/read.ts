@@ -292,6 +292,10 @@ export class Reader {
       return { k: 'call', of, count: list.length };
     });
   }
+  /** What a function that's handed over here would be called with. */
+  get handing(): Ex {
+    return this.given ?? UNKNOWN;
+  }
   /** Goes through a function that's handed over and called with this. */
   handed(node: CodeNode | undefined, given: Ex) {
     const was = this.given;
@@ -379,14 +383,17 @@ export class Reader {
     const nameNode = rule.name ? rule.name(node, this) : field(node, 'name');
     const body = rule.body ? rule.body(node, this) : field(node, 'body');
     if (kind === 'inside') this.walkAll(node.children);
-    else if (kind === 'rest') {
-      this.scope = { path: this.pathIn(this.say(nameNode)) ?? [], wall: 0 };
-      this.spaces = this.scope.path.length;
-    } else if (kind === 'space') this.space(this.pathIn(this.say(nameNode)) ?? [], body?.children ?? []);
+    else if (kind === 'rest') this.rest(this.pathIn(this.say(nameNode)) ?? []);
+    else if (kind === 'space') this.space(this.pathIn(this.say(nameNode)) ?? [], body?.children ?? []);
     else if (kind === 'more') this.more(node, rule, body);
     else if (nameNode) this.box(node, nameNode, kind, rule, body);
     else return false;
     return true;
+  }
+  /** Everything after it is in this namespace. */
+  rest(path: string[]) {
+    this.scope = { path, wall: 0 };
+    this.spaces = path.length;
   }
   /** Names in there are looked up from there. With `isWall`, nothing outside can be seen from it. */
   space(names: string[], nodes: CodeNode[], isWall = false) {

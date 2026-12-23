@@ -7,6 +7,7 @@ import { kotlin } from './kotlin';
 import type { Language } from './language';
 import { python } from './python';
 import { rust } from './rust';
+import { scala } from './scala';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
 
@@ -20,6 +21,7 @@ export const LANGUAGES: Language[] = [
   kotlin,
   python,
   rust,
+  scala,
   swift,
   typescript,
 ];
