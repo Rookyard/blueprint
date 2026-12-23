@@ -42,7 +42,7 @@ import { ruler } from './ruler';
 import { type Session, sessionFacet } from './session';
 import { stickyFunctions } from './sticky';
 import { symbolReader, symbolsField } from './symbols';
-import { numbers, starOnEnter, tabKey } from './typing';
+import { enterInTag, numbers, quotes, starOnEnter, tabKey } from './typing';
 
 /** Parts that can be swapped while the editor is open. */
 export class Parts {
@@ -123,6 +123,7 @@ export const basics = (session: Session): Extension => [
   }),
   indentOnInput(),
   bracketMatching(),
+  quotes,
   closeBrackets(),
   tooltips({ position: 'fixed', parent: document.body }),
   EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
@@ -135,6 +136,7 @@ export const basics = (session: Session): Extension => [
     { key: 'Mod-Shift-z', run: (view) => session.buffer.redo(view), preventDefault: true },
     { key: 'Tab', run: tabKey, shift: indentLess },
     { key: 'Enter', run: starOnEnter },
+    { key: 'Enter', run: enterInTag },
     { key: 'Escape', run: simplifySelection },
     // On a Mac, Option with Shift and an arrow selects a word.
     { key: 'Shift-Alt-ArrowLeft', mac: 'Shift-Ctrl-Cmd-ArrowLeft', run: selectSyntaxLeft },
