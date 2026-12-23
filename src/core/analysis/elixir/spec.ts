@@ -3,7 +3,6 @@ import {
   type BoxRule,
   type CommonProject,
   type CommonSteps,
-  type Ex,
   type Import,
   type Place,
   type Reader,
