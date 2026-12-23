@@ -6,7 +6,15 @@ import css from './Wire.module.css';
 const WEDGE = { left: 0, top: 90, right: 180, bottom: 270 };
 
 /** From what was pressed to the box that opened. It says where you are, and keeps still after that. */
-export function Wire({ from, box, color }: { from: From; box: RefObject<HTMLElement | null>; color: string }) {
+export function Wire({
+  from,
+  box,
+  color,
+}: {
+  from: From;
+  box: RefObject<HTMLElement | null>;
+  color: string;
+}) {
   const [run, setRun] = useState<Run | null>(null);
   useLayoutEffect(() => {
     const element = box.current;
@@ -34,7 +42,13 @@ export function Wire({ from, box, color }: { from: From; box: RefObject<HTMLElem
     <svg className={css.wire} style={{ color }} aria-hidden="true">
       <path className={css.edge} d={path} />
       <path className={css.line} d={path} pathLength={1} />
-      <rect className={css.port} x={Math.round(start.x) - 4} y={Math.round(start.y) - 4} width={8} height={8} />
+      <rect
+        className={css.port}
+        x={Math.round(start.x) - 4}
+        y={Math.round(start.y) - 4}
+        width={8}
+        height={8}
+      />
       <path
         className={css.plug}
         d="M-6 -7L5 0L-6 7z"

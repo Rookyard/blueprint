@@ -15,9 +15,7 @@ export function SettingsDialog() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the room changes
   useEffect(() => closeSettingsDialog, [phase]);
   // Last in the order, so the keyboard starts in the search field or on the current theme.
-  const close = (
-    <IconButton icon={X} label="Close" onClick={closeSettingsDialog} />
-  );
+  const close = <IconButton icon={X} label="Close" onClick={closeSettingsDialog} />;
   return (
     <>
       <Dialog

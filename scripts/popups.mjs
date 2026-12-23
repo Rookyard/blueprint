@@ -19,11 +19,10 @@ const url = (file) => `/@fs/${`${renderer}/${file}`.replace(/^\//, '')}`;
 const call = (page, file, name, ...values) =>
   page.evaluate(async ([at, name, values]) => (await import(at))[name](...values), [url(file), name, values]);
 const set = (page, file, store, state) =>
-  page.evaluate(async ([at, store, state]) => (await import(at))[store].setState(state), [
-    url(file),
-    store,
-    state,
-  ]);
+  page.evaluate(
+    async ([at, store, state]) => (await import(at))[store].setState(state),
+    [url(file), store, state],
+  );
 const view = (page, name) =>
   page
     .getByRole('navigation', { name: 'Views' })
@@ -104,7 +103,10 @@ export const popups = [
     name: 'write-note',
     file: 'features/notes/write/WriteDialog.tsx',
     open: async (page) => {
-      await page.getByRole('treeitem', { name: /App\.tsx/ }).first().click({ button: 'right' });
+      await page
+        .getByRole('treeitem', { name: /App\.tsx/ })
+        .first()
+        .click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Write a note' }).click();
     },
   },
@@ -201,7 +203,11 @@ export const popups = [
     name: 'news',
     file: 'features/updates/News.tsx',
     query: { update: 'news' },
-    open: (page) => page.getByRole('button', { name: /new in/i }).first().click(),
+    open: (page) =>
+      page
+        .getByRole('button', { name: /new in/i })
+        .first()
+        .click(),
   },
   {
     name: 'command-box',
@@ -323,7 +329,10 @@ export default async function run({ page, shot, open }) {
       await shown.waitFor({ timeout: 4000 });
       await page.waitForTimeout(350);
       const box = await shown.boundingBox();
-      if (box && (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height)) {
+      if (
+        box &&
+        (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height)
+      ) {
         problems.push(`${popup.name} doesn't fit: ${JSON.stringify(box)} in ${JSON.stringify(size)}`);
       }
       if (!process.env.CHECK) await shot(`${folder}/${popup.name}.png`);
@@ -338,5 +347,7 @@ export default async function run({ page, shot, open }) {
       here = '';
     }
   }
-  console.log(problems.length > 0 ? `PROBLEMS\n${problems.join('\n')}` : 'Every one of them opens, fits and closes.');
+  console.log(
+    problems.length > 0 ? `PROBLEMS\n${problems.join('\n')}` : 'Every one of them opens, fits and closes.',
+  );
 }

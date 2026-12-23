@@ -12,3 +12,9 @@
 .paper {
   fill: light-dark(var(--panel), var(--ink));
 }
+/* There the words on a head are cut out of it, and so is the picture. */
+@media (forced-colors: active) {
+  .paper {
+    fill: none;
+  }
+}

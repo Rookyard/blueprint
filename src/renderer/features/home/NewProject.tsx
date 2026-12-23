@@ -90,12 +90,7 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
           <Button look="quiet" onClick={closeDialog}>
             Cancel
           </Button>
-          <Button
-            look="primary"
-            type="submit"
-            disabled={busy}
-            waits={!name.trim() && 'Type a name first'}
-          >
+          <Button look="primary" type="submit" disabled={busy} waits={!name.trim() && 'Type a name first'}>
             Create project
           </Button>
         </div>

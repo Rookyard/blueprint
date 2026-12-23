@@ -32,13 +32,16 @@ describe('the wire into a dialog', () => {
 
 describe('what something was opened from', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<button id="a"><b>Go</b></button><p id="p">words</p><div role="menu"><i></i></div>';
+    document.body.innerHTML =
+      '<button id="a"><b>Go</b></button><p id="p">words</p><div role="menu"><i></i></div>';
     for (const one of document.querySelectorAll('*')) {
       one.getClientRects = () => [at(0, 0, 10, 10)] as unknown as DOMRectList;
     }
   });
   const press = (selector: string) =>
-    document.querySelector(selector)?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    document
+      .querySelector(selector)
+      ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
   const id = () => openedFrom()?.element.id;
 
   it('is the button, also when a menu was in between', () => {

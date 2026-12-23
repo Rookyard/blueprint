@@ -40,7 +40,10 @@ describe('what opens over the work', () => {
     const round = having(/var\(--lift\)/).flatMap((file) =>
       read(file)
         .split('}')
-        .filter((rule) => /box-shadow: var\(--lift\)/.test(rule) && /border-radius: (?!var\(--radius-float\))/.test(rule))
+        .filter(
+          (rule) =>
+            /box-shadow: var\(--lift\)/.test(rule) && /border-radius: (?!var\(--radius-float\))/.test(rule),
+        )
         .map((rule) => `${file}${rule.split('{')[0]}`),
     );
     expect(round).toEqual([]);

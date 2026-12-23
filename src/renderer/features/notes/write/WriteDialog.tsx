@@ -172,7 +172,9 @@ function Form({ job }: { job: WriteJob }) {
         >
           Cancel
         </Button>
-        <Button look="primary" onClick={() => void save()}
+        <Button
+          look="primary"
+          onClick={() => void save()}
           disabled={saving}
           waits={empty && 'Write a few words first'}
         >
