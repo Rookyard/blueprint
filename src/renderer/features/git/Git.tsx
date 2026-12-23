@@ -2,7 +2,7 @@
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { GitReady } from '../../../shared';
 import { useGit } from '../../state/git';
-import { Splitter } from '../../ui';
+import { Splitter, useKeptSize } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { Branches } from './Branches';
 import { ChangeList } from './ChangeList';
@@ -21,6 +21,7 @@ import { MARK_WORDS, many } from './words';
 
 /** Below this the list and what's picked in it take turns instead of sharing the room. */
 const NARROW = 720;
+const LIST_WIDTH = 348;
 
 export function Git({ visible }: ViewProps<object>) {
   const git = useGit((s) => s.git);
@@ -36,7 +37,7 @@ function Ready({ git, visible }: { git: GitReady; visible: boolean }) {
   const front = useGitView((s) => s.front);
   const commit = useGitView((s) => s.commit);
   const asked = useGitView((s) => s.asked);
-  const [width, setWidth] = useState(348);
+  const [width, setWidth] = useKeptSize('git.list', LIST_WIDTH);
   const [room, setRoom] = useState(1000);
   const [opened, setOpened] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -141,6 +142,7 @@ function Ready({ git, visible }: { git: GitReady; visible: boolean }) {
           min={300}
           max={560}
           grows="forward"
+          usual={LIST_WIDTH}
           onResize={setWidth}
         />
       )}

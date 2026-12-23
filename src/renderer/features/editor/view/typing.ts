@@ -117,7 +117,7 @@ export const numbers = lineNumbers({
       const reach = (y: number) => {
         const { length } = view.state.doc;
         if (start.to > length) return;
-        const here = view.lineBlockAtHeight((y - view.documentTop) / view.scaleY);
+        const here = view.lineBlockAtHeight(y - view.documentTop);
         const up = here.from < start.from;
         const anchor = up ? Math.min(length, start.to + 1) : start.from;
         const head = up ? here.from : Math.min(length, here.to + 1);

@@ -108,8 +108,15 @@ body,
   height: 100%;
   margin: 0;
 }
-body {
+/*
+ * The window itself never scrolls. With `hidden` alone it still could, by a script or by a field that takes
+ * focus out of sight, and everything would sit a little too high.
+ */
+html {
   overflow: hidden;
+}
+body {
+  overflow: clip;
   background: var(--frame);
   color: var(--ink);
   font-family: var(--font);

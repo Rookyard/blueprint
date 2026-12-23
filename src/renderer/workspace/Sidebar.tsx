@@ -50,10 +50,11 @@ function Tile({ view, active }: { view: ViewType; active: boolean }) {
   );
 }
 
+const TABS_HEIGHT = 236;
 /** The list grows with its tabs up to a height the person can change, then it scrolls. */
 function OpenTabs() {
   const tabs = useWorkspace((s) => s.tabs);
-  const most = useWorkspace((s) => s.sidebar.tabsHeight ?? 236);
+  const most = useWorkspace((s) => s.sidebar.tabsHeight ?? TABS_HEIGHT);
   const box = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   const count = Object.keys(tabs).length;
@@ -77,6 +78,7 @@ function OpenTabs() {
             min={106}
             max={620}
             grows="forward"
+            usual={TABS_HEIGHT}
             onResize={(tabsHeight) =>
               useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, tabsHeight } }))
             }
