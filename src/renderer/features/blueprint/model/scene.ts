@@ -21,6 +21,8 @@ const MOST_PINS = 12;
 const MOST_ROWS = 8;
 const MOST_FILES = 26;
 const MOST_ROW_WIRES = 70;
+/** A site up to this size is drawn as its pages, scripts and stylesheets, and not as folders of them. */
+const SMALL_SITE = 12;
 
 export type BoxKind = SymbolKind | 'area' | 'folder';
 /**
@@ -73,6 +75,8 @@ export interface SceneBox {
   outputs: Pin[];
   returns?: string;
   rows: Row[];
+  /** A file of HTML. */
+  isPage?: boolean;
   /** Everything it connects to in the project, shown here or not. */
   usedBy: number;
   uses: number;
@@ -153,11 +157,12 @@ function projectScene(atlas: Atlas): Sheet {
   const filled = areas.filter((a) => a.files.length > 0);
   // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
   const main = filled.filter((a) => !BESIDE.has(a.id) && a.files.some((f) => atlas.inFile(f).length > 0));
-  const only = filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined;
+  const only =
+    smallSite(atlas, main) ?? (filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined);
   if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
     const sheet = filesScene(atlas, only, only.files, only.folder);
     const there = new Set(sheet.boxes.map((b) => b.id));
-    const missing = filled.filter((a) => a !== only && !there.has(a.id));
+    const missing = filled.filter((a) => !there.has(a.id) && !a.files.every((f) => only.files.includes(f)));
     return { ...sheet, boxes: [...sheet.boxes, ...missing.map((a) => sideArea(atlas, a))] };
   }
   const weight = new Map(filled.map((a) => [a.id, a.files.length] as const));
@@ -174,7 +179,15 @@ function projectScene(atlas: Atlas): Sheet {
     const to = atlas.areaOf(pathOfSymbol(link.to))?.id;
     if (from && to && from !== to && known.has(from) && known.has(to)) wires.add(from, null, to, null, link);
   }
-  return finish(boxes, wires, filled.length - shown.length);
+  return finish(atlas, boxes, wires, filled.length - shown.length);
+}
+
+/** With a few pages and what they load, the files say more than `css` and `js` would. */
+function smallSite(atlas: Atlas, areas: Area[]): Area | undefined {
+  const files = areas.flatMap((area) => area.files);
+  if (areas.length < 2 || files.length > SMALL_SITE) return undefined;
+  if (!files.some((path) => atlas.graph.files[path]?.language === 'html')) return undefined;
+  return { id: 'area:', name: '', folder: '', files };
 }
 
 /** Another area, as one small box beside the files of this one. */
@@ -318,10 +331,12 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
   for (const link of links) {
     const a = place(link.from);
     const b = place(link.to);
-    if (a && b && a.box !== b.box) wires.add(a.box, a.pin, b.box, b.pin, link);
+    // Every rule with a color from another sheet would send its own wire there.
+    const isRule = isSheet(atlas.graph.files[pathOfSymbol(link.from)]?.language);
+    if (a && b && a.box !== b.box) wires.add(a.box, isRule ? null : a.pin, b.box, b.pin, link);
   }
   if (wires.size > MOST_ROW_WIRES) wires.collapse();
-  const sheet = finish(boxes, wires, hidden + outside.size - near.length);
+  const sheet = finish(atlas, boxes, wires, hidden + outside.size - near.length);
   for (const box of sheet.boxes) {
     for (const row of box.look === 'file' ? box.rows : []) {
       row.wiredIn = sheet.wires.some((w) => w.to === box.id && w.toPin === row.id);
@@ -411,10 +426,11 @@ function fileBox(
     id: path,
     look: 'file',
     kind: 'file',
-    tint: mostly(tops, 'file'),
+    tint: file?.language === 'html' ? 'component' : mostly(tops, 'file'),
     name: nameOfSymbol(path),
     where: home && home !== folder ? home : count(file?.lines ?? 0, 'line'),
     rows,
+    isPage: file?.language === 'html',
   };
 }
 /** Inner functions and methods count as the thing they're in. */
@@ -479,7 +495,7 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
   }
   const hidden =
     main.length + drafts.length - own.length + near.size - outside.length + loose.length - chips.length;
-  const sheet = finish(boxes, wires, hidden);
+  const sheet = finish(atlas, boxes, wires, hidden);
   // Every rule uses the same colors. That's worth knowing about one of them, not about all at once.
   if (isRules) {
     const users = new Map<string, number>();
@@ -570,7 +586,7 @@ function boxScene(atlas: Atlas, center: SymbolId, options: SceneOptions): Sheet 
       wires.add(l.from, box.look === 'full' ? l.to : null, l.to, null, l);
     }
   }
-  return finish(boxes, wires, hidden);
+  return finish(atlas, boxes, wires, hidden);
 }
 
 // Only what changed
@@ -606,7 +622,7 @@ function changedScene(atlas: Atlas, options: SceneOptions): Sheet {
       wires.add(l.from, changed.has(id) ? l.to : null, l.to, null, l);
     }
   }
-  return finish(boxes, wires, there.length - own.length + near.size - around.length);
+  return finish(atlas, boxes, wires, there.length - own.length + near.size - around.length);
 }
 
 // Boxes with pins
@@ -759,8 +775,13 @@ class WireSet {
   }
   list = () => [...this.wires.values()];
 }
-function finish(boxes: SceneBox[], set: WireSet, hidden: number): Sheet {
+function finish(atlas: Atlas, boxes: SceneBox[], set: WireSet, hidden: number): Sheet {
   const wires = set.list();
+  if (!boxes.some((b) => b.look === 'full')) {
+    hideReachingBack(atlas, wires);
+    hideMenus(atlas, wires);
+    hideSecondHand(atlas, wires);
+  }
   setAside(boxes, wires);
   const reached = new Set(wires.filter((w) => w.toPin === null).map((w) => w.to));
   return {
@@ -771,16 +792,60 @@ function finish(boxes: SceneBox[], set: WireSet, hidden: number): Sheet {
 }
 
 /**
+ * A page loads its script, and the script takes hold of the page's elements. That's one thing said twice,
+ * and drawn both ways the page would end up behind its own script.
+ */
+function hideReachingBack(atlas: Atlas, wires: SceneWire[]) {
+  const languageOf = (id: SymbolId) => atlas.graph.files[pathOfSymbol(id)]?.language;
+  const isReaching = ({ links }: SceneWire) =>
+    links.every(({ from, to }) => languageOf(to) === 'html' && /script$/.test(languageOf(from) ?? ''));
+  const reaching = wires.filter(isReaching);
+  if (reaching.length === 0) return;
+  const next = new Map<string, string[]>();
+  for (const w of wires) if (!reaching.includes(w)) next.set(w.from, [...(next.get(w.from) ?? []), w.to]);
+  for (const wire of reaching) {
+    const seen = new Set([wire.to]);
+    for (const id of seen) for (const to of next.get(id) ?? []) seen.add(to);
+    if (seen.has(wire.from)) wire.minor = true;
+  }
+}
+
+/** The menu at the top of every page leads to every other page. What each of them loads says more. */
+function hideMenus(atlas: Atlas, wires: SceneWire[]) {
+  const isPage = (id: SymbolId) => atlas.graph.files[pathOfSymbol(id)]?.language === 'html';
+  const isMenu = (w: SceneWire) =>
+    w.links.every(({ kind, from, to }) => kind === 'uses' && isPage(from) && isPage(to));
+  const tied = new Set(wires.filter((w) => !w.minor && !isMenu(w)).flatMap((w) => [w.from, w.to]));
+  for (const w of wires) if (isMenu(w) && tied.has(w.from) && tied.has(w.to)) w.minor = true;
+}
+
+/**
+ * What a page loads together also uses each other: a script names a class, a stylesheet takes a color from
+ * the one before it. The wires from the page to both say enough about that.
+ */
+function hideSecondHand(atlas: Atlas, wires: SceneWire[]) {
+  const languageOf = (id: SymbolId) => atlas.graph.files[pathOfSymbol(id)]?.language;
+  const into = new Map<string, Set<string>>();
+  for (const w of wires) if (!w.minor) into.set(w.to, (into.get(w.to) ?? new Set()).add(w.from));
+  for (const w of wires) {
+    if (w.minor || !w.links.every(({ to }) => isSheet(languageOf(to)))) continue;
+    const isRule = w.links.every(({ from }) => isSheet(languageOf(from)));
+    const both = [...(into.get(w.to) ?? [])].filter((id) => into.get(w.from)?.has(id));
+    if (both.some((id) => isRule || languageOf(id) === 'html')) w.minor = true;
+  }
+}
+
+/**
  * Everything connects to everything in a big project. The drawing shows the wires that carry most,
  * and every box keeps its strongest one, so nothing looks alone that isn't.
  */
 function setAside(boxes: SceneBox[], wires: SceneWire[]) {
   const places = !boxes.some((b) => b.look === 'full');
   const most = places ? Math.max(14, Math.round(boxes.length * 1.5)) : 64;
-  if (wires.length <= most) return;
+  if (wires.filter((w) => !w.minor).length <= most) return;
   // Tests touch everything, so theirs would be the thickest wires. What they test matters more.
   const weight = (w: SceneWire) => (BESIDE.has(w.from) ? w.links.length / 1000 : w.links.length);
-  const byWeight = [...wires].sort((a, b) => weight(b) - weight(a));
+  const byWeight = wires.filter((w) => !w.minor).sort((a, b) => weight(b) - weight(a));
   const pairs = new Set<string>();
   const keep = new Set<SceneWire>();
   const seen = new Set<string>();
