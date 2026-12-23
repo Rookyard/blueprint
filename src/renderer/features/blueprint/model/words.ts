@@ -11,6 +11,7 @@ const KINDS: Record<BoxKind, string> = {
   class: 'class',
   type: 'type',
   value: 'value',
+  style: 'style',
   file: 'file',
   area: 'area',
   folder: 'folder',

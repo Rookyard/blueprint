@@ -14,6 +14,7 @@ import {
   Equals,
   Function as FunctionIcon,
   type Icon,
+  PaintBrush,
   Pulse,
   Repeat,
   Warning,
@@ -45,7 +46,7 @@ export function boxColor(kind: SymbolKind): string {
   if (kind === 'component') return 'var(--box-component)';
   if (kind === 'hook') return 'var(--box-hook)';
   if (kind === 'class') return 'var(--box-class)';
-  if (kind === 'value' || kind === 'type') return 'var(--box-value)';
+  if (kind === 'value' || kind === 'type' || kind === 'style') return 'var(--box-value)';
   if (kind === 'file') return 'var(--box-file)';
   return 'var(--box-function)';
 }
@@ -57,6 +58,7 @@ export const kindWord: Record<SymbolKind, string> = {
   class: 'class',
   type: 'type',
   value: 'value',
+  style: 'style',
   file: 'file',
 };
 const kindIcons: Record<SymbolKind, Icon> = {
@@ -67,6 +69,7 @@ const kindIcons: Record<SymbolKind, Icon> = {
   class: Cube,
   type: BracketsCurly,
   value: Equals,
+  style: PaintBrush,
   file: Cube,
 };
 /** In a file or a class, a piece looks like what it is: a function, a type, a value. */

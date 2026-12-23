@@ -9,6 +9,7 @@ import type { ScannedBox } from './python/scan';
 import { readerFor, startReaders } from './readers';
 import { Lines } from './text';
 import { parseSource, readOutline } from './typescript/outline';
+import { piecesOf } from './web';
 
 interface Piece {
   id: SymbolId;
@@ -36,7 +37,8 @@ export async function touchedIn(
   return touchedSymbols(path, beforeText, afterText, (text) => {
     const { module } = files?.read(path, parse(text)) ?? {};
     const lines = new Lines(text);
-    const boxes = (module?.symbols ?? []).map((symbol) => ({
+    const pieces = module?.spare ? [...module.symbols, ...piecesOf(module)] : (module?.symbols ?? []);
+    const boxes = pieces.map((symbol) => ({
       own: symbol.id.slice(path.length + 1),
       name:
         symbol.kind === 'method' ? sayMethod(symbol, module?.symbols ?? [], language.joiner) : symbol.name,

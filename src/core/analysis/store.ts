@@ -41,6 +41,13 @@ export class GraphStore {
   readonly wires = new Map<string, Wire>();
   private areas: Area[] = [];
 
+  /** Boxes that are only there while something leads to them: the elements of a page. */
+  private spare = new Map<ProjectPath, Map<SymbolId, SymbolNode>>();
+  private wanted = new Map<SymbolId, Set<ProjectPath>>();
+  private wants = new Map<ProjectPath, Set<SymbolId>>();
+  /** What a file as a whole says about itself: the title of a page. */
+  private docs = new Map<ProjectPath, string>();
+
   private links = new Map<ProjectPath, FileLinks>();
   private wiresOf = new Map<ProjectPath, Set<string>>();
   /** Who makes an interface member real, by the file that says so. */
@@ -52,7 +59,13 @@ export class GraphStore {
   private changedWires = new Set<string>();
   private changedAreas = false;
 
-  setFile(file: GraphFile, symbols: SymbolNode[]) {
+  setFile(given: GraphFile, own: SymbolNode[], extra?: { spare?: SymbolNode[]; doc?: string }) {
+    if (extra) {
+      this.spare.set(given.path, new Map((extra.spare ?? []).map((box) => [box.id, box])));
+      if (extra.doc) this.docs.set(given.path, extra.doc);
+      else this.docs.delete(given.path);
+    }
+    const { file, symbols } = this.withWanted(given, own);
     const before = this.files.get(file.path);
     if (!same(before, file)) {
       this.files.set(file.path, file);
@@ -68,6 +81,47 @@ export class GraphStore {
     this.dropSymbols(gone);
   }
 
+  private withWanted(file: GraphFile, own: SymbolNode[]) {
+    const spare = this.spare.get(file.path);
+    if (!spare?.size) return { file, symbols: own };
+    const symbols = [
+      ...own.filter((box) => !spare.has(box.id)),
+      ...[...spare.values()].filter((box) => this.wanted.get(box.id)?.size),
+    ].sort((a, b) => a.range.start.line - b.range.start.line || a.range.start.column - b.range.start.column);
+    return { file: { ...file, symbols: symbols.map((box) => box.id) }, symbols };
+  }
+  /** Something started or stopped leading to a box that isn't always there. */
+  private settle(id: SymbolId) {
+    const path = pathOfSymbol(id);
+    const file = this.files.get(path);
+    if (!file) return;
+    if (id !== path) {
+      this.setFile(
+        file,
+        file.symbols.flatMap((own) => this.symbols.get(own) ?? []),
+      );
+      return;
+    }
+    const isStart = [...(this.wiresOf.get(path) ?? [])].some((wire) => this.wires.get(wire)?.from === path);
+    this.setWhole(file, isStart);
+  }
+  private setWhole(file: GraphFile, isStart: boolean) {
+    const { path } = file;
+    if (isStart || this.wanted.get(path)?.size) {
+      const box = fileBox(file, this.docs.get(path));
+      if (same(this.symbols.get(path), box)) return;
+      this.symbols.set(path, box);
+      this.changedSymbols.add(path);
+    } else if (this.symbols.delete(path)) this.changedSymbols.add(path);
+  }
+  /** Pages and stylesheets are boxes as a whole, and so is the script that a page loads. */
+  private isSpare(id: SymbolId, from: ProjectPath): boolean {
+    const path = pathOfSymbol(id);
+    if (id !== path) return this.spare.get(path)?.has(id) === true;
+    const file = this.files.get(path);
+    return file !== undefined && (this.spare.has(path) || this.spare.has(from));
+  }
+
   removeFile(path: ProjectPath) {
     const file = this.files.get(path);
     if (!file) return;
@@ -75,6 +129,8 @@ export class GraphStore {
     this.links.delete(path);
     this.wiresOf.delete(path);
     this.files.delete(path);
+    this.spare.delete(path);
+    this.docs.delete(path);
     this.changedFiles.add(path);
     this.dropSymbols([...file.symbols, path]);
   }
@@ -82,6 +138,7 @@ export class GraphStore {
   private dropSymbols(ids: SymbolId[]) {
     const gone = new Set<SymbolId>();
     for (const id of ids) {
+      this.wanted.delete(id);
       if (this.symbols.delete(id)) {
         this.changedSymbols.add(id);
         gone.add(id);
@@ -131,7 +188,8 @@ export class GraphStore {
     if (!links) return;
     const next = new Map<string, Wire>();
     const put = (from: SymbolId, to: SymbolId, kind: WireKind, site: Range, sure: boolean) => {
-      if (from === to || !this.symbols.has(to) || (from !== path && !this.symbols.has(from))) return;
+      if (from === to || (from !== path && !this.symbols.has(from))) return;
+      if (!this.symbols.has(to) && !this.isSpare(to, path)) return;
       const id = wireId(from, to, kind);
       const wire = next.get(id);
       if (!wire) next.set(id, { id, from, to, kind, sites: [site], certainty: sure ? 'sure' : 'likely' });
@@ -153,17 +211,6 @@ export class GraphStore {
       for (const to of real) put(use.from, to, use.kind, use.site, false);
     }
 
-    // Code at the top of a file gets a box of its own only when it's connected to something.
-    const file = this.files.get(path);
-    const isStart = [...next.values()].some((wire) => wire.from === path);
-    if (file && isStart) {
-      const box = fileBox(file);
-      if (!same(this.symbols.get(path), box)) {
-        this.symbols.set(path, box);
-        this.changedSymbols.add(path);
-      }
-    } else if (this.symbols.delete(path)) this.changedSymbols.add(path);
-
     const old = this.wiresOf.get(path) ?? new Set<string>();
     for (const id of old) {
       if (next.has(id)) continue;
@@ -176,6 +223,28 @@ export class GraphStore {
       this.changedWires.add(id);
     }
     this.wiresOf.set(path, new Set(next.keys()));
+
+    // Code at the top of a file gets a box of its own only when it's connected to something.
+    const file = this.files.get(path);
+    const isStart = [...next.values()].some((wire) => wire.from === path);
+    if (file) this.setWhole(file, isStart);
+    this.want(path, new Set([...next.values()].flatMap(({ to }) => (this.isSpare(to, path) ? [to] : []))));
+  }
+  private want(path: ProjectPath, now: Set<SymbolId>) {
+    const before = this.wants.get(path);
+    if (now.size > 0) this.wants.set(path, now);
+    else this.wants.delete(path);
+    for (const id of now) {
+      const users = this.wanted.get(id);
+      if (users) users.add(path);
+      else this.wanted.set(id, new Set([path]));
+      if (!this.symbols.has(id)) this.settle(id);
+    }
+    for (const id of before ?? []) {
+      if (now.has(id) || !this.wanted.get(id)?.delete(path) || this.wanted.get(id)?.size) continue;
+      this.wanted.delete(id);
+      this.settle(id);
+    }
   }
 
   wiresFrom(path: ProjectPath): Wire[] {
@@ -230,7 +299,7 @@ export class GraphStore {
   }
 }
 
-function fileBox(file: GraphFile): SymbolNode {
+function fileBox(file: GraphFile, doc?: string): SymbolNode {
   const start = { line: 1, column: 0 };
   const name = file.path.slice(file.path.lastIndexOf('/') + 1);
   return {
@@ -242,6 +311,7 @@ function fileBox(file: GraphFile): SymbolNode {
     nameRange: { start, end: start },
     params: [],
     signature: name,
+    ...(doc ? { doc } : {}),
     exported: false,
     async: false,
     lines: file.lines,

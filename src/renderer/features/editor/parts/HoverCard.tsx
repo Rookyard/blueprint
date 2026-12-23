@@ -40,7 +40,7 @@ export function HoverCard({
           </p>
         );
       })}
-      {info?.code && <TypeLine path={path} code={info.code} />}
+      {info?.code && <TypeLine path={info.codePath ?? path} code={info.code} />}
       {info?.doc && <p className={`${css.cardDoc} voice`}>{info.doc}</p>}
       {symbolId && (
         <div className={css.cardAbout} data-about-shown="">

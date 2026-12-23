@@ -2,9 +2,17 @@
  * What's on the sheet for a place in the blueprint: which boxes, which pins on them and which wires.
  * It decides what to leave out, so a picture never turns into spaghetti, and counts what it left out.
  */
-import type { Area, Param, ProjectPath, SymbolId, SymbolKind, SymbolNode } from '../../../../shared';
+import type {
+  Area,
+  LanguageId,
+  Param,
+  ProjectPath,
+  SymbolId,
+  SymbolKind,
+  SymbolNode,
+} from '../../../../shared';
 import { nameOfSymbol, pathOfSymbol } from '../../../../shared';
-import type { Atlas, Link, LinkKind } from './atlas';
+import { type Atlas, isSheet, type Link, type LinkKind } from './atlas';
 import { type Scope, scopeKey } from './scope';
 
 export const MOST_BOXES = 40;
@@ -584,7 +592,12 @@ function symbolBox(
     kind: node.kind,
     tint: node.kind,
     name: node.name,
-    where: node.kind === 'file' ? 'code outside functions' : parent ? `in ${parent.name}, ${place}` : place,
+    where:
+      node.kind === 'file'
+        ? wholeWords(atlas.graph.files[node.path]?.language)
+        : parent
+          ? `in ${parent.name}, ${place}`
+          : place,
     node,
     outside: extra.outside ?? false,
     returns: node.returns,
@@ -617,6 +630,12 @@ function symbolBox(
   }
   return box;
 }
+
+/** What a file is as one box. */
+const wholeWords = (language: LanguageId | undefined) => {
+  if (language === 'html') return 'page';
+  return isSheet(language) ? 'stylesheet' : 'code outside functions';
+};
 
 /** `{ teas, chosen }: Props` becomes one pin for each name, like the props of a component read best. */
 export function splitParam(param: Param): Pin[] {
@@ -754,7 +773,7 @@ export function keepBest<T>(items: readonly T[], most: number, weigh: (item: T) 
   );
   return items.filter((i) => best.has(i));
 }
-const LEAD: SymbolKind[] = ['component', 'hook', 'class', 'function', 'value', 'type'];
+const LEAD: SymbolKind[] = ['component', 'hook', 'class', 'function', 'style', 'value', 'type'];
 /** A folder of screens looks like screens, a folder of hooks like hooks. */
 function mostly(symbols: SymbolNode[], fallback: BoxKind): BoxKind {
   const counts = new Map<SymbolKind, number>();
