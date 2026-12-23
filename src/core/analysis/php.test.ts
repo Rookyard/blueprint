@@ -321,4 +321,16 @@ final class Shelf {
       ]
     `);
   });
+
+  it('says what a comment says, without the tags for tools', async () => {
+    const { service } = readProject({
+      'a.php':
+        '<?php\n/** @return Tea[] */\nfunction all() {}\n\n/**\n * Every tea, sorted.\n * @param string $by\n */\nfunction sorted($by) {}\n',
+    });
+    const { symbols } = await service.get();
+    expect([symbols['a.php#all']?.doc, symbols['a.php#sorted']?.doc]).toEqual([
+      undefined,
+      'Every tea, sorted.',
+    ]);
+  });
 });
