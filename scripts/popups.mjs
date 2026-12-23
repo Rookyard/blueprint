@@ -296,10 +296,11 @@ export const popups = [
   },
 ];
 
-const FLOATS = '[role="dialog"]:visible, [role="menu"]:visible, [role="listbox"][data-state]:visible';
+const FLOATS = '[role="dialog"]:not([data-about-card]):visible, [role="menu"]:visible';
 
 export default async function run({ page, shot, open }) {
   page.setDefaultTimeout(4000);
+  page.setDefaultNavigationTimeout(30_000);
   const only = process.env.ONLY?.split(',');
   const folder = process.env.OUT ?? 'shots/popups';
   const problems = [];
@@ -307,7 +308,7 @@ export default async function run({ page, shot, open }) {
   for (const popup of popups) {
     if (only && !only.some((part) => popup.name.includes(part))) continue;
     const at = popup.at ?? 'workspace';
-    const room = JSON.stringify([at, popup.query]);
+    const room = JSON.stringify([at, popup.query, popup.needs]);
     const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     if (popup.wide && size.width < 1000) continue;
     try {
@@ -316,11 +317,13 @@ export default async function run({ page, shot, open }) {
         await page.waitForTimeout(at === 'home' ? 900 : 1800);
         // In a small window the chat lies over the work, and it's a dialog there too.
         if (size.width < 1000) await page.keyboard.press('Escape');
+        // The project opens where it was left.
+        if (at === 'workspace') await view(page, popup.needs ?? 'Blueprint');
+        // Nothing that comes next was opened from that button, and nothing is under the pointer.
+        await page.keyboard.press('Escape');
+        await page.mouse.move(3, size.height - 3);
+        await page.waitForTimeout(300);
         here = room;
-      }
-      if (popup.needs) {
-        await view(page, popup.needs);
-        here = '';
       }
       const floats = page.locator(popup.shows ?? FLOATS);
       const before = popup.under ?? (await floats.count());
