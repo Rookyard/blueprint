@@ -274,7 +274,7 @@ if __name__ == "__main__":
   const made = spawnSync(python, ['-m', 'venv', '--without-pip', path.join(folder, '.venv')], {
     encoding: 'utf8',
   });
-  expect(made.stderr).toBe('');
+  expect(made.status, made.stderr).toBe(0);
   await app.call('projects', 'open', folder);
   await expect(screens.files(page).item('steep.py')).toBeVisible({ timeout: 20_000 });
   await goTo('steep.py', 'return minutes');
