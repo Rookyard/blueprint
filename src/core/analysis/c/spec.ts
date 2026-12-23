@@ -15,8 +15,8 @@ import type { Say, Step } from '../parts/model';
 import { type CodeNode, field, fields } from '../tree';
 import { buildOf, isOneProgram } from './build';
 
-const list = (text: string) => new Set(text.split(/\s+/));
-const real = (node: CodeNode | undefined) =>
+export const list = (text: string) => new Set(text.split(/\s+/));
+export const real = (node: CodeNode | undefined) =>
   (node?.children ?? []).filter((child) => child.type !== 'comment');
 export const has = (node: CodeNode, read: Reader, word: string) =>
   node.children.some((child) => /specifier|qualifier/.test(child.type) && read.say(child) === word);
@@ -68,7 +68,7 @@ function type(node: CodeNode, read: Reader): Ty | undefined {
 export function typeOf(base: Ty | undefined, { calls }: Declared): Ty | undefined {
   return calls ? { path: ['fn'], calls: true, args: base ? [base] : [] } : base;
 }
-const withoutName = (whole: CodeNode, name: CodeNode | undefined, read: Reader) => {
+export const withoutName = (whole: CodeNode, name: CodeNode | undefined, read: Reader) => {
   const { text } = read.tree;
   const said = name
     ? `${text.slice(whole.start, name.start)}${text.slice(name.end, whole.end)}`
@@ -216,7 +216,7 @@ export function callsInText(node: CodeNode, not: Set<string>, read: Reader) {
 }
 
 /** `TEST(cart, adds) { ... }` is a function to everyone but the grammar. */
-const macroBlock = (node: CodeNode | undefined): CodeNode | undefined => {
+export const macroBlock = (node: CodeNode | undefined): CodeNode | undefined => {
   if (node?.type !== 'expression_statement' || node.children[0]?.type !== 'call_expression') return undefined;
   const around = node.parent?.children ?? [];
   const next = around[around.indexOf(node) + 1];
@@ -231,7 +231,7 @@ const functionRule: BoxRule = {
   isHidden: (node, read) => has(node, read, 'static'),
 };
 
-const inner = (node: CodeNode, read: Reader): Ex => {
+export const inner = (node: CodeNode, read: Reader): Ex => {
   const [first, ...rest] = real(node);
   const ex = read.ex(first);
   read.walkAll(rest);

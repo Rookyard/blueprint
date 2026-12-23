@@ -435,7 +435,7 @@ export class CommonProject {
   }
 
   /** What a name means in the middle of some code. */
-  private look(path: string[], place: Place, isCalled: boolean): Value | undefined {
+  private look(path: string[], place: Place, isCalled: boolean, isTyped = false): Value | undefined {
     const { module, scope } = place;
     const { spec } = module;
     const full = spec.absolute?.(path, place, this);
@@ -446,7 +446,11 @@ export class CommonProject {
     // A constructor is called what its type is called, and then the type is meant.
     if (first !== scope.on?.path[scope.on.path.length - 1]) {
       for (const whole of owners) {
-        const own = this.memberOfWhole(whole, first, true, 0);
+        // `Level level;` is a type and a name for one of them.
+        const own =
+          isTyped || rest.length > 0
+            ? this.typeInWhole(whole, first, 0)
+            : this.memberOfWhole(whole, first, true, 0);
         if (own) return rest.reduce<Value | undefined>((of, name) => of && this.memberOf(of, name, place), own);
       }
     }
@@ -541,7 +545,7 @@ export class CommonProject {
   }
   /** Follows other names for a type to the type itself. */
   private typeOf({ type, place }: Typed, depth = 0): Found | undefined {
-    const value = depth < DEEPEST ? this.look(type.path, place, false) : undefined;
+    const value = depth < DEEPEST ? this.look(type.path, place, false, true) : undefined;
     if (value?.k !== 'found') return undefined;
     const types = value.found.filter((one) => isType(one.decl));
     const found = types.find((one) => !one.decl.isAlias) ?? types[0];
@@ -565,7 +569,7 @@ export class CommonProject {
     return type === is.type ? is : { type, place: is.place };
   }
   private aliasOf(is: Typed): Typed {
-    const value = this.look(is.type.path, is.place, false);
+    const value = this.look(is.type.path, is.place, false, true);
     const found = value?.k === 'found' ? value.found[0] : undefined;
     return found?.decl.isAlias && found.decl.gives && !found.decl.fields
       ? { type: found.decl.gives, place: { module: found.module, scope: found.decl.scope } }
@@ -609,6 +613,19 @@ export class CommonProject {
     }
     return found && !found.decl.isAlias ? undefined : OUTSIDE;
   }
+  /** Only a type or another name for one, also from what it's made on top of. */
+  private typeInWhole(whole: Whole, name: string, depth: number): Value | undefined {
+    const own = (whole.members.get(name) ?? []).filter(({ decl }) => isType(decl) && isWritten(decl));
+    if (own.length > 0) return { k: 'found', found: own, sure: true };
+    if (depth > DEEPEST) return undefined;
+    for (const base of whole.bases) {
+      const key = this.typeKey(base);
+      const other = key === undefined ? undefined : this.index.wholes.get(key);
+      const found = other && other !== whole && this.typeInWhole(other, name, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
+  }
   /** `items[0]`, where the type was written for each of them, or someone's own type says what comes out. */
   private nextOf(is: Typed, typed: Typed): Typed | undefined {
     const key = this.typeKey(is);
@@ -627,7 +644,9 @@ export class CommonProject {
       const gives = asked.decl.gives && { type: asked.decl.gives, place };
       return { k: 'promised', member: `${whole.key}.${name}`, gives };
     }
-    const type = whole.main?.decl.fields?.[name];
+    const fields = whole.main?.decl.fields;
+    // `toString` and the like are in every object there is.
+    const type = fields && Object.hasOwn(fields, name) ? fields[name] : undefined;
     if (type && whole.main) {
       const place = this.placeIn(whole, whole.main);
       const is = type.calls ? type : this.aliasOf({ type, place }).type;
@@ -750,6 +769,8 @@ export class CommonProject {
         const type = isType(decl);
         if (!decl.id || (kind === 'extends' && !type) || (kind === 'uses' && type)) continue;
         if (type && decl.id === from) continue;
+        // `Color color;` makes nothing where it's one of a few names.
+        if (kind === 'creates' && decl.kind === 'type' && module.spec.isGlobal) continue;
         const isShown = decl.kind === 'component' && kind !== 'extends';
         const isHeld = kind === 'calls' && decl.kind === 'value';
         const said = isShown ? 'renders' : type && kind === 'calls' ? 'creates' : isHeld ? 'uses' : kind;
