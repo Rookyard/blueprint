@@ -15,7 +15,6 @@ import {
   drawDust,
   drawGrid,
   drawNet,
-  drawPath,
   drawTogether,
   NOTHING,
   type PaperInks,
@@ -76,22 +75,22 @@ const PATIENCE = 4000;
 const LATE = 25;
 const AWAY: Shape = { x: -99, y: -99, w: 1, h: 1, round: 0 };
 
-/** Made-up houses for a town that's worth lighting. Their names decide what kind each is. */
-export const TOWN = [
-  'kiosk',
-  'harbor',
-  'ledger',
-  'atlas',
-  'orchard',
-  'signal',
-  'foundry',
-  'pocket',
-  'lantern',
-].map((id, i) => ({
-  id: `first ${id}`,
-  name: '',
-  files: [60, 900, 220, 2600, 120, 5200, 340, 1500, 90][i] ?? 200,
-}));
+/**
+ * Made-up houses for a town that's worth lighting. The name decides what kind each one is, its files how
+ * tall. Low ones stand in the middle, where the big name hangs over them.
+ */
+const HOUSES: Array<[name: string, files: number]> = [
+  ['lantern', 400],
+  ['station', 3000],
+  ['ledger', 140],
+  ['violet', 400],
+  ['ember', 90],
+  ['quill', 500],
+  ['bakery', 120],
+  ['tower', 2400],
+  ['ferry', 900],
+];
+export const TOWN = HOUSES.map(([name, files]) => ({ id: `first ${name}`, name: '', files }));
 
 export function playFilm(options: Options): Playing {
   const { field, theme, name, onCovered, onLanding, onGone } = options;
@@ -158,10 +157,14 @@ export function playFilm(options: Options): Playing {
   };
 
   /** Half a cursor, in dots. */
-  const block = (height: number) => ({
-    w: Math.max(1, Math.round(height * 0.0065)),
-    h: Math.max(3, Math.round(height * 0.0145)),
-  });
+  const block = (height: number) => {
+    // With the thick wire it's a thick pen.
+    const big = time >= BEATS.wire ? 1.5 : 1;
+    return {
+      w: Math.max(1, Math.round(height * 0.0065 * big)),
+      h: Math.max(3, Math.round(height * 0.0145 * big)),
+    };
+  };
 
   /** Where the cursor wants to be. Null once it's the sun. */
   const aim = (): Point | null => {
@@ -216,7 +219,7 @@ export function playFilm(options: Options): Playing {
         round: 0,
       };
     const sun = field.sunSpot(skies[0]?.sky.sunHeight);
-    const t = between(time, BEATS.jump, BEATS.light + 160);
+    const t = between(time, BEATS.jump, BEATS.light);
     const grow = easeOut(t);
     return {
       x: lerp(from.x, sun.x, easeBoth(t)),
@@ -231,7 +234,7 @@ export function playFilm(options: Options): Playing {
     const now = skies[sky]?.sky;
     const beat = beats.skies[sky];
     if (!now || !beat) return null;
-    if (sky === 0 && time < BEATS.light + 160) return leap();
+    if (sky === 0 && time < BEATS.light) return leap();
     const { height } = screen();
     const spot = field.sunSpot();
     const before = field.sunSpot(skies[sky - 1]?.sky.sunHeight);
@@ -327,10 +330,10 @@ export function playFilm(options: Options): Playing {
     const now = performance.now();
     const took = now - pace.last;
     pace.last = now;
-    if (time < BEATS.paper || time > BEATS.back || pace.looks > 1 || took > 400) return;
+    if (time < BEATS.paper || time > BEATS.stepped || pace.looks > 1 || took > 400) return;
     pace.frames++;
     if (took > LATE) pace.late++;
-    const look = pace.looks ? BEATS.back - 60 : BEATS.pen - 20;
+    const look = pace.looks ? BEATS.stepped - 60 : BEATS.pen - 20;
     if (time < look) return;
     pace.looks++;
     if (pace.late > pace.frames * 0.4) field.coarser();
@@ -366,7 +369,7 @@ export function playFilm(options: Options): Playing {
     }
     if (sky >= 0) drawBirds(frame);
     const shown = time >= BEATS.rolled && (time < BEATS.fall + 760 || time >= BEATS.wire);
-    if (shown && (sky < 0 || time < BEATS.light + 160))
+    if (shown && (sky < 0 || time < BEATS.light))
       dots.block(cursor, lamp, (x, y) => sky < 0 || !printed(x, y));
   };
   const drawBoxes = (dots: Dots, close: number, ground: number) => {
@@ -422,19 +425,27 @@ export function playFilm(options: Options): Playing {
     }
   };
 
-  const finishDots = (dots: Dots) => {
+  const finishDots = (dots: Dots, still: Uint32Array) => {
+    // Hills reach this high above the ground.
+    const sky = { still, to: screen().ground - 48 };
     const { width, height, data } = dots;
     const whole = { x: 0, y: 0, width, height };
     if (skipped >= 0) {
       const t = clamp(skipped / SKIPS);
       const to = windowAt();
       const corner = to.corner * easeOut(t);
-      drawTogether(source, dots, rectAt(skippedFrom ?? whole, to, easeBoth(t)), {
-        corner,
-        edge,
-        edged: 1,
-        gone: clamp((t - 0.62) / 0.36),
-      });
+      drawTogether(
+        source,
+        dots,
+        rectAt(skippedFrom ?? whole, to, easeBoth(t)),
+        {
+          corner,
+          edge,
+          edged: 1,
+          gone: clamp((t - 0.62) / 0.36),
+        },
+        sky,
+      );
       if (t >= 1) {
         data.fill(NOTHING);
         finish();
@@ -453,12 +464,18 @@ export function playFilm(options: Options): Playing {
     const t = between(time, beats.together, beats.together + DRAWS);
     const to = windowAt();
     const on = easeBoth(t);
-    drawTogether(source, dots, togetherNow(), {
-      corner: to.corner * clamp(on * 1.5),
-      edge,
-      edged: 1,
-      gone: clamp((time - beats.dissolve) / DISSOLVES) * 1.02,
-    });
+    drawTogether(
+      source,
+      dots,
+      togetherNow(),
+      {
+        corner: to.corner * clamp(on * 1.5),
+        edge,
+        edged: 1,
+        gone: clamp((time - beats.dissolve) / DISSOLVES) * 1.02,
+      },
+      sky,
+    );
     if (time >= beats.end) data.fill(NOTHING);
   };
   const togetherNow = () => {
@@ -485,9 +502,9 @@ export function playFilm(options: Options): Playing {
   field.setLayer({
     move,
     draw,
-    finish: (dots) => {
+    finish: (dots, still) => {
       // What the last move starts from, should it have to start at the next frame.
-      finishDots(dots);
+      finishDots(dots, still);
       if (skipped < 0 && time < beats.together) source.set(dots.data);
     },
   });

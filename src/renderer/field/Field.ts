@@ -68,8 +68,11 @@ export interface Layer {
   /** Before the picture is drawn: move things. Gets the milliseconds since the last frame. */
   move?: (delta: number) => void;
   draw: (frame: LayerFrame) => void;
-  /** After everything is drawn, right before it's shown: the last word on every dot. */
-  finish?: (dots: Dots) => void;
+  /**
+   * After everything is drawn, right before it's shown: the last word on every dot. `still` is the part
+   * of the picture that never moves: sky, hills and ground.
+   */
+  finish?: (dots: Dots, still: Uint32Array) => void;
 }
 
 /** Someone else says how far each part of the town is, by its place from left to right, in dots. */
@@ -689,7 +692,7 @@ export class Field {
         },
       });
     }
-    this.layer?.finish?.(dots);
+    this.layer?.finish?.(dots, this.base);
     this.context.putImageData(dots.image, 0, 0);
     this.drawn = true;
   }
@@ -906,7 +909,10 @@ export class Field {
       const rise = direction ? direction.house(middle) : this.grown(middle);
       const hovered = this.hovered !== null && b.project?.id === this.hovered;
       const light = direction ? usual * direction.lit(middle) : b === first ? litFirst : lit;
-      drawBuilding(dots, b, ground, inks, time, rise, hovered, light);
+      // Clocks and lamps are always on, unless the whole house has no light yet.
+      const dim = direction ? 1 - direction.lit(middle) : 0;
+      const own = dim > 0 ? { ...inks, window: mix(inks.window, inks.town, dim * 0.88) } : inks;
+      drawBuilding(dots, b, ground, own, time, rise, hovered, light);
       if (rise === 1 && (!direction || light > 0)) this.drawSmoke(b, inks, ground, time);
     }
   }

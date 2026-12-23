@@ -27,7 +27,7 @@ export const BEATS = {
   rolled: 2900,
   pen: 2950,
   box: 3300,
-  back: 3850,
+  back: 3600,
   stepped: 5450,
   fall: 5750,
   night: 5850,
@@ -146,12 +146,14 @@ const WIRES: Array<[from: number, to: number]> = [
 ];
 export const BOXES = PLACES.length;
 /** When each box opens: a long look at the first one, then faster and faster. */
-const OPENS = [BEATS.box, 4080, 4380, 4640, 4850, 5010, 5150, 5270, 5370];
+const OPENS = [BEATS.box, 4230, 4480, 4700, 4880, 5030, 5160, 5270, 5370];
 export const opensAt = (box: number): number => OPENS[box] ?? BEATS.stepped;
 /** How close we are. All of it grows from where the cursor waited. */
-const CLOSE = 4;
-export const closeness = (time: number): number =>
-  Math.exp(lerp(Math.log(CLOSE), 0, easeBoth(between(time, BEATS.back - 250, BEATS.stepped))));
+const CLOSE = 3.3;
+export const closeness = (time: number): number => {
+  const t = between(time, BEATS.back, BEATS.stepped);
+  return CLOSE ** ((1 + Math.cos(Math.PI * t)) / 2);
+};
 
 export interface Net {
   /** In dots, from their middles. */
@@ -166,7 +168,7 @@ export function netAt(time: number, width: number, height: number): Net {
     x: anchor.x + (x * width - anchor.x) * close,
     y: anchor.y + (y * height - anchor.y) * close,
   });
-  const side = Math.min(width * 0.056, height * 0.1);
+  const side = Math.min(width * 0.07, height * 0.125);
   const boxes = PLACES.map(([x, y]) => {
     const middle = place(x, y);
     return { ...middle, width: side * close, height: side * 0.72 * close };
@@ -221,15 +223,16 @@ export function placeName(
   sun: { y: number; r: number },
 ): { unit: number; x: number; y: number } {
   const { width, height, ground, roofs } = screen;
-  const unit = Math.min((width * 0.6) / Math.max(1, units), (height * 0.2) / tall);
+  const unit = Math.min((width * 0.6) / Math.max(1, units), (height * 0.19) / tall);
   const high = unit * tall;
-  const lowest = ground - roofs - height * 0.05;
+  // Room for the tail of a p, too.
+  const lowest = ground - roofs - height * 0.035 - unit * 2.4;
   const middle = height * 0.4 + high / 2;
   // A low sun stays in view below the name. Under a high one, the name makes room.
   const wanted =
     sun.y > height * 0.5
       ? Math.min(middle, sun.y - sun.r - height * 0.05)
-      : Math.max(middle, sun.y + sun.r + height * 0.03 + high);
+      : Math.max(middle, sun.y + sun.r + height * 0.035 + high);
   return { unit, x: (width - unit * units) / 2, y: Math.round(Math.min(lowest, wanted)) };
 }
 
