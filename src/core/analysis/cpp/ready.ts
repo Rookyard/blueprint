@@ -5,7 +5,7 @@
 import { blank, withoutNotes, withoutText } from '../c/ready';
 
 /** Behind the bracket that closes the one at `from`. Undefined when that's far away. */
-function behind(text: string, from: number): number | undefined {
+export function behind(text: string, from: number): number | undefined {
   let depth = 0;
   const end = Math.min(text.length, from + 4000);
   for (let at = from; at < end; at++) {
@@ -17,7 +17,7 @@ function behind(text: string, from: number): number | undefined {
   }
   return undefined;
 }
-const hide = (text: string, pieces: Array<[number, number]>): string => {
+export const hide = (text: string, pieces: Array<[number, number]>): string => {
   if (pieces.length === 0) return text;
   let out = '';
   let at = 0;

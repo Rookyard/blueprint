@@ -34,7 +34,7 @@ export const commonParts =
     steps.selfName = around.symbols.find((s) => s.id === box.parentId)?.name ?? '';
     const body = rule.body ? rule.body(node, read) : field(node, 'body');
     if (box.kind === 'class' || box.kind === 'type') {
-      const fields = rule.fields?.(node, read) ?? [];
+      const fields = (rule.fields?.(node, read) ?? []).filter((one) => !one.as);
       const taken = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
       const held = fields.flatMap(({ name }): Held[] => {
         const whole = nodeAround(name, body ?? node);

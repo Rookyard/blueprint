@@ -55,10 +55,9 @@ describe.each(LANGUAGES.map(({ id, title }) => ({ id, title, sample: sampleOf(id
       // A name is where it says it is, or jumping there would miss.
       for (const { path, name, nameRange } of boxes) {
         const line = sample.files[path]?.split('\n')[nameRange.start.line - 1] ?? '';
-        expect(
-          name.endsWith(line.slice(nameRange.start.column, nameRange.end.column)),
-          `${path} ${name}`,
-        ).toBe(true);
+        const said = line.slice(nameRange.start.column, nameRange.end.column);
+        // `addItem:count:` is found by its first word.
+        expect(name.endsWith(said) || name.includes(`${said}:`), `${path} ${name}`).toBe(true);
       }
     });
 
