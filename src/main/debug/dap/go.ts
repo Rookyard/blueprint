@@ -49,6 +49,8 @@ class GoSession extends DapSession {
   /** Functions to stop at once, for stopping at the start. */
   private entry: string[] = [];
   private functions = new Map<number, string>();
+  /** The function of ours it stopped at just now. */
+  private at: string | undefined;
   private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
 
   constructor(
@@ -153,8 +155,7 @@ class GoSession extends DapSession {
   private functionOf = (stopped: Stopped) =>
     (stopped.hitBreakpointIds ?? []).map((id) => this.functions.get(id)).find((name) => name !== undefined);
   protected override why(stopped: Stopped, hit: string | undefined): DriverPause['why'] {
-    const name = this.functionOf(stopped);
-    if (!hit && name) return name === PANIC ? 'exception' : 'start';
+    if (!hit && this.at) return this.at === PANIC ? 'exception' : 'start';
     return super.why(stopped, hit);
   }
 
@@ -167,8 +168,8 @@ class GoSession extends DapSession {
       await this.quietly(peer, 'continue');
       return true;
     }
-    const name = this.functionOf(stopped);
-    if (name && name !== PANIC) {
+    this.at = this.functionOf(stopped);
+    if (this.at && this.at !== PANIC) {
       this.entry = [];
       void this.setStopOnErrors(this.errors).catch(() => {});
     }
@@ -197,7 +198,7 @@ class GoSession extends DapSession {
   }
 
   protected override async errorText(stopped: Stopped, peer: Peer): Promise<string | undefined> {
-    if (this.functionOf(stopped)) {
+    if (this.at === PANIC) {
       const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
       const value = await peer.client
         .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
