@@ -111,6 +111,7 @@ export function asCode(names: Row['names'], language: DebugLanguage | undefined)
     .map(({ name, list }, index) => {
       const bare = name.replace(/^(['"])(.*)\1$/, '$2');
       if (index === 0) return name;
+      if (language === 'ruby' && name.startsWith('@')) return `.instance_variable_get(:${name})`;
       if (list || /^\d+$/.test(bare)) return `[${bare}]`;
       if (bare !== name) return `[${name}]`;
       return /^[A-Za-z_$][\w$]*$/.test(name) && language !== undefined

@@ -139,12 +139,16 @@ export class NativeSession extends DapSession {
         : { args, cwd: built.cwd, env },
       last: !this.isLldb && version < 16,
     });
-    this.begun = true;
     if (windows && this.isLldb)
       this.events.line({
         kind: 'app',
         text: 'On Windows this program can open a window of its own, to print and to read in.',
       });
+  }
+  protected override async configure(peer: Peer): Promise<void> {
+    await super.configure(peer);
+    // From here on, what's printed is the program's.
+    this.begun = true;
   }
   private listening(): DriverEvents {
     return {

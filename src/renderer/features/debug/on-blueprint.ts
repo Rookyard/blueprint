@@ -12,6 +12,7 @@ import { fits } from '../../workspace/room';
 import { activeTab, togglePanel, useWorkspace } from '../../workspace/store';
 import { type BlueprintMarks, followInBlueprint, markBlueprint } from '../blueprint/public';
 import { currentSession, showLine } from './actions';
+import { canStopIn } from './editor';
 import { onStop, useLook } from './look';
 import { firstLineIn, symbolAt } from './where';
 import { sayBreakpoint } from './words';
@@ -118,9 +119,8 @@ export function startFollowing(): void {
 export function boxPointMenu(id: SymbolId, path: ProjectPath): MenuItem[] {
   const { graph } = useGraph.getState();
   const symbol = graph.symbols[id];
-  const { language } = graph.files[path] ?? {};
   const stops = ['function', 'method', 'component', 'hook'].includes(symbol?.kind ?? '');
-  if (!symbol || !stops || !['typescript', 'javascript', 'python', 'go'].includes(language ?? '')) return [];
+  if (!symbol || !stops || !canStopIn(path)) return [];
   const mine = useDebug
     .getState()
     .breakpoints.filter((p) => p.path === path && symbolAt(graph, path, p.line) === id);

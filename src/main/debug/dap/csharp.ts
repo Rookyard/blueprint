@@ -155,7 +155,8 @@ class DotnetSession extends DapSession {
     return { name, value, ...(type && { type }), canSet: !variablesReference };
   }
   protected override async passBy(peer: Peer, stopped: Stopped): Promise<boolean> {
-    if (stopped.reason !== 'breakpoint' || (await this.isMeant(peer))) return false;
+    if (stopped.reason !== 'breakpoint') return this.aroundOthers(peer, stopped);
+    if (await this.isMeant(peer)) return false;
     await this.goPast(peer);
     return true;
   }
