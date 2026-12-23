@@ -200,8 +200,8 @@ to get it. If the project doesn't use it yet, one button starts it.
 - **Branches** switches, makes, renames and removes them, and brings one into another. If you have open changes, you
   choose: take them along, or put them on the shelf. The branch you're on is in the title bar.
 - **Pull, push and fetch** say in words what the server has that you don't, and the other way around. Pushing never
-  writes over work you haven't seen. Every few minutes Blueprint looks on the server for new commits, which changes none
-  of your files. Settings, Git turns that off.
+  writes over work you haven't seen. In Settings, Git you can have Blueprint look on the server every few minutes. That changes
+  none of your files.
 - **Clashes,** where both sides changed the same lines, open with the two versions next to each other. Take one, take both, or
   write it yourself. You can also give up, and everything is as it was.
 

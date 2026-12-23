@@ -267,6 +267,27 @@ test('a commit is taken out again with a new one', async () => {
   expect(read()).not.toContain('plates');
 });
 
+test('a branch made in a terminal shows up, and removing it says how to get its commits back', async () => {
+  const { page } = app;
+  const git = screens.git(page);
+  await git.page('Branches').click();
+  const alone = sh('commit-tree', 'HEAD^{tree}', '-m', 'Alone').trim();
+  sh('branch', 'alone', alone);
+  await page.getByRole('button', { name: 'More for alone' }).click();
+  await page.getByRole('menuitem', { name: 'Remove it' }).click();
+  await answer(page, 'Remove it');
+  await answer(page, 'Remove it anyway');
+  await expect(page.getByRole('button', { name: 'More for alone' })).toBeHidden();
+  expect(sh('branch', '--list', 'alone')).toBe('');
+  await screens.workspace(page).view('Timeline').click();
+  await screens
+    .timeline(page)
+    .stop(/^Removed branch alone, with 1 commit only it had/)
+    .click();
+  await expect(page.getByRole('article')).toContainText(`git branch alone ${alone}`);
+  await app.shot('git-13-removed');
+});
+
 test('the editor marks what changed, and puts a line back', async () => {
   const { page } = app;
   await write(read().replace('target = 220', 'target = 10'));
