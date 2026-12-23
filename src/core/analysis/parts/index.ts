@@ -1,8 +1,8 @@
 /** Taking a box or a file apart into named parts. */
 import ts from 'typescript-api';
-import type { Part, PartKind, Range, SymbolId, SymbolNode, Wire } from '../../../shared';
+import type { Part, PartKind, Range, SymbolId, SymbolNode } from '../../../shared';
 import { bodyOf } from '../swift/read';
-import { contains, isBefore, shorten } from '../text';
+import { isBefore, shorten } from '../text';
 import { type CodeNode, type CodeTree, field } from '../tree';
 import { type BoxSyntax, type Outline, vueOptions } from '../typescript/outline';
 import { type SingleFile, singleOf } from '../typescript/single';
@@ -10,92 +10,12 @@ import { bare, functionIn, isInlineFunction, staticName } from '../typescript/sy
 import { buildParts } from './build';
 import { GoSteps } from './go';
 import { JavaSteps } from './java';
+import { type Around, connections, drafted, members } from './members';
 import type { Step, Tag } from './model';
 import { PythonSteps } from './python';
 import { ScriptSteps } from './script';
 import { SwiftSteps } from './swift';
 import { capital, listed, question, verbPhrase, words } from './words';
-
-export interface Around {
-  /** Boxes in this file, in reading order. */
-  symbols: SymbolNode[];
-  /** Wires that start in this file. */
-  wires: Wire[];
-}
-
-/** Which boxes a stretch of code is, holds or leads to. The ones it holds come first. */
-function connections(around: Around, id: SymbolId) {
-  const isWithin = (inner: string | undefined): boolean => {
-    for (let at = inner; at; at = around.symbols.find((s) => s.id === at)?.parentId)
-      if (at === id) return true;
-    return false;
-  };
-  const isFile = !id.includes('#');
-  const wires = around.wires.filter((wire) => isFile || isWithin(wire.from));
-  const holds = around.symbols.filter((s) => s.id !== id && (isFile ? !s.parentId : s.parentId === id));
-  return (range: Range): SymbolId[] => {
-    const found = new Set<SymbolId>();
-    for (const box of holds) {
-      if (!isBefore(box.range.start, range.start) && !isBefore(range.end, box.range.end)) found.add(box.id);
-    }
-    const sites = wires.flatMap((wire) =>
-      wire.sites
-        .filter((site) => contains(range, site.start) && isBefore(site.start, range.end))
-        .map((site) => ({ site, to: wire.to })),
-    );
-    sites.sort((a, b) => (isBefore(a.site.start, b.site.start) ? -1 : 1));
-    for (const { to } of sites) if (to !== id) found.add(to);
-    return [...found];
-  };
-}
-
-/** What React calls by itself on a component written as a class. */
-const REACT_MOMENTS: Record<string, string | undefined> = {
-  componentWillMount: 'Before it appears',
-  componentDidMount: 'When it appears',
-  componentWillReceiveProps: 'When it gets new props',
-  componentDidUpdate: 'When it has changed',
-  componentWillUnmount: 'Before it goes away',
-  componentDidCatch: 'When something inside it fails',
-};
-const labelFor = (box: SymbolNode): string => {
-  const said = box.doc && box.doc.length <= 80 ? box.doc.replace(/\.$/, '') : undefined;
-  if (said) return capital(said);
-  if (box.name === 'constructor' || box.name === '__init__') return 'Set it up';
-  const moment = box.kind === 'method' ? REACT_MOMENTS[box.name] : undefined;
-  if (moment) return moment;
-  if (box.kind === 'component') return `Show the ${words(box.name)}`;
-  if (box.kind === 'hook') return `Use ${words(box.name.replace(/^use/, ''))}`;
-  if (box.kind === 'class' || box.kind === 'type' || box.kind === 'value') return capital(words(box.name));
-  return question(box.name) || verbPhrase(box.name) || capital(words(box.name));
-};
-const kindFor = (box: SymbolNode): PartKind =>
-  box.kind === 'component' ? 'markup' : box.kind === 'value' ? 'state' : 'member';
-
-/** Everything in a file or a class that is a box, and what stands between them. */
-function members(
-  id: SymbolId,
-  boxes: SymbolNode[],
-  others: Array<{ kind: PartKind; label: string; range: Range }>,
-  usesIn: (range: Range) => SymbolId[],
-): Part[] {
-  const all = [
-    ...boxes.map((box) => ({ box, kind: kindFor(box), label: labelFor(box), range: box.range })),
-    ...others.map((other) => ({ box: undefined, ...other })),
-  ];
-  all.sort((a, b) => (isBefore(a.range.start, b.range.start) ? -1 : 1));
-  return all.map(({ box, kind, label, range }, index) => {
-    const uses = usesIn(range).filter((use) => use !== box?.id && use !== id);
-    return {
-      id: `${id}/part${index + 1}`,
-      kind: box?.kind === 'value' && id.includes('#') ? 'state' : kind,
-      label: shorten(label, 90),
-      range,
-      children: [],
-      uses: box ? [box.id, ...uses.filter((use) => !use.startsWith(`${box.id}.`))] : uses,
-    };
-  });
-}
 
 export function scriptParts(id: SymbolId, source: ts.SourceFile, outline: Outline, around: Around): Part[] {
   const steps = new ScriptSteps(source);
@@ -265,16 +185,6 @@ function looseCode(steps: ScriptSteps, source: ts.SourceFile, outline: Outline) 
   });
   return drafted(steps.steps(loose));
 }
-function drafted(steps: Step[]): Array<{ kind: PartKind; label: string; range: Range }> {
-  return buildParts('loose', { kind: 'function', name: '', params: null, body: steps }, () => []).map(
-    ({ kind, label, range }) => ({
-      kind,
-      label,
-      range,
-    }),
-  );
-}
-
 /** Fields of a class or a type, entries of an object. */
 function insides(steps: ScriptSteps, syntax: BoxSyntax, own: SymbolNode[]) {
   const found: Array<{ kind: PartKind; label: string; range: Range }> = [];

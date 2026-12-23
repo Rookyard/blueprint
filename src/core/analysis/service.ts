@@ -24,14 +24,15 @@ import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
 import { makeAreas, readingOrder } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
-import { isGoSettings, isMadeByTools, isScript, languageOf, tooMuch } from './languages';
+import { isLanguageSettings, isMadeByTools, isScript, isTakenByText, languageCalled, languageOf, tooMuch } from './languages';
+import { loadTree } from './load';
 import { scriptParts } from './parts';
 import { Slice } from './slices';
 import { GraphStore } from './store';
 import { contains, sameRange } from './text';
-import { touchedSymbols } from './touched';
-import { loadTree, type ReadTree, type TreeLanguage } from './tree';
-import { type TreeFiles, treeLanguages } from './trees';
+import { touchedIn } from './touched';
+import type { ReadTree } from './tree';
+import { startReaders, type TreeFiles } from './trees';
 import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';
@@ -80,8 +81,8 @@ export class GraphService implements GraphReader {
   private store = new GraphStore();
   private scripts: ScriptProject;
   private helpers: ScriptHelpers;
-  private trees = treeLanguages();
-  private parsers = new Map<TreeLanguage, ReadTree>();
+  private trees = startReaders();
+  private parsers = new Map<LanguageId, ReadTree>();
   private configs = new Map<ProjectPath, string>();
   private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
   private assets: AnalysisAssets;
@@ -209,11 +210,10 @@ export class GraphService implements GraphReader {
     const slice = new Slice();
     let done = 0;
     this.say('reading', { done: 0, total });
-    for (const language of TREE_LANGUAGES) {
-      if (paths.some((path) => languageOf(path) === language)) await this.prepare(language);
-    }
+    for (const language of new Set(paths.map((path) => languageOf(path)))) await this.prepare(language);
     for await (const [path, bytes] of this.readAhead(paths)) {
       if (this.stopped) return;
+      if (bytes && isTakenByText(path)) await this.prepare(languageOf(path, toText(bytes)));
       this.takeBytes(path, bytes);
       this.toLink.add(path);
       done++;
@@ -229,13 +229,13 @@ export class GraphService implements GraphReader {
     await this.link('reading');
   }
 
-  /** Python and Go have parsers that are loaded when they're first needed. */
+  /** Every language but TypeScript has a parser that is loaded when it's first needed. */
   private async prepare(language: LanguageId) {
-    if (!isTree(language) || this.parsers.has(language)) return;
+    if (!this.trees.has(language) || this.parsers.has(language)) return;
     try {
       this.parsers.set(language, await loadTree(language, this.assets));
     } catch (error) {
-      console.error(`[analysis] The reader for ${language} could not start.`, error);
+      console.error(`[analysis] The reader for ${languageCalled(language)?.title} could not start.`, error);
     }
   }
 
@@ -248,11 +248,19 @@ export class GraphService implements GraphReader {
     }
   }
   private readers(): TreeFiles[] {
-    return Object.values(this.trees);
+    return [...this.trees.values()];
   }
   /** Whatever reads this file with a syntax tree, once it was read. */
   private readerOf(path: ProjectPath): TreeFiles | undefined {
-    return this.readers().find((files) => files.modules.has(path));
+    const language = this.store.files.get(path)?.language;
+    const files = language && this.trees.get(language);
+    return files && files.modules.has(path) ? files : undefined;
+  }
+  /** The reader for this file, and those of languages that see each other's code: C and C++. */
+  private readersNear(path: ProjectPath): TreeFiles[] {
+    const own = this.trees.get(this.store.files.get(path)?.language ?? languageOf(path));
+    if (!own) return [];
+    return this.readers().filter((files) => files === own || (own.family && files.family === own.family));
   }
   private takeBytes(path: ProjectPath, bytes: Uint8Array | null): 'nothing' | 'inside' | 'outside' {
     if (!bytes || looksBinary(bytes)) return this.forget(path) ? 'outside' : 'nothing';
@@ -260,8 +268,10 @@ export class GraphService implements GraphReader {
   }
 
   private takeText(path: ProjectPath, text: string, ready?: ParsedScript): 'nothing' | 'inside' | 'outside' {
-    const language = languageOf(path);
+    const language = languageOf(path, text);
     const known = this.store.files.get(path);
+    // A header can turn into C++ with one more word in it.
+    if (known && known.language !== language) this.trees.get(known.language)?.remove(path);
     const skip = tooMuch(text) ?? this.noRoomFor(path, text);
     if (skip) {
       this.scripts.remove(path);
@@ -275,10 +285,10 @@ export class GraphService implements GraphReader {
       return known && !known.problem ? 'outside' : 'inside';
     }
     try {
-      if (isTree(language)) {
+      const files = this.trees.get(language);
+      if (files) {
         const parse = this.parsers.get(language);
         if (!parse) throw new Error(`The reader for ${language} is missing.`);
-        const files = this.trees[language];
         const before = files.modules.get(path);
         const { module, keep } = files.read(path, parse(text));
         if (module.problem && before && !before.problem && before.symbols.length > 0) {
@@ -331,7 +341,7 @@ export class GraphService implements GraphReader {
     }
   }
   private noRoomFor(path: ProjectPath, text: string): string | undefined {
-    const size = isTree(languageOf(path)) ? text.length / 10 : text.length;
+    const size = this.trees.has(languageOf(path)) ? text.length / 10 : text.length;
     const others = this.total - (this.sizes.get(path) ?? 0);
     if (others + size > this.mostText) return 'This project is very big, so this file is only listed.';
     this.sizes.set(path, size);
@@ -386,7 +396,7 @@ export class GraphService implements GraphReader {
     const parsed = new Map<ProjectPath, ParsedScript>();
     const before = new Map<ProjectPath, Map<string, string>>();
     for (const [path, bytes] of texts) {
-      await this.prepare(languageOf(path));
+      await this.prepare(languageOf(path, bytes ? toText(bytes) : undefined));
       if (!bytes || !this.scripts.files.has(path) || looksBinary(bytes)) continue;
       const text = toText(bytes);
       if (tooMuch(text)) continue;
@@ -535,9 +545,8 @@ export class GraphService implements GraphReader {
     for (const path of found) for (const user of users.get(path) ?? []) found.add(user);
     // Calls that were matched by name can change when any class does, and in Go and Java the files
     // of one package see each other without a word about it.
-    for (const language of TREE_LANGUAGES) {
-      if (!paths.some((path) => languageOf(path) === language)) continue;
-      for (const path of this.trees[language].modules.keys()) found.add(path);
+    for (const files of new Set(paths.flatMap((path) => this.readersNear(path)))) {
+      for (const path of files.modules.keys()) found.add(path);
     }
     return [...found];
   }
@@ -617,8 +626,7 @@ export class GraphService implements GraphReader {
     try {
       const script = this.scripts.files.get(path);
       if (script) return scriptParts(id, script.source, script.outline, around);
-      const language = languageOf(path);
-      const parse = isTree(language) ? this.parsers.get(language) : undefined;
+      const parse = this.parsers.get(file.language);
       const reader = this.readerOf(path);
       const bytes = parse && reader && (await this.folder.read(path));
       return bytes ? reader.parts(id, parse(toText(bytes)), around) : [];
@@ -644,18 +652,14 @@ export class GraphService implements GraphReader {
   async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
     if (tooMuch(text)) return [];
     if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
-    const language = languageOf(path);
-    if (isTree(language)) {
-      await this.prepare(language);
-      const parse = this.parsers.get(language);
-      if (!parse) return [];
-      return this.trees[language].read(path, parse(text)).module.symbols;
-    }
-    return [];
+    const language = languageOf(path, text);
+    await this.prepare(language);
+    const parse = this.parsers.get(language);
+    return (parse && this.trees.get(language)?.read(path, parse(text)).module.symbols) ?? [];
   }
 
   async touched(path: ProjectPath, before: string | null, after: string | null) {
-    return touchedSymbols(path, before, after);
+    return touchedIn(path, before, after, this.assets);
   }
 
   async setDraft(path: ProjectPath, text: string | null) {
@@ -788,10 +792,7 @@ export class GraphService implements GraphReader {
   }
 }
 
-const TREE_LANGUAGES: TreeLanguage[] = ['python', 'go', 'java', 'swift'];
-const isTree = (language: LanguageId): language is TreeLanguage =>
-  TREE_LANGUAGES.some((known) => known === language);
-const isSettings = (path: ProjectPath) => isConfigFile(path) || isGoSettings(path);
+const isSettings = (path: ProjectPath) => isConfigFile(path) || isLanguageSettings(path);
 
 /** Vue and Svelte get their answers from the graph, like Python. Their markup needs tools of its own. */
 const hasHelpers = (path: ProjectPath) => isScript(path) && !isSingleFile(path);

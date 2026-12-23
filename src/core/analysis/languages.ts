@@ -45,6 +45,8 @@ export function languageFor(path: string, text?: string): Language | undefined {
   }
   return byName.get(baseName(path)) ?? byEnding.get(ending);
 }
+/** What's in this file can make it another language than its name says. */
+export const isTakenByText = (path: string) => table().taken.has(extensionOf(path));
 export const languageOf = (path: string, text?: string): LanguageId => languageFor(path, text)?.id ?? 'other';
 
 /** The files whose settings say how others are read, besides what TypeScript has. */

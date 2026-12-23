@@ -30,6 +30,8 @@ export interface TreeFiles {
   parts(id: SymbolId, tree: CodeTree, around: Around): Part[];
   /** Settings of the language itself, like go.mod. */
   setConfigs(configs: Map<ProjectPath, string>): void;
+  /** Languages of one family see each other's code, like C and C++. */
+  family?: string;
 }
 /** Starts reading for one project. What's `shared` is the same for every language in that project. */
 export type Start = (shared: Map<string, unknown>) => TreeFiles;

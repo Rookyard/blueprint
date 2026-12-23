@@ -1,12 +1,13 @@
 /** Which functions a change touched, worked out from the text before and after. */
-import type { SymbolId, TouchedSymbol } from '../../shared';
+import type { SymbolId, SymbolNode, TouchedSymbol } from '../../shared';
 import { symbolId } from '../../shared';
-import { scanGo } from './go/scan';
-import { scanJava } from './java/scan';
-import { isDeclarationFile, languageOf, tooMuch } from './languages';
-import { scanPython } from './python/scan';
-import { scanSwift } from './swift/scan';
+import { type AnalysisAssets, builtInAssets } from './assets';
+import type { Language } from './language';
+import { isDeclarationFile, isScript, languageFor, tooMuch } from './languages';
+import { loadTree } from './load';
+import type { ScannedBox } from './python/scan';
 import { Lines } from './text';
+import { startReaders } from './trees';
 import { parseSource, readOutline } from './typescript/outline';
 
 interface Piece {
@@ -15,6 +16,37 @@ interface Piece {
   /** Its own code, without the code of boxes inside it, and without spaces. */
   code: string;
 }
+
+type Scan = (text: string, path: string) => ScannedBox[] & { broken?: boolean };
+
+/** The same for every language, also for those whose parser has to be loaded first. */
+export async function touchedIn(
+  path: string,
+  beforeText: string | null,
+  afterText: string | null,
+  assets: AnalysisAssets = builtInAssets,
+): Promise<TouchedSymbol[]> {
+  const language = languageFor(path, afterText ?? beforeText ?? undefined);
+  if (!language?.start || language.scan) return touchedSymbols(path, beforeText, afterText);
+  const parse = await loadTree(language.id, assets);
+  const files = startReaders().get(language.id);
+  return touchedSymbols(path, beforeText, afterText, (text) => {
+    const { module } = files?.read(path, parse(text)) ?? {};
+    const lines = new Lines(text);
+    const boxes = (module?.symbols ?? []).map((symbol) => ({
+      own: symbol.id.slice(path.length + 1),
+      name: symbol.kind === 'method' ? sayMethod(symbol, module?.symbols ?? []) : symbol.name,
+      kind: 'function' as const,
+      start: lines.offset(symbol.range.start),
+      end: lines.offset(symbol.range.end),
+    }));
+    return Object.assign(boxes, { broken: module?.problem !== undefined });
+  });
+}
+const sayMethod = ({ name, parentId }: SymbolNode, all: SymbolNode[]) => {
+  const parent = all.find((symbol) => symbol.id === parentId);
+  return parent ? `${parent.name}.${name}` : name;
+};
 
 /**
  * Quick, never throws, and careful with half-written code: something is only called removed when
@@ -25,11 +57,12 @@ export function touchedSymbols(
   path: string,
   beforeText: string | null,
   afterText: string | null,
+  scan: Scan | undefined = languageFor(path)?.scan,
 ): TouchedSymbol[] {
   if (beforeText === afterText) return [];
   try {
-    const before = pieces(path, beforeText);
-    const after = pieces(path, afterText);
+    const before = pieces(path, beforeText, scan);
+    const after = pieces(path, afterText, scan);
     const old = new Map(before.list.map((piece) => [piece.id, piece]));
     const now = new Set(after.list.map((piece) => piece.id));
     const touched: TouchedSymbol[] = [];
@@ -52,24 +85,24 @@ export function touchedSymbols(
 }
 
 function mentions(text: string | null, name: string): boolean {
-  const last = (name.split('.').pop() ?? name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const last = (name.split(/\.|::/).pop() ?? name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return text !== null && new RegExp(`(?<![\\w$])${last}(?![\\w$])`).test(text);
 }
 
-function pieces(path: string, text: string | null): { list: Piece[]; broken: boolean } {
-  const language = languageOf(path);
-  if (text === null || language === 'other' || tooMuch(text)) return { list: [], broken: false };
+function pieces(path: string, text: string | null, scan?: Scan): { list: Piece[]; broken: boolean } {
+  if (text === null || tooMuch(text) || (!scan && !isScript(path))) return { list: [], broken: false };
   let spans: Array<{ id: SymbolId; name: string; start: number; end: number; comment: number }>;
   let broken = false;
-  if (language === 'python' || language === 'go' || language === 'java' || language === 'swift') {
-    const python = (code: string) => scanPython(code, path.endsWith('.pyi'));
-    const scan = { python, go: scanGo, java: scanJava, swift: scanSwift }[language];
-    spans = scan(text).map((box) => ({
+  if (scan) {
+    const boxes = scan(text, path);
+    const signs = languageFor(path, text)?.comments ?? {};
+    broken = boxes.broken ?? false;
+    spans = boxes.map((box) => ({
       id: symbolId(path, box.own),
       name: box.kind === 'method' ? box.own.replace(/~\d+/g, '') : box.name,
       start: box.start,
       end: box.end,
-      comment: language === 'python' ? box.start : commentAbove(text, box.start),
+      comment: box.comment ?? commentAbove(text, box.start, signs),
     }));
   } else {
     const source = parseSource(path, text);
@@ -85,7 +118,7 @@ function pieces(path: string, text: string | null): { list: Piece[]; broken: boo
         name: symbol.kind === 'method' && parent ? `${parent.name}.${symbol.name}` : symbol.name,
         start,
         end: lines.offset(symbol.range.end),
-        comment: commentAbove(text, start),
+        comment: commentAbove(text, start, { line: '//', block: ['/*', '*/'] }),
       };
     });
     if (isDeclarationFile(path) && spans.length > 3000) spans = [];
@@ -116,7 +149,7 @@ function pieces(path: string, text: string | null): { list: Piece[]; broken: boo
 }
 
 /** Where the comment that touches a declaration starts. */
-function commentAbove(text: string, start: number): number {
+function commentAbove(text: string, start: number, { line: sign, block }: Language['comments']): number {
   let at = start;
   for (;;) {
     let edge = at;
@@ -125,10 +158,10 @@ function commentAbove(text: string, start: number): number {
     const lineEnd = edge - 1;
     const lineStart = text.lastIndexOf('\n', lineEnd - 1) + 1;
     const line = text.slice(lineStart, lineEnd).trim();
-    if (line.startsWith('//')) {
+    if (sign && line.startsWith(sign)) {
       at = lineStart + text.slice(lineStart, lineEnd).search(/\S/);
-    } else if (line.endsWith('*/')) {
-      const open = text.lastIndexOf('/*', lineEnd);
+    } else if (block && line.endsWith(block[1])) {
+      const open = text.lastIndexOf(block[0], lineEnd);
       if (open === -1) return at;
       const before = text.slice(text.lastIndexOf('\n', open) + 1, open);
       if (before.trim() !== '') return at;
