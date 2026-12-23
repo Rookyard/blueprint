@@ -281,7 +281,7 @@ class Service implements GitService {
     if (!session) return { kind: 'no-project' };
     const state = await this.lookAt(session);
     if (session.over) return this.session?.state ?? { kind: 'no-project' };
-    const said = JSON.stringify(state);
+    const said = JSON.stringify(state) + (state.kind === 'ready' ? session.look?.seen : '');
     if (said !== session.said) {
       session.said = said;
       session.state = state.kind === 'ready' ? { ...state, version: ++this.version } : state;
@@ -1473,7 +1473,11 @@ class Service implements GitService {
   private sayBusy() {
     const top = this.busy.at(-1);
     const busy: GitBusy | null = top
-      ? { doing: top.doing, ...(top.words ? { words: top.words } : {}) }
+      ? {
+          doing: top.doing,
+          ...(top.words ? { words: top.words } : {}),
+          ...(top.programs.size > 0 ? { mayStop: true } : {}),
+        }
       : null;
     const said = JSON.stringify(busy);
     if (said === this.lastSaid) return;
@@ -1499,6 +1503,7 @@ class Service implements GitService {
           program = now;
           this.programs.add(now);
           if (mayEnd) mine?.programs.add(now);
+          this.sayBusy();
         } else if (program) {
           this.programs.delete(program);
           mine?.programs.delete(program);

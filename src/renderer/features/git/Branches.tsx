@@ -153,12 +153,13 @@ export function Branches({ git }: { git: GitReady }) {
                 None yet. With one, your commits have a second home and others can get them.
               </p>
             )}
-            {git.remotes.map(({ name, address, page }) => (
+            {git.remotes.map(({ name, address, sendsTo, page }) => (
               <div key={name} className={css.row} data-row="">
                 <HardDrives size={15} aria-hidden="true" />
                 <span className={css.name}>{name}</span>
                 <span className={`code ${css.about} ${css.address}`} title={address}>
                   {address}
+                  {sendsTo && `, but sends to ${sendsTo}`}
                 </span>
                 <span />
                 <Acts

@@ -1,5 +1,5 @@
 /** The words of this screen: plain ones first, and git's own beside them for whoever looks for those. */
-import type { GitFile, GitMark } from '../../../shared';
+import type { GitBusy, GitFile, GitMark } from '../../../shared';
 import css from './Git.module.css';
 
 /** Git's own word for something, in small print. */
@@ -43,5 +43,17 @@ export const MIDDLE_WORDS = {
   'cherry-pick': 'Copying a commit',
   revert: 'Taking a commit out',
 } as const;
+
+/** Until git says how far it is. */
+export const BUSY_WORDS: Record<GitBusy['doing'], string> = {
+  commit: 'Committing',
+  push: 'Sending your commits',
+  pull: 'Getting new commits',
+  fetch: 'Looking on the server',
+  switch: 'Switching branches',
+  merge: 'Bringing both together',
+  clone: 'Getting the project',
+  other: 'Working',
+};
 
 export const shortId = (id: string) => id.slice(0, 7);

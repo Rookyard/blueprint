@@ -482,7 +482,7 @@ export function pretendGit(
     stopped = false;
     try {
       for (const one of words) {
-        emitter.emit('git:busy', { doing, words: one });
+        emitter.emit('git:busy', { doing, words: one, mayStop: true });
         await new Promise((resolve) => setTimeout(resolve, 260));
         if (stopped) throw new AppError('stopped', 'Stopped. Nothing was changed.');
       }

@@ -1,4 +1,5 @@
 /** Everything the Git screen can do, with the questions it asks first and what it says after. */
+import { problemWithAddress } from '../../../core/git/names';
 import {
   AppError,
   baseName,
@@ -15,7 +16,7 @@ import { openView } from '../../workspace/store';
 import { saveFile, unsavedFiles } from '../editor/public';
 import { askFor, checkName } from './Prompt';
 import { readyGit, type Side, showPage, useGitView } from './store';
-import { many, shortId } from './words';
+import { many } from './words';
 
 const files = (n: number) => many(n, 'file');
 const listed = (paths: ProjectPath[]) =>
@@ -239,6 +240,15 @@ export const fetchNow = () =>
     toast(git.behind > 0 ? `${many(git.behind, 'new commit')} on the server.` : 'Nothing new on the server.');
   });
 export const stop = () => void api.git.cancel().catch(toastError);
+/** A page's address, one for ssh, or a folder that others can reach too. */
+const checkAddress = (value: string): string | undefined => {
+  const address = value.trim();
+  if (!address) return 'Paste the address of the repository.';
+  if (!/^([a-z][\w+.-]*:\/\/|[\w.-]+@[\w.-]+:|[\w+.-]+::|-|\/|\\\\|[a-z]:[\\/])/i.test(address)) {
+    return 'An address starts with https:// or git@, or is a whole path to a folder.';
+  }
+  return problemWithAddress(address) ?? undefined;
+};
 export async function addServer(): Promise<void> {
   const git = readyGit();
   const taken = git?.remotes.map((r) => r.name) ?? [];
@@ -251,12 +261,7 @@ export async function addServer(): Promise<void> {
         label: 'Address',
         code: true,
         placeholder: 'https://github.com/you/project.git',
-        check: (value) =>
-          !value.trim()
-            ? 'Paste the address of the repository.'
-            : /^(https?:\/\/|ssh:\/\/|git@|[\w.-]+@[\w.-]+:)/.test(value.trim())
-              ? undefined
-              : 'An address starts with https:// or git@.',
+        check: checkAddress,
       },
       {
         name: 'name',
@@ -375,7 +380,7 @@ export async function removeBranch(branch: GitBranch): Promise<void> {
     if (!isOne(error, 'not-merged', 'only-here')) return toastError(error);
     const sure = await askPerson({
       title: `${branch.name} has commits that are nowhere else`,
-      text: `If you remove it, nothing leads to them anymore. Its last commit is ${shortId(branch.id)}: keep that number if you might want it back.`,
+      text: 'If you remove it, nothing leads to them anymore. The timeline notes how to get them back, for about two weeks.',
       yes: 'Remove it anyway',
       danger: true,
     });
@@ -447,7 +452,11 @@ export async function tagCommit(commit: GitCommit): Promise<void> {
     ],
     yes: 'Tag it',
   });
-  if (answers?.name) await tried(() => api.git.tag(answers.name!, commit.id));
+  if (!answers?.name) return;
+  await tried(async () => {
+    await api.git.tag(answers.name!, commit.id);
+    toast(`Tagged ${answers.name}.`);
+  });
 }
 export async function copy(text: string, what: string): Promise<void> {
   await tried(async () => {
@@ -484,7 +493,7 @@ export const unshelve = (id: string) =>
 export async function dropShelf(item: GitReady['shelf'][number]): Promise<void> {
   const answer = await askPerson({
     title: `Throw away "${item.title}"?`,
-    text: `${files(item.files)} on the shelf. This can't be undone here.`,
+    text: `${files(item.files)} on the shelf. The timeline notes how to get them back, for about two weeks.`,
     yes: 'Throw away',
     danger: true,
   });
