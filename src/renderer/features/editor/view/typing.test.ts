@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { javascript } from '@codemirror/lang-javascript';
+import { python } from '@codemirror/lang-python';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type StateCommand } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 import { indentation } from './indent';
 import { look } from './look';
-import { lineAbove, selectLines, starOnEnter, tabKey } from './typing';
+import { enterInTag, lineAbove, overTripleQuote, selectLines, starOnEnter, tabKey } from './typing';
 
 /** `|` is the cursor, and `[` with `]` hold a selection. */
 function typed(run: StateCommand, text: string, indent = { tabs: false, size: 2 }): string | null {
@@ -16,7 +17,7 @@ function typed(run: StateCommand, text: string, indent = { tabs: false, size: 2 
   let state = EditorState.create({
     doc,
     selection: { anchor: from, head: to },
-    extensions: [javascript(), indentation(indent)],
+    extensions: [javascript({ jsx: true }), indentation(indent)],
   });
   ensureSyntaxTree(state, doc.length, 5000);
   if (!run({ state, dispatch: (tr) => (state = tr.state) })) return null;
@@ -56,6 +57,38 @@ describe('Enter in a comment', () => {
     expect(typed(starOnEnter, '/** done */|')).toBeNull();
     expect(typed(starOnEnter, '/**\n * done\n */|')).toBeNull();
     expect(typed(starOnEnter, '// one|')).toBeNull();
+  });
+});
+
+describe('Enter between tags', () => {
+  it('opens a line for the cursor and leaves the end of the tag below it', () => {
+    expect(typed(enterInTag, '  <div className="a">|</div>')).toBe('  <div className="a">\n    |\n  </div>');
+    expect(typed(enterInTag, '<>|</>')).toBe('<>\n  |\n</>');
+  });
+  it('has nothing to do with other brackets', () => {
+    expect(typed(enterInTag, 'a > b|</p>')).toBeNull();
+    expect(typed(enterInTag, '<b>|</i>')).toBeNull();
+    expect(typed(enterInTag, '<br />|')).toBeNull();
+  });
+});
+
+describe('three quotes', () => {
+  const over = (text: string) => {
+    const pos = text.indexOf('|');
+    const state = EditorState.create({ doc: text.replace('|', ''), extensions: [python()] });
+    ensureSyntaxTree(state, state.doc.length, 5000);
+    return overTripleQuote(state, pos, '"');
+  };
+  it('are typed over at the end of a text, one by one', () => {
+    expect(over('"""doc|"""')).toBe(true);
+    expect(over('"""doc"|""')).toBe(true);
+    expect(over('"""doc""|"')).toBe(true);
+    expect(over('"""|"""')).toBe(true);
+  });
+  it('are left alone where they begin, and so are single ones', () => {
+    expect(over('|"""doc"""')).toBe(false);
+    expect(over('a = "|"')).toBe(false);
+    expect(over('"""doc"""|')).toBe(false);
   });
 });
 

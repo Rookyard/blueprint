@@ -73,6 +73,49 @@ export const starOnEnter: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+/** Enter between a tag and its end gives the cursor a line of its own, also where tags are part of the code. */
+export const enterInTag: StateCommand = ({ state, dispatch }) => {
+  const { ranges, main } = state.selection;
+  if (state.readOnly || ranges.length > 1 || !main.empty) return false;
+  const { head } = main;
+  const line = state.doc.lineAt(head);
+  const [, opened] = /<([\w.:-]*)(?:\s[^<]*)?>$/.exec(line.text.slice(0, head - line.from)) ?? [];
+  const [, closed] = /^<\/([\w.:-]*)>/.exec(line.text.slice(head - line.from)) ?? [];
+  if (opened === undefined || opened !== closed) return false;
+  const space = /^\s*/.exec(line.text)?.[0] ?? '';
+  const inner = `\n${space}${state.facet(indentUnit)}`;
+  dispatch(
+    state.update({
+      changes: { from: head, insert: `${inner}\n${space}` },
+      selection: { anchor: head + inner.length },
+      scrollIntoView: true,
+      userEvent: 'input',
+    }),
+  );
+  return true;
+};
+
+/**
+ * Three quotes that end a text are typed over one by one. The library jumps over all three with the first,
+ * so that the other two would stay behind the text.
+ */
+export function overTripleQuote(state: EditorState, pos: number, typed: string): boolean {
+  if (typed !== '"' && typed !== "'") return false;
+  const before = new RegExp(`${typed}*$`).exec(state.sliceDoc(Math.max(0, pos - 6), pos))?.[0].length ?? 0;
+  const after = new RegExp(`^${typed}*`).exec(state.sliceDoc(pos, pos + 6))?.[0].length ?? 0;
+  if (after === 0 || after > 3) return false;
+  // Three on each side of nothing: both the beginning and the end of an empty text.
+  if (before + after === 6) return true;
+  // At the front of a text these three open it, and there's nothing to type over.
+  return before + after === 3 && /string/i.test(syntaxTree(state).resolveInner(pos, -1).name);
+}
+export const quotes = EditorView.inputHandler.of((view, from, to, text) => {
+  if (from !== to || view.state.readOnly || view.state.selection.ranges.length > 1) return false;
+  if (!overTripleQuote(view.state, from, text)) return false;
+  view.dispatch({ selection: { anchor: from + 1 }, scrollIntoView: true, userEvent: 'input.type' });
+  return true;
+});
+
 /** Whole lines, and one more each time. */
 export const selectLines: StateCommand = ({ state, dispatch }) => {
   const { doc, selection } = state;
