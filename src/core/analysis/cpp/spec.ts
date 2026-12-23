@@ -1,6 +1,15 @@
 /** What C++ looks like to the common reader. What it shares with C is in `c/spec.ts`. */
 import { cSpec, filled, has, inner, list, macroBlock, real, withoutName } from '../c/spec';
-import { type BoxRule, type Ex, lastName, type OwnRule, type Reader, type Spec, type Ty, UNKNOWN } from '../common';
+import {
+  type BoxRule,
+  type Ex,
+  lastName,
+  type OwnRule,
+  type Reader,
+  type Spec,
+  type Ty,
+  UNKNOWN,
+} from '../common';
 import { type CodeNode, field, fields } from '../tree';
 import { cppSteps } from './steps';
 
@@ -28,7 +37,8 @@ export function pathOf(node: CodeNode | undefined, read: Reader): string[] {
     return [...pathOf(field(node, 'scope'), read), ...pathOf(field(node, 'name'), read)];
   if (/^template_(function|method|type)$/.test(node.type)) return pathOf(field(node, 'name'), read);
   if (/^dependent_/.test(node.type)) return pathOf(node.children[0], read);
-  if (node.type === 'nested_namespace_specifier') return node.children.flatMap((child) => pathOf(child, read));
+  if (node.type === 'nested_namespace_specifier')
+    return node.children.flatMap((child) => pathOf(child, read));
   return /identifier$|_name$/.test(node.type) ? [leaf(node, read)] : [];
 }
 export function declared(node: CodeNode | undefined, read: Reader): Named {
@@ -53,7 +63,8 @@ export function declared(node: CodeNode | undefined, read: Reader): Named {
     } else if (/^template_(function|method|type)$/.test(type)) at = field(at, 'name');
     else if (type === 'operator_cast') {
       let params = field(at, 'declarator');
-      while (params && !field(params, 'parameters')) params = field(params, 'declarator') ?? params.children[0];
+      while (params && !field(params, 'parameters'))
+        params = field(params, 'declarator') ?? params.children[0];
       const list = field(params, 'parameters');
       const text = read.tree.text.slice(at.start, list?.start ?? at.end);
       is.isFunction = true;
@@ -78,8 +89,11 @@ export function declared(node: CodeNode | undefined, read: Reader): Named {
 
 // Types
 
-const PAIRS = list('map unordered_map multimap unordered_multimap flat_map QMap QHash QMultiMap QMultiHash TMap');
-const LISTS = list(`vector list deque set unordered_set multiset forward_list queue stack priority_queue span array
+const PAIRS = list(
+  'map unordered_map multimap unordered_multimap flat_map QMap QHash QMultiMap QMultiHash TMap',
+);
+const LISTS =
+  list(`vector list deque set unordered_set multiset forward_list queue stack priority_queue span array
   initializer_list QList QVector QSet QStack QQueue TArray TSet SmallVector`);
 const FUNCTIONS = list('function move_only_function function_ref TFunction TFunctionRef TUniqueFunction');
 
@@ -126,7 +140,10 @@ function type(node: CodeNode, read: Reader): Ty | undefined {
       if (FUNCTIONS.has(name)) return args[0]?.calls ? args[0] : { path: ['fn'], calls: true };
       const base = path.length > 0 ? read.known(path) : undefined;
       if (!base || args.length === 0) return base;
-      return { ...base, args: PAIRS.has(name) ? args.slice(0, 2) : LISTS.has(name) ? args.slice(0, 1) : args };
+      return {
+        ...base,
+        args: PAIRS.has(name) ? args.slice(0, 2) : LISTS.has(name) ? args.slice(0, 1) : args,
+      };
     }
     default:
       return undefined;
@@ -146,7 +163,10 @@ const isPlain = (is: Ty | undefined) =>
   is.calls === true ||
   is.path[0] === 'std' ||
   is.path[0] === '[]' ||
-  (is.path.length === 1 && /^(unsigned|signed|long|short|int|char|bool|float|double|void|size_t|auto|u?int\d+_t)\b/.test(is.path[0] ?? ''));
+  (is.path.length === 1 &&
+    /^(unsigned|signed|long|short|int|char|bool|float|double|void|size_t|auto|u?int\d+_t)\b/.test(
+      is.path[0] ?? '',
+    ));
 
 // Boxes
 
@@ -260,7 +280,11 @@ const typeBox: OwnRule = Object.assign(
     const is = declared(field(node, 'name'), read);
     if (body && is.name) read.box(node, is.name, 'class', typeRule, body);
     else if (body) read.walk(body);
-    else if (is.name && !read.isInFunction && /list$|^translation_unit$|^preproc_/.test(outer(node).parent?.type ?? ''))
+    else if (
+      is.name &&
+      !read.isInFunction &&
+      /list$|^translation_unit$|^preproc_/.test(outer(node).parent?.type ?? '')
+    )
       read.announce(is.name, 'class');
   },
   { rule: { ...typeRule, kind: (node: CodeNode) => (field(node, 'body') ? ('class' as const) : undefined) } },
@@ -274,10 +298,10 @@ const bodyOf = (node: CodeNode): CodeNode | undefined => {
   return { ...body, start: first.start, children: [...first.children, ...body.children], parent: node };
 };
 const functionRule: BoxRule = {
-  kind: 'function',
+  // `~Cart() = default;` is nobody's code.
+  kind: (node) => (bodyOf(node) ? 'function' : 'inside'),
   name: (node, read) => testOf(node, read)?.name ?? declared(field(node, 'declarator'), read).name,
-  params: (node, read) =>
-    testOf(node, read) ? undefined : declared(field(node, 'declarator'), read).params,
+  params: (node, read) => (testOf(node, read) ? undefined : declared(field(node, 'declarator'), read).params),
   returns: (node, read) => {
     const made = declared(field(node, 'declarator'), read);
     return made.returns ?? field(node, 'type');
@@ -320,6 +344,7 @@ function testOf(node: CodeNode, read: Reader): { name: CodeNode; on?: CodeNode }
 }
 const testRule: BoxRule = {
   ...functionRule,
+  kind: 'function',
   body: macroBlock,
   signature: (node, read) => read.flat(node).replace(/;$/, ''),
 };
@@ -331,7 +356,12 @@ const statement: OwnRule = Object.assign(
     const whole: CodeNode = { ...node, end: block.end, children: [...node.children, block] };
     read.box(whole, test.name, 'function', testRule, block);
   },
-  { rule: { ...testRule, name: (node: CodeNode, read: Reader) => macroBlock(node) && testOf(node, read)?.name } },
+  {
+    rule: {
+      ...testRule,
+      name: (node: CodeNode, read: Reader) => macroBlock(node) && testOf(node, read)?.name,
+    },
+  },
 );
 
 // Names
@@ -430,9 +460,11 @@ function declaration(node: CodeNode, read: Reader) {
 
 // Expressions
 
-const MAKERS = list(`make_unique make_shared make_optional allocate_shared make_intrusive MakeUnique MakeShared
+const MAKERS =
+  list(`make_unique make_shared make_optional allocate_shared make_intrusive MakeUnique MakeShared
   MakeShareable NewObject CreateDefaultSubobject SpawnActor CreateWidget createObject`);
-const CASTS = list(`static_cast dynamic_cast const_cast reinterpret_cast static_pointer_cast dynamic_pointer_cast
+const CASTS =
+  list(`static_cast dynamic_cast const_cast reinterpret_cast static_pointer_cast dynamic_pointer_cast
   const_pointer_cast any_cast bit_cast get get_if qobject_cast qSharedPointerCast qSharedPointerDynamicCast Cast CastChecked
   StaticCastSharedPtr cast dyn_cast cast_or_null dyn_cast_or_null down_cast narrow_cast implicit_cast`);
 const PASSES = list('move forward ref cref as_const addressof to_address MoveTemp Forward');
@@ -489,8 +521,7 @@ function call(node: CodeNode, read: Reader): Ex {
 function asValue(node: CodeNode, read: Reader): Ex {
   const typeNode = field(node, 'type');
   if (!typeNode || !/identifier$/.test(typeNode.type)) return UNKNOWN;
-  const name: CodeNode =
-    typeNode.type === 'type_identifier' ? { ...typeNode, type: 'identifier' } : typeNode;
+  const name: CodeNode = typeNode.type === 'type_identifier' ? { ...typeNode, type: 'identifier' } : typeNode;
   const args = field(field(node, 'declarator'), 'parameters');
   return args ? read.call(name, args) : read.ex(name);
 }
@@ -516,7 +547,14 @@ export const cppSpec: Spec = {
   joiner: '::',
   self: ['this'],
   hasBareMembers: true,
-  scopes: ['compound_statement', 'for_statement', 'for_range_loop', 'if_statement', 'while_statement', 'catch_clause'],
+  scopes: [
+    'compound_statement',
+    'for_statement',
+    'for_range_loop',
+    'if_statement',
+    'while_statement',
+    'catch_clause',
+  ],
   skip: [
     'preproc_def',
     'string_literal',
@@ -715,7 +753,8 @@ export const cppSpec: Spec = {
       return UNKNOWN;
     },
   },
-  wrappers: list(`unique_ptr shared_ptr weak_ptr optional reference_wrapper atomic future shared_future expected not_null
+  wrappers:
+    list(`unique_ptr shared_ptr weak_ptr optional reference_wrapper atomic future shared_future expected not_null
     observer_ptr intrusive_ptr scoped_refptr RefPtr ComPtr QPointer QSharedPointer QScopedPointer QWeakPointer
     TSharedPtr TSharedRef TWeakPtr TUniquePtr TWeakObjectPtr TObjectPtr TSoftObjectPtr TSubclassOf TOptional
     task Task awaitable Awaitable StatusOr Result`),

@@ -81,8 +81,9 @@ const depthOf = (text: string): number => {
 };
 /** Without comments and texts, which can hold brackets that mean nothing. */
 export const withoutText = (text: string) =>
-  text.replace(/\bu?8?R"([^\s()\\]{0,16})\([\s\S]*?\)\1"|\b\d[\da-fA-FxXbB.]*'(?=[\da-fA-F])|\/\*[\s\S]*?(\*\/|$)|\/\/[^\n]*|"(\\[\s\S]|[^"\\\n])*"?|'(\\.|[^'\\\n])*'?/g, (all) =>
-    blank(all),
+  text.replace(
+    /\bu?8?R"([^\s()\\]{0,16})\([\s\S]*?\)\1"|\b\d[\da-fA-FxXbB.]*'(?=[\da-fA-F])|\/\*[\s\S]*?(\*\/|$)|\/\/[^\n]*|"(\\[\s\S]|[^"\\\n])*"?|'(\\.|[^'\\\n])*'?/g,
+    (all) => blank(all),
   );
 
 let last: { text: string; is: boolean } | undefined;
@@ -123,7 +124,7 @@ export function withoutMiddle(text: string): string | undefined {
   let isChanged = false;
   let isDirective = false;
   for (const [index, line] of bare.entries()) {
-    const word = isDirective ? 'more' : /^\s*#\s*([a-z]*)/.exec(line)?.[1];
+    const word: string | undefined = isDirective ? 'more' : /^\s*#\s*([a-z]*)/.exec(line)?.[1];
     isDirective = word !== undefined && /\\\r?$/.test(line);
     const block = open[open.length - 1];
     if (word === undefined) {
@@ -135,7 +136,9 @@ export function withoutMiddle(text: string): string | undefined {
       const isMiddle =
         (block?.isMiddle === true && !block.isFirst) ||
         (/[^;{}\s]\s*$/.test(before) &&
-          !/(\b(public|private|protected|slots|signals|Q_SIGNALS|Q_SLOTS|default)|\bcase\b[^;{}]*[^:]|^\s*\w+)\s*:$/.test(before));
+          !/(\b(public|private|protected|slots|signals|Q_SIGNALS|Q_SLOTS|default)|\bcase\b[^;{}]*[^:]|^\s*\w+)\s*:$/.test(
+            before,
+          ));
       open.push({ isMiddle, isFirst: true });
     } else if (block && /^el/.test(word)) block.isFirst = false;
     else if (word === 'endif') open.pop();

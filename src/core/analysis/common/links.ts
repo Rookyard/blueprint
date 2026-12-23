@@ -76,7 +76,7 @@ const isWritten = (decl: Decl) => decl.id !== undefined || decl.isAlias === true
 const isOwn = (decl: Decl) => decl.id !== undefined && isType(decl) && !decl.isAlias;
 const joined = (...parts: string[][]) => parts.flat().join('.');
 /** Which file's type it is, where several have one of that name. */
-const OF_FILE = /\u0000[^\u0000]*\u0000/g;
+const OF_FILE = /«[^»]*»/g;
 
 export class CommonProject {
   readonly modules = new Map<ProjectPath, CommonModule>();
@@ -217,7 +217,7 @@ export class CommonProject {
     const home = this.homeOf(module);
     if (!decl.on) {
       const name = joined(home, decl.scope.path, [decl.name]);
-      return module.spec.isGlobal && this.isSeveral(name) ? `${name}\u0000${module.path}\u0000` : name;
+      return module.spec.isGlobal && this.isSeveral(name) ? `${name}«${module.path}»` : name;
     }
     const on = this.typeKey({ type: decl.on, place: { module, scope: decl.scope } });
     return `${on ?? joined(home, decl.scope.path, decl.on.path)}.${decl.name}`;
@@ -451,7 +451,8 @@ export class CommonProject {
           isTyped || rest.length > 0
             ? this.typeInWhole(whole, first, 0)
             : this.memberOfWhole(whole, first, true, 0);
-        if (own) return rest.reduce<Value | undefined>((of, name) => of && this.memberOf(of, name, place), own);
+        if (own)
+          return rest.reduce<Value | undefined>((of, name) => of && this.memberOf(of, name, place), own);
       }
     }
     const go = (from: Value | undefined) =>
