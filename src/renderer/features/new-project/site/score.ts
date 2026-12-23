@@ -150,6 +150,7 @@ export const builtOf = (language: LanguageId | null): { material: Material; hue:
  */
 export const BEATS = {
   across: 640,
+  covered: 660,
   hooked: 260,
   lifted: 760,
   opens: 380,

@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { LanguageId } from '../../../../shared';
 import { useMotion } from '../../../app/motion';
+import { usePhase } from '../../../app/phase';
 import { Field, type TownProject } from '../../../field';
 import { pictureInks } from '../../../field/inks';
 import { useProject } from '../../../state/project';
@@ -199,6 +200,20 @@ function hangSigns(now: Live, over: HTMLElement) {
   };
 }
 
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+/** An open project still has to come up behind the picture. It never takes this long, so nobody waits longer. */
+const COMES_UP = 1500;
+/** With another project open before, the workspace is there all the time, and only changes. */
+const CHANGES = 450;
+function comesUp(): Promise<void> {
+  if (usePhase.getState().covered) return wait(CHANGES);
+  let stop = () => {};
+  const there = new Promise<void>((done) => {
+    stop = usePhase.subscribe((s) => s.covered && done());
+  });
+  return Promise.race([there, wait(COMES_UP)]).finally(() => stop());
+}
+
 /**
  * From the site to the town on the home screen, where the building is set down, and in through its door.
  * `ready` ends when the project is open behind the picture. Resolves when nothing of the picture is left.
@@ -207,14 +222,15 @@ function hangSigns(now: Live, over: HTMLElement) {
  */
 export async function setDown({ plan, ready }: { plan: Plan; ready: Promise<unknown> }): Promise<void> {
   const now = live;
-  const there = ready.then(
+  if (!now || document.hidden) {
+    await ready.catch(() => {});
+    return;
+  }
+  const open = ready.then(comesUp);
+  const there = open.then(
     () => true,
     () => false,
   );
-  if (!now || document.hidden) {
-    await there;
-    return;
-  }
   for (const project of now.town) if (project.id === plan.id) project.name = plan.name;
   now.scene.setPlan(plan);
   if (now.calm) return fade(now, there);
@@ -222,7 +238,11 @@ export async function setDown({ plan, ready }: { plan: Plan; ready: Promise<unkn
   const { field, scene, stage, host } = now;
   const { over, remove } = cover(css.flight ?? '', () => scene.skip());
   const signs = hangSigns(now, over);
-  const flies = scene.fly(ready, (beat) => {
+  // What the questions leave free is a clean sheet, until the picture has the whole window.
+  const under = document.createElement('div');
+  under.className = css.under ?? '';
+  const flies = scene.fly(open, (beat) => {
+    if (beat === 'covered') under.remove();
     if (beat === 'signs') signs.show((project) => project.id !== plan.id);
     if (beat === 'sign') signs.show(() => true);
     if (beat === 'in') signs.leave();
@@ -230,26 +250,28 @@ export async function setDown({ plan, ready }: { plan: Plan; ready: Promise<unkn
   // Drawn once with the questions still free, so nothing flashes when it moves over them.
   field.step(0.01);
   over.prepend(stage);
-  document.body.append(over);
+  host.setAttribute('data-away', '');
+  document.body.append(under, over);
   // Nobody watches a window that's hidden, and its clock stands still.
   const hidden = () => {
-    if (document.hidden) void there.then((open) => scene.end(open));
+    if (document.hidden) void there.then((works) => scene.end(works));
   };
   document.addEventListener('visibilitychange', hidden);
-  const open = await flies;
+  const arrived = await flies;
   document.removeEventListener('visibilitychange', hidden);
   signs.stop();
-  if (!open && host.isConnected) {
+  if (!arrived && host.isConnected) {
+    host.removeAttribute('data-away');
     host.append(stage);
     field.setLayer(scene);
   } else {
     if (live === now) live = null;
     close(now);
   }
+  under.remove();
   remove();
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** The same without movement: the town comes up with the building in it, and goes when the project is there. */
 async function fade(now: Live, there: Promise<boolean>): Promise<void> {
   const { over, remove } = cover(`${css.flight ?? ''} ${css.fades ?? ''}`, () => {});
