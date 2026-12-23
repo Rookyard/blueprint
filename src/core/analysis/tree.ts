@@ -57,7 +57,7 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
     if (!cursor.gotoFirstChild()) return;
     do {
       const { nodeType, startIndex: start, endIndex: end } = cursor;
-      const type = /^(line|block|multiline)_comment$/.test(nodeType) ? 'comment' : nodeType;
+      const type = /^(line|block|multiline|documentation)_comment$/.test(nodeType) ? 'comment' : nodeType;
       const isMissing = cursor.nodeIsMissing && !options.mayMiss?.(text, start);
       if ((isMissing || type === 'ERROR') && options.isBroken?.(text, start) !== false) {
         problem ??= `Line ${lines.at(start).line}: this doesn't read as ${title}.`;

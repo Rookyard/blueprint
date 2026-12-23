@@ -40,7 +40,7 @@ export const commonParts =
         const whole = nodeAround(name, body ?? node);
         const range = steps.range(whole);
         if (taken.has(`${range.start.line}:${range.start.column}`)) return [];
-        return [{ kind: 'state', label: `Remember ${words(read.say(name))}`, range }];
+        return [{ kind: 'state', label: `Remember ${kept(read.say(name))}`, range }];
       });
       return members(
         id,
@@ -93,9 +93,20 @@ function boxAt(
   }
   return found;
 }
+/** `isPaid` is about whether something is paid. */
+function kept(name: string): string {
+  const found = /^[_$@]*(is|has|can)(?=[A-Z_])_?(.+)$/i.exec(name);
+  return found ? `whether it ${found[1]?.toLowerCase()} ${words(found[2] ?? '')}` : words(name);
+}
 function nodeAround(node: CodeNode, body: CodeNode): CodeNode {
   let at = node;
-  while (at.parent && at.parent !== body && at.parent.start >= body.start && at.parent.end <= body.end)
+  while (
+    at.parent &&
+    at.parent !== body &&
+    !/^(\w+_)?parameter(s|_list)$/.test(at.parent.type) &&
+    at.parent.start >= body.start &&
+    at.parent.end <= body.end
+  )
     at = at.parent;
   return at;
 }
