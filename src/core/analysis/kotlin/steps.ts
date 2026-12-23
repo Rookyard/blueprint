@@ -578,6 +578,8 @@ function called(node: CodeNode, steps: CommonSteps): Say | undefined {
     return { t: 'pair', op: '==', a: length, b: number('0') };
   if (/^(isNotEmpty|isNotBlank)$/.test(name)) return { t: 'pair', op: '>', a: length, b: number('0') };
   if (name === 'count' && args.length === 0) return length;
+  // `row.split(",").takeIf { it.size == 3 }` is still what was split.
+  if (/^(takeIf|takeUnless)$/.test(name)) return steps.say(on);
   if (/^(let|run|also|apply|use)$/.test(name) && first) {
     const said = steps.say(first);
     const inner = statements(blockIn(first));

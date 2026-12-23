@@ -513,6 +513,11 @@ function called(node: CodeNode, steps: CommonSteps): Say | undefined {
     const about = wordsIn(said.replace(/^on(?=\p{Lu})/iu, '')).join(' ');
     return said ? phrase(`Tell others about ${about}`) : undefined;
   }
+  if (/^Wait(Async|One)?$/.test(name) && hasOne && args.length === 0) {
+    const what = onSay();
+    const said = what.t === 'member' || what.t === 'name' ? wordsIn(what.name).join(' ') : '';
+    if (said) return phrase(`Wait for the ${said}`);
+  }
   if (!hasOne || /^(Results|TypedResults|Result)$/.test(of)) {
     if (Object.hasOwn(ANSWERS, name) && args.length < 3) return { t: 'text', value: ANSWERS[name] ?? '' };
     if (
