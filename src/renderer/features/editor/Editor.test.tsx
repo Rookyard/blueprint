@@ -3,7 +3,7 @@ import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defaultSettings, type SymbolNode } from '../../../shared';
 import { useGraph } from '../../state/graph';
 import { useNotes } from '../../state/notes';
@@ -16,6 +16,7 @@ import { unsavedWork } from './buffers';
 import { drafts, MemoryDrafts } from './buffers/drafts';
 import { offerLeftovers } from './buffers/leftovers';
 import { Editor } from './Editor';
+import { openEditors } from './plug';
 import { agent, fakeApi, settle } from './testing/fake-api';
 import { activeSession } from './view/commands';
 import { showUsesAt } from './view/jump';
@@ -415,4 +416,28 @@ it('stays where the person is when the bar only opens, and closes the line bar w
   await user.type(await screen.findByRole('textbox', { name: /^Go to a line/ }), '3');
   act(() => view.contentDOM.focus());
   await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Go to a line/ })).toBeNull());
+});
+
+it('starts beside another view of the file at the same place, and never writes a dropped file into the code', async () => {
+  const { view } = await openTab();
+  vi.spyOn(view.scrollDOM, 'clientHeight', 'get').mockReturnValue(400);
+  const at = text.indexOf('brew');
+  act(() => view.dispatch({ selection: { anchor: at } }));
+  render(
+    <UiProvider>
+      <Editor params={{ path }} tabId="tab_beside" visible />
+    </UiProvider>,
+  );
+  await waitFor(() => expect(document.querySelectorAll('.cm-editor')).toHaveLength(2));
+  const beside = openEditors().find((e) => e.view !== view)?.view;
+  expect(beside?.state.selection.main.head).toBe(at);
+
+  const drop = new Event('drop', { bubbles: true, cancelable: true });
+  Object.assign(drop, {
+    dataTransfer: { types: ['Files'], files: [new File(['secret'], 'x.txt')], getData: () => '' },
+  });
+  view.contentDOM.dispatchEvent(drop);
+  expect(drop.defaultPrevented).toBe(true);
+  await settle(30);
+  expect(view.state.doc.toString()).toBe(text);
 });

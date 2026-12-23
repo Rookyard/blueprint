@@ -113,6 +113,14 @@ export const basics = (session: Session): Extension => [
   // Its own list misses some letters that turn code around.
   highlightSpecialChars({ addSpecialChars: /[\u202a-\u202c\u2060-\u2069]/gu }),
   dropCursor(),
+  // Its own way is to write what's in a dropped file into the code.
+  EditorView.domEventHandlers({
+    drop: (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return false;
+      event.preventDefault();
+      return true;
+    },
+  }),
   indentOnInput(),
   bracketMatching(),
   closeBrackets(),
