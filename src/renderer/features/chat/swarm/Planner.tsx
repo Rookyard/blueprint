@@ -203,6 +203,7 @@ function PlannedLane({ member, last }: { member: PlannedMember; last: boolean })
   const files = useGraph((s) => s.graph.files);
   const agent = connected.find((a) => a.id === member.agentId);
   const id = useId();
+  const stay = useRef<HTMLDivElement>(null);
   const folders = useMemo(() => {
     const found = new Set<string>();
     for (const path of Object.keys(files)) {
@@ -263,21 +264,25 @@ function PlannedLane({ member, last }: { member: PlannedMember; last: boolean })
               ))}
           </div>
         )}
-        <label className={css.stay}>
-          Stays in
+        <div ref={stay} className={css.stay}>
+          <label htmlFor={id}>Stays in</label>
           <input
-            list={id}
+            id={id}
             value={member.area}
             placeholder="anywhere"
             spellCheck={false}
             onChange={(e) => editLane(member.id, { area: e.target.value })}
           />
-          <datalist id={id}>
-            {folders.map((f) => (
-              <option key={f} value={f} />
-            ))}
-          </datalist>
-        </label>
+          {folders.length > 0 && (
+            <Menu
+              align="end"
+              under={stay}
+              items={folders.map((f) => ({ label: f, run: () => editLane(member.id, { area: f }) }))}
+            >
+              <IconButton icon={CaretDown} size="s" label="Pick a folder" />
+            </Menu>
+          )}
+        </div>
       </div>
     </article>
   );

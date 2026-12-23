@@ -74,8 +74,9 @@ export interface Run {
   side: 'left' | 'right' | 'top' | 'bottom';
   path: string;
 }
-/** Less room than this and a wire is only a blot. */
+/** Less room than this and a wire is only a blot. From the side it also has to go up or down in it. */
 const ROOM = 18;
+const ROOM_BESIDE = 40;
 /**
  * The way from a button to a box, like the wires in the blueprint: level out of the one, level into
  * the head of the other. Nothing when the button is under the box or right beside it.
@@ -103,10 +104,10 @@ export function wireBetween(from: DOMRect, box: DOMRect, head: number): Run | nu
       path: `M${start.x} ${start.y}C${start.x} ${start.y + pull * way} ${end.x} ${end.y - pull * way} ${end.x} ${end.y}`,
     };
   };
-  if (box.left - from.right >= ROOM) {
+  if (box.left - from.right >= ROOM_BESIDE) {
     return level({ x: from.right, y: middle.y }, { x: box.left, y: port }, 'left');
   }
-  if (from.left - box.right >= ROOM) {
+  if (from.left - box.right >= ROOM_BESIDE) {
     return level({ x: from.left, y: middle.y }, { x: box.right, y: port }, 'right');
   }
   const x = Math.max(box.left + ROOM, Math.min(box.right - ROOM, middle.x));
