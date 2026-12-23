@@ -150,7 +150,7 @@ export function Server({ git }: { git: GitReady }) {
         <CaretDown size={11} weight="bold" aria-hidden="true" />
       </button>
       <span className={css.apart} title={sayServer(git)}>
-        {sayServer(git)}
+        <span>{sayServer(git)}</span>
       </span>
       {next && <Button onClick={next.run}>{next.label}</Button>}
       <Menu items={() => serverMenu(git)} align="end">

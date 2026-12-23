@@ -496,4 +496,12 @@ div.themeDialog {
   .column {
     padding-inline: var(--space-4);
   }
+  /* A control that would squeeze its words goes under them. */
+  .row:not(.wide) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .row:not(.wide) > .about {
+    flex: 1 1 210px;
+  }
 }
