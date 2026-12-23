@@ -87,7 +87,7 @@ teach('screen', 'tsx jsx vue svelte astro razor cshtml xaml erb ejs hbs liquid t
 teach('code', 'ts mts cts js mjs cjs');
 teach(
   'script',
-  'py pyi go rs java kt kts swift c h cc cpp cxx hpp cs fs vb rb php lua dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
+  'py pyi go rs java kt kts swift c h cc cpp cxx hpp cs fs vb rb rake ru php phtml lua luau dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
 );
 teach('style', 'css scss sass less styl pcss');
 teach('markup', 'html htm xhtml xml');
@@ -113,6 +113,7 @@ const byName: Record<string, FileKind> = {
   'go.mod': 'package',
   'package.swift': 'package',
   gemfile: 'package',
+  rakefile: 'script',
   'composer.json': 'package',
   'requirements.txt': 'package',
   'package-lock.json': 'lock',

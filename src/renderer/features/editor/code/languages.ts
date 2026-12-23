@@ -15,6 +15,12 @@ const BY_NAME: Record<string, string> = {
   '.eslintrc': 'JSON',
   'package-lock.json': 'JSON',
   makefile: 'CMake',
+  rakefile: 'Ruby',
+  gemfile: 'Ruby',
+  guardfile: 'Ruby',
+  vagrantfile: 'Ruby',
+  podfile: 'Ruby',
+  fastfile: 'Ruby',
 };
 const BY_EXTENSION: Record<string, string> = {
   mts: 'TypeScript',
@@ -29,6 +35,11 @@ const BY_EXTENSION: Record<string, string> = {
   cmd: 'Shell',
   htm: 'HTML',
   toml: 'TOML',
+  luau: 'Lua',
+  phtml: 'PHP',
+  rake: 'Ruby',
+  ru: 'Ruby',
+  gemspec: 'Ruby',
 };
 
 export function languageOf(path: ProjectPath): LanguageDescription | null {

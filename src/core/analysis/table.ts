@@ -3,6 +3,7 @@ import { c } from './c';
 import { go } from './go';
 import { java } from './java';
 import type { Language } from './language';
+import { lua } from './lua';
 import { php } from './php';
 import { python } from './python';
 import { ruby } from './ruby';
@@ -16,6 +17,7 @@ export const LANGUAGES: Language[] = [
   go,
   java,
   javascript,
+  lua,
   php,
   python,
   ruby,
