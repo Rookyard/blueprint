@@ -4,29 +4,31 @@
 wires, and works out the smallest update. Everything here runs in slices of about 12 ms, in this
 thread (tests, browser preview) or in a process of its own (`src/main/analysis`, on the desktop).
 
-| File           | What it does                                                                             |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| `typescript/`  | `outline` finds boxes by syntax, `project` is the program, `links` follows calls by type |
-|                | `resolve` finds the file behind an import, `helpers` answers the editor                  |
-|                | `given` knows what Nuxt hands to every file without an import                            |
-| `python/`      | `read` finds boxes and names, `links` follows them across files, `scan` needs no parser  |
-| `go/`          | the same for Go, by the types it writes down, `systems` knows files for one computer     |
-| `java/`        | the same for Java, with overloads, inheritance and what its own lists and maps hold      |
-| `swift/`       | the same for Swift: extensions go to their type, labels tell functions apart, a view's   |
-|                | `body` is the view's own code. `ready` hides `#if` and words newer than the grammar      |
-| `rust/`, `c/`  | described in a `spec.ts`, and read by what's in `common/`                                |
-| `common/`      | `read` finds boxes, `links` follows names, `steps` and `parts` take code apart, all from |
-|                | a description of the language (`spec`)                                                   |
-| `table.ts`     | every language, one line each. `language.ts` says what there is to say about one         |
-| `readers.ts`   | finds `reader.ts` and `grammar.ts` in the folder of each language. The desktop's main    |
-|                | program uses `table.ts` too, and must not carry these                                    |
-| `languages.ts` | which files count, and in what language they are                                         |
-| `load.ts`      | loads a grammar when a project has a file for it. `tree.ts` is the tree that comes out   |
-| `trees.ts`     | every language with a tree behind one shape for the service                              |
-| `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`   |
-| `areas.ts`     | groups folders                                                                           |
-| `touched.ts`   | which functions a change touched, from two texts, without waiting for anything           |
-| `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged               |
+| File           | What it does                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `typescript/`  | `outline` finds boxes by syntax, `project` is the program, `links` follows calls by type          |
+|                | `resolve` finds the file behind an import, `helpers` answers the editor                           |
+|                | `given` knows what Nuxt hands to every file without an import                                     |
+| `python/`      | `read` finds boxes and names, `links` follows them across files, `scan` needs no parser           |
+| `go/`          | the same for Go, by the types it writes down, `systems` knows files for one computer              |
+| `java/`        | the same for Java, with overloads, inheritance and what its own lists and maps hold               |
+| `swift/`       | the same for Swift: extensions go to their type, labels tell functions apart, a view's            |
+|                | `body` is the view's own code. `ready` hides `#if` and words newer than the grammar               |
+| `rust/`, `c/`  | described in a `spec.ts`, and read by what's in `common/`                                         |
+| `cpp/`         | C++ on top of what `c/` knows. `ready` hides what Qt, Unreal and other macros put in the way      |
+| `objc/`        | Objective-C, the same way. The three see each other's code, and what's in a `.h` says whose it is |
+| `common/`      | `read` finds boxes, `links` follows names, `steps` and `parts` take code apart, all from          |
+|                | a description of the language (`spec`)                                                            |
+| `table.ts`     | every language, one line each. `language.ts` says what there is to say about one                  |
+| `readers.ts`   | finds `reader.ts` and `grammar.ts` in the folder of each language. The desktop's main             |
+|                | program uses `table.ts` too, and must not carry these                                             |
+| `languages.ts` | which files count, and in what language they are                                                  |
+| `load.ts`      | loads a grammar when a project has a file for it. `tree.ts` is the tree that comes out            |
+| `trees.ts`     | every language with a tree behind one shape for the service                                       |
+| `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`            |
+| `areas.ts`     | groups folders                                                                                    |
+| `touched.ts`   | which functions a change touched, from two texts, without waiting for anything                    |
+| `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged                        |
 
 - Ids: `path#Outer.inner`, `~2` for a repeat, `path#default` for a default export without a name.
 - A file's own id is a box only when code at its top is connected to something.
@@ -38,6 +40,11 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 - C: a function is one box, where it's written. A prototype only makes it visible (`announce`). With several
   of one name, the `Makefile` or `CMakeLists.txt` says which are one program (`build.ts`). `ready.ts` hides
   what the grammar can't follow. A file counts as half written when its brackets don't fit.
+- C++: a class is where its body is, a method where it's written, called `Cart::add` when that's another file.
+  `Cart cart(owner)` makes a `Cart` in a function and announces a function outside of one. A name in a method is
+  looked up in its class first, and when the class builds on one from outside, a name nobody knows is no guess.
+  Types of one name in several programs are kept apart by their file.
+- Objective-C: a method's name is its whole selector, `addItem:count:`. `@implementation` only adds to its class.
 - `ops->open()` leads to every function that is put in that field (`fill`), as `likely`. So do methods that
   an interface or a trait asks for.
 - Swift: a struct that is a `View` (or `App`, `Scene`, `Widget`...) and has a `body` is a component. What it

@@ -318,10 +318,9 @@ describe('Objective-C', () => {
     expect(await all('Cart.m#Cart.initWithOwner:')).toMatchInlineSnapshot(`
       [
         "input: Take owner",
-        "choice: If self = [super init]",
-        "  step: Copy the owner as owner",
-        "  step: Set stored",
-        "  step: Set log",
+        "step: Copy the owner as owner",
+        "step: Set stored",
+        "step: Set log",
         "output: Give back this",
       ]
     `);

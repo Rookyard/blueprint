@@ -36,6 +36,17 @@ export const objcSteps: StepSpec = {
   step: (node, steps) => {
     const base = steps.base(node);
     switch (node.type) {
+      case 'if_statement': {
+        // Everybody writes `if (self = [super init])`, and what counts is what's in there.
+        const cond = steps.code(field(node, 'condition')).replace(/^[\s(]+|[\s)]+$/g, '');
+        const isUsual = /^self(\s*=\s*\[\s*super\b.*)?$/s.test(cond) && !field(node, 'alternative');
+        return isUsual ? steps.body(field(node, 'consequence')) : cSteps.step?.(node, steps);
+      }
+      case 'assignment_expression': {
+        const [left, right] = [field(node, 'left'), field(node, 'right')];
+        if (steps.code(left) !== 'self' || !/^\[\s*super\b/.test(steps.code(right))) return undefined;
+        return [{ ...base, s: 'do', what: phrase('Set up what it builds on') }];
+      }
       case 'for_statement': {
         const each = eachIn(node);
         if (!each) return undefined;
