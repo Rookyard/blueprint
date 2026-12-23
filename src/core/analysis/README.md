@@ -14,7 +14,7 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | `java/`        | the same for Java, with overloads, inheritance and what its own lists and maps hold               |
 | `swift/`       | the same for Swift: extensions go to their type, labels tell functions apart, a view's            |
 |                | `body` is the view's own code. `ready` hides `#if` and words newer than the grammar               |
-| `rust/`, `c/`  | described in a `spec.ts`, and read by what's in `common/`                                         |
+| `rust/`, `c/`  | described in a `spec.ts`, and read by what's in `common/`. So is every language not named here    |
 | `cpp/`         | C++ on top of what `c/` knows. `ready` hides what Qt, Unreal and other macros put in the way      |
 | `objc/`        | Objective-C, the same way. The three see each other's code, and what's in a `.h` says whose it is |
 | `common/`      | `read` finds boxes, `links` follows names, `steps` and `parts` take code apart, all from          |
@@ -25,10 +25,12 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
 | `languages.ts` | which files count, and in what language they are                                                  |
 | `load.ts`      | loads a grammar when a project has a file for it. `tree.ts` is the tree that comes out            |
 | `trees.ts`     | every language with a tree behind one shape for the service                                       |
+| `web/`         | HTML, CSS, SCSS and Less, without a grammar, and who uses which rule                              |
 | `parts/`       | code becomes steps (`model`), steps become named parts (`build`), names become `words`            |
 | `areas.ts`     | groups folders                                                                                    |
 | `touched.ts`   | which functions a change touched, from two texts, without waiting for anything                    |
-| `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged                        |
+| `assets.ts`    | type libraries and grammars, built in as text so nothing extra is packaged. Grammars are packed   |
+|                | with gzip by `packaging/packed.ts` (45 MB become 5) and unpacked when one is first needed         |
 
 - Ids: `path#Outer.inner`, `~2` for a repeat, `path#default` for a default export without a name.
 - A file's own id is a box only when code at its top is connected to something.
@@ -51,6 +53,12 @@ thread (tests, browser preview) or in a process of its own (`src/main/analysis`,
   keeps is a part of it and not a box, except for values that are worked out each time. An extension of a
   type from another file has a box of its own that extends it.
 - `likely`: Python by name, or a member of an interface that at most three things implement.
+- Scala: `object Cart` beside `class Cart` is the same thing. A class only has the members that are written,
+  so `Cart.apply` leads nowhere. What's added with `extension` or an implicit class counts as the type's.
+- PowerShell: the grammar has a node for each kind of sign that could stand around a value, and `shape` takes
+  them off. `reader` helps it over empty blocks and paths without quotes. Variables ignore capitals, functions don't.
+- Files that hand on what they bring in (`source`, `. ./x.ps1`, `require`, `export`) can do that in circles, and
+  thousands of them. `handedIn` in `common/links.ts` goes only as far as a name needs it.
 - `single.ts` reads Vue and Svelte files: one component per file, its functions inside, `renders` for the
   tags it shows. Everything but the script becomes spaces, and what the markup uses is put behind the end.
 - Half-written code keeps the last good reading and sets `problem` on the file.
