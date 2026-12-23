@@ -112,7 +112,7 @@ describe('Vue and Svelte files', () => {
       'state: Remember cups and is hot',
       'member: Pour',
       'member: Tell',
-      'markup: Show the page',
+      'markup: Show the name',
     ]);
   });
   it('reads components without setup, watchers and pieces with several statements', async () => {
