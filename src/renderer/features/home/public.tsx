@@ -1,5 +1,6 @@
 /** What other features may use from projects: opening, switching and making them. */
 export { asBuilding, inTown } from './in-town';
+
 import { type Arrival, openRoot, pickAndOpen, showDialog } from './projects';
 
 /** Asks for a folder and opens it. Settles unsaved work first and explains what goes wrong. */

@@ -661,8 +661,7 @@ export class Field {
     for (let x = 0; x < width; x++) {
       const u = (middle + (x - seen) / k) / wide;
       const far = (15 + Math.sin(u / 61 + 4) * 7 + Math.sin(u / 23) * 2.4) * k;
-      const near =
-        (7 + Math.sin(u / 47) * 4.2 + Math.sin(u / 19 + 2) * 1.7 + Math.sin(u / 113 + 1) * 7) * k;
+      const near = (7 + Math.sin(u / 47) * 4.2 + Math.sin(u / 19 + 2) * 1.7 + Math.sin(u / 113 + 1) * 7) * k;
       picture.rect(x, ground - far, 1, far, inks.far);
       picture.tone(x, ground - near, 1, near + 1, inks.ground, 0.5);
       picture.rect(x, ground, 1, height - ground, inks.ground);
@@ -1007,7 +1006,11 @@ export class Field {
     const houses = this.buildings.filter((b) => b.windows.length > 1);
     return houses.reduce<Building | null>((best, b) => (!best || score(b) > score(best) ? b : best), null);
   }
-  private drawSmoke(b: Building, inks: SkyInks, ground: number, time: number) {
+  /** The smoke of a building that someone else draws. `share` is how much of it is there yet. */
+  smoke(b: Building, ground: number, share: number) {
+    if (this.inks && share > 0) this.drawSmoke(b, this.inks, ground, this.time, share);
+  }
+  private drawSmoke(b: Building, inks: SkyInks, ground: number, time: number, share = 1) {
     const chimney = chimneyOf(b);
     const k = this.camera?.zoom ?? 1;
     if (this.calm || !chimney || k > 9) return;
@@ -1022,7 +1025,7 @@ export class Field {
         for (let dx = -Math.floor(r); dx <= r; dx++) {
           const sx = Math.round(px + dx);
           const sy = Math.round(py + dy);
-          if (dx * dx + dy * dy <= r * r + 0.4 && threshold(sx, sy) < 1.25 - t * 1.3)
+          if (dx * dx + dy * dy <= r * r + 0.4 && threshold(sx, sy) < (1.25 - t * 1.3) * share)
             this.dots.set(sx, sy, inks.cloud);
         }
       }

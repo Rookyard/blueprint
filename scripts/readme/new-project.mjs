@@ -14,9 +14,23 @@ import { readPng, writeGif } from './gif.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const STEP = 50;
-const { THEME: theme = 'day', OUT: out = 'shots/new-project.gif', SHEET: sheet, SHAPE: shape = 'gable' } = process.env;
-const { PROJECTS: projects = '6', OPENS: opens = '1500', FAILS: fails, NAME: name = 'tea-garden' } = process.env;
-const { MOTION: motion = 'full', LANGUAGE: language = 'typescript', LABEL: label = 'new-project' } = process.env;
+const {
+  THEME: theme = 'day',
+  OUT: out = 'shots/new-project.gif',
+  SHEET: sheet,
+  SHAPE: shape = 'gable',
+} = process.env;
+const {
+  PROJECTS: projects = '6',
+  OPENS: opens = '1500',
+  FAILS: fails,
+  NAME: name = 'tea-garden',
+} = process.env;
+const {
+  MOTION: motion = 'full',
+  LANGUAGE: language = 'typescript',
+  LABEL: label = 'new-project',
+} = process.env;
 
 /** What's answered when, in milliseconds. */
 const letters = [...name].map((_, i) => [700 + i * 110, { name: name.slice(0, i + 1) }]);
@@ -30,7 +44,22 @@ const ANSWERS = [
   [typed + 5700, { message: 'Plan my garden', settled: { message: true } }],
 ];
 const GO = typed + 7700;
-const MOMENTS = [600, typed + 200, typed + 1200, typed + 3500, typed + 6300, GO - 100, GO + 300, GO + 800, GO + 1300, GO + 1800, GO + 2350, GO + 2850, GO + 3300, GO + 3550];
+const MOMENTS = [
+  600,
+  typed + 200,
+  typed + 1200,
+  typed + 3500,
+  typed + 6300,
+  GO - 100,
+  GO + 300,
+  GO + 800,
+  GO + 1300,
+  GO + 1800,
+  GO + 2350,
+  GO + 2850,
+  GO + 3300,
+  GO + 3550,
+];
 
 export default async ({ page, open, shot }) => {
   await page.clock.install({ time: new Date('2026-06-05T10:00:00') });
@@ -53,7 +82,10 @@ export default async ({ page, open, shot }) => {
       for (; waiting[0] && waiting[0][0] <= time; waiting.shift())
         await page.evaluate((next) => window.newProject.say(next), waiting[0][1]);
       if (time < GO && time + STEP >= GO)
-        await page.evaluate(([opens, works]) => void window.newProject.go(opens, works), [Number(opens), !fails]);
+        await page.evaluate(
+          ([opens, works]) => void window.newProject.go(opens, works),
+          [Number(opens), !fails],
+        );
       await page.clock.runFor(STEP);
       time += STEP;
       // The workspace is loaded by the real clock.
@@ -68,7 +100,9 @@ export default async ({ page, open, shot }) => {
     }
   };
   if (sheet) {
-    for (const at of sheet === '1' ? MOMENTS : sheet.split(',').map((at) => (at.startsWith('+') ? GO + Number(at) : Number(at)))) {
+    for (const at of sheet === '1'
+      ? MOMENTS
+      : sheet.split(',').map((at) => (at.startsWith('+') ? GO + Number(at) : Number(at)))) {
       await go(at);
       await shot(`shots/${label}-${String(at).padStart(5, '0')}.png`);
     }

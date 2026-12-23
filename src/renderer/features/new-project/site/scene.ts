@@ -377,7 +377,8 @@ export class SiteScene implements Layer {
     const { town, window: light, ground, cloud, far, bands } = inks;
     const horizon = bands.at(-1) ?? 0;
     const plain = this.theme.id === 'contrast';
-    const hue = (index: number | null) => (index === null ? null : ink(this.theme.agents[index] ?? '#808080'));
+    const hue = (index: number | null) =>
+      index === null ? null : ink(this.theme.agents[index] ?? '#808080');
     const paper = clearOn([horizon, bands[1] ?? horizon], [cloud, light, town], 1.35);
     return {
       ...inks,
@@ -426,6 +427,7 @@ export class SiteScene implements Layer {
     this.drawTrees(dots, b, ground, near, usual);
     if (decor > 0) this.drawPlate(dots, b, ground, decor);
     this.drawHouse(dots, { ...b, x: b.x + sway }, ground - lift, { time, usual, near, goneIn });
+    if (flight && !goneIn) this.field.smoke(b, ground, lit);
     if (hung > 0 || (flight && flight.time < BEATS.lowers)) this.drawSling(dots, b, ground, pose, lift, sway);
     if (decor > 0) {
       this.drawScaffold(dots, b, ground, decor);
@@ -448,7 +450,8 @@ export class SiteScene implements Layer {
     const { inks, parts, flight, view } = this;
     if (!inks) return;
     const { width, height, data } = dots;
-    if (this.stencil.width !== width || this.stencil.height !== height) this.stencil = new Dots(width, height);
+    if (this.stencil.width !== width || this.stencil.height !== height)
+      this.stencil = new Dots(width, height);
     const { stencil } = this;
     const u = b.scale;
     const waiting = flight !== null && !flight.ready && flight.time >= BEATS.in;
@@ -523,7 +526,13 @@ export class SiteScene implements Layer {
           dots.rect(x, y, b.pane, b.pane, inks.glass);
           for (let i = 0; i < b.pane; i++) {
             const from = Math.round(b.pane * 0.95) - i;
-            dots.rect(x + Math.max(0, from), y + i, Math.min(b.pane - Math.max(0, from), b.pane * 0.28), 1, inks.shine);
+            dots.rect(
+              x + Math.max(0, from),
+              y + i,
+              Math.min(b.pane - Math.max(0, from), b.pane * 0.28),
+              1,
+              inks.shine,
+            );
           }
         }
         dots.rect(x + half, y, bar, b.pane, now.ink);
@@ -531,7 +540,7 @@ export class SiteScene implements Layer {
         dots.rect(x - bar, y + b.pane, b.pane + bar * 2, bar, joints[0] ?? inks.joint);
       }
     }
-    if (parts.letter >= ARRIVES && near > 0.12 && !goneIn && parts.walls >= 0) {
+    if (parts.letter >= ARRIVES && near > 0.12 && !goneIn) {
       const frame = Math.max(1, Math.round(u * 0.3));
       const [x, y] = [b.x + Math.round(room.x), ground - Math.round(room.up + room.height)];
       const rim = mix(now.ink, inks.window, 0.42);
@@ -588,7 +597,7 @@ export class SiteScene implements Layer {
   private crane(b: Building, time: number, near: number, hung: number, lift: number): CranePose {
     const u = b.scale;
     const pose = craneIn(b, time);
-    const { at: mast, way } = mastOf(b);
+    const { at: mast } = mastOf(b);
     const { flight } = this;
     pose.zoom = this.view.zoom;
     pose.foot = Math.round(lerp(pose.foot, 0, clamp(near * 4)));
@@ -617,7 +626,8 @@ export class SiteScene implements Layer {
       const wall = (pose.top - standsAt(this.landed) * topOf(b)) / u - 3.4;
       const low = pose.top / u - 4.6;
       goal.hook = t < up ? pile : target;
-      goal.rope = t < over ? high : t < grab ? low : t < swing ? high : lerp(high, wall, easeIn((t - swing) / 0.2));
+      goal.rope =
+        t < over ? high : t < grab ? low : t < swing ? high : lerp(high, wall, easeIn((t - swing) / 0.2));
     }
     const rests = this.trip < 0;
     const delta = Math.min(100, this.clock - this.armAt);
@@ -625,12 +635,12 @@ export class SiteScene implements Layer {
     const follow = this.arm && !this.calm ? 1 - Math.exp(-delta / (rests ? 260 : 62)) : 1;
     const was = this.arm ?? goal;
     this.arm = { hook: lerp(was.hook, goal.hook, follow), rope: lerp(was.rope, goal.rope, follow) };
-    const most = (Math.abs(this.arm.hook * u - mast) + 2 * u) * 1;
     return {
       ...pose,
       hook: Math.round(this.arm.hook * u),
       rope: Math.max(1, Math.round(this.arm.rope * u)),
-      reach: Math.max(pose.reach, way ? most : 0),
+      // The arm is as long as it has to be.
+      reach: Math.max(pose.reach, Math.abs(this.arm.hook * u - mast) + 2 * u),
     };
   }
   private armAt = 0;
@@ -657,7 +667,8 @@ export class SiteScene implements Layer {
     const { inks, flight } = this;
     if (!inks || !flight) return;
     const u = b.scale;
-    const share = clamp((flight.time - BEATS.hooked * 0.7) / 90) * (1 - clamp((flight.time - BEATS.lands) / 90));
+    const share =
+      clamp((flight.time - BEATS.hooked * 0.7) / 90) * (1 - clamp((flight.time - BEATS.lands) / 90));
     if (share <= 0) return;
     const hook = { x: b.x + pose.hook, y: ground - Math.round(pose.top) + pose.rope + unitsOf(b, 1) };
     const roof = ground - lift - (b.shape === 'gable' || b.shape === 'barn' ? b.height : topOf(b));
@@ -806,16 +817,15 @@ export class SiteScene implements Layer {
     const far = goal / u - person.x;
     const step = (delta / 1000) * 4.6;
     person.walks = !this.calm && !flight && Math.abs(far) > 0.05;
-    if (this.calm || flight) person.x = this.calm ? goal / u : person.x;
-    else if (person.walks) person.x += Math.sign(far) * Math.min(Math.abs(far), step);
+    if (person.walks) person.x += Math.sign(far) * Math.min(Math.abs(far), step);
+    else if (!flight) person.x = goal / u;
     // They look at the building, or where they go.
     person.left = person.walks ? far < 0 : way < 0;
     let pose: Pose = 'stands';
     if (person.walks) pose = 'walks';
     else if (flight) pose = Math.floor(clock / 260) % 2 ? 'up' : 'stands';
     else if (this.trip >= 0) pose = 'up';
-    else if (works && !this.calm && clock % 5200 < 3100)
-      pose = Math.floor(clock / 270) % 2 ? 'hit' : 'hits';
+    else if (works && !this.calm && clock % 5200 < 3100) pose = Math.floor(clock / 270) % 2 ? 'hit' : 'hits';
     const vest = (inks.plain ? null : inks.hue(this.wall.hue ?? 0)) ?? inks.wood;
     drawPerson(
       dots,
@@ -830,7 +840,10 @@ export class SiteScene implements Layer {
     const { inks } = this;
     if (!inks || this.calm || share < 1) return;
     const { at, way, thick } = mastOf(b);
-    const seat = { x: b.x + at + (way < 0 ? thick + 4.6 * b.scale : -4.6 * b.scale), y: ground - pose.top - 1 };
+    const seat = {
+      x: b.x + at + (way < 0 ? thick + 4.6 * b.scale : -4.6 * b.scale),
+      y: ground - pose.top - 1,
+    };
     const since = this.clock - this.disturbed;
     const flies = (t: number) => ({ x: seat.x - way * t * 70, y: seat.y - 6 - easeOut(t) * 46 });
     if (since < 1700) {
@@ -865,14 +878,7 @@ export class SiteScene implements Layer {
   }
 
   /** A street sign like the ones in the town, with the letters as they're typed. */
-  private drawSign(
-    dots: Dots,
-    b: Building,
-    ground: number,
-    near: number,
-    share: number,
-    delta: number,
-  ) {
+  private drawSign(dots: Dots, b: Building, ground: number, near: number, share: number, delta: number) {
     const { inks, parts, plan } = this;
     if (!inks) return;
     const box = this.box();
@@ -903,7 +909,7 @@ export class SiteScene implements Layer {
     const leg = Math.round(legs * near);
     if (h < 5) return;
     const foot = beside ? ground : ground + Math.round((depth - high - legs) * 0.55 * near) + h + leg;
-    const aside = beside ? mastOf(b).way * -1 * (b.width / 2 + 9 * b.scale + this.board / 2) : 0;
+    const aside = beside ? -mastOf(b).way * (b.width / 2 + 9 * b.scale + this.board / 2) : 0;
     const middle = this.view.at + aside * near;
     const top = foot - h - leg + Math.round((1 - easeOut(parts.sign)) * (h + leg));
     const left = Math.round(middle - wide / 2);
@@ -967,7 +973,13 @@ export class SiteScene implements Layer {
           const far = (2 + i * 1.9) * easeOut(t) * grown;
           const high = Math.sin(Math.PI * Math.min(1, t * 1.15)) * (6 - i * 0.55) * grown;
           if (threshold(i * 3, i * 5 + (side > 0 ? 2 : 0)) <= t * 1.1 - 0.15) continue;
-          dots.rect(cx + side * (half * b.width + far), y - 1 - high, grown > 1.6 ? 2 : 1, grown > 1.6 ? 2 : 1, inks.paper);
+          dots.rect(
+            cx + side * (half * b.width + far),
+            y - 1 - high,
+            grown > 1.6 ? 2 : 1,
+            grown > 1.6 ? 2 : 1,
+            inks.paper,
+          );
         }
       }
     }

@@ -55,8 +55,8 @@ const lettersOf = (text: string): string[] =>
   typeof Intl.Segmenter === 'function'
     ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
     : [...text];
-/** Two dots of every letter are room around it, and only one of them is needed. */
-const step = (g: Glyph) => g.width - 2 + (g.letter === ' ' ? 0 : 0);
+/** Two dots of every letter are only room around it. */
+const step = (g: Glyph) => g.width - 2;
 
 export interface Lettering {
   size: number;
