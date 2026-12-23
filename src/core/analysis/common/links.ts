@@ -251,7 +251,7 @@ export class CommonProject {
   private pick(all: Found[] | undefined, place: Place): Value | undefined {
     if (!all) return undefined;
     const { module } = place;
-    const isAt = (found: Found) => found.module === module;
+    const isAt = (found: Found) => found.module.path === module.path;
     const own = all.filter((found) => isAt(found) && isWritten(found.decl));
     if (own.length > 0) return { k: 'found', found: own, sure: true };
     if (!module.spec.isGlobal) {
@@ -407,7 +407,7 @@ export class CommonProject {
       if (!module) continue;
       const place = { module, scope: { path: [], wall: 0 } };
       const all = this.index.full.get([...this.homeOf(module), ...path].join('.'));
-      const own = all?.filter((found) => found.module === module && !found.decl.isHidden);
+      const own = all?.filter((found) => found.module.path === module.path && !found.decl.isHidden);
       if (own && own.length > 0) return { k: 'found', found: own, sure: true };
       const [name = '', ...rest] = path;
       const first = rest.length > 0 ? this.inFiles([file], [name]) : undefined;

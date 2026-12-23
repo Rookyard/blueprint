@@ -74,6 +74,9 @@ describe.each(LANGUAGES.map(({ id, title }) => ({ id, title, sample: sampleOf(id
       expect((await project.wires()).filter((wire) => wire.includes(gone))).toEqual([]);
       await project.write({ [gone]: sample.files[gone] ?? '' });
       expect(await project.wires()).toEqual([...sample.wires].sort());
+      // A change inside of a function leaves the wires of everything around it alone.
+      await project.write({ [sample.edit.path]: change(sample.files, sample.edit) });
+      expect(await project.wires()).toEqual([...sample.wires].sort());
     });
 
     it('keeps what it had while someone is in the middle of a line', async () => {
