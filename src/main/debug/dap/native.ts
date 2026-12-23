@@ -252,11 +252,7 @@ export class NativeSession extends DapSession {
     const place = /breakpoint (\d+)\.(\d+)/.exec(text);
     if (place && !stopped.hitBreakpointIds?.length) stopped.hitBreakpointIds = [Number(place[1])];
     const onward = async () => {
-      const { stepsNow } = this;
-      await this.quietly(
-        peer,
-        stepsNow ? { over: 'next', into: 'stepIn', out: 'stepOut' }[stepsNow] : 'continue',
-      );
+      await this.goPast(peer);
       return true;
     };
     if (stopped.reason === 'exception' || stopped.reason === 'signal') {

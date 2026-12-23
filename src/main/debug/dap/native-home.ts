@@ -63,6 +63,8 @@ async function toolFolders(computer: Computer): Promise<string[]> {
       : [];
   return [
     path.posix.join(readEnv(env, 'CARGO_HOME') ?? path.posix.join(home, '.cargo'), 'bin'),
+    path.posix.join(home, '.swiftly', 'bin'),
+    path.posix.join(home, '.local', 'share', 'swiftly', 'bin'),
     ...(await appleFolders(computer)),
     ...(platform === 'darwin' ? ['/opt/homebrew/opt/llvm/bin', '/usr/local/opt/llvm/bin'] : []),
     ...versions,

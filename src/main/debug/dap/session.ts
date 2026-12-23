@@ -173,9 +173,6 @@ export abstract class DapSession implements DriverSession {
     return false;
   }
 
-  protected get stepsNow(): StepKind | null {
-    return this.stepping?.kind ?? null;
-  }
   private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
   /**
    * For debuggers that know no "my code only". A step that ends in a package goes back out, and further in
@@ -204,6 +201,48 @@ export abstract class DapSession implements DriverSession {
     }
     this.stepping = null;
     return false;
+  }
+
+  /** False for debuggers that can't count and can't write anything down. Then it happens here. */
+  protected readonly countsItself: boolean = true;
+  private passed = new Map<string, number>();
+  /** Whether somebody wants to stop at this breakpoint, this time. */
+  protected async isMeant(peer: Peer): Promise<boolean> {
+    const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
+    const here = [...this.files].find(([file]) => samePath(top?.source?.path, file))?.[1] ?? [];
+    const points = here.filter(({ line }) => line === top?.line);
+    if (!points.length || !top) return true;
+    let stops = false;
+    for (const point of points) {
+      const times = (this.passed.get(point.id) ?? 0) + 1;
+      this.passed.set(point.id, times);
+      if (times < (point.after ?? 1)) continue;
+      if (point.log) await this.writeDown(peer, point, top);
+      else stops = true;
+    }
+    return stops;
+  }
+  protected isAnswer(_body: DebugProtocol.EvaluateResponse['body']): boolean {
+    return true;
+  }
+  protected async writeDown(peer: Peer, point: DriverBreakpoint, { id, source, line }: Frame): Promise<void> {
+    const texts = await Promise.all(
+      (point.log ?? '').split(/\{([^{}]*)\}/).map(async (part, index) => {
+        if (index % 2 === 0) return part;
+        const asked = { expression: part, frameId: id, context: 'watch' };
+        const body = await peer.client
+          .request<DebugProtocol.EvaluateResponse['body']>('evaluate', asked, 5000)
+          .catch(() => null);
+        return body && this.isAnswer(body) ? body.result.replace(/^"(.*)"$/s, '$1') : `{${part}?}`;
+      }),
+    );
+    this.events.line({ kind: 'log', text: texts.join(''), file: source?.path, line });
+    this.hit(point.id);
+  }
+  /** Goes on past something. Somebody who takes a step still wants to get there. */
+  protected goPast(peer: Peer): Promise<void> {
+    const kind = this.stepping?.kind;
+    return this.quietly(peer, kind ? { over: 'next', into: 'stepIn', out: 'stepOut' }[kind] : 'continue');
   }
 
   /** The way out of a function nobody wants to be in. */
@@ -346,8 +385,8 @@ export abstract class DapSession implements DriverSession {
     const breakpoints: DebugProtocol.SourceBreakpoint[] = list.map((b) => ({
       line: b.line,
       condition: b.when?.trim() || undefined,
-      hitCondition: b.after && b.after > 1 ? this.afterText(b.after) : undefined,
-      logMessage: b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
+      hitCondition: this.countsItself && b.after && b.after > 1 ? this.afterText(b.after) : undefined,
+      logMessage: this.countsItself && b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
     }));
     if (to !== null) breakpoints.push({ line: to });
     const body = await peer.client.request<DebugProtocol.SetBreakpointsResponse['body']>(

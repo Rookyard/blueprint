@@ -29,7 +29,16 @@ import {
   type SymbolId,
 } from '../../shared';
 import { JsonFile } from '../json-file';
-import { cppDriver, goDriver, pythonDriver, rubyDriver, rustDriver } from './dap';
+import {
+  cppDriver,
+  csharpDriver,
+  goDriver,
+  pythonDriver,
+  rubyDriver,
+  rustDriver,
+  swiftDriver,
+  zigDriver,
+} from './dap';
 import type {
   DebugDriver,
   DebugProject,
@@ -42,7 +51,17 @@ import { nodeDriver } from './node';
 import { fullPath, originOf } from './places';
 
 /** Every language that can be debugged. Another one only has to be added here. */
-export const DRIVERS: DebugDriver[] = [nodeDriver, pythonDriver, goDriver, rustDriver, cppDriver, rubyDriver];
+export const DRIVERS: DebugDriver[] = [
+  nodeDriver,
+  pythonDriver,
+  goDriver,
+  rustDriver,
+  cppDriver,
+  zigDriver,
+  swiftDriver,
+  csharpDriver,
+  rubyDriver,
+];
 
 export interface DebugParts {
   emitter: Emitter;
@@ -107,6 +126,10 @@ const LANGUAGE_OF: Record<string, DebugTarget['language']> = {
   go: 'go',
   rs: 'rust',
   rb: 'ruby',
+  zig: 'zig',
+  swift: 'swift',
+  cs: 'csharp',
+  fs: 'csharp',
   ...Object.fromEntries(
     ['c', 'cc', 'cpp', 'cxx', 'h', 'hpp', 'hh'].map((ending) => [ending, 'cpp' as const]),
   ),

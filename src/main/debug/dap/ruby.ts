@@ -84,8 +84,7 @@ class RubySession extends DapSession {
   private armed: string | null = null;
   private atStart: boolean;
   private pausing = false;
-  /** How often each breakpoint was passed, because `rdbg` doesn't count. */
-  private passed = new Map<string, number>();
+  protected override readonly countsItself = false;
   private trouble = '';
 
   constructor(
@@ -240,6 +239,13 @@ class RubySession extends DapSession {
     await this.arm(peer, false).catch(() => {});
     return false;
   }
+  protected override async writeDown(peer: Peer, ...of: [DriverBreakpoint, Frame]): Promise<void> {
+    await this.arm(peer, false);
+    await super.writeDown(peer, ...of);
+  }
+  protected override isAnswer(body: DebugProtocol.EvaluateResponse['body']): boolean {
+    return !isError(body);
+  }
   private leaving = '';
   /** Ruby stops once more where a function ends, still inside. From there another step leads out. */
   protected override wayOut(frames: Frame[], kind: StepKind): string {
@@ -247,11 +253,6 @@ class RubySession extends DapSession {
     const isEnd = this.leaving === here;
     this.leaving = isEnd ? '' : here;
     return isEnd ? (kind === 'into' ? 'stepIn' : 'next') : 'stepOut';
-  }
-  /** Somebody who takes a step still wants to get there. */
-  private goPast(peer: Peer): Promise<void> {
-    const command = this.stepsNow && { over: 'next', into: 'stepIn', out: 'stepOut' }[this.stepsNow];
-    return this.quietly(peer, command ?? 'continue');
   }
   /** Whether the project, or a package it called, takes care of this error. */
   private async isCaught(peer: Peer, stopped: Stopped): Promise<boolean> {
@@ -267,45 +268,6 @@ class RubySession extends DapSession {
       if (isCaughtIn(text, line)) return true;
     }
     return false;
-  }
-  /** `rdbg` knows no counting and no writing down, so both happen here. */
-  private async isMeant(peer: Peer): Promise<boolean> {
-    const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
-    const here = [...this.files].find(([file]) => file === top?.source?.path)?.[1] ?? [];
-    const points = here.filter(({ line }) => line === top?.line);
-    if (!points.length) return true;
-    let stops = false;
-    for (const point of points) {
-      const times = (this.passed.get(point.id) ?? 0) + 1;
-      this.passed.set(point.id, times);
-      if (times < (point.after ?? 1)) continue;
-      if (point.log) await this.writeDown(peer, point, top as Frame);
-      else stops = true;
-    }
-    return stops;
-  }
-  private async writeDown(
-    peer: Peer,
-    point: DriverBreakpoint,
-    { id: frameId, source, line }: Frame,
-  ): Promise<void> {
-    await this.arm(peer, false);
-    const parts = (point.log ?? '').split(/\{([^{}]*)\}/);
-    const texts = await Promise.all(
-      parts.map(async (part, index) => {
-        if (index % 2 === 0) return part;
-        const body = await peer.client
-          .request<DebugProtocol.EvaluateResponse['body']>(
-            'evaluate',
-            { expression: part, frameId, context: 'watch' },
-            5000,
-          )
-          .catch(() => null);
-        return body && !isError(body) ? body.result.replace(/^"(.*)"$/s, '$1') : `{${part}?}`;
-      }),
-    );
-    this.events.line({ kind: 'log', text: texts.join(''), file: source?.path, line });
-    this.hit(point.id);
   }
   protected override async errorText(stopped: Stopped): Promise<string | undefined> {
     const told = stopped.description?.replace(/ is raised\.$/, '');
