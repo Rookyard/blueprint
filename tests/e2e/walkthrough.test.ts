@@ -16,7 +16,7 @@ const kept = async () =>
     step: string;
   };
 const start = async () => {
-  app = await App.start(home);
+  app = await App.start(home, undefined, { asItIs: true });
   await app.call('settings', 'update', {
     name: 'Sam',
     setupDone: true,

@@ -122,7 +122,11 @@ function Ready({ git, visible }: { git: GitReady; visible: boolean }) {
         <Server git={git} />
         {page === 'changes' ? (
           <>
-            <ChangeList git={git} visible={visible && showSide} onOpen={open} />
+            {narrow && git.files.length === 0 ? (
+              <AllCommitted git={git} />
+            ) : (
+              <ChangeList git={git} visible={visible && showSide} onOpen={open} />
+            )}
             <Composer git={git} />
           </>
         ) : (

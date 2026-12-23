@@ -114,7 +114,11 @@ export class App {
    * The installed app has the door for test tools locked (`--inspect` is switched off for good), so
    * this comes in through Chromium's own debugging port. It works the same way for both.
    */
-  static async start(home: Home, env = quietComputer(home)): Promise<App> {
+  /**
+   * Everyone gets a window of the same size, because the screens of hosted computers are small. With
+   * `asItIs` it stays what the app made of the screen.
+   */
+  static async start(home: Home, env = quietComputer(home), { asItIs = false } = {}): Promise<App> {
     const port = await freePort();
     const program = installed ?? path.join(root, 'node_modules/electron/dist', ELECTRON);
     const child = spawn(
@@ -140,6 +144,7 @@ export class App {
       const browser = await connect(port, child);
       const page = await firstPage(browser);
       await page.waitForLoadState('domcontentloaded');
+      if (!asItIs) await page.setViewportSize({ width: 1440, height: 900 });
       return new App(child, browser, page, home);
     } catch (error) {
       child.kill();

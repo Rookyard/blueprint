@@ -38,7 +38,7 @@ const picture = (name: string) =>
 test.beforeAll(async () => {
   await mkdir('shots/e2e', { recursive: true });
   home = await makeHome();
-  app = await App.start(home);
+  app = await App.start(home, undefined, { asItIs: true });
   await app.call('settings', 'update', {
     name: 'Sam',
     setupDone: true,
