@@ -82,6 +82,11 @@ interface Run {
   waiting: Array<Omit<DebugLine, 'n' | 'sessionId'>>;
   n: number;
   stops: number;
+  /** When the last step was asked for. 0 when something else came after it. */
+  stepped: number;
+  /** One after the other, because keys are quicker than programs. */
+  moving: Promise<unknown>;
+  landing: Set<() => void>;
   path: SymbolId[];
   timers: { lines?: NodeJS.Timeout; running?: NodeJS.Timeout };
   over: Promise<void>;
@@ -94,6 +99,8 @@ const MOST_LINES = 5000;
 /** As many lines go to the window at once. A program that writes more is too fast to read anyway. */
 const AT_ONCE = 500;
 const LONGEST_LINE = 10_000;
+/** What takes longer is a program that runs, and not a step on its way. */
+const LONGEST_STEP = 1500;
 const LARGEST_FILE = 2 * 1024 * 1024;
 const LANGUAGE_OF: Record<string, DebugTarget['language']> = { py: 'python', go: 'go' };
 const STATES = ['set', 'never', 'waiting'] as const;
@@ -304,6 +311,9 @@ class Service implements DebugService {
       waiting: [],
       n: 0,
       stops: 0,
+      stepped: 0,
+      moving: Promise.resolve(),
+      landing: new Set(),
       path: [],
       timers: {},
       over,
@@ -464,6 +474,7 @@ class Service implements DebugService {
     // Only how often each was reached is still worth knowing.
     for (const [id, { hits }] of run.points) hits ? run.points.set(id, { hits }) : run.points.delete(id);
     this.changed(run, { state: 'ended', paused: undefined, threads: [], exitCode });
+    for (const land of run.landing) land();
     this.tellPath(run, []);
     this.tellBreakpoints();
     run.end();
@@ -496,6 +507,7 @@ class Service implements DebugService {
     run.pauses.delete(threadId);
     run.pauses.set(threadId, full);
     this.changed(run, { state: 'paused', paused: full });
+    for (const land of run.landing) land();
     const way = frames.flatMap(({ symbolId }) => (symbolId ? [symbolId] : [])).reverse();
     this.tellPath(run, nextPath(run.path, way, pause.why === 'step' ? 'step' : 'other'));
   }
@@ -547,23 +559,44 @@ class Service implements DebugService {
   }
   async goOn(sessionId: string) {
     const run = this.alive(sessionId);
-    await this.moved(run, run.info.paused?.threadId, (session, thread) => session.goOn(thread));
+    await this.moved(run, undefined, (session, thread) => session.goOn(thread));
   }
   async step(sessionId: string, kind: StepKind, threadId?: string) {
     const run = this.alive(sessionId);
-    await this.moved(run, threadId ?? run.info.paused?.threadId, (session, thread) =>
-      session.step(kind, thread),
-    );
+    await this.moved(run, threadId, (session, thread) => session.step(kind, thread), true);
   }
-  /** Afterwards nothing says anymore that it stands where it stood, also when a debugger is slow to tell. */
-  private async moved(
+  private moved(
     run: Run,
-    threadId: string | undefined,
+    chosen: string | undefined,
     move: (session: DriverSession, threadId?: string) => Promise<void>,
-  ) {
-    const turn = run.turns.get(threadId ?? '');
-    await move(await run.driver, threadId);
-    if (threadId && run.turns.get(threadId) === turn) run.events.running(threadId);
+    isStep = false,
+  ): Promise<void> {
+    const before = run.moving;
+    const going = (async () => {
+      await before;
+      // Pressed right behind a step: it's about where that one leads.
+      await this.landed(run);
+      if (run.info.state === 'ended') return;
+      const threadId = chosen ?? run.info.paused?.threadId;
+      const turn = run.turns.get(threadId ?? '');
+      run.stepped = isStep ? Date.now() : 0;
+      await move(await run.driver, threadId);
+      // Nothing says anymore that it stands where it stood, also when a debugger is slow to tell.
+      if (threadId && run.turns.get(threadId) === turn) run.events.running(threadId);
+    })();
+    run.moving = going.catch(() => {});
+    return going;
+  }
+  private async landed(run: Run) {
+    const left = run.stepped + LONGEST_STEP - Date.now();
+    if (run.pauses.size > 0 || run.info.state === 'ended' || left <= 0) return;
+    let land = () => {};
+    const stop = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    run.landing.add(land);
+    await Promise.race([stop, soon(left)]);
+    run.landing.delete(land);
   }
   async runTo(sessionId: string, path: ProjectPath, line: number) {
     const run = this.alive(sessionId);

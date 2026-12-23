@@ -109,8 +109,19 @@ export const again = withCurrent(async (s) => {
     beginning = false;
   }
 });
-export const step = (kind: StepKind) =>
-  withCurrent((s) => api.debug.step(s.id, kind, useLook.getState().threadId ?? undefined))();
+export const step = (kind: StepKind) => {
+  stepped = Date.now();
+  return withCurrent((s) => api.debug.step(s.id, kind, useLook.getState().threadId ?? undefined))();
+};
+let stepped = 0;
+/** A step that takes longer than this is a program that runs. */
+const STEP = 1500;
+/**
+ * Stands still, or is about to again. While a step is on its way the program runs for a moment, and a
+ * key pressed right behind it still means the same. The debugger waits with it until the step is done.
+ */
+export const canMove = (): boolean =>
+  isPaused() || (currentSession()?.state === 'running' && Date.now() - stepped < STEP);
 export const runTo = (path: ProjectPath, line: number) =>
   withCurrent((s) => api.debug.runTo(s.id, path, line))();
 export const showSession = (id: string): void => useDebug.setState({ current: id });

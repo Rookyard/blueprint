@@ -15,6 +15,7 @@ import { type Command, registerCommands } from '../../workspace/registry';
 import { togglePanel, useWorkspace } from '../../workspace/store';
 import {
   again,
+  canMove,
   changePoint,
   choose,
   currentSession,
@@ -75,7 +76,7 @@ registerCommands(
     keys: 'F5',
     icon: Play,
     anywhere: true,
-    when: isPaused,
+    when: canMove,
     run: goOn,
   }),
   command({
@@ -84,7 +85,7 @@ registerCommands(
     keys: 'F5',
     icon: Bug,
     anywhere: true,
-    when: () => inProject() && !isPaused(),
+    when: () => inProject() && !canMove(),
     run: startOrChoose,
   }),
   command({ id: 'debug.choose', title: 'Choose what to run', when: inProject, run: () => choose() }),
@@ -110,7 +111,7 @@ registerCommands(
     keys: 'F10',
     icon: StepOver,
     anywhere: true,
-    when: isPaused,
+    when: canMove,
     run: () => step('over'),
   }),
   command({
@@ -119,7 +120,7 @@ registerCommands(
     keys: 'F11',
     icon: StepInto,
     anywhere: true,
-    when: isPaused,
+    when: canMove,
     run: () => step('into'),
   }),
   command({
@@ -128,7 +129,7 @@ registerCommands(
     keys: 'Shift+F11',
     icon: StepOut,
     anywhere: true,
-    when: isPaused,
+    when: canMove,
     run: () => step('out'),
   }),
   command({

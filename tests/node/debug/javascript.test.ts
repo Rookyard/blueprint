@@ -151,6 +151,20 @@ setInterval(() => {
 });
 
 describe('moving', () => {
+  it('follows keys that are quicker than the program', async () => {
+    const w = await debugWorld({
+      'long.js': `debugger;\nlet n = 0;\n${'n++;\n'.repeat(30)}console.log(n);\n`,
+    });
+    const { id } = await w.start({ path: 'long.js' });
+    await w.paused(id);
+    await Promise.all(Array.from({ length: 20 }, () => w.debug.step(id, 'over')));
+    expect((await w.paused(id)).at?.line).toBe(21);
+    // And "go on" behind a step goes on, to the end.
+    await Promise.all([w.debug.step(id, 'over'), w.debug.goOn(id)]);
+    expect((await w.ended(id))?.exitCode).toBe(0);
+    expect(w.text()).toEqual(['30']);
+  });
+
   it('tells one time around a loop from the next', async () => {
     const w = await shop();
     await w.stopAt('src/cart.js', 'sum');
