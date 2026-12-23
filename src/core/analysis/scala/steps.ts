@@ -52,14 +52,40 @@ function lambda(
     body: inside,
   };
 }
+/** What stands between the last `<-` of a `for` and what it does. */
+const betweenBody = (node: CodeNode, steps: CommonSteps) => {
+  const [list, body] = [field(node, 'enumerators'), field(node, 'body')];
+  return list && body
+    ? steps
+        .code(node)
+        .slice(list.end - node.start, body.start - node.start)
+        .replace(/^[\s})]+/, '')
+    : '';
+};
 const asLoop = (steps: Step[]): Step[] =>
   steps.map(
     (step): Step =>
       step.s === 'return' && step.brief && step.what ? { ...step, s: 'do', what: step.what } : step,
   );
 
+/** `: Unit =` in front of the last line: it's done, and nothing comes back. */
+const givesNothing = (last: CodeNode, steps: CommonSteps) => {
+  if (last.type === 'for_expression') return /\byield\s*\(\s*\)$/.test(steps.code(last));
+  let at: CodeNode | undefined = last;
+  while (at && !/^(function_definition|lambda_expression|template_body)$/.test(at.type)) at = at.parent;
+  return at?.type === 'function_definition' && steps.code(field(at, 'return_type')) === 'Unit';
+};
+/** `{ case Some(cart) => ... }` in place of a function. */
+const cased = (node: CodeNode, steps: CommonSteps): Say => ({
+  t: 'function',
+  params: [],
+  body: [steps.answers({ ...node, children: [node], type: 'cases' })],
+  range: steps.range(node),
+});
+
 export const steps: StepSpec = {
   givesLast: true,
+  givesNothing,
   step: (node, steps) => {
     const base = steps.base(node);
     switch (node.type) {
@@ -84,6 +110,24 @@ export const steps: StepSpec = {
         const [first, ...more] = real(field(node, 'enumerators'));
         const [name, of] = real(first);
         if (!name || !of) return undefined;
+        // One thing after the other, as with futures: `for { a <- find(1); _ <- save(a) } yield a`.
+        const isEach = (one: CodeNode) => real(one).length === 2 && steps.code(one).includes('<-');
+        if (/^\s*yield\b/.test(betweenBody(node, steps)) && more.some(isEach)) {
+          const body = field(node, 'body');
+          const all = [first, ...more].flatMap((one): Step[] => {
+            const [left, right] = real(one);
+            if (!one || !left || !right) return [];
+            const names = namesIn(left, steps);
+            const from = steps.say(right);
+            return names.length === 0
+              ? [{ ...steps.base(one), s: 'do', what: from }]
+              : [{ ...steps.base(one), s: 'make', names, from, taken: false }];
+          });
+          const isNothing = !body || /^\(\s*\)$/.test(steps.code(body));
+          return isNothing
+            ? all
+            : [...all, { ...steps.base(body), s: 'return', what: steps.say(body), brief: true }];
+        }
         const inside = steps.body(field(node, 'body'));
         const guards = more.flatMap((one) =>
           one.children[0]?.type === 'guard' ? (field(one.children[0], 'condition') ?? []) : [],
@@ -131,6 +175,13 @@ export const steps: StepSpec = {
       case 'call_expression': {
         // `teas.foreach { tea => ... }` is a loop.
         const fn = field(node, 'function');
+        const given = field(node, 'arguments');
+        const on = field(fn, 'value');
+        // `store.find(id).map { case Some(cart) => ... }` decides by what was found.
+        if (given?.type === 'case_block' && on)
+          return [
+            { ...steps.answers({ ...node, children: real(given) }), ...base, on: steps.say(on) } as Step,
+          ];
         const inside =
           steps.code(field(fn, 'field')) === 'foreach' ? lambda(field(node, 'arguments'), steps) : undefined;
         const of = field(fn, 'value');
@@ -207,6 +258,8 @@ export const steps: StepSpec = {
         const said = lambda(node, steps);
         return said && { t: 'function', params: said.names, body: said.body, range: steps.range(node) };
       }
+      case 'case_block':
+        return cased(node, steps);
       case 'block':
         return children.length === 1 && first ? steps.say(first) : undefined;
       case 'match_expression': {
@@ -215,7 +268,8 @@ export const steps: StepSpec = {
       }
       case 'call_expression': {
         const fn = field(node, 'function');
-        const args = real(field(node, 'arguments'));
+        const list = field(node, 'arguments');
+        const args = list?.type === 'case_block' ? [list] : real(list);
         // The second list of `pay(1)(context)` says nothing more.
         if (fn?.type === 'call_expression') return steps.say(fn);
         const bare = fn?.type === 'generic_function' ? field(fn, 'function') : fn;
@@ -223,7 +277,7 @@ export const steps: StepSpec = {
         const name = steps.code(field(bare, 'field') ?? bare);
         const values = args.map((arg) => steps.say(arg));
         if (!of) {
-          if (/^(Some|Option|Right|Success)$/.test(name) && args[0]) return values[0];
+          if (/^(Some|Option|Right|Left|Success)$/.test(name) && args[0]) return values[0];
           if (/^(List|Seq|Vector|Set|Array|Map|Nil)$/.test(name))
             return name === 'Map' ? { t: 'object', keys: [] } : { t: 'list', items: values };
           if (/^print(ln)?$/.test(name)) return phrase('Print a message');

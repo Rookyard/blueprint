@@ -73,6 +73,7 @@ export class CommonSteps extends TreeSteps {
     const step = steps[steps.length - 1];
     if (step?.s !== 'do' || /statement|declaration/.test(last.type)) return steps;
     if (this.spec.isQuiet?.(last, this)) return steps.slice(0, -1);
+    if (this.spec.givesNothing?.(last, this)) return steps;
     const { range, gap, comment, what } = step;
     return [...steps.slice(0, -1), { s: 'return', what, range, gap, comment, brief: true }];
   }

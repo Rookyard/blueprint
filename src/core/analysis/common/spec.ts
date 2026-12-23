@@ -234,6 +234,8 @@ export interface StepSpec {
   known?: (name: string, args: CodeNode[], steps: CommonSteps) => Say | undefined;
   /** The last line of a function is what it gives back. */
   givesLast?: boolean;
+  /** Unless this says that nobody gets it: `def add(tin: Tin): Unit`. */
+  givesNothing?: (last: CodeNode, steps: CommonSteps) => boolean;
   /** Steps on the way out that say nothing: `Ok(())`. */
   isQuiet?: (node: CodeNode, steps: CommonSteps) => boolean;
 }

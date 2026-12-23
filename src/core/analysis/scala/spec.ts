@@ -66,9 +66,13 @@ function plainly(node: CodeNode | undefined, read: Reader): Ty | undefined {
     return first && type(first, read);
   }
   if (node?.type !== 'call_expression') return undefined;
-  const fn = field(node, 'function');
+  const called = field(node, 'function');
+  // `ListBuffer[Tin]()` says what's in it.
+  const given = called?.type === 'generic_function' ? field(called, 'type_arguments') : undefined;
+  const fn = given ? field(called, 'function') : called;
   const name = read.say(fn);
   if (fn?.type !== 'identifier' || !isCapital(name)) return undefined;
+  if (given) return { path: [name], args: real(given).flatMap((child) => type(child, read) ?? []) };
   const inner = plainly(real(field(node, 'arguments'))[0], read);
   return { path: [name], ...(inner ? { args: [inner] } : {}) };
 }
@@ -167,6 +171,11 @@ function kept(node: CodeNode, read: Reader): Array<{ name: CodeNode; ty?: Ty }> 
     }
   }
   for (const one of real(bodyOf(node))) {
+    // `case Red, Green` in an enum: each of them is one.
+    for (const each of one.type === 'enum_case_definitions' ? real(one) : []) {
+      const name = field(each, 'name');
+      if (name) found.push({ name, ty: { path: [read.say(field(node, 'name'))] } });
+    }
     const name = field(one, 'pattern');
     if (!isKept(one) || name?.type !== 'identifier' || isConstant(one, read)) continue;
     found.push({ name, ty: read.type(field(one, 'type')) ?? plainly(field(one, 'value'), read) });
@@ -285,6 +294,7 @@ export const spec: Spec = {
   hasAdded: true,
   keepsImports: true,
   hidesSpaces: true,
+  hasOnlyMembers: true,
   type,
   params,
   scopes: ['block', 'indented_block'],
@@ -491,7 +501,7 @@ export const spec: Spec = {
   one: list('head headOption last lastOption find minBy maxBy min max reduce apply'),
   common:
     list(`apply unapply add remove get put clear contains isEmpty nonEmpty isDefined size length map flatMap foreach
-    fold foldLeft foldRight reduce exists forall count sum mkString toString equals hashCode compare collect groupBy zip
+    code html fold foldLeft foldRight reduce exists forall count sum mkString toString equals hashCode compare collect groupBy zip
     zipWithIndex append update insert delete find create run start stop close open read write send receive ask tell parse
     format print println split trim replace startsWith endsWith name id value key data state execute handle build init load
     save index show log info warn error debug pure unit liftA traverse sequence attempt void as main test should in must
