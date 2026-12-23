@@ -21,14 +21,14 @@ const listen = (run: () => void) => {
 
 function Page() {
   const now = useSyncExternalStore(listen, () => plan);
-  const low = innerHeight < 620;
+  const low = innerWidth < 1000 || innerHeight < 640;
   return (
     <div
       style={{
         position: 'fixed',
         inset: 0,
         display: 'grid',
-        grid: low ? '210px 1fr / 1fr' : '1fr / 55fr 45fr',
+        grid: low ? 'clamp(110px, 24vh, 190px) 1fr / 1fr' : '1fr / 55fr 45fr',
         background: 'var(--panel)',
       }}
     >
