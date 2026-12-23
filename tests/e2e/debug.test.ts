@@ -158,7 +158,7 @@ test('it goes into a function and out again, and the blueprint shows the way', a
   await page.keyboard.press('F11');
   await expect(strip).toContainText('Paused in priceOf');
   await expect(marked).toContainText('priceOf');
-  await expect(marked).toContainText('Paused');
+  await expect(marked).toHaveAccessibleName(/^Paused\. priceOf/);
   await expect(page.locator('[data-mark="way"]:visible').first()).toBeVisible();
   await app.shot('debug-blueprint');
   await strip.getByRole('button', { name: 'Show the code' }).click();
