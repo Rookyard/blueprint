@@ -144,7 +144,8 @@ export class CommonProject {
         }
       }
       for (const item of module.imports) {
-        if (!item.path || item.isQuiet) continue;
+        // Where names are always brought in, what one file brings in is only for that file.
+        if (!item.path || item.isQuiet || module.spec.isExact) continue;
         push(index.handed, joined(home, item.scope.path), { item, place: { module, scope: item.scope } });
       }
     }
@@ -190,6 +191,10 @@ export class CommonProject {
     if (!decl.on) return joined(home, decl.scope.path, [decl.name]);
     const on = this.typeKey({ type: decl.on, place: { module, scope: decl.scope } });
     return `${on ?? joined(home, decl.scope.path, decl.on.path)}.${decl.name}`;
+  }
+  /** There's a type or a function with this full name. */
+  isThere(path: string[]): boolean {
+    return this.index.full.has(path.join('.'));
   }
   isSpace(path: string[]): boolean {
     return this.index.spaces.has(path.join('.'));
@@ -495,6 +500,7 @@ export class CommonProject {
       const whole = this.index.wholes.get(key);
       const type = { path: [first.decl.name] };
       const own = whole && this.memberOfWhole(whole, name, of.sure, 0);
+      if (!own && first.module.spec.hasOnlyMembers) return undefined;
       // `State::Open` is a `State`.
       return own ?? { k: 'typed', is: { type, place: { module: first.module, scope } }, sure: of.sure };
     }

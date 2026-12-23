@@ -237,7 +237,8 @@ export class Reader {
   name(name: string, is: Ex) {
     if (name) this.locals[this.locals.length - 1]?.set(name, is);
   }
-  private localNamed(name: string): Ex | undefined {
+  /** What a name stands for that was made in this function. */
+  localNamed(name: string): Ex | undefined {
     for (let i = this.locals.length - 1; i >= 0; i--) {
       const found = this.locals[i]?.get(name);
       if (found) return found;
@@ -466,7 +467,7 @@ export class Reader {
         params: params.map(({ name: param, type, optional }) => cleaned({ name: param, type, optional })),
         returns: !isValue && returns ? this.flat(returns) : undefined,
         signature: said.length > LONGEST ? `${said.slice(0, LONGEST - 3)}...` : said,
-        doc: this.docAbove(node),
+        doc: firstSentence(plainComment(rule.doc?.(node, this) ?? '')) ?? this.docAbove(node),
         exported: rule.isExported?.(node, this) ?? !decl.isHidden,
         async: rule.isAsync?.(node, this) ?? false,
         lines: range.end.line - range.start.line + 1,

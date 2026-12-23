@@ -113,6 +113,8 @@ export interface BoxRule {
   isHidden?: From<boolean>;
   isExported?: From<boolean>;
   isAsync?: From<boolean>;
+  /** What it says about itself, when that isn't a comment above it: `@doc "Adds one."` */
+  doc?: From<string | undefined>;
   /** Written in place of `add(item: Item): Cart`. */
   signature?: From<string>;
 }
@@ -163,6 +165,8 @@ export interface Spec {
   packageOf?: (item: Import) => string | undefined;
   /** A name from another file is always brought in, so one that nobody brought isn't looked for by name alone. */
   isExact?: boolean;
+  /** What a type doesn't have isn't there. Otherwise `State::Open` is taken for a `State`. */
+  hasOnlyMembers?: boolean;
   /** Functions are shared by the whole program and only visible where they're announced, as in C. */
   isGlobal?: boolean;
   /** Both files are in one program, as far as the settings say. */
