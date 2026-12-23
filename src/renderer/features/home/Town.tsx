@@ -6,11 +6,11 @@ import { system } from '../../../shared';
 import { useBackdrop } from '../../app/Backdrop';
 import type { Field, TownProject } from '../../field';
 import { pictureInks } from '../../field/inks';
-import { TOWN_SIZE } from '../../field/town';
 import { useAgents } from '../../state/agents';
 import { sayFolder, useProject } from '../../state/project';
 import { useTheme } from '../../styles/ThemeProvider';
 import { cx, type MenuItem, RightClickMenu } from '../../ui';
+import { asBuilding, inTown } from './in-town';
 import {
   findAgain,
   openRecent,
@@ -22,7 +22,7 @@ import {
   useProjects,
 } from './projects';
 import css from './Town.module.css';
-import { daysBetween, openedWhen } from './when';
+import { openedWhen } from './when';
 
 /** The lot that waits for the very first project. */
 const FREE: TownProject = { id: 'free-lot', name: '', files: 0, lot: 'free' };
@@ -75,7 +75,7 @@ function boxesIn(field: Field, ids: string[], width: number, height: number): Bo
   }
   return [...found.values()].sort((a, b) => a.box.x - b.box.x);
 }
-function placesFrom(boxes: Box[], width: number): Place[] {
+export function placesFrom(boxes: Box[], width: number): Place[] {
   const centers = boxes.map(({ box }) => box.x + box.width / 2);
   return boxes.map(({ project, box }, i) => {
     const center = centers[i] ?? 0;
@@ -91,6 +91,9 @@ function placesFrom(boxes: Box[], width: number): Place[] {
     };
   });
 }
+
+/** The styles of a street sign, for someone who draws the town without being the home screen. */
+export const signStyles = { town: css.town, sign: css.sign };
 
 export function Town() {
   const recent = useProject((s) => s.recent);
@@ -111,26 +114,12 @@ export function Town() {
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [near, setNear] = useState<string | null>(null);
 
-  // The nine that matter most, in an order that has nothing to do with time. A building stays where
-  // it is, however often its neighbors are opened.
-  const inTown = useMemo(
-    () => recent.slice(0, TOWN_SIZE).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-    [recent],
-  );
+  const shownHere = useMemo(() => inTown(recent), [recent]);
   const town = useMemo((): TownProject[] => {
-    if (inTown.length === 0) return [FREE];
+    if (shownHere.length === 0) return [FREE];
     const now = new Date();
-    const atWork = busy.split('\n');
-    return inTown.map((p) => ({
-      id: p.id,
-      name: p.name,
-      files: p.fileCount,
-      busy: atWork.includes(p.id),
-      today: daysBetween(new Date(p.lastOpenedAt), now) === 0,
-      pinned: p.pinned,
-      lot: p.exists ? undefined : 'moved',
-    }));
-  }, [inTown, busy]);
+    return shownHere.map((p) => asBuilding(p, busy.split('\n'), now));
+  }, [shownHere, busy]);
 
   useEffect(() => setProjects(town), [town, setProjects]);
   useLayoutEffect(() => {
@@ -179,7 +168,7 @@ export function Town() {
   const y = (value: number) => `${(value / size.height) * 100}%`;
   const { sky } = theme;
   const inks = { ...pictureInks(theme), '--sign': sky.town, '--sign-ink': sky.window } as CSSProperties;
-  const shown = inTown.find((p) => p.id === near);
+  const shown = shownHere.find((p) => p.id === near);
   const place = places.find((p) => p.id === near);
   // A crane or a flag stands higher than the building the picture tells about.
   const crowned = town.find((p) => p.id === near);
@@ -189,7 +178,7 @@ export function Town() {
     <nav ref={host} className={cx(css.town, 'on-frame')} style={inks} aria-label="Your projects">
       <ul>
         {places.map((at) => {
-          const project = inTown.find((p) => p.id === at.id);
+          const project = shownHere.find((p) => p.id === at.id);
           if (!project && at.id !== FREE.id) return null;
           const wide = Math.max(at.width, at.room);
           const button = (
@@ -247,7 +236,7 @@ export function Town() {
       )}
       {recent.length > 0 && (
         <button type="button" className={css.all} onClick={() => showDialog('list')}>
-          {recent.length > inTown.length ? `All ${recent.length} projects` : 'All projects'}
+          {recent.length > shownHere.length ? `All ${recent.length} projects` : 'All projects'}
         </button>
       )}
     </nav>
