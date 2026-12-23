@@ -45,7 +45,8 @@ if (typeof document !== 'undefined') {
     'keydown',
     (e) => {
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) pressed = null;
+      // What comes after something was closed has nothing to do with the button that opened it.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape') pressed = null;
       else press(document.activeElement);
     },
     options,
