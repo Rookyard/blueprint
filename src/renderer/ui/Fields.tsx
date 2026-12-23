@@ -4,6 +4,7 @@ import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react
 import { cx } from './cx';
 import css from './Fields.module.css';
 import surface from './Surface.module.css';
+import { Hook } from './Wire';
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label: string;
@@ -107,8 +108,8 @@ export function Select<T extends string>({
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
-        <BaseSelect.Content className={surface.menu} position="popper" sideOffset={5} collisionPadding={8}>
-          <BaseSelect.Viewport>
+        <BaseSelect.Content className={surface.menu} position="popper" sideOffset={1} collisionPadding={8}>
+          <BaseSelect.Viewport className={surface.inMenu}>
             {options.map((o) => (
               <BaseSelect.Item key={o.value} value={o.value} className={surface.item}>
                 <BaseSelect.ItemText>{o.label}</BaseSelect.ItemText>
@@ -118,6 +119,9 @@ export function Select<T extends string>({
               </BaseSelect.Item>
             ))}
           </BaseSelect.Viewport>
+          <BaseSelect.Arrow asChild>
+            <Hook />
+          </BaseSelect.Arrow>
         </BaseSelect.Content>
       </BaseSelect.Portal>
     </BaseSelect.Root>
