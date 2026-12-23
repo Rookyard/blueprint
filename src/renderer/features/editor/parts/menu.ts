@@ -14,7 +14,7 @@ import {
   Scissors,
 } from '@phosphor-icons/react';
 import { lastChangeTo, useHistory } from '../../../state/history';
-import { type MenuItem, toast } from '../../../ui';
+import { keysInWords, type MenuItem, toast } from '../../../ui';
 import { keysNow } from '../../../workspace/keys';
 import { goTo } from '../../../workspace/store';
 import { askAgent } from '../../chat/public';
@@ -48,7 +48,7 @@ async function paste(view: EditorView) {
       userEvent: 'input.paste',
     });
   } catch {
-    toast("The clipboard can't be read from this menu.", { hint: 'Ctrl+V pastes.' });
+    toast("The clipboard can't be read from this menu.", { hint: `${keysInWords('Ctrl+V')} pastes.` });
   }
 }
 

@@ -2,6 +2,7 @@ import type { Icon } from '@phosphor-icons/react';
 import type { ButtonHTMLAttributes, Ref } from 'react';
 import css from './Button.module.css';
 import { cx } from './cx';
+import { ariaKeys } from './key-names';
 import { Tooltip } from './Tooltip';
 
 type Native = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'>;
@@ -56,6 +57,7 @@ export function IconButton({
     <Tooltip text={label} keys={keys} side={tooltipSide}>
       <button
         type="button"
+        aria-keyshortcuts={keys && ariaKeys(keys)}
         {...rest}
         aria-label={label}
         aria-pressed={pressed}

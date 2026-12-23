@@ -1,10 +1,10 @@
 /** Keyboard shortcuts: reading them, matching them, and running the command they belong to. */
 import { useCallback } from 'react';
+import { isMac } from '../../shared/system';
 import { settingsNow, useSettings } from '../state/settings';
 import { toastError } from '../ui/Toasts';
+import { macKeysFor } from './keys-mac';
 import { allCommands, type Command, commandById } from './registry';
-
-const mac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac OS');
 
 /** `ctrl + shift + p` and `Shift+Ctrl+P` are the same keys. Null when it isn't a shortcut at all. */
 export function normalKeys(keys: string): string | null {
@@ -15,18 +15,22 @@ export function normalKeys(keys: string): string | null {
   );
   const key = parts.pop();
   if (!key) return null;
-  const has = { ctrl: false, alt: false, shift: false };
+  const has: Held = { ctrl: false, control: false, alt: false, shift: false };
   for (const part of parts) {
     const name = part.toLowerCase();
-    if (['ctrl', 'control', 'cmd', 'meta', 'mod', '⌘'].includes(name)) has.ctrl = true;
+    // Only a Mac has two of them.
+    if (isMac && name === 'control') has.control = true;
+    else if (['ctrl', 'control', 'cmd', 'meta', 'mod', '⌘'].includes(name)) has.ctrl = true;
     else if (name === 'alt' || name === 'option') has.alt = true;
     else if (name === 'shift') has.shift = true;
     else return null;
   }
   return write(has, nameOfKey(key));
 }
-const write = (has: { ctrl: boolean; alt: boolean; shift: boolean }, key: string) =>
-  `${has.ctrl ? 'Ctrl+' : ''}${has.alt ? 'Alt+' : ''}${has.shift ? 'Shift+' : ''}${key}`;
+/** `ctrl` is Command on a Mac. `control` is the other one, which only a Mac has. */
+type Held = { ctrl: boolean; control: boolean; alt: boolean; shift: boolean };
+const write = (has: Held, key: string) =>
+  `${has.ctrl ? 'Ctrl+' : ''}${has.control ? 'Control+' : ''}${has.alt ? 'Alt+' : ''}${has.shift ? 'Shift+' : ''}${key}`;
 
 const NAMES: Record<string, string> = {
   arrowleft: 'Left',
@@ -78,9 +82,34 @@ function placeOfKey(code: string): string | null {
   return PLACES[code] ?? null;
 }
 
+/**
+ * What's printed on each key of this keyboard. A Mac needs it: with Option held, a key only says what it
+ * writes, so B says ∫, and the place of a letter differs between countries.
+ */
+let printed: { get(code: string): string | undefined } | undefined;
+if (isMac && typeof navigator !== 'undefined') {
+  const { keyboard } = navigator as { keyboard?: { getLayoutMap?(): Promise<typeof printed> } };
+  keyboard?.getLayoutMap?.().then(
+    (map) => {
+      printed = map;
+    },
+    () => {},
+  );
+}
+const printedOn = (code: string) => {
+  const name = nameOfKey(printed?.get(code) ?? '-');
+  return /^[A-Z0-9]$/.test(name) ? name : placeOfKey(code);
+};
+
 type KeyEvent = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'> & {
   getModifierState?: (key: string) => boolean;
 };
+const heldOf = (event: KeyEvent): Held => ({
+  ctrl: isMac ? event.metaKey : event.ctrlKey,
+  control: isMac && event.ctrlKey,
+  alt: event.altKey,
+  shift: event.shiftKey,
+});
 /**
  * What a key press could mean, best guess first. The letter printed on the key wins, so shortcuts
  * follow the layout. When the key writes no Latin letter or digit (Russian, Greek, the number row
@@ -89,14 +118,18 @@ type KeyEvent = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'al
 export function pressedKeys(event: KeyEvent): string[] {
   const { key, code } = event;
   if (!key || ['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Process'].includes(key)) return [];
-  // AltGr writes characters. Windows reports it as Ctrl and Alt held together.
-  if (event.getModifierState?.('AltGraph')) return [];
-  // So does Alt with the number pad: Alt and 0233 is how Windows writes an é.
-  if (event.altKey && !event.ctrlKey && /^Numpad\d$/.test(code)) return [];
-  const has = { ctrl: mac ? event.metaKey : event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
-  // The Windows key, and Control on a Mac, belong to the system.
-  if (mac ? event.ctrlKey && key !== 'Tab' : event.metaKey) return [];
-  if (mac && event.ctrlKey) has.ctrl = true;
+  const has = heldOf(event);
+  if (isMac) {
+    const own = event.altKey && (key.length === 1 || key === 'Dead') ? printedOn(code) : null;
+    if (own) return [write(has, own)];
+  } else {
+    // AltGr writes characters. Windows reports it as Ctrl and Alt held together.
+    if (event.getModifierState?.('AltGraph')) return [];
+    // So does Alt with the number pad: Alt and 0233 is how Windows writes an é.
+    if (event.altKey && !event.ctrlKey && /^Numpad\d$/.test(code)) return [];
+    // The Windows key belongs to the system.
+    if (event.metaKey) return [];
+  }
 
   const found = new Set<string>();
   const byName = nameOfKey(key);
@@ -116,8 +149,10 @@ export function pressedKeys(event: KeyEvent): string[] {
  * Alt or Shift are held, or when the press belongs to typing or to the system.
  */
 export function heldKeys(event: KeyEvent): { keys: string; complete: boolean } {
-  const has = { ctrl: mac ? event.metaKey : event.ctrlKey, alt: event.altKey, shift: event.shiftKey };
-  if (pressedKeys(event).length === 0) return { keys: write(has, '').replace(/\+$/, ''), complete: false };
+  const has = heldOf(event);
+  const [first] = pressedKeys(event);
+  if (first === undefined) return { keys: write(has, '').replace(/\+$/, ''), complete: false };
+  if (isMac && event.altKey) return { keys: first, complete: true };
   const name = nameOfKey(event.key);
   // What a sign key says changes with Shift, so it goes by its place: `Ctrl+Shift+,` and not `Ctrl+Shift+<`.
   const key = /^[A-Z0-9]$/.test(name) ? name : (placeOfKey(event.code) ?? name);
@@ -127,9 +162,21 @@ export function heldKeys(event: KeyEvent): { keys: string; complete: boolean } {
 /** The keys a command has now: the person's own choice, or the ones it came with. Null when it has none. */
 export function keysOf(command: Pick<Command, 'id' | 'keys'>, own = settingsNow().keys): string | null {
   const choice = own[command.id];
-  const keys = choice === undefined ? command.keys : choice;
-  return keys ? normalKeys(keys) : null;
+  if (choice !== undefined) return choice ? normalKeys(choice) : null;
+  return command.keys && normalKeys(command.keys) ? keysHere(command.keys, command.id) : null;
 }
+/** Keys that are written down in the code, the Windows way, as they are on this computer. */
+export function keysHere(keys: string, id?: string): string {
+  const usual = normalKeys(keys) ?? keys;
+  return isMac ? macKeysFor(usual, id) : usual;
+}
+/** The key that takes something out of a list. The one that says "delete" on a Mac is Backspace. */
+export const isDelete = (event: Pick<KeyboardEvent, 'key'>): boolean =>
+  event.key === 'Delete' || (isMac && event.key === 'Backspace');
+/** Ctrl, or Command on a Mac, where Control makes a click a right click. */
+export const withCtrl = (event: Pick<MouseEvent, 'ctrlKey' | 'metaKey'>): boolean =>
+  isMac ? event.metaKey : event.ctrlKey || event.metaKey;
+
 /**
  * Views and panels get a command from the frame, so each has a shortcut even when its feature
  * didn't think of one. A feature's own command for the same thing goes first.
@@ -200,6 +247,19 @@ export async function runCommand(command: Command): Promise<void> {
   }
 }
 
+const HAS_THE_FLOOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
+/**
+ * For the menu at the top of a Mac's screen. It also gets every key that the window left alone, so the
+ * same rules hold: not while a question waits for its answer, and only what makes sense where you are.
+ */
+export function runFromMenu(id: string, allowed: (command: Command) => boolean): void {
+  const command = commandById(id);
+  if (!command || !allowed(command) || !canRun(command)) return;
+  const open = document.activeElement?.closest(HAS_THE_FLOOR);
+  if (open && !open.matches('[data-command-box]')) return;
+  void runCommand(command);
+}
+
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const on = (target: EventTarget | null, selector: string) =>
   target instanceof Element && target.closest(selector) !== null;
@@ -210,6 +270,13 @@ export function writesText(pressed: string): boolean {
     /^(Shift\+)?(.|Space|Enter|Tab|Backspace|Delete|Left|Right|Up|Down|Home|End|PageUp|PageDown)$/.test(
       pressed,
     )
+  )
+    return true;
+  // Option writes characters and moves by words, and Control knows the keys of an old editor.
+  if (
+    isMac &&
+    (/^Alt\+(Shift\+)?(.|Space|Backspace|Delete|Left|Right|Up|Down)$/.test(pressed) ||
+      /^Control\+[ABDEFHKNOPTVY]$/.test(pressed))
   )
     return true;
   return /^Ctrl\+(Shift\+)?([ACVXYZ]|Backspace|Delete|Left|Right|Up|Down|Home|End|Enter)$/.test(pressed);
@@ -227,8 +294,7 @@ export function startKeys(allowed: (command: Command) => boolean = () => true): 
     if (!command || Boolean(command.anywhere) !== early || !allowed(command)) return;
     const { target } = event;
     // A dialog or menu has the floor until it's closed. The command box makes way for itself.
-    const open =
-      target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    const open = target instanceof Element && target.closest(HAS_THE_FLOOR);
     if (open && !(command.anywhere && open.matches('[data-command-box]'))) return;
     if (!early && on(target, TYPING) && pressed.some(writesText)) return;
     event.preventDefault();

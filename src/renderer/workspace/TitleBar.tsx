@@ -13,11 +13,14 @@ import {
   SidebarSimple,
 } from '@phosphor-icons/react';
 import { type CSSProperties, useMemo } from 'react';
+import { system } from '../../shared';
 import { api } from '../api';
 import { goHome, switchProject } from '../app/closing';
 import { Logo } from '../app/Logo';
+import { BranchButton } from '../features/git/public';
 import { newProject, showProjects } from '../features/home/public';
 import { openSettings } from '../features/settings/public';
+import { UpdateMark } from '../features/updates/public';
 import { useProject } from '../state/project';
 import { useSettings } from '../state/settings';
 import { IconButton, Keys, Menu, type MenuItem, Tooltip, toastError } from '../ui';
@@ -71,6 +74,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
             </button>
           </Tooltip>
           <ProjectMenu name={project?.name ?? ''} />
+          <BranchButton />
           {!focusMode && (
             <IconButton
               icon={SidebarSimple}
@@ -111,6 +115,7 @@ export function TitleBar({ sidebarFloats, sidebarWidth }: { sidebarFloats: boole
           </button>
         ) : (
           <>
+            <UpdateMark />
             {panels.map((panel) => (
               <PanelButton key={panel.id} panel={panel} />
             ))}
@@ -146,7 +151,7 @@ function ProjectMenu({ name }: { name: string }) {
       { label: 'All projects', icon: ListBullets, run: showProjects },
       ...(app.platform === 'web'
         ? []
-        : [{ label: 'Show in Explorer', run: () => api.app.revealInFolder('').catch(toastError) }]),
+        : [{ label: system.showInFolders, run: () => api.app.revealInFolder('').catch(toastError) }]),
       'divider',
       {
         label: 'Close project and go home',
@@ -174,6 +179,7 @@ function SearchField() {
     <button
       type="button"
       className={css.search}
+      aria-label="Go to a file or function"
       aria-haspopup="dialog"
       aria-expanded={open}
       data-command-field
@@ -200,6 +206,7 @@ function PanelButton({ panel }: { panel: PanelType }) {
         keys={keys}
         onFrame
         pressed={pressed}
+        data-tour={`panel-${id}`}
         onClick={() => togglePanel(side, id)}
       />
       {count > 0 && (

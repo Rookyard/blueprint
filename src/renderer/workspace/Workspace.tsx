@@ -3,6 +3,8 @@ import { motion, type Variants } from 'motion/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMotion } from '../app/motion';
 import { AgentsAloud } from '../features/chat/public';
+import { DebugStrip } from '../features/debug/public';
+import { Walkthrough } from '../features/walkthrough/public';
 import { Splitter } from '../ui';
 import { focusSettles } from './focus';
 import { Panels } from './Panels';
@@ -11,7 +13,15 @@ import { Safe } from './Safe';
 import { Sidebar } from './Sidebar';
 import { Stage } from './Stage';
 import { Switcher } from './Switcher';
-import { activeTab, RIGHT_WIDTH, retrace, togglePanel, toggleSidebar, useWorkspace } from './store';
+import {
+  activeTab,
+  BOTTOM_HEIGHT,
+  RIGHT_WIDTH,
+  retrace,
+  togglePanel,
+  toggleSidebar,
+  useWorkspace,
+} from './store';
 import { DragGhost } from './TabList';
 import { TitleBar } from './TitleBar';
 import css from './Workspace.module.css';
@@ -129,6 +139,9 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           />
         )}
         <motion.main className={css.middle} variants={calm ? undefined : card} custom={1}>
+          <Safe name="The debugger">
+            <DebugStrip />
+          </Safe>
           <Safe name="This part">
             <Stage />
           </Safe>
@@ -146,6 +159,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
           <div
             className={css.bottom}
             style={{ height: bottom.height }}
+            data-usual={bottom.height === BOTTOM_HEIGHT || undefined}
             hidden={!bottomOpen}
             data-part="bottom"
           >
@@ -183,6 +197,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
       <DragGhost />
       <AgentsAloud />
       <Switcher />
+      <Walkthrough />
     </motion.div>
   );
 }
@@ -256,10 +271,13 @@ function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () =>
   away.current = onAway;
   useEffect(() => {
     let pressed = 0;
+    let moving = Number.NEGATIVE_INFINITY;
     const since = performance.now();
     const focus = (e: FocusEvent) => {
       // A menu that opened this panel gives the keyboard back to the work first. That's not going back.
       if (performance.now() - since < 400) return;
+      // Neither is a note or a menu that closes later and leaves the keyboard there: only a key that moves.
+      if (performance.now() - moving > 600) return;
       if (e.target instanceof Element && e.target.closest('[data-stage]')) away.current();
     };
     const press = (e: PointerEvent) => {
@@ -272,7 +290,9 @@ function PutAway({ inside, onAway }: { inside: string | undefined; onAway: () =>
       if (e.key === 'Escape' && !e.defaultPrevented) away.current();
     };
     const shortcut = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.altKey || e.metaKey) pressed = e.timeStamp;
+      const held = e.ctrlKey || e.altKey || e.metaKey;
+      if (held) pressed = e.timeStamp;
+      if (held || e.key === 'Tab' || e.key === 'F6') moving = e.timeStamp;
     };
     addEventListener('pointerdown', press);
     addEventListener('keydown', key);

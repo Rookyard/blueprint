@@ -2,15 +2,16 @@
 import os from 'node:os';
 import path from 'node:path';
 import { app, type BrowserWindow, shell } from 'electron';
-import type { AppApi, Project } from '../../shared';
+import type { AppApi, MenuBarInput, Project } from '../../shared';
 import { AppError, toProjectPath } from '../../shared';
-import { TITLE_BAR_HEIGHT } from '../window';
+import { TITLE_BAR_HEIGHT, trafficLights } from '../window';
 import { hours24 } from './date-habits';
 
 export function appService(
   window: () => BrowserWindow | null,
   project: () => Project | null,
   allowClose: () => void,
+  menu?: (input: MenuBarInput) => void,
 ): AppApi {
   /** What the title bar looks like now. Parts that a call leaves out stay as they were. */
   const bar = { background: '#0E1628', symbols: '#C9D5EC', height: TITLE_BAR_HEIGHT, seeThrough: false };
@@ -18,9 +19,9 @@ export function appService(
     const w = window();
     if (!w) return;
     w.setBackgroundColor(bar.background);
-    if (process.platform === 'darwin') return;
     // The buttons don't grow with zoom, but the bar they sit in does.
     const height = Math.round(bar.height * w.webContents.getZoomFactor());
+    if (process.platform === 'darwin') return w.setWindowButtonPosition(trafficLights(height));
     w.setTitleBarOverlay({
       color: bar.seeThrough ? '#00000000' : bar.background,
       symbolColor: bar.symbols,
@@ -28,6 +29,9 @@ export function appService(
     });
   };
   return {
+    async menuBar(input) {
+      menu?.(input);
+    },
     async info() {
       let suggestedName: string | null = null;
       try {
@@ -45,6 +49,7 @@ export function appService(
         suggestedName,
         region: app.getSystemLocale() || undefined,
         hours24: await hours24(),
+        home: os.homedir(),
       };
     },
     async windowState() {

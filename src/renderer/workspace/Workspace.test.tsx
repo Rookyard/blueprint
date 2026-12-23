@@ -439,7 +439,11 @@ describe('a panel that lies over the work, in a small window', () => {
   it('takes the keyboard, instead of leaving it underneath', () => {
     expect(document.activeElement).toBe(message());
   });
-  it('makes way when the keyboard goes back to the work', () => {
+  it('makes way when the keyboard goes back to the work, and not when something else puts it there', () => {
+    act(() => screen.getByRole('textbox', { name: 'text of a.ts' }).focus());
+    expect(message()).toBeTruthy();
+    act(() => message()?.focus());
+    fireEvent.keyDown(message() as Element, { key: 'Tab', code: 'Tab' });
     act(() => screen.getByRole('textbox', { name: 'text of a.ts' }).focus());
     expect(message()).toBeNull();
   });

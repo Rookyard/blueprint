@@ -1,5 +1,5 @@
 /** A project folder and a conversation for driver tests, with everything written down. */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { toBytes } from '../../../src/core/platform';
@@ -26,7 +26,8 @@ export async function bench(
   agent: Partial<ConnectedAgent> = {},
   extra: Partial<DriverContext> = {},
 ): Promise<Bench> {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'driver '));
+  // On a Mac this folder is behind a link, and programs tell the address without it.
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), 'driver ')));
   const root = path.join(home, 'my project');
   await mkdir(path.join(root, 'src'), { recursive: true });
   await writeFile(path.join(home, 'secret.txt'), 'secret');

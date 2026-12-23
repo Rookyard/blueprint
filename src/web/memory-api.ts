@@ -15,13 +15,21 @@ import {
   type ConnectedAgent,
   type Detected,
   defaultSettings,
+  isMac,
   type Project,
   type RecentProject,
   type Settings,
   type SettingsPatch,
   settingsSchema,
+  type UpdateState,
+  type UpdatesApi,
 } from '../shared';
+import { pretendDebug } from './pretend-debug';
+import { type GitStory, pretendGit } from './pretend-git';
+import { pretendUpdates } from './pretend-updates';
 
+/** Where the made-up person's things are on a Mac. */
+const HOME = '/Users/you';
 const raw = import.meta.glob('../../resources/sample/kettle/**/*', {
   query: '?raw',
   import: 'default',
@@ -59,6 +67,12 @@ export interface MemoryApiOptions {
   detected?: Detected[];
   recent?: RecentProject[];
   suggestedName?: string | null;
+  /** What the update notice should show. */
+  update?: UpdateState;
+  /** Where the made-up story of the project's git starts. */
+  git?: GitStory;
+  /** As if it opens for the first time after an update. */
+  news?: Awaited<ReturnType<UpdatesApi['whatsNew']>>;
 }
 
 export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
@@ -84,6 +98,12 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       signIn: async () => {
         throw new AppError('preview', "The preview can't open programs on your computer.");
       },
+      install: async () => {
+        throw new AppError('preview', "The preview can't install anything on your computer.");
+      },
+      pickProgram: async () => null,
+      forgetProgram: async (kind) =>
+        (options.detected ?? []).find((d) => d.kind === kind) ?? { kind, found: false, signedIn: 'unknown' },
     },
     emitter,
     () => settings,
@@ -117,7 +137,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     const info: Project = {
       id: 'sample',
       name: 'Kettle',
-      root: 'C:\\Users\\you\\Documents\\Kettle',
+      root: isMac ? `${HOME}/Documents/Kettle` : 'C:\\Users\\you\\Documents\\Kettle',
       openedAt: now,
       fileCount: disk.paths().length,
       isSample: true,
@@ -150,6 +170,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         platform: 'web',
         isPreview: true,
         suggestedName: options.suggestedName ?? null,
+        ...(isMac && { home: HOME }),
       }),
       windowState: async () => ({ maximized: false, fullscreen: false, focused: true }),
       setTitleBar: async () => {},
@@ -163,6 +184,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       },
       quit: async () => {},
       confirmClose: async () => {},
+      menuBar: async () => {},
     },
     settings: {
       get: async () => settings,
@@ -175,7 +197,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
         const fresh = defaultSettings();
         settings = section
           ? { ...settings, [section]: fresh[section] }
-          : { ...fresh, setupDone: true, name: settings.name };
+          : { ...fresh, setupDone: true, name: settings.name, walkthrough: settings.walkthrough };
         emitter.emit('settings:changed', settings);
         return settings;
       },
@@ -186,7 +208,7 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       pickFolder: async () => {
         throw new AppError('preview', "This preview can't see the folders on your computer.");
       },
-      newProjectPlace: async () => 'C:\\Users\\you\\Documents',
+      newProjectPlace: async () => (isMac ? `${HOME}/Documents` : 'C:\\Users\\you\\Documents'),
       show: async () => {
         throw new AppError('preview', "The preview keeps files in memory, so there's no folder to show.");
       },
@@ -227,5 +249,8 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       restart: noTerminal,
       close: async () => {},
     },
+    git: pretendGit(emitter, () => open?.project ?? null, options.git),
+    debug: pretendDebug(emitter, () => open?.project ?? null),
+    updates: pretendUpdates(emitter, options.update, options.news),
   };
 }

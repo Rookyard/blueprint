@@ -1,0 +1,206 @@
+# Builds the Mac app for both kinds of chip, installs it from its disk image, and uses it like a person.
+# A Mac's minutes cost ten times as much as Linux ones, so this runs only when started by hand (Actions,
+# macOS, "Run workflow") or for a branch called mac/something:
+#   mac/look...      also writes the pictures into the log
+#   mac/release...   also keeps the disk images and zips for 3 days
+# One failing step doesn't keep the rest from being tried. The table at the end of the log says how each went.
+name: macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mac/**"]
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    # Apple silicon. It also runs programs for Intel, through Rosetta.
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      APP: /Applications/Blueprint.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Keep Electron and the packaging tools between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: mac-tools-${{ hashFiles('package-lock.json') }}
+          restore-keys: mac-tools-
+      - run: npm ci --no-audit --no-fund
+
+      - name: Tests that behave differently on a Mac
+        id: tests
+        continue-on-error: true
+        run: |
+          sw_vers; uname -m; dscl . -read "$HOME" UserShell
+          npm test -- src/main src/shared src/core/history src/core/files src/renderer/app src/renderer/workspace tests/node
+
+      - name: Make the app for both chips
+        id: make
+        run: npm run dist:mac
+
+      - name: Look at the signatures
+        id: signature
+        if: ${{ !cancelled() && steps.make.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          failed=0
+          for app in release/mac-arm64/Blueprint.app release/mac/Blueprint.app; do
+            echo "== $app"
+            lipo -archs "$app/Contents/MacOS/Blueprint"
+            codesign --verify --deep --strict --verbose=2 "$app" || failed=1
+            codesign -dv --verbose=4 "$app" 2>&1 | grep -E 'Identifier|flags|Signature|Team'
+            for part in "$app"/Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/*/*; do
+              ls -l "$part"
+              codesign --verify --strict "$part" || failed=1
+            done
+            # Says "rejected" as long as there's no certificate. Only written down.
+            spctl --assess --type execute --verbose=4 "$app" || true
+          done
+          /usr/libexec/PlistBuddy -c Print release/mac-arm64/Blueprint.app/Contents/Info.plist
+          ls -lh release
+          exit $failed
+
+      - name: Install it from the disk image
+        id: install
+        if: ${{ !cancelled() && steps.make.outcome == 'success' }}
+        run: |
+          hdiutil verify release/*-arm64.dmg
+          mkdir -p /tmp/image
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/image release/*-arm64.dmg
+          ls -la /tmp/image
+          ditto /tmp/image/Blueprint.app "$APP"
+          hdiutil detach /tmp/image
+          codesign --verify --deep --strict "$APP"
+          echo "BLUEPRINT_EXE=$APP/Contents/MacOS/Blueprint" >> "$GITHUB_ENV"
+
+      # The way a person opens it, with nothing set for tests.
+      - name: Open it from Applications
+        id: open
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          mkdir -p shots/e2e
+          open "$APP"
+          sleep 12
+          screencapture -x shots/e2e/00-mac-first-start.png || true
+          pgrep -lf "$APP/Contents/MacOS/Blueprint"
+          ls -la "$HOME/Library/Application Support" | grep -i blueprint || true
+          cat "$HOME/Library/Application Support/Blueprint/crashes/"* 2>/dev/null || echo "Nothing went wrong."
+          osascript -e "tell application id \"$(defaults read "$APP/Contents/Info" CFBundleIdentifier)\" to quit" || pkill -f "$APP/Contents/MacOS/Blueprint"
+          sleep 4
+          if pgrep -f "$APP/Contents/MacOS/Blueprint"; then echo "It's still there after quitting."; pkill -9 -f "$APP"; exit 1; fi
+          rm -rf "$HOME/Library/Application Support/Blueprint"
+
+      - name: Use the installed app
+        id: use
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: npm run e2e
+
+      - name: Start the one for Intel
+        id: intel
+        if: ${{ !cancelled() && steps.make.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          arch -x86_64 /usr/bin/true || { echo "This Mac has no Rosetta, so the Intel app wasn't started."; exit 0; }
+          export BLUEPRINT_EXE="$PWD/release/mac/Blueprint.app/Contents/MacOS/Blueprint"
+          # The first start takes long: everything is translated for this chip then.
+          open "$PWD/release/mac/Blueprint.app"
+          sleep 60
+          screencapture -x shots/e2e/50-mac-intel.png || true
+          pkill -f "$BLUEPRINT_EXE" || echo "It wasn't running."
+          npx playwright test terminal --timeout 150000
+
+      # The mark a browser puts on a download makes macOS ask Apple about it. docs/MAC.md says what to do then.
+      - name: What someone sees who downloaded it
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          mkdir -p shots/e2e
+          # Whatever waits for an answer nobody gives here is ended.
+          for_seconds() { perl -e 'alarm shift; exec @ARGV' "$@" || true; }
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$APP"
+          for_seconds 10 open "$APP"
+          sleep 8
+          for_seconds 10 screencapture -x shots/e2e/60-mac-downloaded.png
+          for_seconds 5 osascript -e 'tell application "System Events" to key code 53'
+          for_seconds 10 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
+          sleep 6
+          for_seconds 10 screencapture -x shots/e2e/61-mac-open-anyway.png
+          xattr -dr com.apple.quarantine "$APP"
+
+      - name: What macOS wrote about it
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (steps.open.outcome == 'failure' || steps.use.outcome == 'failure' || steps.intel.outcome == 'failure') }}
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports 2>/dev/null || true
+          for report in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -2); do echo "== $report"; head -c 6000 "$report"; echo; done
+          log show --last 15m --style compact --predicate 'process == "Blueprint" AND messageType >= 16' 2>/dev/null | tail -60
+
+      - name: Pictures and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: |
+            shots/e2e
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 3
+      # 100 MB each, and the free storage is 500 MB, so only builds meant for people are kept.
+      - name: The disk images and zips
+        if: ${{ !cancelled() && steps.make.outcome == 'success' && startsWith(github.ref_name, 'mac/release') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: |
+            release/*.dmg
+            release/*.zip
+          # They're squeezed already.
+          compression-level: 0
+          retention-days: 3
+      - name: Pictures in the log
+        if: ${{ always() && startsWith(github.ref_name, 'mac/look') }}
+        run: |
+          cd shots/e2e || exit 0
+          # Small enough for a log: half the size, and only the ones that show something of a Mac.
+          mkdir -p /tmp/small
+          for file in 0*.png 2*.png 5*.png 6*.png failed-*.png; do
+            if [ -f "$file" ]; then sips -Z 1300 "$file" --out "/tmp/small/$file" >/dev/null; fi
+          done
+          cd /tmp/small && zip -q /tmp/pictures.zip ./*.png && base64 -i /tmp/pictures.zip | fold -w 4000 | sed 's/^/PIC:/'
+
+      - name: How each part went
+        if: always()
+        env:
+          OUTCOMES: >-
+            tests=${{ steps.tests.outcome }}
+            make=${{ steps.make.outcome }}
+            signature=${{ steps.signature.outcome }}
+            install=${{ steps.install.outcome }}
+            open=${{ steps.open.outcome }}
+            use=${{ steps.use.outcome }}
+            intel=${{ steps.intel.outcome }}
+        run: |
+          failed=0
+          { echo "| Part | How it went |"; echo "| --- | --- |"; } >> "$GITHUB_STEP_SUMMARY"
+          for one in $OUTCOMES; do
+            echo "RESULT ${one%%=*}: ${one#*=}"
+            echo "| ${one%%=*} | ${one#*=} |" >> "$GITHUB_STEP_SUMMARY"
+            [ "${one#*=}" = success ] || failed=1
+          done
+          exit $failed

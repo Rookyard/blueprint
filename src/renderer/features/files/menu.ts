@@ -20,12 +20,15 @@ import {
   TreeStructure,
   TreeView,
 } from '@phosphor-icons/react';
+import { system } from '../../../shared';
 import { api } from '../../api';
 import { useGraph } from '../../state/graph';
 import { useProject } from '../../state/project';
 import { type MenuItem, toastError } from '../../ui';
+import { keysHere } from '../../workspace/keys';
 import { goTo, openView } from '../../workspace/store';
 import { askAgent } from '../chat/public';
+import { debugMenu } from '../debug/public';
 import { writeNote } from '../notes/public';
 import { takeApart } from '../parts/public';
 import { copyPath, duplicate, hold, paste, trash } from './actions';
@@ -75,9 +78,9 @@ export function menuFor(
     { label: 'Duplicate', icon: CopySimple, keys: 'Ctrl+D', run: () => void duplicate(paths) },
   ];
   const bin: MenuItem = {
-    label: 'Move to Recycle Bin',
+    label: `Move to ${system.trash}`,
     icon: Trash,
-    keys: 'Delete',
+    keys: keysHere('Delete'),
     danger: true,
     run: afterMenu(() => trash(paths)),
   };
@@ -108,7 +111,7 @@ export function menuFor(
       ? []
       : [
           {
-            label: 'Show in Explorer',
+            label: system.showInFolders,
             icon: FolderOpen,
             run: () => void api.app.revealInFolder(path).catch(toastError),
           },
@@ -151,6 +154,7 @@ export function menuFor(
       run: afterMenu(() => goTo({ path }, { beside: true })),
     },
     ...inBlueprint,
+    ...debugMenu(path),
     {
       label: 'See its changes',
       icon: ClockCounterClockwise,

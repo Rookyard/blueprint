@@ -15,6 +15,7 @@ import {
   type ProjectsApi,
   type RecentProject,
   type Settings,
+  system,
 } from '../../shared';
 import { GraphProcess } from '../analysis';
 import { JsonFile } from '../json-file';
@@ -87,6 +88,7 @@ export class ProjectsService implements ProjectsApi {
   private saved: Saved = { recent: [], moved: {} };
   private queue: Promise<unknown> = Promise.resolve();
   private reopening: Promise<void> | null = null;
+  private backTo: string | null = null;
 
   constructor(
     data: Folder,
@@ -128,11 +130,16 @@ export class ProjectsService implements ProjectsApi {
     await Promise.race([this.reopening, wait(this.timing.reopenFor)]);
     return this.open_?.info ?? null;
   }
+  /** After a restart for a new version, people are back where they were, whatever the setting says. */
+  comeBackTo(root: string | null) {
+    this.backTo = root;
+  }
   private async reopenLast() {
     const { setupDone, home } = this.settings();
-    if (!setupDone || !home.reopenLastProject || this.open_) return;
+    if (!setupDone || this.open_) return;
     const last = this.saved.recent.toSorted((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))[0];
-    if (last) await this.open(last.root);
+    const root = this.backTo ?? (home.reopenLastProject ? last?.root : null);
+    if (root) await this.open(root);
   }
 
   async recent(): Promise<RecentProject[]> {
@@ -509,7 +516,7 @@ export class ProjectsService implements ProjectsApi {
     throw new AppError(
       'no-sample',
       "The practice project couldn't be copied to your computer.",
-      `Check that there is room on the drive and that Windows lets ${PRODUCT.name} write in Documents.`,
+      `Check that there is room on the drive and that ${system.name} lets ${PRODUCT.name} write in Documents.`,
     );
   }
   /** Someone may well have a Kettle folder of their own. */

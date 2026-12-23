@@ -91,7 +91,15 @@ const names = () => useAgents.getState().connected.map((a) => a.name);
 
 beforeEach(() => {
   onConnected.mockClear();
-  useConnect.setState({ found: {}, looked: false, looking: false, hello: {}, signingIn: null });
+  useConnect.setState({
+    found: {},
+    looked: false,
+    looking: false,
+    hello: {},
+    signingIn: null,
+    installs: {},
+    fresh: null,
+  });
 });
 afterEach(async () => {
   if (screen.queryByRole('dialog', { name: 'Connect an agent' })) await user.keyboard('{Escape}');
@@ -159,7 +167,7 @@ describe('in setup', () => {
 
   it('shows how to get one when there is none, and finds it afterwards', async () => {
     await start('setup');
-    expect(screen.getByText(/No coding agent was found/)).toBeTruthy();
+    expect(screen.getByText(/didn't find a coding agent it can use yet/)).toBeTruthy();
     await press('How to get Claude Code');
     expect(screen.getByText('irm https://claude.ai/install.ps1 | iex')).toBeTruthy();
     computer = [claude];
@@ -171,6 +179,107 @@ describe('in setup', () => {
     await start('setup', { here: [claude] });
     expect(screen.queryByText('Another agent')).toBeNull();
     expect(screen.queryByRole('button', { name: /Practice agent/ })).toBeNull();
+  });
+});
+
+describe('with only a desktop app, or nothing', () => {
+  const noCode: Detected = {
+    kind: 'claude-code',
+    found: false,
+    signedIn: 'unknown',
+    desktopApp: { name: 'Claude', why: 'no-program' },
+  };
+  const locked: Detected = {
+    kind: 'codex',
+    found: false,
+    signedIn: 'unknown',
+    desktopApp: { name: 'ChatGPT', why: 'locked' },
+  };
+  /** The installer's terminal, ended by hand. */
+  const installer = () => {
+    let changed: ((now: unknown) => void) | undefined;
+    const on = api.on.bind(api);
+    vi.spyOn(api, 'on').mockImplementation(((name: never, listener: never) => {
+      if (name === 'terminal:changed') changed = listener;
+      return on(name, listener);
+    }) as typeof api.on);
+    vi.spyOn(api.agents, 'install').mockResolvedValue({ terminalId: 'term_9' });
+    return () => act(async () => changed?.({ id: 'term_9', running: false, exitCode: 0 }));
+  };
+
+  it('says that the app is here, what is missing, and shows the command before running it', async () => {
+    await start('setup', { here: [noCode, locked] });
+    expect(screen.getByText(/^The Claude and ChatGPT apps are here/)).toBeTruthy();
+    expect(screen.getByText('You have the Claude app. One step is missing')).toBeTruthy();
+    expect(screen.getByText(/when you first open its Code tab/)).toBeTruthy();
+    expect(screen.getByText(/keeps its Codex where other apps can't start it/)).toBeTruthy();
+    expect(screen.getByText('irm https://claude.ai/install.ps1 | iex')).toBeTruthy();
+  });
+  it('installs with one press, then offers the sign-in by itself', async () => {
+    await start('setup', { here: [noCode] });
+    const end = installer();
+    await press('Install Claude Code here');
+    expect(api.agents.install).toHaveBeenCalledExactlyOnceWith('claude-code');
+    expect(await screen.findByRole('application', { name: 'Installing Claude Code' })).toBeTruthy();
+    computer = [{ ...claude, signedIn: 'no', signedInWith: undefined }];
+    await end();
+    const signIn = await screen.findByRole('button', { name: 'Sign in to Claude Code' });
+    expect(document.activeElement).toBe(signIn);
+    expect(api.terminal.close).toHaveBeenCalledWith('term_9');
+    expect(screen.queryByRole('application')).toBeNull();
+  });
+  it('keeps what the installer said when the agent still is not here', async () => {
+    await start('manage', { here: [noCode] });
+    const end = installer();
+    await press('Install Claude Code here');
+    await screen.findByRole('application', { name: 'Installing Claude Code' });
+    await end();
+    expect((await screen.findByRole('alert')).textContent).toContain("Claude Code isn't here yet");
+    expect(screen.getByRole('application', { name: 'Installing Claude Code' })).toBeTruthy();
+    vi.mocked(api.agents.install).mockRejectedValue(new AppError('no-npm', 'It needs npm.', 'Get Node.js.'));
+    await press('Try again');
+    expect((await screen.findByRole('alert')).textContent).toBe('It needs npm. Get Node.js.');
+  });
+  it('takes a program someone points at, and says so when it is the wrong one', async () => {
+    await start('setup');
+    const pick = vi.spyOn(api.agents, 'pickProgram').mockResolvedValue(null);
+    await press('How to get Claude Code');
+    await press("It's somewhere else");
+    expect(screen.queryByRole('alert')).toBeNull();
+    pick.mockRejectedValue(new AppError('wrong-program', "That isn't Claude Code.", 'Look for claude.exe.'));
+    await press("It's somewhere else");
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That isn't Claude Code. Look for claude.exe.",
+    );
+    pick.mockResolvedValue({ ...claude, from: 'picked' });
+    await press("It's somewhere else");
+    expect(await screen.findByText('The one you picked, signed in with your plan')).toBeTruthy();
+  });
+  it('makes the one obvious step the strong button: signing in to the one that is here', async () => {
+    const from = { from: 'desktop-app', desktopApp: { name: 'Claude' } } as const;
+    await start('setup', { here: [{ ...claude, ...from, signedIn: 'no' }, codex] });
+    const look = (name: string) => screen.getByRole('button', { name }).className;
+    expect(look('Sign in to Claude Code')).toMatch(/primary/);
+    expect(look('Sign in to Codex')).not.toMatch(/primary/);
+    cleanup();
+    await start('setup', { here: [codex, claude] });
+    expect(look('Connect Claude Code')).toMatch(/primary/);
+    expect(look('Sign in to Codex')).not.toMatch(/primary/);
+  });
+  it('says where a found one came from', async () => {
+    const from = { from: 'desktop-app', desktopApp: { name: 'Claude' } } as const;
+    await start('setup', { here: [{ ...claude, ...from }] });
+    expect(screen.getByText('Came with the Claude app, signed in with your plan')).toBeTruthy();
+  });
+  it('tells where it looked, and that Linux inside Windows was left out', async () => {
+    const at = 'C:\\Users\\sam\\.local\\bin';
+    await start('setup', {
+      here: [{ kind: 'claude-code', found: false, signedIn: 'unknown', looked: [at], linux: ['Ubuntu'] }],
+    });
+    expect(screen.getByText(/Linux is on this computer too \(Ubuntu\)/)).toBeTruthy();
+    expect(screen.queryByText(at)).toBeNull();
+    await press('Where it looked');
+    expect(screen.getByText(at)).toBeTruthy();
   });
 });
 

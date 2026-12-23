@@ -1,6 +1,6 @@
 /** What each part of settings holds. Other features add their own with `registerSettings`. */
 import { useEffect, useState } from 'react';
-import { PRODUCT, type Settings, type TerminalApi } from '../../../shared';
+import { PRODUCT, type Settings, system, type TerminalApi } from '../../../shared';
 import { api } from '../../api';
 import { useMedia, useMotion } from '../../app/motion';
 import { useHistory } from '../../state/history';
@@ -60,6 +60,13 @@ export function You() {
         <CommandButton id="setup.again" label="Go through it again" />
       </Row>
       <Row
+        label="Show me around"
+        help="The two minutes from the first project, with the code that's open now."
+        keywords="walkthrough tour tutorial help learn how it works first"
+      >
+        <CommandButton id="walkthrough.start" label="Show me around" />
+      </Row>
+      <Row
         label="The opening"
         help={`How ${PRODUCT.name} starts. Appearance says how often it plays.`}
         keywords="intro animation film replay"
@@ -79,7 +86,9 @@ export function Appearance() {
       <Row
         label="Theme"
         help={
-          windowsContrast ? 'Windows has a contrast theme on, so its colors come first for now.' : undefined
+          windowsContrast
+            ? `${system.name} has a contrast theme on, so its colors come first for now.`
+            : undefined
         }
         keywords="dark light color mode sunrise day sunset night cyanotype vellum carbon high contrast appearance"
         wide
@@ -102,13 +111,13 @@ export function Appearance() {
         label="Movement"
         help={
           motion === 'system'
-            ? `Follows Windows, which asks for ${calm ? 'less movement' : 'the usual movement'} right now.`
+            ? `Follows ${system.name}, which asks for ${calm ? 'less movement' : 'the usual movement'} right now.`
             : 'Calm keeps everything still that only moves for show.'
         }
         keywords="motion animation reduced"
         value={motion}
         options={[
-          { value: 'system', label: 'Like Windows' },
+          { value: 'system', label: `Like ${system.name}` },
           { value: 'full', label: 'Full' },
           { value: 'calm', label: 'Calm' },
         ]}
@@ -491,7 +500,7 @@ export function FileSettings() {
         onChange={(showIgnored) => save({ files: { showIgnored } })}
       />
       <SwitchRow
-        label="Ask before moving to the Recycle Bin"
+        label={`Ask before moving to the ${system.trash}`}
         keywords="delete trash confirm"
         value={files.confirmTrash}
         onChange={(confirmTrash) => save({ files: { confirmTrash } })}

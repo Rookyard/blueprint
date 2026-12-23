@@ -1,7 +1,7 @@
 /** Files that aren't text: pictures, programs, very big files, and files that aren't there. */
 import { ArrowsIn, ArrowsOut, FolderOpen } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { baseName, type ProjectPath } from '../../../../shared';
+import { baseName, type ProjectPath, system } from '../../../../shared';
 import { api } from '../../../api';
 import { useProject } from '../../../state/project';
 import { Button, IconButton, toastError } from '../../../ui';
@@ -26,7 +26,7 @@ function ShowInExplorer({ path }: { path: ProjectPath }) {
   if (isPreview) return null;
   return (
     <Button icon={FolderOpen} onClick={() => void api.app.revealInFolder(path).catch(toastError)}>
-      Show in Explorer
+      {system.showInFolders}
     </Button>
   );
 }
@@ -92,7 +92,7 @@ export function NotText({ path, info, tabId }: { path: ProjectPath; info: Buffer
   }
   if (info.status === 'failed') {
     return (
-      <Plain title={`${name} can't be read`} text={info.problem ?? 'Windows refused to open it.'}>
+      <Plain title={`${name} can't be read`} text={info.problem ?? `${system.name} refused to open it.`}>
         <ShowInExplorer path={path} />
         {close}
       </Plain>

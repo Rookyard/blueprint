@@ -12,6 +12,10 @@ const root = path.resolve(import.meta.dirname, '../..');
 /** The installed app, or the one just built. */
 const installed = process.env.BLUEPRINT_EXE;
 const windows = process.platform === 'win32';
+/** Where the one from `node_modules` starts, for the app from `out/`. */
+const ELECTRON =
+  { win32: 'electron.exe', darwin: 'Electron.app/Contents/MacOS/Electron' }[process.platform as string] ??
+  'electron';
 
 /**
  * Agents that are really installed here stay out of every story: the app looks for them on its own,
@@ -37,17 +41,44 @@ export interface Home {
   data: string;
   documents: string;
 }
-/** Settings, projects and documents for one story. Nothing of the person's own is touched. */
-export async function makeHome(): Promise<Home> {
+export const settingsFile = (home: Home) => path.join(home.data, 'data/settings.json');
+/**
+ * Settings, projects and documents for one story. Nothing of the person's own is touched. The
+ * walkthrough counts as seen, unless the story is about it.
+ */
+export async function makeHome({ walkthrough = false } = {}): Promise<Home> {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'blueprint-e2e-'));
   const home = { folder, data: path.join(folder, 'data'), documents: path.join(folder, 'documents') };
   await mkdir(home.documents, { recursive: true });
+  if (!walkthrough) {
+    await mkdir(path.dirname(settingsFile(home)), { recursive: true });
+    await writeFile(settingsFile(home), '{"walkthrough":{"state":"done"}}');
+  }
   if (!windows) {
     // Stories type `node` into the terminal, and its usual folder may be left out below.
     await mkdir(path.join(folder, 'bin'));
     await symlink(process.execPath, path.join(folder, 'bin/node'));
     for (const name of ['.profile', '.bash_profile', '.bashrc', '.zprofile', '.zshrc'])
       await writeFile(path.join(folder, name), `export PATH="${programFolders(home)}"\n`);
+  }
+  if (process.platform === 'darwin') {
+    // macOS keeps keychains in the person's folder too. Without one it asks what to do, and waits.
+    const chain = 'login.keychain-db';
+    const steps = [
+      `create-keychain -p mac ${chain}`,
+      `default-keychain -s ${chain}`,
+      `list-keychains -s ${chain}`,
+    ];
+    const all = [...steps, `set-keychain-settings ${chain}`, `unlock-keychain -p mac ${chain}`];
+    await mkdir(path.join(folder, 'Library/Keychains'), { recursive: true });
+    await mkdir(path.join(folder, 'Library/Preferences'), { recursive: true });
+    for (const step of all) {
+      const { status, stderr } = spawnSync('/usr/bin/security', step.split(' '), {
+        env: { ...process.env, HOME: folder },
+        encoding: 'utf8',
+      });
+      if (status !== 0) console.log(`security ${step}: ${stderr}`);
+    }
   }
   return home;
 }
@@ -83,17 +114,21 @@ export class App {
    * The installed app has the door for test tools locked (`--inspect` is switched off for good), so
    * this comes in through Chromium's own debugging port. It works the same way for both.
    */
-  static async start(home: Home, env = quietComputer(home)): Promise<App> {
+  /**
+   * Everyone gets a window of the same size, because the screens of hosted computers are small. With
+   * `asItIs` it stays what the app made of the screen.
+   */
+  static async start(home: Home, env = quietComputer(home), { asItIs = false } = {}): Promise<App> {
     const port = await freePort();
-    const program =
-      installed ?? path.join(root, 'node_modules/electron/dist', windows ? 'electron.exe' : 'electron');
+    const program = installed ?? path.join(root, 'node_modules/electron/dist', ELECTRON);
     const child = spawn(
       program,
       [
         ...(installed ? [] : [root]),
         `--remote-debugging-port=${port}`,
         '--force-color-profile=srgb',
-        ...(windows ? [] : ['--no-sandbox']),
+        // The computers these run on are often used as root, and Chromium's sandbox won't have that.
+        ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       ],
       {
         env: {
@@ -109,11 +144,17 @@ export class App {
       const browser = await connect(port, child);
       const page = await firstPage(browser);
       await page.waitForLoadState('domcontentloaded');
+      if (!asItIs) await page.setViewportSize({ width: 1440, height: 900 });
       return new App(child, browser, page, home);
     } catch (error) {
       child.kill();
       throw error;
     }
+  }
+
+  /** On a Mac, the window that comes after the first one was closed. */
+  nextWindow(): Promise<Page> {
+    return firstPage(this.browser);
   }
 
   /** Calls the desktop side directly, to set a story up or to check what really happened. */

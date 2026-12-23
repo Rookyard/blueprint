@@ -1,8 +1,10 @@
 import { ArrowCounterClockwise, PencilSimple, X } from '@phosphor-icons/react';
 import { use, useEffect, useMemo, useRef, useState } from 'react';
+import { isMac } from '../../../shared';
 import { api } from '../../api';
 import { useSettings } from '../../state/settings';
-import { Button, Dialog, IconButton, Keys, toast, toastError } from '../../ui';
+import { Button, Dialog, IconButton, Keys, keysInWords, toast, toastError } from '../../ui';
+import { keysAloud } from '../../ui/key-names';
 import { heldKeys, keysOf } from '../../workspace/keys';
 import { allCommands, type Command } from '../../workspace/registry';
 import { findClashes, isChanged, type OwnKeys, whyNot } from './keys';
@@ -16,6 +18,9 @@ async function backToUsual(id: string, own: OwnKeys) {
   await api.settings.update({ keys: rest });
 }
 
+/** On a Mac people look for "command p", "cmd p" or ⌘P, whatever is easiest to type. */
+const findable = (keys: string) =>
+  isMac ? `${keysInWords(keys)} ${keysAloud(keys)} ${keys.replace('Ctrl', 'Cmd')}` : keys;
 const say = (commands: Command[]) => commands.map((c) => c.title).join(' and ');
 
 /** Every command in the app with its keys. */
@@ -29,7 +34,7 @@ export function Keyboard() {
   const groups = new Map<string, Command[]>();
   for (const command of commands) {
     const keys = keysOf(command, own) ?? '';
-    if (!matches(`${command.title} ${command.group} ${keys} keyboard shortcut`, words)) continue;
+    if (!matches(`${command.title} ${command.group} ${findable(keys)} keyboard shortcut`, words)) continue;
     groups.set(command.group, [...(groups.get(command.group) ?? []), command]);
   }
 
@@ -194,7 +199,7 @@ function Recorder({
             ? `${say(taken)} already ${taken.length === 1 ? 'uses' : 'use'} these.`
             : keys
               ? 'Free to use.'
-              : 'Hold Ctrl, Alt or Shift, then press a key.')}
+              : `Hold ${isMac ? 'Command, Control, Option' : 'Ctrl, Alt'} or Shift, then press a key.`)}
       </p>
       <div className={css.padActions}>
         <Button look="quiet" onClick={onClose}>

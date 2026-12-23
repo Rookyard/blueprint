@@ -8,7 +8,7 @@
   align-items: center;
   height: var(--title-bar);
   padding-right: 8px;
-  padding-left: calc(env(titlebar-area-x, 0px) / var(--scale, 1) + 8px);
+  padding-left: calc(var(--buttons-left) / var(--scale, 1) + 8px);
   -webkit-app-region: drag;
 }
 .bar button {
@@ -29,7 +29,11 @@
 .place {
   min-width: var(--sidebar);
 }
+.trail {
+  flex: none;
+}
 .place > :last-child {
+  flex: none;
   margin-left: auto;
 }
 .home {
@@ -49,7 +53,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
+  min-width: 34px;
   max-width: 180px;
   height: 28px;
   padding: 0 7px 0 4px;
@@ -116,15 +120,8 @@
 .right {
   gap: 2px;
   justify-content: flex-end;
-  /*
-   * Room for the system's own window buttons, inside this column so the box in the middle stays in
-   * the middle of the window. The browser measures it before the interface scale, so it's divided
-   * by that. Without native buttons it comes out as nothing.
-   */
-  padding-right: calc(
-    (100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) /
-    var(--scale, 1)
-  );
+  /* Inside this column, so the box in the middle stays in the middle of the window. */
+  padding-right: calc(var(--buttons-right) / var(--scale, 1));
 }
 .panelButton {
   position: relative;
@@ -161,6 +158,33 @@
 .leave:hover {
   background: var(--frame-hover);
   color: var(--frame-ink);
+}
+/* Names give way first, then the box in the middle. The panels and settings always have their place. */
+@media (width < 1080px) {
+  .bar {
+    grid-template-columns: minmax(0, max-content) minmax(110px, 1fr) max-content;
+  }
+  /* What everything else needs, so that the arrows never end up behind the box. */
+  .place {
+    min-width: min(var(--sidebar), 100vw - 580px);
+  }
+}
+@media (width < 820px) {
+  .bar {
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    gap: var(--space-1);
+  }
+  .place {
+    min-width: min(var(--sidebar), 100vw - 470px);
+  }
+  .search {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+  .search > span:nth-child(2) {
+    display: none;
+  }
 }
 @media (width < 940px) {
   .search kbd,
