@@ -139,11 +139,20 @@ export class NativeSession extends DapSession {
         : { args, cwd: built.cwd, env },
       last: !this.isLldb && version < 16,
     });
-    if (windows && this.isLldb)
-      this.events.line({
-        kind: 'app',
-        text: 'On Windows this program can open a window of its own, to print and to read in.',
-      });
+    if (windows && this.isLldb) await this.sayWhatWindowsMeans(built.file);
+  }
+  private async sayWhatWindowsMeans(program: string): Promise<void> {
+    const say = (text: string) => this.events.line({ kind: 'app', text });
+    say('On Windows this program can open a window of its own, to print and to read in.');
+    // Microsoft's tools keep what a debugger needs beside the program. Rust uses them too, unless told otherwise.
+    const beside = await fs.access(program.replace(/\.exe$/i, '.pdb')).then(
+      () => true,
+      () => false,
+    );
+    if (beside)
+      say(
+        "It was built with Microsoft's tools (MSVC). Lines, steps and simple values work. Lists, texts and maps can look raw.",
+      );
   }
   protected override async configure(peer: Peer): Promise<void> {
     await super.configure(peer);
