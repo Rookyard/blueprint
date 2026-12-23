@@ -553,13 +553,8 @@ function step(node: CodeNode, steps: CommonSteps): Step[] | undefined {
         fn: { t: 'name', name: 'send' },
         args: real(node).map((child) => steps.say(child)),
       });
-    case 'switch_expression': {
-      const made = steps.switch(node);
-      if (made.s === 'switch')
-        for (const one of made.cases)
-          one.body = one.body.map((each) => (each.s === 'do' ? { ...each, s: 'return', brief: true } : each));
-      return [made];
-    }
+    case 'switch_expression':
+      return [steps.answers(node)];
     default: {
       const tag = widgetTag(node, steps);
       return tag ? [{ ...base, s: 'do', what: { t: 'markup', root: tag } }] : undefined;

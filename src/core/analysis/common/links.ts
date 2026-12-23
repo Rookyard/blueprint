@@ -532,6 +532,8 @@ export class CommonProject {
     const made = all.filter((found) => found.decl.id);
     if (made.length > 0) return { k: 'found', found: made, sure };
     const [asked] = all;
+    // Another name for a type is there, although it has no box.
+    if (asked && isType(asked.decl)) return { k: 'found', found: [asked], sure };
     if (asked) {
       const place = { module: asked.module, scope: asked.decl.scope };
       const gives = asked.decl.gives && { type: asked.decl.gives, place };

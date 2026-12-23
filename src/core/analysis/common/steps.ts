@@ -239,6 +239,16 @@ export class CommonSteps extends TreeSteps {
     }
     return { ...this.base(node), s: 'switch', on: on ? this.condition(on) : EMPTY, cases: joined };
   }
+  /** A `switch` that gives a value: what stands for each case is what comes back. */
+  answers(node: CodeNode): Step {
+    const made = this.switch(node);
+    if (made.s !== 'switch') return made;
+    const cases = made.cases.map((one) => ({
+      ...one,
+      body: one.body.map((step): Step => (step.s === 'do' ? { ...step, s: 'return', brief: true } : step)),
+    }));
+    return { ...made, cases };
+  }
   protected valuesOf(node: CodeNode): Say[] {
     if (
       /or_pattern|pattern_list|expression_list/.test(node.type) ||

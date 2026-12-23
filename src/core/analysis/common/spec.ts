@@ -91,6 +91,8 @@ export interface BoxRule {
   kind: BoxKind | From<BoxKind | undefined>;
   /** Without these, the parts of the node called `name`, `body`, `parameters` and `return_type`. */
   name?: From<CodeNode | undefined>;
+  /** What it's called, when something else is written where its name is. */
+  called?: From<string | undefined>;
   body?: From<CodeNode | undefined>;
   params?: From<CodeNode | undefined>;
   returns?: From<CodeNode | undefined>;
