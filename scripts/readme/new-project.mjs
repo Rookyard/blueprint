@@ -58,7 +58,13 @@ export default async ({ page, open, shot }) => {
       time += STEP;
       // The workspace is loaded by the real clock.
       const open = time - GO - Number(opens);
-      if (open >= 0 && open < 1200) await page.waitForTimeout(90);
+      if (open < 0 || open > 1300) continue;
+      await page.waitForTimeout(90);
+      // It comes up by an animation that doesn't know our clock, and nobody sees it behind the picture.
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations())
+          if (animation.effect.target?.closest('#root')) animation.finish();
+      });
     }
   };
   if (sheet) {

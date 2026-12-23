@@ -521,13 +521,15 @@ const paints: Record<Shape, Paint> = {
     door(pen, b, (w - u(b, 2.6)) / 2, inks);
     const cx = Math.floor(w / 2);
     const long = u(b, 11);
+    // From near, there are more dots to fill.
+    const step = b.scale > 2.5 ? Math.min(0.07, 0.8 / long) : 0.07;
     const turn = light.time / 5200 + (b.dice[3] ?? 0) * 3;
     for (let i = 0; i < 4; i++) {
       const a = turn * Math.PI + (i * Math.PI) / 2 + 0.45;
       const [dx, dy] = [Math.cos(a), Math.sin(a)];
       pen.line(cx, wall, cx + dx * long, wall + dy * long, inks.town);
       // Cloth on one side of each arm.
-      for (let n = 0.35; n <= 1; n += 0.07) {
+      for (let n = 0.35; n <= 1; n += step) {
         for (let side = 1; side <= u(b, 1.6); side++) {
           const [px, py] = [cx + dx * long * n - dy * side, wall + dy * long * n + dx * side];
           pen.dot(px, py, side === 1 && Math.round(n * 14) % 3 === 0 ? inks.window : inks.town);

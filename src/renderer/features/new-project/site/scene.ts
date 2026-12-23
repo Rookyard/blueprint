@@ -342,10 +342,10 @@ export class SiteScene implements Layer {
     const { ground } = this.field.measure();
     const box = this.box();
     const bottom = box.y + box.height;
-    const row = bottom >= ground + 20 ? ground : Math.round(box.y + box.height * 0.76);
+    const row = bottom >= ground + 20 ? ground : Math.round(box.y + box.height * 0.7);
     const room = row - box.y;
     const top = topOf(own);
-    const fits = [(box.width * 0.42) / own.width, (room * 0.62) / top, 9];
+    const fits = [(box.width * 0.42) / own.width, (room * (room > LOW ? 0.62 : 0.78)) / top, 9];
     if (room > LOW) fits.push((room * 0.9) / (top + 13 * own.scale));
     return {
       zoom: Math.max(1.2, Math.min(...fits)),
@@ -432,7 +432,7 @@ export class SiteScene implements Layer {
       this.drawStakes(dots, b, ground, decor);
       this.drawPile(dots, b, ground, pose, decor);
       this.drawWorker(dots, b, ground, frame.delta, near, decor);
-      this.drawSign(dots, ground, near, decor, frame.delta);
+      this.drawSign(dots, b, ground, near, decor, frame.delta);
     }
     if (!flight && parts.letter > 0 && parts.letter < ARRIVES) this.drawFlyingLetter(dots, b, ground);
     this.drawDust(dots, b, ground, near);
@@ -569,7 +569,8 @@ export class SiteScene implements Layer {
       foot = ground - y - 1;
       break;
     }
-    foot = Math.min(foot, built ?? foot);
+    // The arms of a mill go by, and nobody puts a flag on those.
+    foot = Math.min(foot, built ?? foot, topOf(b) - 1);
     const long = Math.round(easeOut(parts.flag) * 6.5 * u);
     const pole = Math.max(1, Math.round(u * 0.28));
     dots.rect(x, ground - foot - long, pole, long + 2, inks.town);
@@ -678,12 +679,12 @@ export class SiteScene implements Layer {
     const { inks, parts } = this;
     if (!inks || parts.fence <= 0) return;
     const u = b.scale;
-    const step = 1.55 * u;
+    const step = Math.max(4, 1.55 * u);
     // As long as the site shows it, also when more can be seen.
     const zoom = this.siteView(own).zoom;
     const [wide, high] = [Math.max(2, Math.round(0.85 * u)), Math.round(3.1 * u)];
     const rail = Math.max(1, Math.round(0.4 * u));
-    const most = Math.ceil((this.box().width / zoom - own.width) / 2 / own.scale / 1.55) + 1;
+    const most = Math.ceil((this.box().width / zoom - own.width) / 2 / (step / zoom)) + 1;
     for (const side of [-1, 1]) {
       const edge = side < 0 ? b.x - 1.2 * u : b.x + b.width + 1.2 * u;
       const reach = easeOut(parts.fence) * most;
@@ -864,16 +865,25 @@ export class SiteScene implements Layer {
   }
 
   /** A street sign like the ones in the town, with the letters as they're typed. */
-  private drawSign(dots: Dots, ground: number, near: number, share: number, delta: number) {
+  private drawSign(
+    dots: Dots,
+    b: Building,
+    ground: number,
+    near: number,
+    share: number,
+    delta: number,
+  ) {
     const { inks, parts, plan } = this;
     if (!inks) return;
     const box = this.box();
     const depth = Math.min(box.y + box.height, dots.height) - ground;
-    const high = clamp(Math.round(depth * 0.55), 13, 34);
-    const legs = clamp(Math.round(depth * 0.12), 2, 7);
+    // In a low strip there's no room in front of the building, so it stands next to it.
+    const beside = depth < 26;
+    const high = beside ? 17 : clamp(Math.round(depth * 0.55), 14, 34);
+    const legs = beside ? 4 : clamp(Math.round(depth * 0.12), 2, 7);
     const name = plan.name.trim();
-    const size = high - (high > 18 ? 12 : 7);
-    const room = Math.round(box.width * 0.8) - 16;
+    const size = high - (high > 18 ? 12 : 6);
+    const room = Math.round(box.width * (beside ? 0.3 : 0.8)) - 16;
     const key = `${size} ${room} ${name}`;
     if (key !== this.letterKey && name) {
       this.letterKey = key;
@@ -892,9 +902,11 @@ export class SiteScene implements Layer {
     const h = Math.round(high * near);
     const leg = Math.round(legs * near);
     if (h < 5) return;
-    const foot = ground + Math.round((depth - high - legs) * 0.55 * near) + h + leg;
+    const foot = beside ? ground : ground + Math.round((depth - high - legs) * 0.55 * near) + h + leg;
+    const aside = beside ? mastOf(b).way * -1 * (b.width / 2 + 9 * b.scale + this.board / 2) : 0;
+    const middle = this.view.at + aside * near;
     const top = foot - h - leg + Math.round((1 - easeOut(parts.sign)) * (h + leg));
-    const left = Math.round(this.view.at - wide / 2);
+    const left = Math.round(middle - wide / 2);
     const fill = (x: number, y: number, w: number, tall: number, color: Ink) => {
       const end = Math.min(foot, y + tall);
       if (end > y) dots.tone(x, y, w, end - y, color, share);
@@ -903,7 +915,7 @@ export class SiteScene implements Layer {
     fill(left + 1, top, wide - 2, h, inks.post);
     fill(left, top + 1, wide, h - 2, inks.post);
     fill(left + 1, top + 1, wide - 2, h - 2, inks.town);
-    const start = this.view.at - (lettering.width / 2) * near;
+    const start = middle - (lettering.width / 2) * near;
     const base = top + ((high - lettering.size) / 2 - 2) * near;
     for (const [i, { glyph, x }] of lettering.letters.entries()) {
       const t = easeOut((this.since[i] ?? DROPS) / DROPS);
