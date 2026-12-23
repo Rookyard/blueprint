@@ -111,12 +111,14 @@ export class Reader {
         types.set([...scope.path, ...on.path, name].join('.'), id);
     }
     const byId = new Map(this.module.symbols.map((symbol) => [symbol.id, symbol]));
+    const spaces = new Set(this.module.decls.map((decl) => decl.scope.path.join('.')));
     for (const { id, on, scope } of this.module.decls) {
       const box = id && byId.get(id);
       if (!box || !on || box.parentId) continue;
-      box.parentId =
-        types.get([...scope.path, ...on.path].join('.')) ??
-        (on.path.length === 1 ? types.get(on.path[0] ?? '') : undefined);
+      const around = [...scope.path, ...on.path].join('.');
+      box.parentId = types.get(around) ?? (on.path.length === 1 ? types.get(on.path[0] ?? '') : undefined);
+      // `void shop::open() {}` is a function in a namespace.
+      if (!box.parentId && box.kind === 'method' && spaces.has(around)) box.kind = 'function';
       if (!box.parentId) box.name = [...on.path.slice(-1), box.name].join(this.spec.joiner);
     }
   }
