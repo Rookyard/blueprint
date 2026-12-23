@@ -80,6 +80,13 @@ function placeColumns(
   for (const w of wires) {
     if (!graph.hasEdge(w.from, w.to)) graph.setEdge(w.from, w.to, { weight: Math.min(20, w.links.length) });
   }
+  // Pages are where people come in, so they stand below each other on the left.
+  const reached = new Set(wires.map((w) => w.to));
+  const pages = boxes.filter((b) => b.isPage && !reached.has(b.id));
+  if (pages.length > 1) {
+    graph.setNode('door', { width: 0, height: 0 });
+    for (const page of pages) graph.setEdge('door', page.id, { weight: 100 });
+  }
   dagre(graph);
 
   const at = (id: string) => graph.node(id) as unknown as Point & Size;

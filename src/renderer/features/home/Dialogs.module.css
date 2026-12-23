@@ -187,6 +187,14 @@
   margin-top: 1px;
   color: var(--accent-text);
 }
+.way > svg:last-child {
+  align-self: center;
+  margin: 0 0 0 auto;
+  color: var(--ink-3);
+}
+.way:hover:not(:disabled) > svg:last-child {
+  color: var(--accent-text);
+}
 .way > span {
   display: grid;
   gap: 1px;
