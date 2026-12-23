@@ -69,6 +69,8 @@ export class Reader {
   /** The type whose body this is, as long as no function came in between. */
   private memberOf: Ty | undefined;
   scope: Scope = { path: [], wall: 0 };
+  /** How much of its path are namespaces. */
+  private spaces = 0;
 
   constructor(
     readonly spec: Spec,
@@ -95,6 +97,7 @@ export class Reader {
 
   read(): CommonModule {
     const { module } = this;
+    if (this.spec.isScript) this.locals.push(new Map());
     this.walkAll(this.tree.root.children);
     this.joinMembers();
     module.shape = hashText(JSON.stringify([module.decls, module.imports]));
@@ -258,11 +261,13 @@ export class Reader {
     return ex;
   }
   member(of: CodeNode | undefined, name: CodeNode | undefined): Ex {
-    const isQuiet = this.isQuiet;
     const from = this.loud(() => this.ex(of));
-    if (!name) return UNKNOWN;
-    const ex: Ex = { k: 'member', of: from, name: this.say(name) };
-    if (!isQuiet && from.k !== 'unknown') this.use(ex, 'uses', name);
+    return name ? this.memberIn(from, name) : UNKNOWN;
+  }
+  /** The same, when what it's a member of is already known. */
+  memberIn(of: Ex, name: CodeNode): Ex {
+    const ex: Ex = { k: 'member', of, name: this.say(name) };
+    if (!this.isQuiet && of.k !== 'unknown') this.use(ex, 'uses', name);
     return ex;
   }
   /** The site is the name that's called, so pointing at it means the function. */
@@ -367,8 +372,10 @@ export class Reader {
     const nameNode = rule.name ? rule.name(node, this) : field(node, 'name');
     const body = rule.body ? rule.body(node, this) : field(node, 'body');
     if (kind === 'inside') this.walkAll(node.children);
-    else if (kind === 'rest') this.scope = { path: this.pathIn(this.say(nameNode)) ?? [], wall: 0 };
-    else if (kind === 'space') this.space(this.pathIn(this.say(nameNode)) ?? [], body?.children ?? []);
+    else if (kind === 'rest') {
+      this.scope = { path: this.pathIn(this.say(nameNode)) ?? [], wall: 0 };
+      this.spaces = this.scope.path.length;
+    } else if (kind === 'space') this.space(this.pathIn(this.say(nameNode)) ?? [], body?.children ?? []);
     else if (kind === 'more') this.more(node, rule, body);
     else if (nameNode) this.box(node, nameNode, kind, rule, body);
     else return false;
@@ -376,11 +383,13 @@ export class Reader {
   }
   /** Names in there are looked up from there. With `isWall`, nothing outside can be seen from it. */
   space(names: string[], nodes: CodeNode[], isWall = false) {
-    const was = this.scope;
+    const [was, spaces] = [this.scope, this.spaces];
     const path = [...was.path, ...names];
     this.scope = { path, wall: isWall ? path.length : was.wall };
+    this.spaces = path.length;
     this.walkAll(nodes);
     this.scope = was;
+    this.spaces = spaces;
   }
   private more(node: CodeNode, rule: BoxRule, body: CodeNode | undefined) {
     this.generics.push(this.spec.generics?.(node, this) ?? {});
@@ -402,19 +411,23 @@ export class Reader {
     this.generics.pop();
   }
   private members(on: Ty, body: CodeNode | undefined) {
-    const [was, memberOf] = [this.scope, this.memberOf];
+    const [was, memberOf, locals] = [this.scope, this.memberOf, this.locals];
     this.scope = { ...was, on };
     this.memberOf = on;
+    // Names from the top of the file end where a type begins.
+    if (this.spec.isScript) this.locals = [new Map()];
     this.walkAll(body?.children ?? []);
     this.scope = was;
     this.memberOf = memberOf;
+    this.locals = locals;
   }
 
   /** Adds a box and goes through what's in it. */
   box(node: CodeNode, nameNode: CodeNode, kind: SymbolKind, rule: BoxRule, body?: CodeNode) {
     const { spec, module, scope } = this;
-    const name = this.say(nameNode).trim();
-    if (!name || name === '_') return;
+    const written = this.say(nameNode).trim();
+    const name = rule.called ?? written;
+    if (!written || name === '_') return;
     const isType = kind === 'class' || kind === 'type';
     const isValue = kind === 'value';
     this.generics.push(spec.generics?.(node, this) ?? {});
@@ -433,6 +446,8 @@ export class Reader {
     if (gives) decl.gives = gives;
     if (isType && typeNode) decl.isAlias = true;
     if (rule.isHidden?.(node, this)) decl.isHidden = true;
+    if (rule.isPart?.(node, this)) decl.isPart = true;
+    if (rule.isRead) decl.isRead = true;
     if (!isType && !isValue) {
       const most = params.some((param) => param.many) ? 99 : params.length;
       decl.takes = [params.filter((param) => !param.optional && !param.many).length, most];
@@ -451,7 +466,7 @@ export class Reader {
     if (!isAnnounced) {
       const range = this.wholeRange(node);
       const around = (on?.path ?? []).filter((part) => !/^(super|crate|self)$/.test(part));
-      const own = [...scope.path, ...around, name].join('.');
+      const own = [...scope.path.slice(spec.hidesSpaces ? this.spaces : 0), ...around, name].join('.');
       const isMethod = kind === 'function' && on !== undefined;
       const said = rule.signature?.(node, this) ?? this.signature(node, body);
       const symbol: SymbolNode = {
@@ -469,7 +484,7 @@ export class Reader {
         async: rule.isAsync?.(node, this) ?? false,
         lines: range.end.line - range.start.line + 1,
         parentId: this.holder?.id,
-        bodyHash: this.hash(node, name),
+        bodyHash: this.hash(node, written),
       };
       module.symbols.push(symbol);
       decl.id = symbol.id;
@@ -487,7 +502,7 @@ export class Reader {
     this.generics.pop();
   }
   get isInFunction(): boolean {
-    return this.locals.length > 0;
+    return this.locals.length > (this.spec.isScript ? 1 : 0);
   }
   /** Says that something is there without making a box for it: a prototype, another name for a type. */
   announce(name: CodeNode, kind: SymbolKind, more: Partial<Decl> = {}) {
@@ -621,7 +636,9 @@ export function plainComment(text: string): string {
     .replace(/^[ \t]*(\/\*+!?|\*+\/|\/\/[/!]?|\*(?!\*)|#+[:|]?|--+[|[]*|;+|%+|"""|''')[ \t]?/gm, '')
     .replace(/[ \t]*\*+\/[ \t]*$/gm, '')
     .replace(/^[ \t]*[-=*~_]{4,}[ \t]*$/gm, '')
-    .replace(/<\/?(summary|para|p|code|b|i)>/g, '')
+    .replace(/<(param|returns|exception|typeparam|value|example)\b[^>]*>[^]*?<\/\1>/g, '')
+    .replace(/<\w+ (?:cref|name|langword|href)="(?:\w:)?(?:[^"]*\.)?([^".]*)"\s*\/>/g, '$1')
+    .replace(/<\/?(summary|remarks|inheritdoc|para|p|c|code|b|i)\s*\/?>/g, '')
     .replace(/^\s*[@\\](brief|description|desc)\s+/i, '')
     .trim();
 }

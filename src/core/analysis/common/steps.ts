@@ -398,7 +398,7 @@ export class CommonSteps extends TreeSteps {
         if (/content|text|fragment/.test(child.type)) pieces.push(this.text(child));
         continue;
       }
-      const only = child.children.filter((one) => one.type !== 'comment');
+      const only = child.children.filter((one) => !/^comment$|brace|_clause$|format/.test(one.type));
       pieces.push(only.length === 1 && only[0] ? this.say(only[0]) : EMPTY);
     }
     return { t: 'template', pieces };
