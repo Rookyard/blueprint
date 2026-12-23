@@ -82,7 +82,7 @@ describe('the stops fit the project', () => {
   test('one file with one function has everything', () => {
     open([['hello.py', 'python', ['greet']]]);
     begin();
-    expect(useTour.getState().stops).toEqual(['drawing', 'code', 'ties', ...always]);
+    expect(useTour.getState().stops).toEqual(['drawing', 'code', 'ties', 'halt', ...always]);
     expect(STOPS.code.words(useTour.getState().story).title).toBe('This is `greet`');
     expect(STOPS.code.words(useTour.getState().story).text).toContain('Nothing else uses it yet.');
   });

@@ -161,7 +161,10 @@ function TextEditor({ session, visible }: { session: Session; visible: boolean }
               if (more.margin && more.items.length > 0) return setMenu(more.items);
               // The menu key has no place of its own: the cursor stays where it is.
               if (e.button === 2) placeCursorForMenu(view, e);
-              setMenu([...menuFor(session), ...(more.items.length > 0 ? ['divider' as const, ...more.items] : [])]);
+              setMenu([
+                ...menuFor(session),
+                ...(more.items.length > 0 ? ['divider' as const, ...more.items] : []),
+              ]);
             }}
           />
         </RightClickMenu>
