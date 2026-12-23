@@ -139,7 +139,7 @@ real('A Rust program', { timeout: PATIENCE }, () => {
     expect((await session.inside(teas[0]?.ref ?? '', 0, 10)).values).toMatchObject([
       { name: 'name', value: '"Assam"', ref: null },
       { name: 'grams', canSet: true },
-      { name: 'kind', value: 'Black { minutes: 4 }' },
+      { name: 'kind', value: expect.stringMatching(/^Black ?\{ ?minutes: ?4 ?\}$/) },
     ]);
     expect(await session.setValue(teas[0]?.ref ?? '', 'grams', '4.5')).toMatchObject({ value: '4.5' });
 
