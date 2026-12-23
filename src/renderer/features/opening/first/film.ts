@@ -425,6 +425,12 @@ export function playFilm(options: Options): Playing {
     }
   };
 
+  /** What's drawn with one dot now: wires on paper, or in the sky and between the poles. */
+  const thin = (): Set<number> => {
+    if (time < BEATS.wire) return new Set([paper.line]);
+    const now = skies[sky] ?? themes.night;
+    return new Set([ink(now.colors.frameInk), ink(now.sky.town)]);
+  };
   const finishDots = (dots: Dots, still: Uint32Array) => {
     // Hills reach this high above the ground.
     const sky = { still, to: screen().ground - 48 };
@@ -445,6 +451,7 @@ export function playFilm(options: Options): Playing {
           gone: clamp((t - 0.62) / 0.36),
         },
         sky,
+        thin(),
       );
       if (t >= 1) {
         data.fill(NOTHING);
@@ -475,6 +482,7 @@ export function playFilm(options: Options): Playing {
         gone: clamp((time - beats.dissolve) / DISSOLVES) * 1.02,
       },
       sky,
+      thin(),
     );
     if (time >= beats.end) data.fill(NOTHING);
   };

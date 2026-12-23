@@ -205,6 +205,8 @@ export function drawTogether(
   look: { corner: number; edge: Ink; edged: number; gone: number },
   /** The picture without anything that moves, and the row where its open sky ends. */
   sky: { still: Uint32Array; to: number },
+  /** Lines in these inks are one dot wide, and would get holes where a dot is left out. */
+  lines: Set<Ink>,
 ) {
   const { width, height, data } = dots;
   const { corner, edge, edged, gone } = look;
@@ -222,8 +224,10 @@ export function drawTogether(
     const row = y * width;
     const source =
       Math.min(height - 1, Math.max(0, Math.floor(((y + 0.5 - to.y) / to.height) * height))) * width;
-    // The nearest row with the same part of the pattern in it.
     const middle = Math.floor(source / width);
+    const nextRow = Math.floor(((y + 1.5 - to.y) / to.height) * height);
+    const skipsY = nextRow - middle > 1 && nextRow < height;
+    // The nearest row with the same part of the pattern in it.
     const fresh = Math.max(y & 7, middle + (((y - middle + 4) & 7) - 4)) * width;
     const near = Math.min(y - y0, y1 - 1 - y);
     // Round corners, like the window it's going to be.
@@ -238,6 +242,13 @@ export function drawTogether(
       const rim = near < line || x - x0 - cut < line || x1 - cut - 1 - x < line;
       const at = source + Math.max(0, across[x] ?? 0);
       let dot = from[at] ?? 0;
+      if (lines.size > 0 && !lines.has(dot)) {
+        // The dot beside it or below it may be the one that has no place in the smaller picture.
+        const [right, below] = [from[at + 1] ?? 0, from[at + width] ?? 0];
+        const skipsX = (across[x + 1] ?? 0) - (across[x] ?? 0) > 1;
+        if (skipsX && lines.has(right)) dot = right;
+        else if (skipsY && lines.has(below)) dot = below;
+      }
       // A pattern that's drawn smaller gets stripes. The sky's repeats every eight dots, so it's laid anew.
       if (at < open && dot === sky.still[at]) dot = sky.still[fresh + (x & 7)] ?? dot;
       data[row + x] = rim ? edge : dot;
