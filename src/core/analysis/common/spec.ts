@@ -59,6 +59,12 @@ export interface Decl {
   /** Says more about a type that's written somewhere else: `impl`, `extension`, `partial class`. */
   isMore?: boolean;
   isAlias?: boolean;
+  /** One of several pieces that are one type together: `partial class`. */
+  isPart?: boolean;
+  /** Written somewhere else for a type that isn't its own: `static decimal Sum(this Cart cart)`. */
+  isAdded?: boolean;
+  /** Has code, and is used like something that's kept: `Total => Items.Sum()`. */
+  isRead?: boolean;
 }
 
 export interface Import {
@@ -107,6 +113,10 @@ export interface BoxRule {
   isAsync?: From<boolean>;
   /** Written in place of `add(item: Item): Cart`. */
   signature?: From<string>;
+  /** What it's called when that isn't what is written: `constructor`. */
+  called?: string;
+  isPart?: From<boolean>;
+  isRead?: boolean;
 }
 
 /** Does everything itself. With `rule`, the steps know where the parts of such a box are. */
@@ -155,12 +165,22 @@ export interface Spec {
   isGlobal?: boolean;
   /** Both files are in one program, as far as the settings say. */
   isTogether?: (a: ProjectPath, b: ProjectPath, project: CommonProject) => boolean;
+  /** What a file brings in counts only there, also when other files share its namespace. */
+  keepsImports?: boolean;
+  /** Namespaces are left out of what boxes are called, because every file only repeats where it is. */
+  hidesSpaces?: boolean;
+  /** What every file here gets without asking: `global using`, or what the settings say. */
+  implied?: (from: ProjectPath, project: CommonProject) => Import[];
+  /** Code at the top of a file makes names of its own, as in a function. */
+  isScript?: boolean;
   /** What a method calls the thing it belongs to: `self`, `this`. */
   self?: string[];
   /** What it calls the type: `Self`. */
   selfType?: string;
   /** Members can be called without saying whose they are. */
   hasBareMembers?: boolean;
+  /** Functions can be added to any type, so a type from outside may have one from this project. */
+  hasAdded?: boolean;
 
   /** Types that only hold another one: `Box<Cart>` can do what a `Cart` can. */
   wrappers?: Set<string>;
