@@ -262,7 +262,7 @@ export class GraphService implements GraphReader {
   private readerOf(path: ProjectPath): TreeFiles | undefined {
     const language = this.store.files.get(path)?.language;
     const files = language && this.trees.get(language);
-    return files && files.modules.has(path) ? files : undefined;
+    return files?.modules.has(path) ? files : undefined;
   }
   /** The reader for this file, and those of languages that see each other's code: C and C++. */
   private readersNear(path: ProjectPath): TreeFiles[] {

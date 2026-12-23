@@ -88,8 +88,21 @@ people and works well with a screen reader.
 | `+` `-` `0`    | Closer, further, fit to the screen                                     |
 | `Escape`       | Go out                                                                 |
 
-It reads TypeScript, JavaScript, Python, Go, Java and Swift, and the scripts in Vue and Svelte files. Projects
-without any of those have no boxes, and everything else works as usual.
+### What it reads
+
+| Language               | Boxes and wires                                                                    | Take it apart | Debugger |
+| ---------------------- | ---------------------------------------------------------------------------------- | ------------- | -------- |
+| TypeScript, JavaScript | Yes, by type, with what React, Vue and Nuxt add                                    | Yes           | Yes      |
+| Vue, Svelte            | One box for each component, with the functions in its script                        | Yes           | No       |
+| Python                 | Yes. Where types aren't written down, some wires are only likely                   | Yes           | Yes      |
+| Go                     | Yes, by type, also through interfaces                                              | Yes           | Yes      |
+| Java                   | Yes, by type, with inheritance and overloads                                       | Yes           | No       |
+| Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
+| Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
+| C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
+
+A lighter wire means probably: the name fits, and nothing says for sure. Projects without any of these languages have no
+boxes, and everything else works as usual.
 
 ## Take it apart
 

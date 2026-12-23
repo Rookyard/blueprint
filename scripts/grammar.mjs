@@ -1,32 +1,44 @@
 /**
- * Makes `src/core/analysis/data/tree-sitter-swift.wasm`, the grammar the blueprint reads Swift with.
- * The official package has only programs for each system and the source, so ours is made from that
- * source. Needs clang and wasm-ld, takes a few minutes, and is only needed for a newer version.
+ * Makes the grammar of a language whose package comes without WebAssembly, from the source in that
+ * package: `src/core/analysis/<folder>/grammar.wasm`, with its license beside it. What to make it from
+ * is in `grammar-recipes.mjs`. Needs clang and wasm-ld, takes up to a few minutes, and is only needed
+ * for a new language or a newer version.
  *
- *   node scripts/swift-grammar.mjs
+ *   node scripts/grammar.mjs swift
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { RECIPES } from './grammar-recipes.mjs';
 
-const PACKAGE = 'tree-sitter-swift@0.7.1';
-const INTEGRITY =
-  'sha512-pneKVTuGamaBsqqqfB9BvNQjktzh/0IVPR54jLB5Fq/JTDQwYHd0Wo6pVyZ5jAYpbztzq+rJ/rpL9ruxTmSoKw==';
-
-const data = path.resolve(import.meta.dirname, '../src/core/analysis/data');
-const work = mkdtempSync(path.join(tmpdir(), 'swift-grammar-'));
+const folder = process.argv[2] ?? '';
+const recipe = RECIPES[folder];
+if (!recipe) {
+  console.error(`Say which one: ${Object.keys(RECIPES).join(', ')}`);
+  process.exit(1);
+}
+const target = path.resolve(import.meta.dirname, '../src/core/analysis', folder);
+const work = mkdtempSync(path.join(tmpdir(), 'grammar-'));
 const inWork = (...parts) => path.join(work, ...parts);
 const run = (program, args, cwd = work) => execFileSync(program, args, { cwd, encoding: 'utf8' });
 
 try {
   // Nothing of the package is run or installed: it's only unpacked.
-  const file = run('npm', ['pack', PACKAGE, '--silent']).trim();
+  const file = run('npm', ['pack', recipe.package, '--silent']).trim();
   const sum = `sha512-${createHash('sha512')
     .update(readFileSync(inWork(file)))
     .digest('base64')}`;
-  if (sum !== INTEGRITY) throw new Error(`${PACKAGE} isn't what it was: ${sum}`);
+  if (sum !== recipe.integrity) throw new Error(`${recipe.package} isn't what it was: ${sum}`);
   run('tar', ['xzf', file]);
   const source = inWork('package', 'src');
 
@@ -36,17 +48,9 @@ try {
     writeFileSync(path.join(source, name), text.replace(from, to));
   };
   // Without this, reading takes a third longer. It's only there to spare the compiler.
-  change('parser.c', '#pragma clang optimize off', '');
-  // A long is 32 bits here, and this is the 33rd.
-  change('scanner.c', '1UL << FAKE_TRY_BANG', '1ULL << FAKE_TRY_BANG');
-  // It asks for room for nothing and then writes in it.
-  change('scanner.c', 'calloc(0, sizeof', 'calloc(1, sizeof');
-  // Each reading starts fresh. Otherwise text left open in one file changes how the next one reads.
-  change(
-    'scanner.c',
-    'if (length < 4) {',
-    'if (length < 4) {\n((struct ScannerState *)payload)->ongoing_raw_str_hash_count = 0;',
-  );
+  const parser = path.join(source, 'parser.c');
+  writeFileSync(parser, readFileSync(parser, 'utf8').replace('#pragma clang optimize off', ''));
+  for (const [name, from, to] of recipe.changes ?? []) change(name, from, to);
 
   // The parser brings its own memory functions along at run time, so only their names are needed.
   mkdirSync(inWork('include'));
@@ -67,19 +71,20 @@ int iswupper(wint_t); int iswlower(wint_t); wint_t towlower(wint_t); wint_t towu
   for (const [name, text] of Object.entries(headers)) {
     writeFileSync(inWork('include', name), `#pragma once\n${text}\n`);
   }
+  const [, exported] = /\b(tree_sitter_\w+)\(void\)\s*\{/.exec(readFileSync(parser, 'utf8')) ?? [];
   run('clang', [
     '--target=wasm32-unknown-unknown',
-    ...['-o', 'swift.wasm', '-shared', '-fPIC', '-Os', '-DNDEBUG', '-nostdlib', '-mno-bulk-memory'],
+    ...['-o', 'grammar.wasm', '-shared', '-fPIC', '-Os', '-DNDEBUG', '-nostdlib', '-mno-bulk-memory'],
     ...['-fvisibility=hidden', '-isystem', 'include', '-I', source],
-    ...['experimental-pic', 'export=tree_sitter_swift', 'allow-undefined', 'no-entry', 'strip-all'].map(
+    ...['experimental-pic', `export=${exported}`, 'allow-undefined', 'no-entry', 'strip-all'].map(
       (option) => `-Wl,--${option}`,
     ),
-    path.join(source, 'parser.c'),
-    path.join(source, 'scanner.c'),
+    ...['parser.c', 'scanner.c'].map((name) => path.join(source, name)).filter((file) => existsSync(file)),
   ]);
-  copyFileSync(inWork('swift.wasm'), path.join(data, 'tree-sitter-swift.wasm'));
-  copyFileSync(inWork('package', 'LICENSE'), path.join(data, 'tree-sitter-swift.LICENSE.txt'));
-  console.log(`Made from ${PACKAGE}: ${readFileSync(inWork('swift.wasm')).length} bytes`);
+  mkdirSync(target, { recursive: true });
+  copyFileSync(inWork('grammar.wasm'), path.join(target, 'grammar.wasm'));
+  copyFileSync(inWork('package', 'LICENSE'), path.join(target, 'grammar.LICENSE.txt'));
+  console.log(`Made from ${recipe.package}: ${readFileSync(inWork('grammar.wasm')).length} bytes`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

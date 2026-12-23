@@ -566,7 +566,7 @@ export class Reader {
     let next = at?.start ?? 0;
     for (let i = around.indexOf(at as CodeNode) - 1; i >= 0; i--) {
       const before = around[i];
-      if (!before || before.type !== 'comment') break;
+      if (before?.type !== 'comment') break;
       const between = this.tree.text.slice(before.end, next);
       if (/\n[ \t]*\r?\n/.test(between)) break;
       const lineStart = this.tree.text.lastIndexOf('\n', before.start - 1) + 1;

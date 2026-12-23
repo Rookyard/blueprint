@@ -166,7 +166,7 @@ function tokens(node: CodeNode | undefined, read: Reader) {
     for (;;) {
       last = nodes[end]!;
       next = nodes[end + 1];
-      if (!next || next.type !== 'identifier' || between(last, next) !== '.') break;
+      if (next?.type !== 'identifier' || between(last, next) !== '.') break;
       ex = { k: 'member', of: ex, name: read.say(next) };
       const args = nodes[end + 2];
       end++;

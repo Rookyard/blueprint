@@ -43,7 +43,7 @@ see its functions. Open a function and you're in its code. Point at a box to see
 picture down to what's around it, or show only what changed today, by you or by one agent. A long function
 can be taken apart into named steps that read from top to bottom.
 
-It reads TypeScript, JavaScript, Python, Go, Java and Swift, and the scripts in Vue and Svelte files. There's
+It reads TypeScript, JavaScript, Python, Go, Rust, C, Java and Swift, and the scripts in Vue and Svelte files. There's
 nothing to set up, and nothing is added to your code.
 
 ### Read why it's like this
@@ -116,7 +116,7 @@ like it still, there's a calm version of everything that moves.
 | TypeScript, JavaScript     | Yes                                       | Yes                                      | Yes                                       | Yes               |
 | Python                     | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with debugpy |
 | Go                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with Delve   |
-| Java, Swift                | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
+| Rust, C, Java, Swift       | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
 | Vue, Svelte                | The script in each file                   | Yes                                      | No                                        | No                |
 | More than a hundred others | No                                        | No                                       | Colors                                    | No                |
 
