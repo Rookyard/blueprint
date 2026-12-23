@@ -109,7 +109,7 @@ export function parts(theme: Theme): string {
     );
   }
 
-  for (const [i, { plan, what, rows }] of all.entries()) {
+  for (const { plan, what, rows } of all) {
     const { head, row } = measure(plan);
     const line = (n: number) => plan.y + head + row * (n + 0.5) + SIZE * 0.2 + SMALL * 0.34;
     const left = plan.x + 17;
@@ -124,9 +124,8 @@ export function parts(theme: Theme): string {
       inside += sheet.text(folder, left, y, { size: SMALL - 1, weight: 520, mono: 1 }, c.ink);
       inside += sheet.text(does, plan.x + plan.w - 17, y, { size: SMALL - 1, weight: 480 }, c.ink2, 'right');
     }
-    sheet.add(
-      `<g class="${sheet.enter({ from: 'opacity:0;transform:translateY(12px)', ms: 350, delay: i * 90 })}">${inside}</g>`,
-    );
+    // Always there: browsers start the motion when the picture comes into view, and nobody waits for a map.
+    sheet.add(inside);
   }
 
   const tall = 64;
