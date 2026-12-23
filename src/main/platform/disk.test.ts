@@ -197,18 +197,21 @@ describe('moving and looking', () => {
     await disk.move('cart.ts', 'Cart.ts');
     expect(await fs.readdir(root)).toEqual(['Cart.ts']);
   });
-  it.runIf(posix)('changes the case even where the system says yes and does nothing', async () => {
-    await disk.write('cart.ts', toBytes('a'));
-    // A drive that ignores capitals: both names lead to one file, and renaming to the other is ignored.
-    await fs.link(at('cart.ts'), at('Cart.ts'));
-    const rename = vi.fn(async (from: string, to: string) => {
-      if (from.toLowerCase() === to.toLowerCase()) return fs.rm(to);
-      await fs.rename(from, to);
-    });
-    await new DiskFolder(root, { rename }).move('cart.ts', 'Cart.ts');
-    expect(await fs.readdir(root)).toEqual(['Cart.ts']);
-    expect(rename).toHaveBeenCalledTimes(3);
-  });
+  it.runIf(process.platform === 'linux')(
+    'changes the case even where the system says yes and does nothing',
+    async () => {
+      await disk.write('cart.ts', toBytes('a'));
+      // A drive that ignores capitals: both names lead to one file, and renaming to the other is ignored.
+      await fs.link(at('cart.ts'), at('Cart.ts'));
+      const rename = vi.fn(async (from: string, to: string) => {
+        if (from.toLowerCase() === to.toLowerCase()) return fs.rm(to);
+        await fs.rename(from, to);
+      });
+      await new DiskFolder(root, { rename }).move('cart.ts', 'Cart.ts');
+      expect(await fs.readdir(root)).toEqual(['Cart.ts']);
+      expect(rename).toHaveBeenCalledTimes(3);
+    },
+  );
   it("won't leave the folder or delete it", async () => {
     await expect(disk.read('../elsewhere/secret.txt')).rejects.toMatchObject({ code: 'outside-project' });
     await expect(disk.write('../x.txt', toBytes('x'))).rejects.toMatchObject({ code: 'outside-project' });

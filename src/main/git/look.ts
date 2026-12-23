@@ -124,12 +124,17 @@ export class Look {
     if (!/^[0-9a-f]{40,64}$/.test(id)) return undefined;
     const refs = await this.git.maybe([
       'for-each-ref',
-      '--format=%(refname:short)',
+      '--format=%(refname)%09%(refname:short)',
       `--points-at=${id}`,
       'refs/heads',
       'refs/remotes',
     ]);
-    const name = refs?.split('\n').find((line) => line && !line.endsWith('/HEAD'));
+    // Newer versions of git also keep what a server's own HEAD is, and call that by the server's name alone.
+    const [, name] =
+      refs
+        ?.split('\n')
+        .map((line) => line.split('\t'))
+        .find(([full]) => full && !full.endsWith('/HEAD')) ?? [];
     return name || (await this.git.maybe(['log', '-1', '--format=%s', id]))?.trim() || undefined;
   }
 

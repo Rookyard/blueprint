@@ -104,6 +104,16 @@ jobs:
           if pgrep -f "$APP/Contents/MacOS/Blueprint"; then echo "It's still there after quitting."; pkill -9 -f "$APP"; exit 1; fi
           rm -rf "$HOME/Library/Application Support/Blueprint"
 
+      # A hosted Mac's own keychain is locked, and the question for its password would wait forever.
+      - name: A keychain like someone's who is signed in
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          security create-keychain -p mac tests.keychain
+          security set-keychain-settings tests.keychain
+          security unlock-keychain -p mac tests.keychain
+          security list-keychains -d user -s tests.keychain
+          security default-keychain -s tests.keychain
+
       - name: Use the installed app
         id: use
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -114,11 +124,16 @@ jobs:
         id: intel
         if: ${{ !cancelled() && steps.make.outcome == 'success' }}
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 7
         run: |
           arch -x86_64 /usr/bin/true || { echo "This Mac has no Rosetta, so the Intel app wasn't started."; exit 0; }
           export BLUEPRINT_EXE="$PWD/release/mac/Blueprint.app/Contents/MacOS/Blueprint"
-          npx playwright test terminal
+          # The first start takes long: everything is translated for this chip then.
+          open "$PWD/release/mac/Blueprint.app"
+          sleep 60
+          screencapture -x shots/e2e/50-mac-intel.png || true
+          pkill -f "$BLUEPRINT_EXE" || echo "It wasn't running."
+          npx playwright test terminal --timeout 150000
 
       # The mark a browser puts on a download makes macOS ask Apple about it. docs/MAC.md says what to do then.
       - name: What someone sees who downloaded it
@@ -127,14 +142,16 @@ jobs:
         timeout-minutes: 2
         run: |
           mkdir -p shots/e2e
+          # Whatever waits for an answer nobody gives here is ended.
+          for_seconds() { perl -e 'alarm shift; exec @ARGV' "$@" || true; }
           xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$APP"
-          open "$APP" || true
+          for_seconds 10 open "$APP"
           sleep 8
-          screencapture -x shots/e2e/60-mac-downloaded.png
-          osascript -e 'tell application "System Events" to key code 53' || true
-          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
+          for_seconds 10 screencapture -x shots/e2e/60-mac-downloaded.png
+          for_seconds 5 osascript -e 'tell application "System Events" to key code 53'
+          for_seconds 10 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
           sleep 6
-          screencapture -x shots/e2e/61-mac-open-anyway.png
+          for_seconds 10 screencapture -x shots/e2e/61-mac-open-anyway.png
           xattr -dr com.apple.quarantine "$APP"
 
       - name: What macOS wrote about it

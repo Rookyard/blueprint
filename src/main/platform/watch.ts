@@ -235,12 +235,28 @@ class FolderWatcher {
     const stats = await mapSome(paths, AT_ONCE, (at) => this.stat(at));
     if (stats.includes(null) && (await this.checkRoot())) return [];
     const result = new Changes();
+    const before = new Set(paths.filter((at) => this.there.has(at)));
     for (const [i, at] of paths.entries()) {
       const stat = stats[i];
       if (!stat) this.forget(at, result);
       else await this.meet(at, stat, result);
     }
+    await this.findOldNames(new Set(paths.filter((at) => !before.has(at))), result);
     return result.list();
+  }
+  /** macOS can tell of a new name before the old one is known to be gone. Both belong in one story. */
+  private async findOldNames(places: Set<ProjectPath>, result: Changes): Promise<void> {
+    const arrived = new Map<bigint, Known>();
+    for (const at of places) {
+      const now = this.there.get(at);
+      if (now && now.id !== 0n) arrived.set(now.id, now);
+    }
+    if (arrived.size === 0) return;
+    for (const [at, old] of [...this.there]) {
+      const now = arrived.get(old.id);
+      if (!now || places.has(at) || now.kind !== old.kind || !this.there.has(at)) continue;
+      if (!(await this.stat(at))) this.forget(at, result);
+    }
   }
   private async meet(at: ProjectPath, stat: BigIntStats, result: Changes): Promise<void> {
     const folder = folderOf(at);

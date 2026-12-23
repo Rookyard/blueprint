@@ -171,23 +171,27 @@ describe('running programs', () => {
     await until(async () => (isAlive(pid) ? null : true));
   });
 
-  test('it also ends what went off in a group of its own, as agents do with commands', async () => {
-    const pidFile = path.join(folder, 'loner.pid');
-    const loner = await script(
-      'loner.cjs',
-      `process.on('SIGTERM', () => {}); process.on('SIGHUP', () => {});
+  // Windows keeps no trace of who started a program once that one is gone.
+  test.skipIf(process.platform === 'win32')(
+    'it also ends what went off in a group of its own, as agents do with commands',
+    async () => {
+      const pidFile = path.join(folder, 'loner.pid');
+      const loner = await script(
+        'loner.cjs',
+        `process.on('SIGTERM', () => {}); process.on('SIGHUP', () => {});
        require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`,
-    );
-    const parent = await script(
-      'agent.cjs',
-      `require('child_process').spawn(process.execPath, [${JSON.stringify(loner)}], { detached: true, stdio: 'ignore' });
+      );
+      const parent = await script(
+        'agent.cjs',
+        `require('child_process').spawn(process.execPath, [${JSON.stringify(loner)}], { detached: true, stdio: 'ignore' });
        process.stdin.on('end', () => process.exit(0)).resume();`,
-    );
-    const program = await launch({ file: process.execPath, args: [parent], cwd: folder, env });
-    const pid = await until(async () => Number(await readFile(pidFile, 'utf8').catch(() => '')) || null);
-    await program.end();
-    await until(async () => (isAlive(pid) ? null : true));
-  });
+      );
+      const program = await launch({ file: process.execPath, args: [parent], cwd: folder, env });
+      const pid = await until(async () => Number(await readFile(pidFile, 'utf8').catch(() => '')) || null);
+      await program.end();
+      await until(async () => (isAlive(pid) ? null : true));
+    },
+  );
 
   test('a program that says too much for too long is cut off with what it said', async () => {
     const file = await script('slow.cjs', `console.log('hello'); setInterval(() => {}, 1000);`);

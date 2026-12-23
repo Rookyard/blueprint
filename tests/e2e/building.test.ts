@@ -172,7 +172,7 @@ test('one function comes apart into steps in plain words', async () => {
   // The search puts the cursor in the function a moment after the code is there, and the path above it says so.
   await expect(app.page.locator('[data-crumb="function"]:visible').last()).toContainText('total');
   await screens.editor(app.page).code.focus();
-  await app.page.keyboard.press('Alt+A');
+  await app.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Alt+A' : 'Alt+A');
   await expect(app.page.getByText(/for each|go through/i).first()).toBeVisible();
   await app.shot('51-apart');
 });
