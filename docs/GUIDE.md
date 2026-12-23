@@ -103,6 +103,7 @@ people and works well with a screen reader.
 | Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
 | Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
 | C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
+| PHP                    | Yes, through namespaces, `use`, `require`, traits and types in comments, with Laravel's models and routes and WordPress' hooks. Blade templates aren't read | Yes | No |
 
 A lighter wire means probably: the name fits, and nothing says for sure. Projects without any of these languages have no
 boxes, and everything else works as usual.
