@@ -223,16 +223,20 @@ export function placeName(
   sun: { y: number; r: number },
 ): { unit: number; x: number; y: number } {
   const { width, height, ground, roofs } = screen;
-  const unit = Math.min((width * 0.6) / Math.max(1, units), (height * 0.19) / tall);
+  const air = height * 0.035;
+  /** From the ground line of the letters down to the end of a p, in steps of the alphabet. */
+  const tail = 2.4;
+  let unit = Math.min((width * 0.6) / Math.max(1, units), (height * 0.19) / tall);
+  const floor = ground - roofs - air;
+  const under = sun.y + sun.r + air;
+  // A low sun stays in view below the name. Under a high one, the name makes room, in size if it has to.
+  const above = sun.y > height * 0.5;
+  if (!above)
+    unit = Math.max(Math.min(unit, (height * 0.12) / tall), Math.min(unit, (floor - under) / (tall + tail)));
   const high = unit * tall;
-  // Room for the tail of a p, too.
-  const lowest = ground - roofs - height * 0.035 - unit * 2.4;
   const middle = height * 0.4 + high / 2;
-  // A low sun stays in view below the name. Under a high one, the name makes room.
-  const wanted =
-    sun.y > height * 0.5
-      ? Math.min(middle, sun.y - sun.r - height * 0.05)
-      : Math.max(middle, sun.y + sun.r + height * 0.035 + high);
+  const wanted = above ? Math.min(middle, sun.y - sun.r - height * 0.05) : Math.max(middle, under + high);
+  const lowest = floor - unit * tail;
   return { unit, x: (width - unit * units) / 2, y: Math.round(Math.min(lowest, wanted)) };
 }
 
