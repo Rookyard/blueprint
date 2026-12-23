@@ -6,10 +6,14 @@ import { go } from './go';
 import { java } from './java';
 import { kotlin } from './kotlin';
 import type { Language } from './language';
+import { lua } from './lua';
 import { objc } from './objc';
+import { php } from './php';
 import { python } from './python';
+import { ruby } from './ruby';
 import { rust } from './rust';
 import { scala } from './scala';
+import { shell } from './shell';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
 
@@ -22,10 +26,14 @@ export const LANGUAGES: Language[] = [
   java,
   javascript,
   kotlin,
+  lua,
   objc,
+  php,
   python,
+  ruby,
   rust,
   scala,
+  shell,
   swift,
   typescript,
 ];

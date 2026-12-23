@@ -242,7 +242,8 @@ export class Reader {
   name(name: string, is: Ex) {
     if (name) this.locals[this.locals.length - 1]?.set(name, is);
   }
-  private localNamed(name: string): Ex | undefined {
+  /** What a name that was made in this function stands for. */
+  localNamed(name: string): Ex | undefined {
     for (let i = this.locals.length - 1; i >= 0; i--) {
       const found = this.locals[i]?.get(name);
       if (found) return found;
@@ -601,6 +602,11 @@ export class Reader {
     // `export`, `template <class T>` and the like stand around it.
     while (at?.parent?.parent && at.parent.children.find((c) => c.type !== 'comment') === at) {
       const kind: unknown = this.spec.boxes[at.parent.type];
+      // In Ruby and Lua a body starts with its first line, and what's above that stands before the body.
+      if (kind === undefined && at.parent.start === at.start) {
+        at = at.parent;
+        continue;
+      }
       if (typeof kind !== 'object' || (kind as BoxRule).kind !== 'inside') break;
       at = at.parent;
     }

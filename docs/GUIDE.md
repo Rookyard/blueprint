@@ -107,6 +107,10 @@ people and works well with a screen reader.
 | Kotlin                 | Yes, by type, through packages, extensions, flows and `with` or `apply`. A `@Composable` is a component. Calls between Kotlin and Java aren't followed yet | Yes | No |
 | Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
 | C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
+| Shell                  | Yes: functions, and calls into what a script brings in with `source`. A script that another one runs is listed with its imports and has no wire. Much of what only zsh knows isn't understood | Yes | No |
+| Lua                    | Yes, through `require`, tables, metatables and the usual ways to make classes, with LÖVE's globals and Roblox' modules and types (Luau). Calls in Luau's `{}` texts aren't seen | Yes | No |
+| PHP                    | Yes, through namespaces, `use`, `require`, traits and types in comments, with Laravel's models and routes and WordPress' hooks. Blade templates aren't read | Yes | No |
+| Ruby                   | Yes, through modules, `include`, blocks and what `new` makes, with Rails' models, routes, callbacks and jobs, and RSpec. Ruby has no written types, so some wires are only likely, and what a gem adds by itself isn't seen | Yes | Yes |
 
 A lighter wire means probably: the name fits, and nothing says for sure. Projects without any of these languages have no
 boxes, and everything else works as usual.

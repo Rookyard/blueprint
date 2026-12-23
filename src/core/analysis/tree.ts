@@ -105,11 +105,15 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
     } while (cursor.gotoNextSibling());
     cursor.gotoParent();
   };
+  const isLost = root.type === 'ERROR';
   try {
     enter(root);
   } finally {
     cursor.delete();
   }
+  // Nothing in it fits together, so there's no better place to point at.
+  if (isLost && !problem && options.isBroken?.(text, 0) !== false)
+    problem = `Line ${lines.at(root.children[0]?.start ?? 0).line}: this doesn't read as ${title}.`;
   return { root, text, lines, tokens, problem };
 }
 

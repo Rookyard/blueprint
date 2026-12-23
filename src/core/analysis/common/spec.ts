@@ -21,6 +21,9 @@ export interface Ty {
   at?: Place;
 }
 
+/** As the path of a type: something is there, and nobody says what it is. */
+export const ANYTHING = '?';
+
 /** An expression, reduced to what can be followed. */
 export type Ex =
   /** Something that wasn't made in this function: a function, a type, a constant. */
@@ -181,8 +184,6 @@ export interface Spec {
   hidesSpaces?: boolean;
   /** What every file here gets without asking: `global using`, or what the settings say. */
   implied?: (from: ProjectPath, project: CommonProject) => Import[];
-  /** Code at the top of a file makes names of its own, as in a function. */
-  isScript?: boolean;
   /** What a method calls the thing it belongs to: `self`, `this`. */
   self?: string[];
   /** What it calls the type: `Self`. */
@@ -191,6 +192,13 @@ export interface Spec {
   hasBareMembers?: boolean;
   /** Functions can be added to any type, so a type from outside may have one from this project. */
   hasAdded?: boolean;
+  /** Code at the top of a file runs, and names it makes there are known in what follows. */
+  isScript?: boolean;
+  /**
+   * A type also stands for all there are of it, like the models of Rails and Laravel: `Cart.find(1)`, which
+   * nobody here wrote, uses `Cart` and gives one. The names in here make a new one: `create`.
+   */
+  makers?: Set<string>;
 
   /** Types that only hold another one: `Box<Cart>` can do what a `Cart` can. */
   wrappers?: Set<string>;
