@@ -235,7 +235,9 @@ function Way() {
         >
           <i aria-hidden="true" />
           <span className="code">
-            {/^(<module>|\(top level\))$/.test(frame.name) ? where : frame.name || 'without a name'}
+            {/^(<module>|\(top level\)|the file itself)$/.test(frame.name)
+              ? where
+              : frame.name || 'without a name'}
           </span>
           <small>
             {where}:{frame.line}
@@ -278,6 +280,7 @@ function walk(event: KeyboardEvent<HTMLElement>) {
 function Values() {
   const scopes = useLook((s) => s.scopes);
   const frame = useLook((s) => s.frames.find((f) => f.id === s.frameId));
+  const reading = useLook((s) => s.reading);
   const source = useStopSource();
   const roots = useMemo(
     () =>
@@ -291,7 +294,8 @@ function Values() {
       ),
     [scopes, frame],
   );
-  if (roots.length === 0) return <p className={css.nothing}>No values here.</p>;
+  if (roots.length === 0)
+    return <p className={css.nothing}>{reading ? 'Asking the program.' : 'No values here.'}</p>;
   return <ValueTree label="Values" roots={roots} source={source} />;
 }
 

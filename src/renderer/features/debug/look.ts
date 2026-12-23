@@ -25,6 +25,8 @@ interface Look {
   frames: DebugFrame[];
   frameId: string | null;
   scopes: DebugScope[];
+  /** The program takes its time to answer what's in there. */
+  reading: boolean;
   /** What's in a value, by its `ref`. */
   inside: Record<string, Inside>;
   /** Opened or closed by hand. Goes by the way to a value, so it holds from one stop to the next. */
@@ -41,6 +43,7 @@ const nothing = {
   frames: [],
   frameId: null,
   scopes: [],
+  reading: false,
   inside: {},
   seen: {},
   watched: {},
@@ -120,7 +123,7 @@ async function readFrame(sessionId: string, frameId: string, turn: number): Prom
   for (const [text, { value }] of Object.entries(watched)) {
     if (value) read.seen[watchWay(text)] = value.value;
   }
-  set((s) => ({ scopes, inside: read.inside, seen: { ...s.seen, ...read.seen }, watched }));
+  set((s) => ({ scopes, reading: false, inside: read.inside, seen: { ...s.seen, ...read.seen }, watched }));
 }
 
 /** The program that `before` and `seen` are about. */
@@ -137,8 +140,13 @@ async function read(session: DebugSession, threadId: string | null): Promise<voi
   const first = frames.find((f) => f.from === 'project') ?? frames[0];
   const frameId = first?.id ?? null;
   set({ sessionId: session.id, threadId, frames, frameId, seen: {} });
-  if (frameId) await readFrame(session.id, frameId, turn);
-  else set({ scopes: [], inside: {}, watched: {} });
+  if (!frameId) return set({ scopes: [], reading: false, inside: {}, watched: {} });
+  // The values of the last stop aren't true here. They only stay as long as nobody could read them.
+  const old = setTimeout(() => {
+    if (get().turn === turn) set({ scopes: [], reading: true, inside: {}, watched: {} });
+  }, LINGER);
+  await readFrame(session.id, frameId, turn);
+  clearTimeout(old);
 }
 export async function pickThread(threadId: string): Promise<void> {
   const session = useDebug.getState().sessions.find((x) => x.id === useDebug.getState().current);
