@@ -2,8 +2,9 @@
 import { CaretRight, FolderOpen, type Icon, Plus, Toolbox } from '@phosphor-icons/react';
 import { useProject } from '../../state/project';
 import { Button, Dialog } from '../../ui';
+import { newProject } from '../new-project/public';
 import css from './Dialogs.module.css';
-import { type Arrival, closeDialog, openPractice, pickAndOpen, showDialog, useProjects } from './projects';
+import { type Arrival, closeDialog, openPractice, pickAndOpen, useProjects } from './projects';
 
 export function WhereToWork({ arrival }: { arrival: Arrival }) {
   const busy = useProjects((s) => s.opening !== null);
@@ -24,8 +25,11 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
     {
       icon: Plus,
       title: 'Something new',
-      text: 'An empty folder with a name. Tell your agent what to put in it.',
-      run: () => showDialog('new', arrival),
+      text: 'A name, a place and a language. Start empty, or on a small program that runs.',
+      run: () => {
+        closeDialog();
+        newProject(arrival);
+      },
     },
   ];
   return (
@@ -43,7 +47,7 @@ export function WhereToWork({ arrival }: { arrival: Arrival }) {
     >
       <ul className={css.ways}>
         {ways
-          .filter((way) => !preview || way.icon === Toolbox)
+          .filter((way) => !preview || way.icon !== FolderOpen)
           .map(({ icon: Glyph, title, text, run }) => (
             <li key={title}>
               <button type="button" className={css.way} disabled={busy} onClick={run}>

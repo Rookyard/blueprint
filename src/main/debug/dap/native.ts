@@ -210,6 +210,26 @@ export class NativeSession extends DapSession {
     const kinds = 'EXC_BAD_ACCESS|EXC_BAD_INSTRUCTION|EXC_ARITHMETIC';
     return [`settings set platform.plugin.darwin.ignored-exceptions ${kinds}`];
   }
+  /** It stands at its own `abort`. */
+  private gaveUp = false;
+  /** On a Mac the program is told of its end again and again, unless LLDB lets go of that signal first. */
+  override async goOn(threadId?: string): Promise<void> {
+    if (this.gaveUp && this.isLldb && process.platform === 'darwin')
+      await Promise.all(
+        this.followed
+          .filter((peer) => peer.paused)
+          .map((peer) =>
+            peer.client
+              .request('evaluate', {
+                expression: '`process handle SIGABRT --stop false --pass true --notify false',
+                context: 'repl',
+              })
+              .catch(() => null),
+          ),
+      );
+    this.gaveUp = false;
+    return super.goOn(threadId);
+  }
   /**
    * What C prints waits until there's enough of it, unless it goes to a terminal. Somebody who steps over
    * a `printf` wants to see it now.
@@ -288,6 +308,7 @@ export class NativeSession extends DapSession {
       await this.goPast(peer);
       return true;
     };
+    this.gaveUp = /SIGABRT/.test(text);
     if (stopped.reason === 'exception' || stopped.reason === 'signal') {
       if (pausing && !isCrash(text.replace('SIGTRAP', ''))) this.because = 'pause';
       else if (/breakpoint|throw|catch/i.test(text) || isCrash(text)) {
@@ -647,7 +668,8 @@ export class NativeSession extends DapSession {
     const [first = ''] = (error as Error).message
       .split('\n')
       .map((line) => line.replace(/^\s*error:\s*/, '').replace(/^<[^>]*>:\d+:\d+:\s*(error:\s*)?/, ''))
-      .filter((line) => line.trim());
+      // A Mac's LLDB begins with how it went about it.
+      .filter((line) => line.trim() && !/^(note: )?Ran expression as /.test(line));
     if (/look up symbols/.test(first))
       throw new AppError('threw', "This function isn't in the program, because nothing in it calls it.");
     const isNobody = /^invalid value object$/.test(first) && /^[\w$]+$/.test(text);

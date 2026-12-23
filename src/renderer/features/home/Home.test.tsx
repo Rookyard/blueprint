@@ -10,8 +10,9 @@ import { startProject, useProject } from '../../state/project';
 import { startSettings } from '../../state/settings';
 import { UiProvider } from '../../ui/UiProvider';
 import { useWorkspace } from '../../workspace/store';
+import { closeNewProject, useNewProject } from '../new-project/store';
 import { Home } from './index';
-import { closeDialog, useProjects } from './projects';
+import { closeDialog, showDialog, useProjects } from './projects';
 
 let api: ReturnType<typeof createMemoryApi>;
 /** What one test's app listens to must not reach the next one: they share the stores. */
@@ -203,21 +204,14 @@ test('the list finds, pins and removes, also with the keyboard', async () => {
   expect(rows()).toHaveLength(11);
 });
 
-test('a new project says what is wrong with its name right where it is typed', async () => {
-  await atHome();
-  act(() => useProjects.setState({ dialog: { show: 'new', arrival: {} } }));
-  const dialog = await screen.findByRole('dialog', { name: 'New project' });
-  const create = vi
-    .spyOn(api.projects, 'create')
-    .mockRejectedValueOnce(new AppError('bad-name', "Windows doesn't allow ? in a folder name."));
-  const name = within(dialog).getByLabelText('Name');
-  fireEvent.change(name, { target: { value: 'what?' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
-  await within(dialog).findByText(/doesn't allow \?/);
-  fireEvent.change(name, { target: { value: 'what' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
-  await waitFor(() => expect(create).toHaveBeenLastCalledWith({ parent: expect.any(String), name: 'what' }));
+test('the menu and the list both lead to the page where a project is made', async () => {
+  await atHome({ recent: madeUpProjects(5) });
+  act(() => showDialog('list', { chat: true }));
+  const list = await screen.findByRole('dialog', { name: 'Your projects' });
+  fireEvent.click(within(list).getByRole('button', { name: 'New project' }));
+  expect(useNewProject.getState().arrival).toEqual({ chat: true });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  act(() => closeNewProject());
 });
 
 test('a dropped folder opens, and a dropped file is explained', async () => {

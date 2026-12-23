@@ -1,0 +1,33 @@
+{
+  "name": "__kebab__",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "Workspace": {
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Color": [0.36, 0.4, 0.36],
+          "Position": [0, -8, 0],
+          "Size": [512, 16, 512]
+        }
+      },
+      "Pad": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Color": [0.95, 0.7, 0.2],
+          "Position": [0, 0.25, -24],
+          "Size": [12, 0.5, 12]
+        }
+      }
+    }
+  }
+}

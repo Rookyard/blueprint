@@ -39,15 +39,6 @@ const moment = { id: 'm', kind: 'saved', title: 'Before the dial', label: null, 
 export const popups = [
   // Over the sky
   {
-    name: 'new-project',
-    at: 'home',
-    file: 'features/home/NewProject.tsx',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'More ways to start' }).click();
-      await page.getByRole('menuitem', { name: 'New project' }).click();
-    },
-  },
-  {
     name: 'where-to-work',
     at: 'home',
     file: 'features/home/WhereToWork.tsx',
