@@ -197,7 +197,7 @@ it('throws changes away, and the timeline brings every one of them back', async 
   expect(existsSync(path.join(w.root, 'new.txt'))).toBe(false);
   expect(await w.titles()).toContain('Threw away the open changes in 3 files');
   const moments = (await w.project.history.list({})).moments;
-  expect(moments.find((m) => m.title.startsWith('Dropped the'))).toMatchObject({
+  expect(moments.find((m) => m.title.startsWith('Threw away the'))).toMatchObject({
     actor: { kind: 'you' },
     through: 'git',
   });
