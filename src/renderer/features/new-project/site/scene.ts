@@ -387,7 +387,9 @@ export class SiteScene implements Layer {
       fence: clearOn([far, ground], [cloud, light, town], 1.7),
       post: clearOn([ground], [town, mix(ground, light, 0.4), light], 1.25),
       concrete: mix(ground, clearOn([ground], [cloud, light, town], 2), 0.62),
-      wood: clearOn([far, ground], [mix(town, light, 0.5), light, town], 1.6),
+      wood: mix(town, light, plain ? 0.5 : 0.42),
+      glass: mix(town, horizon, plain ? 0.35 : 0.42),
+      shine: mix(town, horizon, plain ? 0.35 : 0.66),
       skin: mix(light, town, plain ? 0 : 0.3),
       paper,
       ink: contrast(hexOf(paper), hexOf(town)) > 2 ? town : ground,
@@ -414,7 +416,7 @@ export class SiteScene implements Layer {
     const sway = Math.round(Math.sin(this.clock / 330) * 0.3 * u * hung);
     const goneIn = flight !== null && flight.time >= BEATS.in;
 
-    if (decor > 0) this.drawFence(dots, b, ground, decor);
+    if (decor > 0) this.drawFence(dots, b, own, ground, decor);
     const pose = this.crane(b, time, near, hung, lift);
     if (decor > 0) this.drawBirdOnCrane(dots, b, ground, pose, decor);
     drawCrane(dots, b, ground, inks, pose);
@@ -455,7 +457,7 @@ export class SiteScene implements Layer {
 
     const fine = clamp((view.zoom - 1.3) / 1.5);
     const top = topOf(b);
-    const room = roomOf(b);
+    const room = roomOf(b, near);
     const done = this.stands >= ANSWERS;
     // A window someone reads at needs a wall around it, also when it's the first thing that's there.
     const least = easeOut(parts.letter / ARRIVES) * (room.up + room.height + u);
@@ -515,6 +517,14 @@ export class SiteScene implements Layer {
         if (!covered(up + b.pane) || b.pane < 7) continue;
         const [x, y] = [b.x + win.x, ground - up - b.pane];
         const half = Math.round((b.pane - bar) / 2);
+        // Unlit glass shows a bit of sky.
+        if (this.stencil.data[(y + 1) * width + x + 1] === DARK) {
+          dots.rect(x, y, b.pane, b.pane, inks.glass);
+          for (let i = 0; i < b.pane; i++) {
+            const from = Math.round(b.pane * 0.95) - i;
+            dots.rect(x + Math.max(0, from), y + i, Math.min(b.pane - Math.max(0, from), b.pane * 0.28), 1, inks.shine);
+          }
+        }
         dots.rect(x + half, y, bar, b.pane, now.ink);
         dots.rect(x, y + half, b.pane, bar, now.ink);
         dots.rect(x - bar, y + b.pane, b.pane + bar * 2, bar, joints[0] ?? inks.joint);
@@ -523,7 +533,10 @@ export class SiteScene implements Layer {
     if (parts.letter >= ARRIVES && near > 0.12 && !goneIn && parts.walls >= 0) {
       const frame = Math.max(1, Math.round(u * 0.3));
       const [x, y] = [b.x + Math.round(room.x), ground - Math.round(room.up + room.height)];
-      dots.rect(x - frame, y - frame, room.width + frame * 2, room.height + frame * 2, now.ink);
+      const rim = mix(now.ink, inks.window, 0.42);
+      dots.rect(x - frame * 2, y - frame * 2, room.width + frame * 4, room.height + frame * 4, now.ink);
+      dots.rect(x - frame, y - frame, room.width + frame * 2, room.height + frame * 2, rim);
+      dots.rect(x - frame * 2, y + room.height + frame, room.width + frame * 4, frame, rim);
       const colors = { light: inks.window, person: inks.town, paper: inks.plain ? inks.town : inks.cloud };
       drawReader(dots, room, { x: b.x, ground }, this.calm ? 0 : this.clock, colors);
     }
@@ -548,7 +561,7 @@ export class SiteScene implements Layer {
     if (!inks || color === null || color === undefined) return;
     const u = b.scale;
     // On the highest dot of the wall at that place.
-    const x = b.x + Math.round(b.width * 0.34);
+    const x = b.x + Math.round(b.width * (mastOf(b).way > 0 ? 0.58 : 0.34));
     let foot = 0;
     for (let y = Math.max(0, Math.round(ground - topOf(b) - 9 * u)); y < ground; y++) {
       if (!this.stencil.data[y * dots.width + x]) continue;
@@ -660,15 +673,16 @@ export class SiteScene implements Layer {
     drawBeside(dots, { ...b, beside }, ground, { ...inks, town }, usual);
   }
 
-  private drawFence(dots: Dots, b: Building, ground: number, share: number) {
+  private drawFence(dots: Dots, b: Building, own: Building, ground: number, share: number) {
     const { inks, parts } = this;
     if (!inks || parts.fence <= 0) return;
     const u = b.scale;
     const step = 1.55 * u;
-    const box = this.box();
+    // As long as the site shows it, also when more can be seen.
+    const zoom = this.siteView(own).zoom;
     const [wide, high] = [Math.max(2, Math.round(0.85 * u)), Math.round(3.1 * u)];
     const rail = Math.max(1, Math.round(0.4 * u));
-    const most = Math.ceil(Math.max(b.x - box.x, box.x + box.width - b.x - b.width) / step) + 1;
+    const most = Math.ceil((this.box().width / zoom - own.width) / 2 / own.scale / 1.55) + 1;
     for (const side of [-1, 1]) {
       const edge = side < 0 ? b.x - 1.2 * u : b.x + b.width + 1.2 * u;
       const reach = easeOut(parts.fence) * most;
@@ -777,8 +791,8 @@ export class SiteScene implements Layer {
     const { inks, flight, clock } = this;
     if (!inks) return;
     const u = b.scale;
-    const size = near * clamp(this.view.zoom * 0.24, 0.55, 1);
-    if (size < 0.2) return;
+    const high = 4.3 * u;
+    if (near < 0.15 || high < 6) return;
     // On the side where the pile isn't.
     const { way } = mastOf(b);
     const works = !flight && this.stands > 0 && this.stands < ANSWERS;
@@ -795,16 +809,17 @@ export class SiteScene implements Layer {
     // They look at the building, or where they go.
     person.left = person.walks ? far < 0 : way < 0;
     let pose: Pose = 'stands';
-    if (person.walks) pose = Math.floor(clock / 150) % 2 ? 'walks' : 'stands';
+    if (person.walks) pose = 'walks';
     else if (flight) pose = Math.floor(clock / 260) % 2 ? 'up' : 'stands';
     else if (this.trip >= 0) pose = 'up';
-    else if (works && !this.calm) pose = clock % 5200 < 3100 ? (Math.floor(clock / 270) % 2 ? 'hit' : 'hits') : 'stands';
-    const hue = inks.plain ? null : inks.hue(this.wall.hue ?? 4);
+    else if (works && !this.calm && clock % 5200 < 3100)
+      pose = Math.floor(clock / 270) % 2 ? 'hit' : 'hits';
+    const vest = (inks.plain ? null : inks.hue(this.wall.hue ?? 0)) ?? inks.wood;
     drawPerson(
       dots,
       pose,
-      { x: b.x + person.x * u, ground, size, share, left: person.left },
-      { '#': inks.town, o: inks.window, s: inks.skin, v: hue ?? inks.window, t: inks.town },
+      { x: b.x + person.x * u, ground, high, share, left: person.left, step: clock / 95 },
+      { clothes: inks.town, helmet: inks.window, skin: inks.skin, vest },
     );
   }
 
@@ -836,7 +851,7 @@ export class SiteScene implements Layer {
   private drawFlyingLetter(dots: Dots, b: Building, ground: number) {
     const { inks, parts } = this;
     if (!inks) return;
-    const room = roomOf(b);
+    const room = roomOf(b, 1);
     const box = this.box();
     // It comes from where it was written.
     const from = { x: box.x + box.width + 6, y: box.y + (ground - box.y) * 0.5 };
@@ -856,7 +871,7 @@ export class SiteScene implements Layer {
     const high = clamp(Math.round(depth * 0.55), 13, 34);
     const legs = clamp(Math.round(depth * 0.12), 2, 7);
     const name = plan.name.trim();
-    const size = high - (high > 18 ? 11 : 7);
+    const size = high - (high > 18 ? 12 : 7);
     const room = Math.round(box.width * 0.8) - 16;
     const key = `${size} ${room} ${name}`;
     if (key !== this.letterKey && name) {
@@ -887,19 +902,21 @@ export class SiteScene implements Layer {
     fill(left + 1, top, wide - 2, h, inks.post);
     fill(left, top + 1, wide, h - 2, inks.post);
     fill(left + 1, top + 1, wide - 2, h - 2, inks.town);
-    if (near < 0.9) return;
-    const start = Math.round(this.view.at - lettering.width / 2);
-    const base = top + Math.round((h - lettering.size) / 2) - 1;
+    const start = this.view.at - (lettering.width / 2) * near;
+    const base = top + ((high - lettering.size) / 2 - 2) * near;
     for (const [i, { glyph, x }] of lettering.letters.entries()) {
       const t = easeOut((this.since[i] ?? DROPS) / DROPS);
-      const drop = Math.round((1 - t) * -9);
-      for (let row = 0; row < glyph.height; row++) {
-        const y = base + row + drop;
+      const drop = (1 - t) * -9;
+      const from = Math.round(start + (x - 1) * near);
+      const [tall, w] = [Math.ceil(glyph.height * near), Math.ceil(glyph.width * near)];
+      for (let row = 0; row < tall; row++) {
+        const y = Math.round(base + drop) + row;
         if (y < top + 1 || y >= Math.min(foot, top + h - 1)) continue;
-        for (let col = 0; col < glyph.width; col++) {
-          const px = start + x + col - 1;
-          if (glyph.dots[row * glyph.width + col] && px > left && px < left + wide - 1 && threshold(px, y) < share)
-            dots.set(px, y, inks.window);
+        const line = Math.min(glyph.height - 1, Math.floor((row + 0.5) / near)) * glyph.width;
+        for (let col = 0; col < w; col++) {
+          if (!glyph.dots[line + Math.min(glyph.width - 1, Math.floor((col + 0.5) / near))]) continue;
+          const px = from + col;
+          if (px > left && px < left + wide - 1 && threshold(px, y) < share) dots.set(px, y, inks.window);
         }
       }
     }
@@ -953,9 +970,11 @@ export class SiteScene implements Layer {
       const box = this.box();
       const soft = 26;
       const [right, bottom] = [box.x + box.width, box.y + box.height];
-      const x1 = lerp(right, width + soft, spread);
-      const y1 = lerp(bottom, height + soft, spread);
-      const [x0, y0] = [lerp(box.x, -soft, spread), lerp(box.y, -soft, spread)];
+      // Sides that lie on the window's edge already have nowhere to go.
+      const x1 = right >= width ? width + soft : lerp(right, width + soft, spread);
+      const y1 = bottom >= height ? height + soft : lerp(bottom, height + soft, spread);
+      const x0 = box.x <= 0 ? -soft : lerp(box.x, -soft, spread);
+      const y0 = box.y <= 0 ? -soft : lerp(box.y, -soft, spread);
       for (let y = 0; y < height; y++) {
         const dy = Math.max(y0 - y, y - y1);
         for (let x = 0; x < width; x++) {
