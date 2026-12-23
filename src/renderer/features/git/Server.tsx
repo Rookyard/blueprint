@@ -25,7 +25,7 @@ function nextStep(git: GitReady): { label: string; run: () => void } | null {
   if (!git.head) return null;
   if (git.remotes.length === 0) return { label: 'Add a server', run: () => void addServer() };
   if (!git.branch) return null;
-  if (!git.upstream) return { label: 'Send this branch', run: () => void pushNow() };
+  if (!git.upstream) return { label: 'Send it', run: () => void pushNow() };
   if (git.behind > 0) return { label: `Get ${git.behind.toLocaleString()}`, run: () => void pullNow() };
   if (git.ahead > 0) return { label: `Send ${git.ahead.toLocaleString()}`, run: () => void pushNow() };
   return null;
@@ -34,7 +34,7 @@ export function sayServer(git: GitReady): string {
   if (!git.head) return 'No commit yet';
   if (!git.branch) return 'On one commit, not on a branch';
   if (git.remotes.length === 0) return 'Only on this computer';
-  if (!git.upstream) return 'Not on the server yet';
+  if (!git.upstream) return 'Only here';
   const parts = [
     git.behind > 0 && `${git.behind.toLocaleString()} to get`,
     git.ahead > 0 && `${git.ahead.toLocaleString()} to send`,

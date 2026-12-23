@@ -195,7 +195,7 @@ it('throws changes away, and the timeline brings every one of them back', async 
   // What was chosen stays chosen.
   expect(w.read('b.txt')).toBe('chosen\n');
   expect(existsSync(path.join(w.root, 'new.txt'))).toBe(false);
-  expect(await w.titles()).toContain('Dropped the open changes in 3 files');
+  expect(await w.titles()).toContain('Threw away the open changes in 3 files');
   const moments = (await w.project.history.list({})).moments;
   expect(moments.find((m) => m.title.startsWith('Dropped the'))).toMatchObject({
     actor: { kind: 'you' },

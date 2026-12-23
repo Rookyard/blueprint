@@ -124,7 +124,7 @@ test('a server gets the first commits', async () => {
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Address' }).fill(server);
   await dialog.getByRole('button', { name: 'Add it' }).click();
-  await page.getByRole('button', { name: 'Send this branch' }).last().click();
+  await page.getByRole('button', { name: 'Send it', exact: true }).click();
   await expect(page.getByText('Same as the server')).toBeVisible();
   expect(run(server, 'log', '--format=%s', 'main').trim()).toBe('A small bakery');
   run(home.folder, 'clone', '-q', server, other);
@@ -210,7 +210,7 @@ test('throwing a change away keeps it on the timeline', async () => {
   await expect.poll(read).not.toContain('debug');
   await page.getByRole('button', { name: 'Show it there' }).click();
   const timeline = screens.timeline(page);
-  await expect(page.getByRole('article')).toContainText('Before dropping changes in oven.js');
+  await expect(page.getByRole('article')).toContainText('Before throwing away changes in oven.js');
   await app.shot('git-8-timeline');
   await timeline.goBack.click();
   await timeline.confirm.click();
@@ -250,7 +250,8 @@ test('a commit is taken out again with a new one', async () => {
   await git.detail('Hotter oven, lemon icing').getByRole('button', { name: 'Take it out' }).click();
   await answer(page, 'Take it out');
   // Someone went on with one of its lines, so that one asks.
-  await expect(git.settle('oven.js')).toBeVisible();
+  await expect(git.settle('oven.js')).toContainText('from before that commit');
+  await expect(page.getByText('Taking out Hotter oven, lemon icing')).toBeVisible();
   await app.shot('git-10-revert');
   await page.getByRole('button', { name: /^Give up/ }).click();
   await answer(page, 'Give up');
