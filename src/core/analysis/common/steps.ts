@@ -33,6 +33,10 @@ export class CommonSteps extends TreeSteps {
   code(node: CodeNode | undefined): string {
     return this.text(node);
   }
+  /** The text of the file. */
+  get whole(): string {
+    return this.tree.text;
+  }
   /** What stands between the two sides: `+=`. */
   signOf(node: CodeNode, left: CodeNode, right: CodeNode): string {
     return (
