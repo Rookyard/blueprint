@@ -200,7 +200,8 @@ to get it. If the project doesn't use it yet, one button starts it.
 - **Branches** switches, makes, renames and removes them, and brings one into another. If you have open changes, you
   choose: take them along, or put them on the shelf. The branch you're on is in the title bar.
 - **Pull, push and fetch** say in words what the server has that you don't, and the other way around. Pushing never
-  writes over work you haven't seen.
+  writes over work you haven't seen. In Settings, Git you can have Blueprint look on the server every few minutes. That changes
+  none of your files.
 - **Clashes,** where both sides changed the same lines, open with the two versions next to each other. Take one, take both, or
   write it yourself. You can also give up, and everything is as it was.
 
@@ -208,8 +209,8 @@ Before anything here changes your files, the timeline keeps a point, so throwing
 In the editor, thin bars mark lines that changed since the last commit.
 
 When a push needs you to sign in, Blueprint uses the sign-in Git has. If that doesn't work, it says which
-command to run once in the terminal. If a project comes with Git settings that would run programs of their own, nothing
-runs until you've seen them and said yes.
+command to run once in the terminal. If a project comes with Git settings that would run programs of their own or
+send your work somewhere else, nothing runs until you've seen them and said yes.
 
 ## The debugger
 

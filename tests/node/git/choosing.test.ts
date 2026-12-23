@@ -69,6 +69,25 @@ it('tells chosen lines from open ones, and chooses pieces and single lines of a 
   expect(await w.marks()).toEqual({ 'a.txt': '.M' });
 });
 
+it('says that something is different when another line is chosen, or a changed line changes again', async () => {
+  const w = await world({ 'a.txt': '1\n2\n3\n' });
+  w.write('a.txt', '1\n2\nx\ny\nz\n3\n');
+  const choose = async (line: string) => {
+    const { pieces } = await w.git.change('a.txt', 'open');
+    const [piece] = pieces;
+    const at = piece?.lines.findIndex((one) => one.kind === 'added' && one.text === line) as number;
+    await w.git.choosePart('a.txt', 'open', { piece: piece?.id as string, lines: [at] });
+  };
+  await choose('x');
+  const before = w.states.length;
+  await choose('y');
+  expect(w.states.length).toBe(before + 1);
+  const { version } = await w.ready();
+  w.write('a.txt', '1\n2\nx\ny\nother\n3\n');
+  expect((await w.ready()).version).toBe(version + 1);
+  expect((await w.ready()).version).toBe(version + 1);
+});
+
 it('keeps line endings, a missing last line break and other encodings exactly', async () => {
   const w = await world({
     'crlf.txt': 'a\r\nb\r\nc\r\n',
@@ -176,9 +195,9 @@ it('throws changes away, and the timeline brings every one of them back', async 
   // What was chosen stays chosen.
   expect(w.read('b.txt')).toBe('chosen\n');
   expect(existsSync(path.join(w.root, 'new.txt'))).toBe(false);
-  expect(await w.titles()).toContain('Dropped the open changes in 3 files');
+  expect(await w.titles()).toContain('Threw away the open changes in 3 files');
   const moments = (await w.project.history.list({})).moments;
-  expect(moments.find((m) => m.title.startsWith('Dropped the'))).toMatchObject({
+  expect(moments.find((m) => m.title.startsWith('Threw away the'))).toMatchObject({
     actor: { kind: 'you' },
     through: 'git',
   });

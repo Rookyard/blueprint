@@ -40,6 +40,8 @@ export function Composer({ git }: { git: GitReady }) {
   if (!git.me) return <WhoAreYou />;
 
   const send = async (options: Parameters<typeof commit>[0] = {}) => {
+    // The keys work while the button waits.
+    if (nothing || busy) return;
     if ((await commit(options)) === 'title') {
       setMissing(true);
       title.current?.focus();

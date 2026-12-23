@@ -96,10 +96,10 @@ export function NotReady({ git }: { git: Exclude<GitState, GitReady> }) {
   if (git.kind !== 'held') return null;
   return (
     <Empty
-      title="This project wants to run something"
+      title="This project brought git settings of its own"
       text={
         <>
-          Its git settings start programs of their own, every time git looks at a file. If you didn't put them
+          They start programs or change where your work goes, so nothing has run yet. If you didn't put them
           there, find out what they do before you say yes.
           <code className={`selectable ${css.command}`}>{git.why.join('\n')}</code>
         </>
