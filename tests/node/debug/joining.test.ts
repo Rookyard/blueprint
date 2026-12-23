@@ -17,9 +17,19 @@ setInterval(() => {
 }, 20);
 `;
 async function running(file: string, flag = '--inspect=127.0.0.1:0') {
-  const program = spawn(process.execPath, [flag, file], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const program = spawn(process.execPath, [flag, file], { stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(program);
   let text = '';
+  let printed = '';
+  const said = (part: string) =>
+    new Promise<void>((resolve) => {
+      const look = () => printed.includes(part) && resolve();
+      program.stdout?.on('data', look);
+      look();
+    });
+  program.stdout?.on('data', (chunk) => {
+    printed += chunk;
+  });
   const port = await new Promise<number>((resolve) =>
     program.stderr?.on('data', (chunk) => {
       text += chunk;
@@ -27,7 +37,7 @@ async function running(file: string, flag = '--inspect=127.0.0.1:0') {
       if (found) resolve(Number(found[1]));
     }),
   );
-  return { pid: program.pid as number, port };
+  return { pid: program.pid as number, port, said };
 }
 const ask = (port: number, host: string) =>
   new Promise<{ status: number; text: string }>((resolve, reject) => {
@@ -64,6 +74,16 @@ describe('joining a program that runs already', () => {
     const again = await w.debug.again(session.id);
     await w.debug.pause(again.id);
     expect((await w.paused(again.id)).why).toBe('pause');
+  });
+
+  it('shows what it wrote before anybody joined, with what was in it', async () => {
+    const w = await debugWorld({ 'tick.js': TICK });
+    const { port, said } = await running(path.join(w.root, 'tick.js'));
+    await said('count: 3 }');
+    await w.start({ port });
+    const texts = () => w.lines.filter((l) => l.kind === 'output').map((l) => l.text);
+    await w.until('three lines', () => (texts().length > 3 ? true : undefined));
+    expect(texts().slice(0, 3)).toEqual(['tick { count: 1 }', 'tick { count: 2 }', 'tick { count: 3 }']);
   });
 
   it('starts one that waits at its first line', async () => {
