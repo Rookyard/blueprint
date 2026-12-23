@@ -125,8 +125,9 @@ function together(held: Held[], tree: CodeTree): Held[] {
 /** What an interface asks for has no box of its own. */
 function promised(body: CodeNode | undefined, spec: Spec, read: Reader, steps: CommonSteps): Held[] {
   return (body?.children ?? []).flatMap((node): Held[] => {
-    const rule = spec.boxes[node.type];
-    if (!rule || typeof rule === 'function') return [];
+    const written = spec.boxes[node.type];
+    const rule = typeof written === 'function' ? written.rule : written;
+    if (!rule) return [];
     const kind = typeof rule.kind === 'function' ? rule.kind(node, read) : rule.kind;
     if (kind !== 'function' || (rule.body ? rule.body(node, read) : field(node, 'body'))) return [];
     const name = read.say(rule.name ? rule.name(node, read) : field(node, 'name'));

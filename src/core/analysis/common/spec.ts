@@ -135,6 +135,8 @@ export interface Spec {
   scopes: string[];
   /** Kinds of nodes that say something about the box after them: `#[test]`. */
   before?: string[];
+  /** What stands around a box and belongs to it: `template <class T>`. */
+  outer?: (node: CodeNode) => CodeNode;
   /** Kinds of nodes with nothing to follow in them. */
   skip?: string[];
 
