@@ -93,27 +93,38 @@ people and works well with a screen reader.
 
 ### What it reads
 
-| Language               | Boxes and wires                                                                    | Take it apart | Debugger |
-| ---------------------- | ---------------------------------------------------------------------------------- | ------------- | -------- |
-| TypeScript, JavaScript | Yes, by type, with what React, Vue and Nuxt add                                    | Yes           | Yes      |
-| Vue, Svelte            | One box for each component, with the functions in its script                        | Yes           | No       |
-| Python                 | Yes. Where types aren't written down, some wires are only likely                   | Yes           | Yes      |
-| Go                     | Yes, by type, also through interfaces                                              | Yes           | Yes      |
-| Java                   | Yes, by type, with inheritance and overloads                                       | Yes           | No       |
-| C++                    | Yes, by type, through headers, namespaces, templates, overrides, lambdas and smart pointers. Reads past the macros of Qt and Unreal, and follows a Qt signal to its slot. Overloads are told apart by how many things they take, and operators have no wires | Yes | Yes |
-| Objective-C            | Yes, by type, with categories, protocols, properties and blocks. C++ inside a `.mm` file is only partly seen | Yes | No |
-| Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
-| C#                     | Yes, by type, through namespaces, interfaces, extension methods, LINQ, partial classes, what ASP.NET is told to hand out and what Unity finds. Razor and XAML files aren't read | Yes | Yes |
-| Kotlin                 | Yes, by type, through packages, extensions, flows and `with` or `apply`. A `@Composable` is a component. Calls between Kotlin and Java aren't followed yet | Yes | No |
-| Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
-| C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |
-| Shell                  | Yes: functions, and calls into what a script brings in with `source`. A script that another one runs is listed with its imports and has no wire. Much of what only zsh knows isn't understood | Yes | No |
-| Lua                    | Yes, through `require`, tables, metatables and the usual ways to make classes, with LÖVE's globals and Roblox' modules and types (Luau). Calls in Luau's `{}` texts aren't seen | Yes | No |
-| PHP                    | Yes, through namespaces, `use`, `require`, traits and types in comments, with Laravel's models and routes and WordPress' hooks. Blade templates aren't read | Yes | No |
-| Ruby                   | Yes, through modules, `include`, blocks and what `new` makes, with Rails' models, routes, callbacks and jobs, and RSpec. Ruby has no written types, so some wires are only likely, and what a gem adds by itself isn't seen | Yes | Yes |
+In all of these you get boxes and wires, notes, `F12` and `Shift+F12`, and [functions taken apart](#take-it-apart). The
+table says what the wires follow and what they miss.
 
-A lighter wire means probably: the name fits, and nothing says for sure. Projects without any of these languages have no
-boxes, and everything else works as usual.
+| Language | What it follows | What it doesn't see | [Debugger](#what-it-needs-for-each-language) |
+| --- | --- | --- | --- |
+| TypeScript, JavaScript | Calls by type, with what React, Vue and Nuxt add | Names that are only put together while the program runs | Yes |
+| Vue, Svelte | One box for each component: its script, its markup and its styles | What a plugin writes into it | No |
+| Python | Calls through imports, classes and written types | Without written types, some wires are only likely | Yes |
+| Go | Calls by type, also through interfaces and embedded types | Code that a generator would still have to write | Yes |
+| Java | Calls by type, with inheritance and overloads | What annotations add, like Lombok's getters. Calls to and from Kotlin | No |
+| Kotlin | Calls by type, through extensions, flows, `with` and `apply`. A `@Composable` is a component | Calls to and from Java | No |
+| Scala | Calls by type, through traits, companions, cases, `for` and implicit classes. Scala 3 too, with `enum`, `extension` and `given` | What's handed over as `implicit` or `using`, and what macros write | No |
+| C# | Calls by type, through interfaces, extension methods, LINQ and partial classes, with ASP.NET's services and Unity's messages | Razor and XAML files | Yes, but see below |
+| Swift | Calls by type, through extensions and protocols. A SwiftUI view is a component | What a macro writes | Yes, but see below |
+| Rust | Calls through modules, crates of a workspace, traits, closures, and inside macros | What a macro writes | Yes |
+| C | Calls through headers, macros and structs of functions | A `#define` for a plain value has no box | Yes |
+| C++ | Calls by type, through namespaces, templates, overrides, lambdas and smart pointers, and from a Qt signal to its slot | Operators. Overloads that take the same number of things are one | Yes |
+| Objective-C | Messages by type, with categories, protocols, properties and blocks | C++ inside a `.mm` file is only partly seen | On a Mac |
+| Zig | Calls through imports, types that are values, and functions that make types | What only `comptime` works out | Yes, but see below |
+| Dart | Calls by type, through parts, exports and mixins. A Flutter widget is a component | Code that `build_runner` would still have to write | No |
+| PHP | Calls through namespaces, `use`, `require` and traits, and types in comments, with Laravel's routes and WordPress' hooks | Blade templates | No |
+| Ruby | Calls through modules, blocks and what `new` makes, with Rails' models, routes and jobs, and RSpec | Ruby has no written types, so some wires are only likely. What a gem adds by itself | Yes |
+| Elixir | Calls through aliases, pipes, protocols and behaviours, with Phoenix' routes and pages. All clauses of a function are one box | What a macro writes | No |
+| Lua | Calls through `require`, tables, metatables and the usual ways to make classes, with LÖVE and Roblox (Luau) | Calls inside Luau's `{}` texts | No |
+| GDScript | Every script is a class. Calls through singletons, scenes and signals | Shaders, and scripts in C#, which count as C# | No |
+| Shell | Functions, also from scripts that `source` brings in | Scripts that another one only runs have no wire. Much of what only zsh knows | No |
+| PowerShell | Functions and classes, also from modules and through `.`, and what comes along a pipe | Names have to be written the same way, capitals too. A script that another one only runs has no wire | No |
+| HTML | The page, and the elements that a script or a style is about | Pages that a program puts together | No |
+| CSS, SCSS, Less | Groups of rules, and which page, component or script uses them | Class names that are put together while the program runs | No |
+
+A lighter wire means probably: the name fits, and nothing says for sure. Other files are text, with colors for more than
+a hundred languages. A project with none of these languages has no boxes, and everything else works as usual.
 
 ## Take it apart
 
@@ -272,17 +283,20 @@ send your work somewhere else, nothing runs until you've seen them and said yes.
 The debugger uses the tools of the language itself, the ones you have or would install anyway. If something is
 missing, Blueprint says which command gets it. It doesn't install anything by itself, and it builds only after `F5`.
 
-| Language                  | What it needs                               | What you can start                                                        |
-| ------------------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
-| JavaScript and TypeScript | Node.js                                     | Scripts from `package.json`, files, tests                                 |
-| Python                    | `debugpy` in the project's environment      | Files, modules, tests                                                     |
-| Go                        | Delve                                       | Packages, tests, single files                                             |
-| Rust                      | Cargo and LLDB                              | Programs, examples, tests of a package or of one file, a file by itself   |
-| C and C++                 | A compiler, and LLDB or GDB 14 and newer    | CMake and Make targets, a file by itself, a program that's there already  |
-| Zig                       | Zig and LLDB                                | Programs from `build.zig`, a file by itself, the tests in a file          |
-| Swift                     | Swift with its own LLDB (Xcode has it)      | Programs of a package, `main.swift` by itself                             |
-| C# and F#                 | .NET 8 or newer, and `netcoredbg`           | Projects that make a program                                              |
-| Ruby                      | `rdbg`, which comes with Ruby 3.1 and newer | Scripts, tests, RSpec, the Rails server                                   |
+| Language | What it needs | What you can start | Tried with the real one |
+| --- | --- | --- | --- |
+| JavaScript and TypeScript | Node.js | Scripts from `package.json`, files, tests | Yes |
+| Python | `debugpy` in the project's environment | Files, modules, tests | Yes |
+| Go | Delve | Packages, tests, single files | Yes |
+| Rust | Cargo and LLDB | Programs, examples, tests of a package or of one file, a file by itself | Yes, but not on Windows |
+| C and C++ | A compiler, and LLDB or GDB 14 and newer | CMake and Make targets, a file by itself, a program that's there already | Yes |
+| Objective-C | Apple's command line tools | The same as C | Only on a Mac |
+| Ruby | `rdbg`, which comes with Ruby 3.1 and newer | Scripts, tests, RSpec, the Rails server | Yes |
+| C# and F# | The .NET SDK 8 or newer, and `netcoredbg` | Projects that make a program | Not yet |
+| Zig | Zig and LLDB | Programs from `build.zig`, a file by itself, the tests in a file | Not yet |
+| Swift | Swift with its own LLDB (Xcode has it) | Programs of a package, `main.swift` by itself | Not yet |
+
+"Not yet" means that it was only tried with a debugger that pretends. Tell us how it goes.
 
 LLDB means `lldb-dap`. On a Mac it comes with Apple's command line tools (Xcode 16 and newer), on Windows with LLVM.
 

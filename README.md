@@ -43,8 +43,8 @@ see its functions. Open a function and you're in its code. Point at a box to see
 picture down to what's around it, or show only what changed today, by you or by one agent. A long function
 can be taken apart into named steps that read from top to bottom.
 
-It reads TypeScript, JavaScript, Python, Go, Rust, C, C++, Objective-C, Java and Swift, and the scripts in Vue and Svelte files. There's
-nothing to set up, and nothing is added to your code.
+It reads JavaScript, TypeScript, Python, Go, Rust, C, C++, C#, Java, Swift, PHP, Ruby, HTML and CSS, and
+[a dozen more](docs/GUIDE.md#what-it-reads). There's nothing to set up, and nothing is added to your code.
 
 ### Read why it's like this
 
@@ -93,8 +93,8 @@ them. It runs the Git you have, with your settings and your sign-in.
 
 Put a breakpoint on a line, or on a box. While the program is paused, the blueprint lights up the way it
 came, from function to function. Step, look into values, ask it something, or hand the error to your agent.
-JavaScript and TypeScript run with your own Node.js. Python and Go run with the debuggers people already use
-for them, debugpy and Delve.
+JavaScript and TypeScript run with your own Node.js. Python, Go, Rust, C, C++ and Ruby run with
+[the debuggers people already use](docs/GUIDE.md#what-it-needs-for-each-language) for them.
 
 ### And the rest of an IDE
 
@@ -111,17 +111,18 @@ like it still, there's a calm version of everything that moves.
 <summary><b>What each language gets</b></summary>
 <br>
 
-| Language                   | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger          |
-| -------------------------- | ----------------------------------------- | ---------------------------------------- | ----------------------------------------- | ----------------- |
-| TypeScript, JavaScript     | Yes                                       | Yes                                      | Yes                                       | Yes               |
-| Python                     | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with debugpy |
-| Go                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with Delve   |
-| C++, Objective-C           | Yes                                       | Yes                                      | Only errors in how it's written           | C++, with LLDB or GDB |
-| Rust, C, Java, Swift       | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
-| C#                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with netcoredbg |
-| Kotlin                     | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
-| Vue, Svelte                | The script in each file                   | Yes                                      | No                                        | No                |
-| More than a hundred others | No                                        | No                                       | Colors                                    | No                |
+| Language | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger |
+| --- | --- | --- | --- | --- |
+| TypeScript, JavaScript | Yes | Yes | Yes | Yes |
+| Python, Go, Rust, C, C++, Ruby | Yes | Yes | Only errors in how it's written | Yes |
+| C#, Swift, Zig | Yes | Yes | Only errors in how it's written | Yes, but not tried with the real one yet |
+| Java, Kotlin, Scala, Dart, PHP, Elixir, Lua, GDScript, Shell, PowerShell | Yes | Yes | Only errors in how it's written | No |
+| Objective-C | Yes | Yes | Only errors in how it's written | On a Mac |
+| Vue, Svelte | Yes, script, markup and styles | Yes | No | No |
+| HTML, CSS, SCSS, Less | Yes, and who uses which rule | Yes | No | No |
+| More than a hundred others | No | No | Colors | No |
+
+[What it follows in each language, and what it misses](docs/GUIDE.md#what-it-reads).
 
 The timeline, notes on files, Git, search, agents and terminals work with every file.
 
