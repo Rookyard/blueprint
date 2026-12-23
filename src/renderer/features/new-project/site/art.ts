@@ -23,7 +23,7 @@ export function drawPerson(
   /** From the middle of the body towards where they look, and up from the ground. */
   const part = (x: number, up: number, w: number, h: number, ink: Ink) => {
     const wide = Math.max(1, Math.round(w * n));
-    const middle = at.x + (x + (w / 2) * 1) * n * face;
+    const middle = at.x + (x + w / 2) * n * face;
     const top = Math.round(at.ground - (up + h) * n);
     const end = Math.round(at.ground - up * n);
     dots.tone(Math.round(middle - wide / 2), top, wide, Math.max(1, end - top), ink, at.share);

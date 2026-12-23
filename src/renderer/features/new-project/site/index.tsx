@@ -135,7 +135,10 @@ export function Site({ plan }: { plan: Plan }) {
     mine.current.scene.setCalm(calm);
   }, [calm]);
 
-  return useMemo(() => <div ref={host} data-site={plan.id} className={css.site} aria-hidden="true" />, [plan.id]);
+  return useMemo(
+    () => <div ref={host} data-site={plan.id} className={css.site} aria-hidden="true" />,
+    [plan.id],
+  );
 }
 
 const only = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock']);
