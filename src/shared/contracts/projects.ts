@@ -56,7 +56,7 @@ export interface NewProject {
   /** The id it should have, so its building looks the same from the first moment on. */
   id?: string;
   /** Writes these files into the new folder. Without one it stays empty. */
-  start?: { baseplate: string; /** Everything, or only its `.gitignore`. */ files: 'all' | 'ignore' };
+  start?: { baseplate: string /** Everything, or only its `.gitignore`. */; files: 'all' | 'ignore' };
 }
 /** What would happen with this name in this place. */
 export interface NewProjectCheck {

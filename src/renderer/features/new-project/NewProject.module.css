@@ -81,7 +81,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 600px;
-  padding: 44px clamp(24px, 3.4vw, 72px) 20px clamp(48px, 5.4vw, 104px);
+  padding: 38px clamp(24px, 3.4vw, 72px) 14px clamp(48px, 5.4vw, 104px);
   margin-block: auto;
 }
 .column h1 {
@@ -147,6 +147,10 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--control);
+}
+/* A button without a box ends where the fields do. */
+.head > button {
+  margin-right: calc(-1 * var(--space-3));
 }
 .problem {
   color: var(--removed);

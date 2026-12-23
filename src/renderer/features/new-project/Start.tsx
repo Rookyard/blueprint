@@ -3,8 +3,8 @@ import { type KeyboardEvent, type Ref, useId } from 'react';
 import type { Baseplate } from '../../../shared';
 import { Choice } from '../../ui';
 import { fileIcon } from '../files/public';
-import { offered } from './languages';
 import type { Picked } from './Language';
+import { offered } from './languages';
 import css from './NewProject.module.css';
 
 export type StartOn = 'none' | (string & {}) | null;

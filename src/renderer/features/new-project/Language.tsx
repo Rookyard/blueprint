@@ -133,7 +133,12 @@ function Flag({ language }: { language: Offered | typeof NOT_SURE }) {
   const { hue, mark } = language;
   const colors = { '--flag': `var(--agent-${hue})`, '--on-flag': `var(--agent-${hue}-ink)` } as CSSProperties;
   return (
-    <i className={cx(css.flag, 'code')} style={colors} data-long={mark.length > 2 || undefined} aria-hidden="true">
+    <i
+      className={cx(css.flag, 'code')}
+      style={colors}
+      data-long={mark.length > 2 || undefined}
+      aria-hidden="true"
+    >
       {mark}
     </i>
   );
