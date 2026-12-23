@@ -170,12 +170,33 @@ int main() {
     await session.goOn();
     expect(await seen.pause()).toMatchObject({
       why: 'exception',
-      text: "It used memory that isn't its own, at a null pointer (SIGSEGV).",
+      // A Mac doesn't say where.
+      text: expect.stringMatching(/^It used memory that isn't its own(, at a null pointer)? \(SIGSEGV\)\.$/),
     });
     await session.stop();
     expect(await seen.end()).toBeNull();
     const never = await watch(cppDriver, project, target, { stopOnErrors: 'never' });
     expect(await never.end()).toBe(139);
+  });
+
+  it.skipIf(process.platform !== 'darwin')('builds Objective-C with the parts of macOS it uses', async () => {
+    const text = `#import <Foundation/Foundation.h>
+int main(void) {
+  NSString *name = [@"tea" uppercaseString];
+  NSLog(@"%@", name);
+  return (int)name.length;
+}
+`;
+    const project = await makeProject({ 'tea.m': text });
+    const target = await cppDriver.forFile(project, 'tea.m');
+    expect(target).toMatchObject({ command: 'cc -g tea.m' });
+    const seen = await watch(cppDriver, project, target, {
+      breakpoints: { 'tea.m': [{ id: 'log', line: 4 }] },
+    });
+    expect(await seen.pause()).toMatchObject({ why: 'breakpoint' });
+    expect((await local(seen.session)).by('name')).toMatchObject({ value: expect.stringContaining('TEA') });
+    await seen.session.goOn();
+    expect(await seen.end()).toBe(3);
   });
 
   it('says where it does not build', async () => {
@@ -200,7 +221,11 @@ int main() {
     const frames = await w.debug.stack(id);
     expect(frames[0]).toMatchObject({ from: 'project', path: 'sort.cpp' });
     expect(frames.find(({ name }) => name === 'main')).toMatchObject({ from: 'project', line: 5 });
-    expect(new Set(frames.slice(1, -4).map(({ from }) => from))).toContain('system');
+    const between = frames.slice(
+      1,
+      frames.findIndex(({ name }) => name === 'main'),
+    );
+    expect(new Set(between.map(({ from }) => from))).toEqual(new Set(['system']));
     const again = await w.debug.again(id);
     expect(await w.paused(again.id)).toMatchObject({ at: { line: 6 } });
     await w.debug.stop(again.id);

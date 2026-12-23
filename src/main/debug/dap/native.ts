@@ -136,7 +136,7 @@ export class NativeSession extends DapSession {
             runInTerminal: !windows,
             ...(windows && { env: Object.entries(env).map(([name, value]) => `${name}=${value}`) }),
             enableAutoVariableSummaries: true,
-            initCommands: [...this.stepAround(), ...setUp],
+            initCommands: [...this.stepAround(), ...this.likeElsewhere(), ...setUp],
             preRunCommands: this.sayAtOnce(),
           }
         : { args, cwd: built.cwd, env },
@@ -201,6 +201,15 @@ export class NativeSession extends DapSession {
     return [`settings set target.process.thread.step-avoid-regexp ^<?(${names})::`];
   }
 
+  /**
+   * macOS tells a debugger about misused memory before the program hears of it, and going on from there
+   * comes to the same place for ever. As a signal, like on other systems, it ends the program.
+   */
+  private likeElsewhere(): string[] {
+    if (process.platform !== 'darwin') return [];
+    const kinds = 'EXC_BAD_ACCESS|EXC_BAD_INSTRUCTION|EXC_ARITHMETIC';
+    return [`settings set platform.plugin.darwin.ignored-exceptions ${kinds}`];
+  }
   /**
    * What C prints waits until there's enough of it, unless it goes to a terminal. Somebody who steps over
    * a `printf` wants to see it now.
