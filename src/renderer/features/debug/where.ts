@@ -20,7 +20,8 @@ export function firstLineIn(text: string, symbol: Pick<SymbolNode, 'range' | 'na
   for (let line = start; line <= Math.min(symbol.range.end.line, lines.length); line++) {
     const words = lines[line - 1]?.trim() ?? '';
     if (!inside) {
-      inside = /([{:]|=>)$/.test(words);
+      // Ruby writes nothing at the end of a line that begins something.
+      inside = /([{:]|=>)$/.test(words) || /^def\s+[^(]*(\([^()]*\))?$/.test(words);
       continue;
     }
     if (quoted) {

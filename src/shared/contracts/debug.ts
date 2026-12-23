@@ -1,6 +1,16 @@
 import type { ProjectPath, SymbolId } from './common';
 
-export type DebugLanguage = 'javascript' | 'python' | 'go';
+export type DebugLanguage =
+  | 'javascript'
+  | 'python'
+  | 'go'
+  | 'rust'
+  /** C too: they're built and debugged the same way, and most projects have both. */
+  | 'cpp'
+  | 'zig'
+  | 'swift'
+  | 'csharp'
+  | 'ruby';
 
 /** Something that can be started and followed step by step. Found by looking at the project. */
 export interface DebugTarget {

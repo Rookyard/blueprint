@@ -106,10 +106,13 @@ export class Output {
       time: Date.now(),
     };
     if (this.onlyCalls) {
-      const text = call.args
-        .map((one) => (one.type === 'string' ? String(one.value) : wordsFor(one).value))
-        .join(' ');
-      this.work = this.work.then(() => this.tell({ kind, text }, entry));
+      this.work = this.work.then(async () => {
+        const args = await Promise.all(call.args.map((one) => looked(thread, one)));
+        const text = args
+          .map((one) => (one.type === 'string' ? String(one.value) : wordsFor(one).value))
+          .join(' ');
+        await this.tell({ kind, text }, { ...entry, ...headOf(args) });
+      });
       return;
     }
     this.calls.push(entry);
@@ -173,6 +176,30 @@ export class Output {
       ...(place?.spot ? { file: place.spot.file, line: place.spot.line } : {}),
     });
   }
+}
+
+/**
+ * What a program wrote before anybody joined comes without a look inside. The things are often still there,
+ * so they're asked for what they have. Nothing runs for that: a program that's about to pause would stop in it.
+ */
+async function looked(thread: Thread, one: Protocol.RemoteObject): Promise<Protocol.RemoteObject> {
+  const plain = one.type === 'object' && (!one.subtype || one.subtype === 'array');
+  if (!plain || !hasInside(one) || one.preview || thread.over) return one;
+  const found = await thread.talk
+    .ask('Runtime.getProperties', { objectId: one.objectId as string, ownProperties: true })
+    .catch(() => null);
+  if (!found) return one;
+  const properties = found.result
+    .filter(({ enumerable }) => enumerable)
+    .map(({ name, value }) => ({
+      name,
+      type: value?.type ?? ('accessor' as const),
+      ...(value?.subtype && { subtype: value.subtype }),
+      value:
+        value?.type === 'string' ? String(value.value) : value && (value.description ?? `${value.value}`),
+    }));
+  const { type, subtype, description } = one;
+  return { ...one, preview: { type, subtype, description, overflow: false, properties } };
 }
 
 /** How the text of a call begins, as far as that's certain. */
