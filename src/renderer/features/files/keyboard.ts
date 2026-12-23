@@ -2,7 +2,7 @@
 import type { KeyboardEvent } from 'react';
 import { isMac } from '../../../shared';
 import { withCtrl } from '../../workspace/keys';
-import { duplicate, hold, paste, trash } from './actions';
+import { duplicate, hold, paste, rowBeside, trash, undoInList } from './actions';
 import { openRow } from './open';
 import type { Row } from './rows';
 import {
@@ -58,9 +58,11 @@ export function onTreeKey(
         case 'a':
           useTree.setState({ selected: new Set(rows.filter((r) => r.kind !== 'group').map((r) => r.key)) });
           return true;
+        case 'z':
+          return !shiftKey && undoInList();
         // The Finder's own keys for this. The one that says "delete" is Backspace.
         case 'backspace':
-          if (isMac) void trash(paths);
+          if (isMac) void trash(paths, rowBeside(rows, paths));
           return isMac;
       }
     }
@@ -114,7 +116,7 @@ export function onTreeKey(
         if (row) openRow(row, 'glance');
         return true;
       case 'Delete':
-        void trash(paths);
+        void trash(paths, rowBeside(rows, paths));
         return true;
     }
     // Any letter starts finding, so there's no need to know a shortcut for it.

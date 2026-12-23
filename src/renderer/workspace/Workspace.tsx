@@ -18,6 +18,7 @@ import {
   BOTTOM_HEIGHT,
   RIGHT_WIDTH,
   retrace,
+  SIDEBAR_WIDTH,
   togglePanel,
   toggleSidebar,
   useWorkspace,
@@ -135,6 +136,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
             min={200}
             max={460}
             grows="forward"
+            usual={SIDEBAR_WIDTH}
             onResize={(width) => useWorkspace.setState((s) => ({ sidebar: { ...s.sidebar, width } }))}
           />
         )}
@@ -153,6 +155,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
               min={120}
               max={620}
               grows="backward"
+              usual={BOTTOM_HEIGHT}
               onResize={(height) => useWorkspace.setState((s) => ({ bottom: { ...s.bottom, height } }))}
             />
           )}
@@ -174,6 +177,7 @@ export function Workspace({ onArrived }: { onArrived?: () => void }) {
             min={280}
             max={680}
             grows="backward"
+            usual={RIGHT_WIDTH}
             onResize={pullRight}
           />
         )}

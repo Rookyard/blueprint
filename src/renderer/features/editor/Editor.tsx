@@ -23,7 +23,7 @@ import { menuFor, placeCursorForMenu } from './parts/menu';
 import { Notices } from './parts/Notices';
 import { NotText, Picture } from './parts/Other';
 import { Peek } from './parts/Peek';
-import { noteEditor, pluggedIn, pluggedMenu } from './plug';
+import { noteEditor, openEditors, pluggedIn, pluggedMenu } from './plug';
 import { showEarlierChanges } from './view/changes';
 import { keepSession, keysFor } from './view/commands';
 import { detectIndent, indentation } from './view/indent';
@@ -216,7 +216,11 @@ function useCodeView(session: Session, host: HTMLElement | null, readonly: boole
     const doc = buffer.startingDoc;
     // Two projects can have files with the same name.
     const key = `${buffer.projectId}\n${path}`;
-    const back = places.get(key);
+    // Beside a view of the same file it starts at the same lines.
+    const beside = openEditors().find((e) => e.path === path && e.view.scrollDOM.clientHeight > 0)?.view;
+    const back = beside
+      ? { selection: beside.state.selection, scroll: beside.scrollSnapshot() }
+      : places.get(key);
     const fits = back?.selection.ranges.every((r) => r.to <= doc.length) ? back : null;
     const made = new EditorView({
       parent: host,

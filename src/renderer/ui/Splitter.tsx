@@ -1,13 +1,14 @@
 import { type KeyboardEvent, type PointerEvent, useRef } from 'react';
 import css from './Splitter.module.css';
 
-/** The edge between two panels. Drag it, or focus it and use the arrow keys. */
+/** The edge between two panels. Drag it, or focus it and use the arrow keys. Two clicks give the usual size. */
 export function Splitter({
   axis,
   size,
   min,
   max,
   grows,
+  usual,
   onResize,
   label,
 }: {
@@ -18,6 +19,8 @@ export function Splitter({
   max: number;
   /** Which way makes the panel bigger. */
   grows: 'forward' | 'backward';
+  /** The size it has before anyone drags it. */
+  usual: number;
   onResize: (size: number) => void;
   label: string;
 }) {
@@ -46,6 +49,7 @@ export function Splitter({
       aria-valuemax={max}
       className={css[axis]}
       onKeyDown={onKeyDown}
+      onDoubleClick={() => onResize(clamp(usual))}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         start.current = { at: point(e), size };
