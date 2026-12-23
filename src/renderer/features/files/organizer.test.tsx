@@ -269,6 +269,26 @@ describe('taking something back in the list', () => {
     await user.keyboard('{Control>}z{/Control}');
     expect(await top()).toContain('index.html');
   });
+  it('brings back everything in a folder, also what the timeline never heard of', async () => {
+    const user = userEvent.setup();
+    const before = await names('src/lib');
+    const forgetful = new Proxy(api.history, {
+      get: (history, name) => (name === 'list' ? async () => ({ moments: [] }) : Reflect.get(history, name)),
+    });
+    connectApi(
+      new Proxy(api, { get: (all, name) => (name === 'history' ? forgetful : Reflect.get(all, name)) }),
+    );
+    await user.click(item('lib'));
+    await user.keyboard('{Delete}');
+    await screen.findByRole('dialog');
+    await user.keyboard('{Enter}');
+    await waitFor(async () => expect(await names('src')).not.toContain('lib'));
+    const said = await screen.findByText(/^lib is in the/);
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(async () => expect(await names('src/lib')).toEqual(before));
+    // The offer to undo it goes with it.
+    expect(said.isConnected).toBe(false);
+  });
   it('gives a renamed file its old name', async () => {
     const user = userEvent.setup();
     await user.click(item('README.md'));
