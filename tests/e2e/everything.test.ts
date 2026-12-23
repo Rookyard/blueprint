@@ -62,7 +62,9 @@ const settle = async (app: App) => {
 const inProject = async (app: App) => {
   // The project that was open fades out while the next one comes in.
   await expect(app.page.locator('[data-stage]')).toHaveCount(1, { timeout: 20_000 });
-  await expect(app.page.locator('[data-stage]')).toBeVisible({ timeout: 20_000 });
+  // For a moment the last project is still leaving while the next one comes.
+  await expect(app.page.locator('[data-stage]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(app.page.locator('[data-stage]')).toBeVisible();
   await app.page.waitForTimeout(250);
   // The app remembers that something before this put the sidebar away.
   const { area } = screens.files(app.page);

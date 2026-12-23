@@ -51,6 +51,8 @@ export interface Building {
   pane: number;
   /** Fixed dice for small differences between two buildings of one kind. */
   dice: number[];
+  /** What its lights and its smoke go by. Without one, by where it stands. */
+  seed?: number;
   beside: Array<{ kind: 'tree' | 'poplar' | 'lamp'; x: number; size: number }>;
 }
 
@@ -248,9 +250,14 @@ class Pen {
   /** A share of the dots, in the same pattern as the sky. */
   tone(x: number, up: number, w: number, h: number, ink: Ink, share: number) {
     if (this.only !== null) return this.rect(x, up, w, h, ink);
-    for (let i = 0; i < Math.round(w); i++) {
-      for (let j = 0; j < Math.round(h); j++) {
-        const px = this.x + Math.round(x) + i;
+    // From very near, most of it is outside of the picture.
+    const left = this.x + Math.round(x);
+    const top = this.ground - Math.round(up);
+    const end = Math.min(Math.round(w), this.dots.width - left);
+    const high = Math.min(Math.round(h), top + 1);
+    for (let i = Math.max(0, -left); i < end; i++) {
+      for (let j = Math.max(0, top - this.sunk - this.dots.height); j < high; j++) {
+        const px = left + i;
         if (threshold(px, this.ground - Math.round(up) - j) < share) this.dot(x + i, up + j, ink);
       }
     }
@@ -262,6 +269,10 @@ class Pen {
     }
   }
   line(x0: number, y0: number, x1: number, y1: number, ink: Ink) {
+    const { width, height } = this.dots;
+    const [left, right] = [this.x + Math.min(x0, x1), this.x + Math.max(x0, x1)];
+    const [top, bottom] = [this.ground - Math.max(y0, y1) + this.sunk, this.ground - Math.min(y0, y1)];
+    if (right < -1 || left > width + 1 || bottom < -1 || top > height + 1) return;
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let i = 0; i <= steps; i++)
       this.dot(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, ink);
@@ -289,7 +300,7 @@ function isLit(b: Building, index: number, lit: number, light: Light): boolean {
   if (b.project?.busy) return blinks(light, index);
   // Now and then someone turns a light on or off.
   const turn = Math.floor(light.time / 14_000 + lit * 9);
-  return chance(index + b.x, turn) < 0.12 ? lit >= light.share : lit < light.share;
+  return chance(index + (b.seed ?? b.x), turn) < 0.12 ? lit >= light.share : lit < light.share;
 }
 
 type Paint = (pen: Pen, b: Building, inks: TownInks, light: Light) => void;
@@ -510,13 +521,15 @@ const paints: Record<Shape, Paint> = {
     door(pen, b, (w - u(b, 2.6)) / 2, inks);
     const cx = Math.floor(w / 2);
     const long = u(b, 11);
+    // From near, there are more dots to fill.
+    const step = b.scale > 2.5 ? Math.min(0.07, 0.8 / long) : 0.07;
     const turn = light.time / 5200 + (b.dice[3] ?? 0) * 3;
     for (let i = 0; i < 4; i++) {
       const a = turn * Math.PI + (i * Math.PI) / 2 + 0.45;
       const [dx, dy] = [Math.cos(a), Math.sin(a)];
       pen.line(cx, wall, cx + dx * long, wall + dy * long, inks.town);
       // Cloth on one side of each arm.
-      for (let n = 0.35; n <= 1; n += 0.07) {
+      for (let n = 0.35; n <= 1; n += step) {
         for (let side = 1; side <= u(b, 1.6); side++) {
           const [px, py] = [cx + dx * long * n - dy * side, wall + dy * long * n + dx * side];
           pen.dot(px, py, side === 1 && Math.round(n * 14) % 3 === 0 ? inks.window : inks.town);
@@ -726,31 +739,83 @@ function lamp(pen: Pen, b: Building, x: number, inks: TownInks, light: Light) {
   pen.rect(x - 1, h + 3, 3, 1, inks.town);
 }
 
-/** Work in progress: a crane that reaches over the roof, its hook going back and forth. */
-function crane(pen: Pen, b: Building, inks: TownInks, light: Light) {
-  const mast = Math.round(b.width * ((b.dice[6] ?? 0) > 0.5 ? 0.74 : 0.26));
-  const way = mast > b.width / 2 ? -1 : 1;
-  const top = topOf(b) + u(b, 9);
-  const thick = Math.max(2, u(b, 1.6));
-  for (let up = Math.round(b.height * 0.6); up < top; up++) {
-    pen.dot(mast, up, inks.town);
-    pen.dot(mast + thick, up, inks.town);
-    if (up % 3 === 0) pen.rect(mast, up, thick, 1, inks.town);
-  }
+/** How a crane stands. In dots, from the building's left side and up from the ground. */
+export interface CranePose {
+  /** Where the mast comes into view. */
+  foot: number;
+  /** Where the arm is, and how far it reaches from the mast. */
+  top: number;
+  reach: number;
+  /** Where the hook hangs, and how long its rope is. */
+  hook: number;
+  rope: number;
+  /** How many times nearer than in the town. Its beams get thicker, and show how they're made. */
+  zoom: number;
+}
+/** The mast's place, and which way the long arm points: over the building. */
+export function mastOf(b: Building): { at: number; way: 1 | -1; thick: number } {
+  const at = Math.round(b.width * ((b.dice[6] ?? 0) > 0.5 ? 0.74 : 0.26));
+  return { at, way: at > b.width / 2 ? -1 : 1, thick: Math.max(2, u(b, 1.6)) };
+}
+/** Work in progress in the town: the hook goes back and forth over the roof. */
+export function craneIn(b: Building, time: number): CranePose {
+  const { at, way } = mastOf(b);
   const reach = b.width * 0.8 + u(b, 5);
+  const travel = (Math.sin(time / 6000 + (b.dice[7] ?? 0) * 6) + 1) / 2;
+  return {
+    foot: Math.round(b.height * 0.6),
+    top: topOf(b) + u(b, 9),
+    reach,
+    hook: at + way * (u(b, 5) + travel * (reach - u(b, 8))),
+    rope: u(b, 3) + Math.round(((Math.sin(time / 4100) + 1) / 2) * u(b, 2)),
+    zoom: 1,
+  };
+}
+function crane(pen: Pen, b: Building, inks: TownInks, pose: CranePose) {
+  const { at: mast, way, thick } = mastOf(b);
+  const { foot, reach, hook, rope, zoom } = pose;
+  const top = Math.round(pose.top);
+  const n = (dots: number) => Math.max(1, Math.round(dots * zoom));
+  const beam = Math.max(1, Math.round(zoom * 0.36));
+  const near = zoom > 1.8;
+  const every = n(3);
+  pen.rect(mast, foot, beam, top - foot, inks.town);
+  pen.rect(mast + thick + 1 - beam, foot, beam, top - foot, inks.town);
+  for (let up = foot; up < top; up++) if (up % every === 0) pen.rect(mast, up, thick, beam, inks.town);
+  if (near) {
+    for (let up = foot - (foot % every), i = 0; up + every <= top; up += every, i++) {
+      const [a, z] = i % 2 ? [mast, mast + thick] : [mast + thick, mast];
+      pen.line(a, up, z, up + every, inks.town);
+    }
+  }
   const back = u(b, 6);
   const [from, to] = way < 0 ? [mast - reach, mast + thick + back] : [mast - back, mast + thick + reach];
-  pen.rect(from, top, to - from, 1, inks.town);
-  pen.rect(mast - 1, top - 1, thick + 3, 3, inks.town);
-  pen.rect(mast + thick / 2, top, 1, u(b, 4), inks.town);
-  pen.line(mast + thick / 2, top + u(b, 4), way < 0 ? from + reach * 0.3 : to - reach * 0.3, top, inks.town);
-  pen.line(mast + thick / 2, top + u(b, 4), way < 0 ? to : from, top, inks.town);
+  pen.rect(from, top, to - from, beam, inks.town);
+  if (near) {
+    // From near, the arm is made of two beams with a zigzag between them.
+    const deep = n(1.3);
+    const [start, end] = way < 0 ? [from + n(2), mast] : [mast + thick, to - n(2)];
+    pen.rect(start, top + deep, end - start, beam, inks.town);
+    for (let x = start, i = 0; x + deep <= end; x += deep, i++)
+      pen.line(x, top + (i % 2 ? deep : 0), x + deep, top + (i % 2 ? 0 : deep), inks.town);
+  }
+  const middle = mast + thick / 2;
+  pen.rect(mast - n(1), top - n(1), thick + n(3), n(3), inks.town);
+  if (near) pen.rect(mast + (way < 0 ? 0 : thick - n(1)), top, n(1.2), n(1.2), inks.window);
+  pen.rect(middle, top, beam, u(b, 4), inks.town);
+  pen.line(middle, top + u(b, 4), way < 0 ? from + reach * 0.3 : to - reach * 0.3, top, inks.town);
+  pen.line(middle, top + u(b, 4), way < 0 ? to : from, top, inks.town);
   pen.rect(way < 0 ? to - u(b, 3) : from, top - u(b, 2), u(b, 3), u(b, 2), inks.town);
-  const travel = (Math.sin(light.time / 6000 + (b.dice[7] ?? 0) * 6) + 1) / 2;
-  const hook = mast + way * (u(b, 5) + travel * (reach - u(b, 8)));
-  const rope = u(b, 3) + Math.round(((Math.sin(light.time / 4100) + 1) / 2) * u(b, 2));
+  if (near) pen.rect(hook - n(1), top - beam, n(2), beam * 2, inks.town);
   pen.rect(hook, top - rope, 1, rope, inks.town);
-  pen.rect(hook - 1, top - rope - 2, 3, 2, inks.window);
+  if (!near) return pen.rect(hook - 1, top - rope - 2, 3, 2, inks.window);
+  // A block with a stripe, and the hook under it.
+  const low = top - rope;
+  pen.rect(hook - n(0.9), low - n(1.1), n(1.8), n(1.1), inks.town);
+  pen.rect(hook - n(0.9), low - n(0.8), n(1.8), n(0.4), inks.window);
+  pen.rect(hook - n(0.2), low - n(1.8), n(0.45), n(0.9), inks.town);
+  pen.rect(hook - n(0.9), low - n(2.2), n(1.3), n(0.45), inks.town);
+  pen.rect(hook - n(0.9), low - n(1.9), n(0.45), n(0.4), inks.town);
 }
 function flag(pen: Pen, b: Building, inks: TownInks, light: Light) {
   const x =
@@ -795,13 +860,9 @@ export function drawBuilding(
   const light: Light = { time, hovered, share: litShare, dark: litShare > 0.3 };
   const sunk = Math.round((1 - rise) * (topOf(b) + (b.project?.today ? u(b, 14) : u(b, 8))));
   const whole = (pen: Pen) => {
-    if (b.project?.today && !b.project.lot) crane(pen, b, inks, light);
+    if (b.project?.today && !b.project.lot) crane(pen, b, inks, craneIn(b, light.time));
     if (b.project?.pinned && !b.project.lot) flag(pen, b, inks, light);
-    for (const { kind, x, size } of b.beside) {
-      if (kind === 'lamp') lamp(pen, b, x, inks, light);
-      else if (kind === 'poplar') poplar(pen, b, x, size, inks);
-      else tree(pen, b, x, size, inks);
-    }
+    besides(pen, b, inks, light);
     paints[b.shape](pen, b, inks, light);
   };
   if (hovered) {
@@ -817,4 +878,64 @@ export function drawBuilding(
     }
   }
   whole(new Pen(dots, b.x, groundAt, sunk));
+}
+
+function besides(pen: Pen, b: Building, inks: TownInks, light: Light) {
+  for (const { kind, x, size } of b.beside) {
+    if (kind === 'lamp') lamp(pen, b, x, inks, light);
+    else if (kind === 'poplar') poplar(pen, b, x, size, inks);
+    else tree(pen, b, x, size, inks);
+  }
+}
+
+/** The same building from nearer: all its parts grow. `x` is where its left side is seen. */
+export function closer(b: Building, zoom: number, x = b.x): Building {
+  if (zoom === 1 && x === b.x) return b;
+  const times = (n: number) => Math.round(n * zoom);
+  return {
+    ...b,
+    x: Math.round(x),
+    seed: b.seed ?? b.x,
+    width: times(b.width),
+    height: times(b.height),
+    scale: b.scale * zoom,
+    pane: Math.max(1, times(b.pane)),
+    windows: b.windows.map((w) => ({ ...w, x: times(w.x), y: times(w.y) })),
+    beside: b.beside.map((thing) => ({ ...thing, x: thing.x * zoom })),
+  };
+}
+/** Dots for a length that belongs to this building, like a door's. At least one. */
+export const unitsOf = u;
+/** Only its crane, for someone who moves it. */
+export function drawCrane(dots: Dots, b: Building, groundAt: number, inks: TownInks, pose: CranePose) {
+  crane(new Pen(dots, b.x, groundAt, 0), b, inks, pose);
+}
+/** Only the tree or the lamp next to it. */
+export function drawBeside(dots: Dots, b: Building, groundAt: number, inks: TownInks, lit: number) {
+  besides(new Pen(dots, b.x, groundAt, 0), b, inks, { time: 0, hovered: false, share: lit, dark: lit > 0.3 });
+}
+/** The way in, from the building's left side and up from the ground. A water tank has a hatch in its drum. */
+export function doorOf(b: Building): { x: number; up: number; width: number; height: number } {
+  const { width: w, height: h } = b;
+  const middle = (width: number, height: number) => ({ x: (w - width) / 2, up: 0, width, height });
+  switch (b.shape) {
+    case 'gable':
+      return { x: w * ((b.dice[3] ?? 0) > 0.5 ? 0.18 : 0.62), up: 0, width: u(b, 2.6), height: u(b, 5) };
+    case 'tower':
+      return middle(u(b, 3), u(b, 4));
+    case 'shed':
+      return { x: w * 0.68, up: 0, width: u(b, 2.6), height: u(b, 5) };
+    case 'tank':
+      return { ...middle(u(b, 3), u(b, 4)), up: h - u(b, 4) - u(b, 9) + u(b, 2) };
+    case 'shop':
+      return { x: w * 0.74, up: 0, width: u(b, 2.8), height: u(b, 6) };
+    case 'greenhouse':
+      return middle(u(b, 4), u(b, 6));
+    case 'barn':
+      return { ...middle(u(b, 8), Math.min(u(b, 7), h - 2)), x: Math.round((w - u(b, 8)) / 2) };
+    case 'cinema':
+      return middle(u(b, 3), u(b, 5));
+    default:
+      return middle(u(b, 2.6), u(b, 5));
+  }
 }

@@ -81,6 +81,8 @@ What opens over the work is printed by the same hand as the sky, and wired like 
 - They're quick: 90ms for a menu, 160ms for a dialog, no bounce. Closing gives the keyboard back at once.
 - A main button that can't work yet is drawn but not inked, with a dashed line like a planned box. Give it
   `waits`, a few words on what's missing. It stays in reach, and pressing it goes to the empty field.
+- Making a project isn't a dialog. It's a page over the whole window (`features/new-project`): the picture
+  left, the questions right on a panel of their own, and a wire from every answered one into the picture.
 - No native lists or boxes: `Select` or `Menu` instead of `<select>` and `<datalist>`, `askPerson` instead
   of `confirm`.
 
@@ -103,6 +105,11 @@ one, and look at it by day, at night and in high contrast, also at 860x560. A te
 - The very first start is a film of 15 to 17 seconds over the whole screen, once. Its beats are written down
   at the top of `features/opening/first/score.ts`. It's one shot: things turn into other things, nothing is
   cut. There's a still part before every big one. Skipping it is also one move, in under 400ms.
+- A new project is a building site: the project's own lot in the town, seen from near. Every answer builds a
+  part of the building, in under a second and never in the way of typing. Making it is one move back to the
+  town, where the crane sets the building down, and in through its door. The times are at the end of
+  `features/new-project/site/score.ts`. A building looks the same from near and in the town, because the same
+  code draws both: a new kind goes into `field/town.ts`, with its door in `doorOf`.
 - Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
 - Character marks (`<Working kind="write" />`) show that something is busy. They look like
   letters in a terminal but are drawn, so they're the same on every computer. Never spin a circle.

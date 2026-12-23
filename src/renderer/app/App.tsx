@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppError, PRODUCT } from '../../shared';
 import { api } from '../api';
 import { Home } from '../features/home';
+import { NewProjectPage, useMakingProject } from '../features/new-project/public';
 import { Opening, shouldPlayOpening } from '../features/opening';
 import { SettingsDialog } from '../features/settings/public';
 import { Setup } from '../features/setup';
@@ -54,16 +55,17 @@ function useStartup() {
  * The native window buttons sit on the sky in every room but the workspace. Their colors come from
  * the theme (`ThemeProvider` sends those), their height follows the interface scale.
  */
-function useTitleBar(onSky: boolean) {
+function useTitleBar(onSky: boolean, onPanel: boolean) {
   const { theme } = useTheme();
   const scale = useSettings((s) => s.appearance.uiScale);
   const colors = useRef(theme.colors);
   colors.current = theme.colors;
   useEffect(() => {
-    const { frame: background, frameInk: symbols } = colors.current;
+    const { frame, frameInk, panel, ink } = colors.current;
     const height = Math.round(40 * scale);
-    void api.app.setTitleBar({ background, symbols, height, seeThrough: onSky }).catch(() => {});
-  }, [scale, onSky]);
+    const bar = onPanel ? { background: panel, symbols: ink } : { background: frame, symbols: frameInk };
+    void api.app.setTitleBar({ ...bar, height, seeThrough: onSky && !onPanel }).catch(() => {});
+  }, [scale, onSky, onPanel]);
 }
 
 export function App() {
@@ -74,11 +76,14 @@ export function App() {
   const { calm } = useMotion();
   /** The workspace covers the whole window, so the sky behind it can rest. */
   const [covered, setCovered] = useState(false);
-  const arrived = useCallback(() => setCovered(true), []);
+  const arrived = useCallback(() => {
+    setCovered(true);
+    usePhase.setState({ covered: true });
+  }, []);
 
   useStartup();
   useTheRest(phase !== 'opening');
-  useTitleBar(phase !== 'workspace' || !covered);
+  useTitleBar(phase !== 'workspace' || !covered, useMakingProject());
   useEffect(() => {
     if (phase === 'opening' && !shouldPlayOpening()) enter(next());
   }, [phase]);
@@ -108,6 +113,7 @@ export function App() {
           </Backdrop>
           <CommandBox />
           <SettingsDialog />
+          <NewProjectPage />
         </Safe>
         <Toasts />
       </UiProvider>

@@ -1,4 +1,5 @@
 /** Rust, built with the person's own Cargo. */
+
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import type { DebugDriver, DriverStart } from '../driver';
 import { type BuildKit, DOES_NOT_BUILD, placeIn, runStep } from './build';
 import { type Built, NativeSession } from './native';
 import { findNative, findTool, getDebugger, missing, type NativeHome } from './native-home';
+import { WHICH_KIND } from './rust-enums';
 import {
   commandOf,
   findRustTargets,
@@ -48,6 +50,7 @@ async function readers(rustc: string | null, kit: BuildKit, cwd: string): Promis
         `command script import ${text('lldb_lookup.py')}`,
         // Newer ones say all of this by themselves when they're brought in.
         ...((await has('lldb_commands')) ? [`command source -s 1 ${text('lldb_commands')}`] : []),
+        `script exec(${JSON.stringify(WHICH_KIND)})`,
       ],
     }),
     ...((await has('gdb_lookup.py')) && {

@@ -4,7 +4,6 @@
  */
 import { Tooltip } from 'radix-ui';
 import { createRoot } from 'react-dom/client';
-import { NewProject } from './NewProject';
 import { ProjectList } from './ProjectList';
 import { useProjects } from './projects';
 import { WhereToWork } from './WhereToWork';
@@ -14,7 +13,6 @@ function ProjectDialogs() {
   if (!dialog) return null;
   const { show, arrival } = dialog;
   if (show === 'list') return <ProjectList arrival={arrival} />;
-  if (show === 'new') return <NewProject arrival={arrival} />;
   return <WhereToWork arrival={arrival} />;
 }
 
