@@ -4,6 +4,7 @@ import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { sayFolder, useProject } from '../../state/project';
 import { Button, Dialog, IconButton, Menu, TextField } from '../../ui';
 import { isDelete } from '../../workspace/keys';
+import { newProject } from '../new-project/public';
 import css from './Dialogs.module.css';
 import {
   type Arrival,
@@ -11,7 +12,6 @@ import {
   openRecent,
   pickAndOpen,
   setPinned,
-  showDialog,
   takeOff,
   useProjects,
 } from './projects';
@@ -56,7 +56,10 @@ export function ProjectList({ arrival }: { arrival: Arrival }) {
       className={css.wide}
       actions={
         <>
-          <Button icon={Plus} onClick={() => showDialog('new', arrival)}>
+          <Button icon={Plus} onClick={() => {
+              closeDialog();
+              newProject(arrival);
+            }}>
             New project
           </Button>
           <Button icon={FolderOpen} onClick={() => void pickAndOpen(arrival)}>

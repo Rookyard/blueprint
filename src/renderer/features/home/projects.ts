@@ -7,7 +7,7 @@ import { usePhase } from '../../app/phase';
 import { sayFolder, useProject } from '../../state/project';
 import { askPerson, toast, toastError } from '../../ui';
 import { togglePanel } from '../../workspace/store';
-import { draftMessage } from '../chat/public';
+import { draftMessage, startWith } from '../chat/public';
 
 /** What happens once the project is open. */
 export interface Arrival {
@@ -15,17 +15,19 @@ export interface Arrival {
   chat?: boolean;
   /** Words already waiting there. The person sends them. */
   message?: string;
+  /** The person wrote that message to this agent, on a page that said it would go out. So it does. */
+  agentId?: string;
 }
 interface ProjectsState {
   /** On its way: the folder is being read. */
   opening: { id: string | null; name: string } | null;
-  dialog: null | { show: 'list' | 'new' | 'where'; arrival: Arrival };
+  dialog: null | { show: 'list' | 'where'; arrival: Arrival };
   /** Someone is holding a file or folder over the window. */
   over: boolean;
 }
 export const useProjects = create<ProjectsState>(() => ({ opening: null, dialog: null, over: false }));
 
-export const showDialog = (show: 'list' | 'new' | 'where', arrival: Arrival = {}) =>
+export const showDialog = (show: 'list' | 'where', arrival: Arrival = {}) =>
   useProjects.setState({ dialog: { show, arrival } });
 export function closeDialog() {
   if (useProjects.getState().dialog) useProjects.setState({ dialog: null });
@@ -45,9 +47,10 @@ function onceInside(run: () => void) {
   // Never leave a listener behind for a project that didn't open after all.
   setTimeout(stop, 10_000);
 }
-export function arrive({ chat, message }: Arrival) {
+export function arrive({ chat, message, agentId }: Arrival) {
   if (!chat && !message) return;
   onceInside(() => {
+    if (message && agentId) return void startWith(agentId, message);
     togglePanel('right', 'chat', true);
     draftMessage(message ? { text: message } : {});
   });
