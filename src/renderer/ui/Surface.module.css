@@ -134,7 +134,8 @@
 /* The dots over the work are drawn in `Shade.tsx`. This is their color. */
 .shade {
   position: fixed;
-  z-index: 40;
+  /* The same as the dialog's: a dialog over another one puts its dots over the first. */
+  z-index: 41;
   top: 0;
   left: 0;
   color: var(--frame);

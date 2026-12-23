@@ -86,6 +86,7 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
         </div>
         <div className={css.actions}>
           {busy && <Working kind="write" label="Making the folder" />}
+          {!name.trim() && !problem && <small>It needs a name first.</small>}
           <Button look="quiet" onClick={closeDialog}>
             Cancel
           </Button>
@@ -93,7 +94,7 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
             look="primary"
             type="submit"
             disabled={busy}
-            waits={!name.trim() && 'It needs a name first'}
+            waits={!name.trim() && 'Type a name first'}
           >
             Create project
           </Button>
