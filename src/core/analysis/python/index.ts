@@ -12,7 +12,9 @@ export const python: Language = {
   grammar: () => import('./grammar'),
   tree: { indented: true, texts: true },
   start: () => files(new PythonProject(), readPython, pythonParts),
-  scan: (text, path) => scanPython(text, path.endsWith('.pyi')),
+  // What a Python function says about itself is inside it.
+  scan: (text, path) =>
+    scanPython(text, path.endsWith('.pyi')).map((box) => ({ ...box, comment: box.start })),
   made: {
     folders: [
       '__pycache__',

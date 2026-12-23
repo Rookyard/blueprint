@@ -14,7 +14,7 @@ export type Touched = (
   after: string | null,
 ) => Promise<TouchedSymbol[]>;
 const touchedHere: Touched = async (...change) =>
-  (await import('../analysis/touched')).touchedSymbols(...change);
+  (await import('../analysis/touched')).touchedIn(...change);
 
 /** Reading functions out of huge files costs more than it tells. */
 const SYMBOL_LIMIT = 400_000;
