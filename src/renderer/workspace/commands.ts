@@ -63,7 +63,7 @@ const withTwoSides = () => inProject() && state().panes.length > 1;
 
 export const openAnotherFolder = () => openFolder();
 const zoom = async (direction: 'in' | 'out' | 'reset') => {
-  toast(`Zoom ${Math.round((await zoomInterface(direction)) * 100)}%`);
+  toast(`Zoom ${Math.round((await zoomInterface(direction)) * 100)}%`, { key: 'zoom' });
 };
 
 export const frameCommands: Command[] = [

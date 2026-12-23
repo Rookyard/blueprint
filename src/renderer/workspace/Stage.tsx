@@ -102,6 +102,7 @@ export function Stage() {
             min={LEAST}
             max={Math.max(LEAST, room - LEAST)}
             grows="forward"
+            usual={room / 2}
             onResize={(size) => useWorkspace.setState({ split: size / room })}
           />
         </div>

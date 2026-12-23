@@ -12,7 +12,7 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 import type { AgentSession, HistoryFilter, Moment } from '../../../shared';
 import { useAgents } from '../../state/agents';
 import { useHistory } from '../../state/history';
-import { Button, Empty, type MenuItem, Splitter } from '../../ui';
+import { Button, Empty, type MenuItem, Splitter, useKeptSize } from '../../ui';
 import type { ViewProps } from '../../workspace/registry';
 import { showSession } from '../chat/public';
 import { goBackTo, savePoint, setPinned, takeOut } from './actions';
@@ -45,6 +45,7 @@ export interface TimelineParams {
 
 /** Below this the line and the change take turns instead of sharing the room. */
 const NARROW = 720;
+const LINE_WIDTH = 372;
 
 export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const state = useTimeline();
@@ -53,7 +54,7 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
   const everything = useHistory((s) => s.moments);
   const latest = everything[0]?.id;
   const sessions = useAgents((s) => s.sessions);
-  const [width, setWidth] = useState(372);
+  const [width, setWidth] = useKeptSize('timeline.line', LINE_WIDTH);
   const [room, setRoom] = useState(1000);
   const [opened, setOpened] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -146,6 +147,7 @@ export function Timeline({ params, visible }: ViewProps<TimelineParams>) {
           min={280}
           max={560}
           grows="forward"
+          usual={LINE_WIDTH}
           onResize={setWidth}
         />
       )}
