@@ -9,6 +9,7 @@ import { python } from './python';
 import { rust } from './rust';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
+import { zig } from './zig';
 
 export const LANGUAGES: Language[] = [
   // In alphabetical order, one per line.
@@ -22,4 +23,5 @@ export const LANGUAGES: Language[] = [
   rust,
   swift,
   typescript,
+  zig,
 ];

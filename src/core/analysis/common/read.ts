@@ -414,7 +414,7 @@ export class Reader {
   /** Adds a box and goes through what's in it. */
   box(node: CodeNode, nameNode: CodeNode, kind: SymbolKind, rule: BoxRule, body?: CodeNode) {
     const { spec, module, scope } = this;
-    const name = this.say(nameNode).trim();
+    const name = rule.called?.(node, this) ?? this.say(nameNode).trim();
     if (!name || name === '_') return;
     const isType = kind === 'class' || kind === 'type';
     const isValue = kind === 'value';
