@@ -74,6 +74,17 @@ const toMessage = () => {
   };
   requestAnimationFrame(look);
 };
+/** Whoever comes by command goes on by keyboard: to the list of what they asked for. */
+const toList = (page: Parameters<typeof showPage>[0], name: string) => () => {
+  showPage(page);
+  let tries = 0;
+  const look = () => {
+    const list = document.querySelector<HTMLElement>(`[data-view] [role="listbox"][aria-label^="${name}"]`);
+    if (list?.getClientRects().length) list.focus();
+    else if (tries++ < 60) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
 const command = (c: Omit<Command, 'group'>): Command => ({ group: 'Git', ...c });
 
 registerCommands(
@@ -84,7 +95,7 @@ registerCommands(
     icon: Branch,
     anywhere: true,
     when: hasProject,
-    run: () => showPage('changes'),
+    run: toList('changes', 'Changed files'),
   }),
   command({
     id: 'git.commit',
@@ -115,7 +126,7 @@ registerCommands(
     when: some('chosen'),
     run: async () => void (await unchoose(chosenPaths(readyGit()?.files ?? []))),
   }),
-  command({ id: 'git.history', title: 'See every commit', when: ready, run: () => showPage('history') }),
+  command({ id: 'git.history', title: 'See every commit', when: ready, run: toList('history', 'Commits') }),
   command({
     id: 'git.fileHistory',
     title: 'See every commit that changed this file',
