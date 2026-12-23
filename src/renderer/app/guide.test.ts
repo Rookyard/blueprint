@@ -25,6 +25,7 @@ interface Shortcut {
 async function shortcutsOn(userAgent: string): Promise<Shortcut[]> {
   vi.resetModules();
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+  vi.stubEnv('BLUEPRINT_SYSTEM', userAgent === MAC ? 'mac' : 'windows');
   await import('./features');
   const { registerFrameCommands } = await import('../workspace/commands');
   const { keysOf } = await import('../workspace/keys');
@@ -35,7 +36,10 @@ async function shortcutsOn(userAgent: string): Promise<Shortcut[]> {
     return keys ? [{ id: command.id, title: command.title, group: command.group, keys }] : [];
   });
 }
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 const NAMES: Record<string, string> = { PageUp: 'Page Up', PageDown: 'Page Down' };
 const onWindows = (keys: string) =>

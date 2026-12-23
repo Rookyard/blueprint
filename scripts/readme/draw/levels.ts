@@ -23,7 +23,14 @@ export function levels(theme: Theme): string {
   const [project, part, one, steps] = sheets as [Room, Room, Room, Room];
   sheet.add(sheet.table(TOP));
 
-  const at = (room: Room, name: string, kind: BoxPlan['kind'], x: number, y: number, more: Partial<BoxPlan> = {}): BoxPlan => ({
+  const at = (
+    room: Room,
+    name: string,
+    kind: BoxPlan['kind'],
+    x: number,
+    y: number,
+    more: Partial<BoxPlan> = {},
+  ): BoxPlan => ({
     name,
     kind,
     x: room.x + x,
@@ -43,7 +50,12 @@ export function levels(theme: Theme): string {
     w: 222,
     rows: [{ text: 'KEY' }, { text: 'favoriteTea' }, { text: 'saveFavorite' }],
   });
-  const store = at(part, 'store.ts', 'file', 40, 384, { tint: 'function', short: false, w: 202, rows: [{ text: 'readStore' }] });
+  const store = at(part, 'store.ts', 'file', 40, 384, {
+    tint: 'function',
+    short: false,
+    w: 202,
+    rows: [{ text: 'readStore' }],
+  });
 
   const button = at(one, 'TeaShelf', 'component', 18, 172);
   const tea = at(one, 'favoriteTea', 'function', 26, 290, { w: 216 });
@@ -68,7 +80,9 @@ export function levels(theme: Theme): string {
     const paper =
       `<rect x="${room.x}" y="${TOP}" width="${room.w}" height="${bottom - TOP}" rx="12" fill="${c.panel}" stroke="${i ? c.accent : c.line2}" stroke-width="${i ? 2.5 : 2}"/>` +
       sheet.text(room.title, room.x + 4, 72, { size: 30, weight: 680 }, c.ink);
-    const name = i ? ` class="${sheet.enter({ from: 'opacity:0', ms: 350, delay: 700 + (i - 1) * 1100 })}"` : '';
+    const name = i
+      ? ` class="${sheet.enter({ from: 'opacity:0', ms: 350, delay: 700 + (i - 1) * 1100 })}"`
+      : '';
     const inside: string[] = [];
     const wire = (from: BoxPlan, to: BoxPlan, row = 0, target = 0) => {
       const size = measure(from);
@@ -79,7 +93,9 @@ export function levels(theme: Theme): string {
       inside.push(
         row
           ? sheet.wire(`M${from.x + from.w} ${num(y)}h12q8 0 8 8V${num(end.y - 34)}`)
-          : sheet.wire(`M${num(down.x)} ${num(down.y)}C${num(down.x)} ${num(end.y)} ${num(down.x)} ${num(end.y)} ${num(end.x)} ${num(end.y)}`),
+          : sheet.wire(
+              `M${num(down.x)} ${num(down.y)}C${num(down.x)} ${num(end.y)} ${num(down.x)} ${num(end.y)} ${num(end.x)} ${num(end.y)}`,
+            ),
       );
     };
     if (i === 0) {

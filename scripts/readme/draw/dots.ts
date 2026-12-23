@@ -1,8 +1,17 @@
 /** The app's dot pictures as lines: each run of dots in one ink is a stroke, so they stay sharp at any size. */
-import { Field } from '../../../src/renderer/field/Field';
+
 import { Dots, type Ink } from '../../../src/renderer/field/dots';
+import { Field } from '../../../src/renderer/field/Field';
 import type { SkyInks } from '../../../src/renderer/field/sky';
-import { type Building, drawBuilding, planTown, type Shape, shapeOf, topOf, type TownProject } from '../../../src/renderer/field/town';
+import {
+  type Building,
+  drawBuilding,
+  planTown,
+  type Shape,
+  shapeOf,
+  type TownProject,
+  topOf,
+} from '../../../src/renderer/field/town';
 import type { Theme } from '../../../src/renderer/styles/themes';
 
 export const hex = (color: Ink) =>
@@ -45,29 +54,29 @@ export function realSky(
   const far = (height * horizon) / (height + below);
   const open = fieldOf(theme, width, height + below, far, false);
   const full = fieldOf(theme, width, height + below, far, true, projects);
-  const inks = full['inks'];
+  const inks = full.inks;
   if (!inks) throw new Error('The sky has no inks.');
   const at = (picture: Uint32Array) => (x: number, y: number) => picture[y * width + x] ?? 0;
-  const [sky, all] = [at(open['base']), at(full['base'])];
+  const [sky, all] = [at(open.base), at(full.base)];
   const ground = Math.round(height * horizon);
   return {
     inks,
     ground,
     sun: full.sunSpot(),
-    disc: full['disc'],
-    stars: full['stars'],
-    clouds: full['clouds'],
+    disc: full.disc,
+    stars: full.stars,
+    clouds: full.clouds,
     bands: bands(sky, width, ground + 1),
     /** Hills, with nothing where the sky is, and the field in front of them. */
     hills: strokes((x, y) => (y < ground && all(x, y) !== sky(x, y) ? all(x, y) : 0), width, ground),
     grass: strokes((x, y) => (y >= ground ? all(x, y) : 0), width, height),
-    buildings: full['buildings'],
+    buildings: full.buildings,
     /** The wire through the town, on poles that stand between these houses. */
-    wire: (houses: Building[] = full['buildings']) => {
+    wire: (houses: Building[] = full.buildings) => {
       const { dots } = full as unknown as { dots: Dots };
       dots.data.fill(0);
-      full['buildings'] = houses;
-      full['drawWires'](inks, ground, 0, null);
+      full.buildings = houses;
+      full.drawWires(inks, ground, 0, null);
       return drawn(dots);
     },
   };
@@ -104,7 +113,14 @@ function bands(look: Look, width: number, height: number): string {
   return out;
 }
 
-function fieldOf(theme: Theme, width: number, height: number, horizon: number, town: boolean, projects: TownProject[] = []): Field {
+function fieldOf(
+  theme: Theme,
+  width: number,
+  height: number,
+  horizon: number,
+  town: boolean,
+  projects: TownProject[] = [],
+): Field {
   let resize: ((entries: unknown[]) => void) | null = null;
   const world = globalThis as unknown as Record<string, unknown>;
   world.ResizeObserver = class {
@@ -134,7 +150,9 @@ function fieldOf(theme: Theme, width: number, height: number, horizon: number, t
   field.setSky(theme.sky);
   field.setProjects(projects);
   const size = [{ inlineSize: width, blockSize: height }];
-  (resize as ((entries: unknown[]) => void) | null)?.([{ contentBoxSize: size, devicePixelContentBoxSize: size }]);
+  (resize as ((entries: unknown[]) => void) | null)?.([
+    { contentBoxSize: size, devicePixelContentBoxSize: size },
+  ]);
   return field;
 }
 
@@ -154,7 +172,14 @@ export function houseAt(project: TownProject, middle: number, scale: number): Bu
   return b;
 }
 /** One house as strokes, with the light on in a share of its windows. */
-export function house(b: Building, width: number, ground: number, inks: SkyInks, lit: number, time = 0): string {
+export function house(
+  b: Building,
+  width: number,
+  ground: number,
+  inks: SkyInks,
+  lit: number,
+  time = 0,
+): string {
   const dots = blank(width, ground + 1);
   drawBuilding(dots, b, ground, inks, time, 1, false, lit);
   return drawn(dots);

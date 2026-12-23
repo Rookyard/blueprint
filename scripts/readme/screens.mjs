@@ -17,7 +17,8 @@ export default async ({ page, shot, open }) => {
   const wait = (ms) => page.waitForTimeout(ms);
   const view = (name) =>
     page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) });
-  const box = (name) => page.locator('[data-view]:visible .react-flow__node').getByText(name, { exact: true });
+  const box = (name) =>
+    page.locator('[data-view]:visible .react-flow__node').getByText(name, { exact: true });
   const camera = await page.context().newCDPSession(page);
   /** Twice as many pixels as it's wide, for screens that have them. */
   const sharp = (times, size = SIZE) =>
@@ -190,13 +191,18 @@ export default async ({ page, shot, open }) => {
         await wait(600);
         await run('blueprint.fit');
         await wait(1200);
-        files.push(`data:image/png;base64,${(await page.screenshot({ scale: 'device' })).toString('base64')}`);
+        files.push(
+          `data:image/png;base64,${(await page.screenshot({ scale: 'device' })).toString('base64')}`,
+        );
       }
       await sharp(2, { width: SIZE.width, height: SIZE.height + 44 });
       // Into the open page, because that has the typeface.
-      await page.evaluate((html) => {
-        document.body.innerHTML = html;
-      }, stripes(names, files));
+      await page.evaluate(
+        (html) => {
+          document.body.innerHTML = html;
+        },
+        stripes(names, files),
+      );
       await wait(600);
       const clip = { x: 0, y: 0, width: SIZE.width, height: SIZE.height + 44 };
       await shot(path.join(folder, 'themes.png'), { scale: 'device', omitBackground: true, clip });

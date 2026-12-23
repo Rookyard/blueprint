@@ -107,7 +107,9 @@ export async function writeGif(file, { width, height, frames, close = 0, dot = 4
   const bytes = gif.bytes();
   await writeFile(file, bytes);
   const seconds = all.reduce((sum, frame) => sum + frame.ms, 0) / 1000;
-  console.log(`${file}  ${all.length} frames, ${seconds.toFixed(1)} s, ${(bytes.length / 1e6).toFixed(2)} MB`);
+  console.log(
+    `${file}  ${all.length} frames, ${seconds.toFixed(1)} s, ${(bytes.length / 1e6).toFixed(2)} MB`,
+  );
 }
 
 const same = (a, b) => {
@@ -123,7 +125,9 @@ function colorsOf(frames) {
   const exact = sorted.slice(0, 96);
   const rest = sorted.slice(96);
   const parts = (color) => [color & 255, (color >> 8) & 255, (color >> 16) & 255];
-  const soft = rest.length ? quantize(new Uint8Array(Uint32Array.from(rest).buffer), 159, { format: 'rgb565' }) : [];
+  const soft = rest.length
+    ? quantize(new Uint8Array(Uint32Array.from(rest).buffer), 159, { format: 'rgb565' })
+    : [];
   return [...exact.map(parts), ...soft];
 }
 const FOUR = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

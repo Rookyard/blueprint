@@ -17,7 +17,10 @@ interface Letter {
   path: { commands: Array<{ command: string; args: number[] }> };
 }
 interface Face {
-  layout: (text: string, features: string[]) => { glyphs: Letter[]; positions: Array<{ xAdvance: number; xOffset: number }> };
+  layout: (
+    text: string,
+    features: string[],
+  ) => { glyphs: Letter[]; positions: Array<{ xAdvance: number; xOffset: number }> };
 }
 
 const file = createRequire(import.meta.url).resolve(

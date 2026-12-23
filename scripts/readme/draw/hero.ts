@@ -1,7 +1,8 @@
 /** The banner: a crane in the town sets a box into the blueprint, and the wires find their way. */
-import { moonStamp, sunStamp } from '../../../src/renderer/field/sky';
+
 import type { Stamp } from '../../../src/renderer/field/dots';
 import { ink } from '../../../src/renderer/field/dots';
+import { moonStamp, sunStamp } from '../../../src/renderer/field/sky';
 import type { Theme } from '../../../src/renderer/styles/themes';
 import { PRODUCT } from '../../../src/shared/product';
 import { blank, drawn, hex, house, project, reach, realSky, strokes } from './dots';
@@ -45,7 +46,9 @@ export function hero(theme: Theme): string {
     for (const [i, star] of sky.stars.entries()) {
       if (star.y > 82 || (star.x < 180 && star.y > 18)) continue;
       groups[i % 3] += `M${star.x} ${star.y}.5h1`;
-      if (star.big) groups[i % 3] += `M${star.x - 1} ${star.y}.5h3M${star.x} ${star.y - 1}.5h1M${star.x} ${star.y + 1}.5h1`;
+      if (star.big)
+        groups[i % 3] +=
+          `M${star.x - 1} ${star.y}.5h3M${star.x} ${star.y - 1}.5h1M${star.x} ${star.y + 1}.5h1`;
     }
     for (const [i, d] of groups.entries()) {
       const name = sheet.loop('0%,70%{opacity:1}71%,96%{opacity:.25}', 5200 + i * 1700, { delay: i * -2300 });
@@ -60,9 +63,16 @@ export function hero(theme: Theme): string {
     ms: 2200,
     ease: 'cubic-bezier(.2,.7,.3,1)',
   });
-  dots.push(`<g class="${rises}"><g transform="translate(${sun.x - r} ${sun.y - r})">${stampOf(disc)}</g></g>`);
+  dots.push(
+    `<g class="${rises}"><g transform="translate(${sun.x - r} ${sun.y - r})">${stampOf(disc)}</g></g>`,
+  );
   // Clouds go by above the words, one dot at a time.
-  for (const [i, [x, y, seconds]] of ([[24, 3, 420], [166, 5, 520]] as const).entries()) {
+  for (const [i, [x, y, seconds]] of (
+    [
+      [24, 3, 420],
+      [166, 5, 520],
+    ] as const
+  ).entries()) {
     const stamp = sky.clouds[[2, 0][i] ?? 0]?.stamp;
     if (!stamp) continue;
     const [right, left] = [ACROSS - x, x + stamp.width];
@@ -94,9 +104,13 @@ export function hero(theme: Theme): string {
     // Now and then someone turns a light on or off.
     for (const [i, w] of b.windows.entries()) {
       if ((i * 7 + b.x) % 5 !== 0) continue;
-      const on = sheet.loop('0%,44%{opacity:0}45%,88%{opacity:1}89%{opacity:0}', 9000 + ((i * 2700 + b.x * 130) % 8000), {
-        delay: 2500 + ((b.x * 97 + i * 1300) % 6000),
-      });
+      const on = sheet.loop(
+        '0%,44%{opacity:0}45%,88%{opacity:1}89%{opacity:0}',
+        9000 + ((i * 2700 + b.x * 130) % 8000),
+        {
+          delay: 2500 + ((b.x * 97 + i * 1300) % 6000),
+        },
+      );
       inside += `<path class="${on}" opacity="0" stroke-width="${b.pane}" stroke="${hex(inks.window)}" d="M${b.x + Math.round(w.x)} ${ground - b.height + w.y + b.pane / 2}h${b.pane}"/>`;
     }
     dots.push(`<g class="${comes(middle, reach(b))}">${inside}</g>`);
@@ -105,7 +119,13 @@ export function hero(theme: Theme): string {
 
   // The blueprint in the sky.
   const size = 28;
-  const box = (name: string, kind: BoxPlan['kind'], x: number, y: number, more: Partial<BoxPlan> = {}): BoxPlan => ({
+  const box = (
+    name: string,
+    kind: BoxPlan['kind'],
+    x: number,
+    y: number,
+    more: Partial<BoxPlan> = {},
+  ): BoxPlan => ({
     name,
     kind,
     x,
@@ -114,7 +134,9 @@ export function hero(theme: Theme): string {
     w: fits(name, size),
     ...more,
   });
-  const timer = box('Timer', 'component', 700, 176, { rows: [{ bar: 38, blocks: ['component', 'function'] }] });
+  const timer = box('Timer', 'component', 700, 176, {
+    rows: [{ bar: 38, blocks: ['component', 'function'] }],
+  });
   const brew = box('brew', 'function', 890, 98, { rows: [{ bar: 30, blocks: ['function', 'value'] }] });
   const clock = box('useClock', 'hook', 884, 262, { short: true });
   const teas = box('teas', 'value', 1078, 152, { rows: [{ bar: 24, blocks: ['value', 'value'] }] });
@@ -147,7 +169,9 @@ export function hero(theme: Theme): string {
   const y = rest.y / DOT;
   const metal = hex(steel);
   // A block of light on the rope, and under it two cords that hold the box.
-  const cords = [1, 2, 3].map((n) => `M${x - n * 2} ${y + n + 1}.5h2M${x + n * 2 - 2} ${y + n + 1}.5h2`).join('');
+  const cords = [1, 2, 3]
+    .map((n) => `M${x - n * 2} ${y + n + 1}.5h2M${x + n * 2 - 2} ${y + n + 1}.5h2`)
+    .join('');
   dots.push(
     `<g class="${comes(crane.x, ground - 2)}"><g class="go"><path stroke="${metal}" stroke-width="2" d="M${x - 2} ${JIB + 1.5}h4"/><path class="rope" stroke="${metal}" d="M${x - 0.5} ${num((JIB + 2 + y) / 2)}h1" stroke-width="${y - JIB - 2}"/><g class="hook"><path stroke="${metal}" d="${cords}"/><path stroke="${hex(inks.window)}" stroke-width="2" d="M${x - 1.5} ${y + 1}h3"/></g></g></g>`,
   );
@@ -158,30 +182,52 @@ export function hero(theme: Theme): string {
     { d: sheet.way(out(brew), into(teas)), delay: second + 100 },
   ];
   const line = c.frameInk;
-  const crisp: string[] = wires.map(({ d, delay }) => sheet.wire(d, { color: line, width: 4, delay, ms: 650 }));
+  const crisp: string[] = wires.map(({ d, delay }) =>
+    sheet.wire(d, { color: line, width: 4, delay, ms: 650 }),
+  );
   // Something travels along the wires, like on the ones in the town.
   for (const [i, { d }] of wires.entries()) {
-    const name = sheet.loop('0%{stroke-dashoffset:.06;opacity:1}22%{stroke-dashoffset:-1;opacity:1}22.1%,to{stroke-dashoffset:-1;opacity:0}', 6400, {
-      delay: second + 1200 + i * 500,
-    });
+    const name = sheet.loop(
+      '0%{stroke-dashoffset:.06;opacity:1}22%{stroke-dashoffset:-1;opacity:1}22.1%,to{stroke-dashoffset:-1;opacity:0}',
+      6400,
+      {
+        delay: second + 1200 + i * 500,
+      },
+    );
     crisp.push(
       `<path class="${name}" opacity="0" d="${d}" fill="none" stroke="${theme.sky.sun}" stroke-width="8" pathLength="1" stroke-dasharray=".05 2" stroke-dashoffset=".06"/>`,
     );
   }
-  crisp.push(sheet.box(timer), sheet.box(clock), `<g class="next">${sheet.box(teas)}</g>`, `<g class="load">${sheet.box(brew)}</g>`);
+  crisp.push(
+    sheet.box(timer),
+    sheet.box(clock),
+    `<g class="next">${sheet.box(teas)}</g>`,
+    `<g class="load">${sheet.box(brew)}</g>`,
+  );
   for (const [i, point] of [out(timer), into(clock), into(teas)].entries()) {
     const name = sheet.enter({ from: 'opacity:0', ms: 200, delay: i === 2 ? second : landed + i * 350 });
     crisp.push(`<g class="${name}">${sheet.pin(point, line, 7, c.panel)}</g>`);
   }
-  for (const point of [into(brew), out(brew)]) crisp.push(`<g class="load">${sheet.pin(point, line, 7, c.panel)}</g>`);
+  for (const point of [into(brew), out(brew)])
+    crisp.push(`<g class="load">${sheet.pin(point, line, 7, c.panel)}</g>`);
 
   crisp.push(
     sheet.text(PRODUCT.name, 60, 196, { size: 128, weight: 700, casl: 1 }, c.frameInk),
-    sheet.lines(['See what your coding', 'agents are building.'], 64, 262, { size: 40, weight: 600 }, c.frameInk, 'left', 1.22),
+    sheet.lines(
+      ['See what your coding', 'agents are building.'],
+      64,
+      262,
+      { size: 40, weight: 600 },
+      c.frameInk,
+      'left',
+      1.22,
+    ),
   );
 
   sheet.define(`<clipPath id="edge"><path d="${corners(WIDTH, HEIGHT, 4)}"/></clipPath>`);
-  sheet.add(`<g clip-path="url(#edge)"><g fill="none" transform="scale(${DOT})">${dots.join('')}</g>${crisp.join('')}</g>`);
+  sheet.add(
+    `<g clip-path="url(#edge)"><g fill="none" transform="scale(${DOT})">${dots.join('')}</g>${crisp.join('')}</g>`,
+  );
   return sheet.toString();
 }
 

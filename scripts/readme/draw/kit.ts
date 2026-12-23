@@ -7,7 +7,10 @@ import type { BoxKind } from '../../../src/renderer/features/blueprint/model/sce
 import type { Theme } from '../../../src/renderer/styles/themes';
 import { Letters, num, type Voice, widthOf } from './type';
 
-export type Kind = Extract<BoxKind, 'function' | 'component' | 'hook' | 'class' | 'value' | 'file' | 'area' | 'folder'>;
+export type Kind = Extract<
+  BoxKind,
+  'function' | 'component' | 'hook' | 'class' | 'value' | 'file' | 'area' | 'folder'
+>;
 
 export interface Point {
   x: number;
@@ -71,15 +74,32 @@ export class Sheet {
   /** Goes round and round. */
   loop(frames: string, ms: number, { delay = 0, ease = 'linear' }: { delay?: number; ease?: string } = {}) {
     const name = `m${(this.moves++).toString(36)}`;
-    this.rules.push(`@keyframes ${name}{${frames}}.${name}{animation:${name} ${ms}ms ${ease} ${delay}ms infinite}`);
+    this.rules.push(
+      `@keyframes ${name}{${frames}}.${name}{animation:${name} ${ms}ms ${ease} ${delay}ms infinite}`,
+    );
     return name;
   }
 
-  text(text: string, x: number, y: number, voice: Voice, fill = this.colors.ink, at: 'left' | 'middle' | 'right' = 'left') {
+  text(
+    text: string,
+    x: number,
+    y: number,
+    voice: Voice,
+    fill = this.colors.ink,
+    at: 'left' | 'middle' | 'right' = 'left',
+  ) {
     const wide = at === 'left' ? 0 : widthOf(text, voice) * (at === 'middle' ? 0.5 : 1);
     return this.letters.set(text, x - wide, y, voice, fill);
   }
-  lines(text: string[], x: number, y: number, voice: Voice, fill?: string, at?: 'left' | 'middle' | 'right', leading = 1.3) {
+  lines(
+    text: string[],
+    x: number,
+    y: number,
+    voice: Voice,
+    fill?: string,
+    at?: 'left' | 'middle' | 'right',
+    leading = 1.3,
+  ) {
     return text.map((line, i) => this.text(line, x, y + i * voice.size * leading, voice, fill, at)).join('');
   }
   /** An icon of the app, from its top left corner. */
@@ -119,7 +139,14 @@ export class Sheet {
       this.text(name, x + size * 1.72, y + head / 2 + size * 0.345, { size, weight: 640, mono }, c.boxInk);
     for (const [i, line] of rows.entries()) {
       const middle = y + head + row * (i + 0.5) + size * 0.2;
-      if (line.text) inside += this.text(line.text, x + size * 0.6, middle + size * 0.31, { size: size * 0.9, weight: 480, mono: 1 }, c.ink);
+      if (line.text)
+        inside += this.text(
+          line.text,
+          x + size * 0.6,
+          middle + size * 0.31,
+          { size: size * 0.9, weight: 480, mono: 1 },
+          c.ink,
+        );
       if (line.bar)
         inside += `<rect x="${num(x + size * 0.6)}" y="${num(middle - size * 0.16)}" width="${num(line.bar)}" height="${num(size * 0.32)}" rx="${num(size * 0.1)}" fill="${c.line2}"/>`;
       for (const [j, block] of (line.blocks ?? []).toReversed().entries()) {
@@ -135,8 +162,19 @@ export class Sheet {
     const reach = Math.max(24, Math.abs(to.x - from.x) * bend);
     return `M${num(from.x)} ${num(from.y)}C${num(from.x + reach)} ${num(from.y)} ${num(to.x - reach)} ${num(to.y)} ${num(to.x)} ${num(to.y)}`;
   }
-  wire(d: string, { color = this.colors.ink3, width = 3, delay, ms = 700 }: { color?: string; width?: number; delay?: number; ms?: number } = {}) {
-    const name = delay === undefined ? '' : ` class="${this.enter({ from: 'stroke-dashoffset:1', ms, delay, ease: 'cubic-bezier(.65,0,.25,1)' })}"`;
+  wire(
+    d: string,
+    {
+      color = this.colors.ink3,
+      width = 3,
+      delay,
+      ms = 700,
+    }: { color?: string; width?: number; delay?: number; ms?: number } = {},
+  ) {
+    const name =
+      delay === undefined
+        ? ''
+        : ` class="${this.enter({ from: 'stroke-dashoffset:1', ms, delay, ease: 'cubic-bezier(.65,0,.25,1)' })}"`;
     return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" pathLength="1" stroke-dasharray="1 1"${name}/>`;
   }
   pin(at: Point, color: string, size = 6, ring = this.colors.panel) {
@@ -148,7 +186,9 @@ export class Sheet {
   /** The drafting table: the panel's paper with its loose dots. Words above `from` get plain paper. */
   table(from = 0, gap = 32) {
     const c = this.colors;
-    this.define(`<clipPath id="table"><rect width="${this.width}" height="${this.height}" rx="22"/></clipPath>`);
+    this.define(
+      `<clipPath id="table"><rect width="${this.width}" height="${this.height}" rx="22"/></clipPath>`,
+    );
     let dots = '';
     for (let y = gap; y < this.height; y += gap) if (y > from) dots += `M${gap - 1.5} ${y}H${this.width - 9}`;
     return (
@@ -161,10 +201,11 @@ export class Sheet {
     const style = this.rules.length
       ? `<style>@media (prefers-reduced-motion:no-preference){${this.rules.join('')}}</style>`
       : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.width} ${this.height}" width="${this.width}" height="${this.height}" role="img" aria-label="${escape(this.title)}"><title>${escape(this.title)}</title>${style}<defs>${this.letters.defs()}${this.defs.join('')}</defs>${this.body.join('')}</svg>\n`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.width} ${this.height}" width="${this.width}" height="${this.height}" role="img" aria-label="${escaped(this.title)}"><title>${escaped(this.title)}</title>${style}<defs>${this.letters.defs()}${this.defs.join('')}</defs>${this.body.join('')}</svg>\n`;
   }
 }
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+const escaped = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
 export function measure({ size = 24, rows = [], short }: Pick<BoxPlan, 'size' | 'rows' | 'short'>) {
   const head = size * 1.75;

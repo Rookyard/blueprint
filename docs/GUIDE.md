@@ -325,7 +325,7 @@ give them one.
 | | Windows | Mac |
 | --- | --- | --- |
 | New conversation with an agent | `Ctrl+Shift+N` | `⇧⌘N` |
-| Watch your agent build | `Alt+W` | `⌥W` |
+| Watch your agent build | `Alt+W` | `⌥⌘J` |
 
 ### App
 
@@ -338,13 +338,13 @@ give them one.
 | | Windows | Mac |
 | --- | --- | --- |
 | Find a box | `Ctrl+F` | `⌘F` |
-| Show the blueprint | `Alt+1` | `⌥1` |
+| Show the blueprint | `Alt+1` | `⌥⌘1` |
 
 ### Code
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Take this function apart | `Alt+A` | `⌥A` |
+| Take this function apart | `Alt+A` | `⌥⌘A` |
 
 ### Debug
 
@@ -356,9 +356,9 @@ give them one.
 | Run to the line you are on | `Ctrl+F10` | `⌘F10` |
 | Show or hide the debugger | `Ctrl+Shift+D` | `⇧⌘D` |
 | Show or hide what the program says | `Ctrl+Shift+Y` | `⇧⌘Y` |
-| Step into the call | `F11` | `F11` |
-| Step out of this function | `Shift+F11` | `⇧F11` |
-| Step over | `F10` | `F10` |
+| Step into the call | `F11` | `⌘;` |
+| Step out of this function | `Shift+F11` | `⇧⌘;` |
+| Step over | `F10` | `⌘'` |
 | Stop on this line, or not anymore (breakpoint) | `F9` | `F9` |
 | Stop the program | `Shift+F5` | `⇧F5` |
 
@@ -370,16 +370,16 @@ give them one.
 | Copy lines up | `Alt+Shift+Up` | `⌥⇧↑` |
 | Delete lines | `Ctrl+Shift+K` | `⇧⌘K` |
 | Find in this file | `Ctrl+F` | `⌘F` |
-| Match before this one | `Shift+F3` | `⇧F3` |
+| Match before this one | `Shift+F3` | `⇧⌘G` |
 | Move lines down | `Alt+Down` | `⌥↓` |
 | Move lines in | `Ctrl+]` | `⌘]` |
 | Move lines out | `Ctrl+[` | `⌘[` |
 | Move lines up | `Alt+Up` | `⌥↑` |
 | New line below | `Ctrl+Enter` | `⌘↩` |
-| Next match | `F3` | `F3` |
-| Replace in this file | `Ctrl+H` | `⌘H` |
+| Next match | `F3` | `⌘G` |
+| Replace in this file | `Ctrl+H` | `⌥⌘F` |
 | Turn lines into a comment or back | `Ctrl+/` | `⌘/` |
-| Wrap in a comment | `Alt+Shift+A` | `⌥⇧A` |
+| Wrap in a comment | `Alt+Shift+A` | `⌥⇧⌘A` |
 
 ### File
 
@@ -404,23 +404,23 @@ give them one.
 | --- | --- | --- |
 | Change before this one since the last commit | `Alt+Shift+F5` | `⌥⇧F5` |
 | Next change since the last commit | `Alt+F5` | `⌥F5` |
-| See what changed in Git | `Ctrl+Shift+G` | `⇧⌘G` |
+| See what changed in Git | `Ctrl+Shift+G` | `⌃⇧G` |
 | Switch to another branch | `Ctrl+Shift+B` | `⇧⌘B` |
 
 ### Go
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Back to where you were | `Alt+Left` | `⌥←` |
-| Forward again | `Alt+Right` | `⌥→` |
+| Back to where you were | `Alt+Left` | `⌃⌘←` |
+| Forward again | `Alt+Right` | `⌃⌘→` |
 | Go to a file or function | `Ctrl+P` | `⌘P` |
 | Go to a function in this file | `Ctrl+Shift+O` | `⇧⌘O` |
-| Go to a line | `Ctrl+G` | `⌘G` |
+| Go to a line | `Ctrl+G` | `⌃G` |
 | Go to where this is made | `F12` | `F12` |
 | Next problem | `F8` | `F8` |
 | Problem before this one | `Shift+F8` | `⇧F8` |
 | Run a command | `Ctrl+Shift+P` | `⇧⌘P` |
-| Show this in the blueprint | `Alt+B` | `⌥B` |
+| Show this in the blueprint | `Alt+B` | `⌥⌘B` |
 | Show what this is | `Alt+Enter` | `⌥↩` |
 | Show what uses this | `Shift+F12` | `⇧F12` |
 
@@ -428,9 +428,9 @@ give them one.
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Show all notes | `Alt+3` | `⌥3` |
+| Show all notes | `Alt+3` | `⌥⌘3` |
 | Show what this connects to | `Alt+Enter` | `⌥↩` |
-| Write a note | `Alt+N` | `⌥N` |
+| Write a note | `Alt+N` | `⌥⌘N` |
 
 ### Project
 
@@ -454,39 +454,39 @@ give them one.
 | | Windows | Mac |
 | --- | --- | --- |
 | Close tab | `Ctrl+W` | `⌘W` |
-| Move tab down | `Ctrl+Shift+Page Down` | `⇧⌘Page Down` |
-| Move tab up | `Ctrl+Shift+Page Up` | `⇧⌘Page Up` |
-| Next tab | `Ctrl+Page Down` | `⌘Page Down` |
+| Move tab down | `Ctrl+Shift+Page Down` | `⌃⌘↓` |
+| Move tab up | `Ctrl+Shift+Page Up` | `⌃⌘↑` |
+| Next tab | `Ctrl+Page Down` | `⇧⌘]` |
 | Open the last closed tab again | `Ctrl+Shift+T` | `⇧⌘T` |
-| Previous tab | `Ctrl+Page Up` | `⌘Page Up` |
-| Switch tabs the other way | `Ctrl+Shift+Tab` | `⇧⌘⇥` |
-| Switch to the last used tab | `Ctrl+Tab` | `⌘⇥` |
+| Previous tab | `Ctrl+Page Up` | `⇧⌘[` |
+| Switch tabs the other way | `Ctrl+Shift+Tab` | `⌃⇧⇥` |
+| Switch to the last used tab | `Ctrl+Tab` | `⌃⇥` |
 
 ### Terminal
 
 | | Windows | Mac |
 | --- | --- | --- |
-| New terminal | `` Ctrl+Shift+` `` | `` ⇧⌘` `` |
-| Show or hide the terminal | `` Ctrl+` `` | `` ⌘` `` |
+| New terminal | `` Ctrl+Shift+` `` | `` ⌃⇧` `` |
+| Show or hide the terminal | `` Ctrl+` `` | `` ⌃` `` |
 
 ### Timeline
 
 | | Windows | Mac |
 | --- | --- | --- |
-| Open the timeline | `Alt+2` | `⌥2` |
-| Save this point on the timeline | `Alt+S` | `⌥S` |
+| Open the timeline | `Alt+2` | `⌥⌘2` |
+| Save this point on the timeline | `Alt+S` | `⌥⌘S` |
 
 ### View
 
 | | Windows | Mac |
 | --- | --- | --- |
 | Chat with your agents | `Ctrl+Shift+J` | `⇧⌘J` |
-| Focus mode: only the tab in front | `Shift+F11` | `⇧F11` |
-| Fold this part | `Ctrl+Shift+[` | `⇧⌘[` |
-| Full screen | `F11` | `F11` |
-| Go to Agents | `Alt+6` | `⌥6` |
-| Go to Git | `Alt+5` | `⌥5` |
-| Go to Search in files | `Alt+4` | `⌥4` |
+| Focus mode: only the tab in front | `Shift+F11` | `⌃⇧⌘F` |
+| Fold this part | `Ctrl+Shift+[` | `⌥⌘[` |
+| Full screen | `F11` | `⌃⌘F` |
+| Go to Agents | `Alt+6` | `⌥⌘6` |
+| Go to Git | `Alt+5` | `⌥⌘5` |
+| Go to Search in files | `Alt+4` | `⌥⌘4` |
 | Go to the left side | `Ctrl+1` | `⌘1` |
 | Go to the right side | `Ctrl+2` | `⌘2` |
 | Next part of the window | `F6` | `F6` |
@@ -495,8 +495,8 @@ give them one.
 | Previous part of the window | `Shift+F6` | `⇧F6` |
 | Show or hide the right panel | `Ctrl+J` | `⌘J` |
 | Show or hide the sidebar | `Ctrl+B` | `⌘B` |
-| Unfold this part | `Ctrl+Shift+]` | `⇧⌘]` |
-| Wrap long lines, or stop wrapping | `Alt+Z` | `⌥Z` |
+| Unfold this part | `Ctrl+Shift+]` | `⌥⌘]` |
+| Wrap long lines, or stop wrapping | `Alt+Z` | `⌥⌘Z` |
 | Zoom in | `Ctrl+=` | `⌘=` |
 | Zoom out | `Ctrl+-` | `⌘-` |
 
