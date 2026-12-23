@@ -3,11 +3,16 @@ import { placeMarks } from './marked';
 import { atlasOf } from './model/atlas';
 import { buildScene } from './model/scene';
 import type { Scope } from './model/scope';
-import { makeGraph } from './model/testing';
+import { makeGraph, OTHERS } from './model/testing';
 
 const atlas = atlasOf(
   makeGraph(
-    { 'src/app/App.ts': 'App:component', 'src/lib/steep.ts': 'steep round', 'src/lib/store.ts': 'read' },
+    {
+      'src/app/App.ts': 'App:component',
+      'src/lib/steep.ts': 'steep round',
+      'src/lib/store.ts': 'read',
+      ...OTHERS,
+    },
     ['App>steep calls 5', 'steep>round calls 2', 'App>read calls 3'],
   ),
 );

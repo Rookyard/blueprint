@@ -21,7 +21,9 @@ const MOST_PINS = 12;
 const MOST_ROWS = 8;
 const MOST_FILES = 26;
 const MOST_ROW_WIRES = 70;
-/** A site up to this size is drawn as its pages, scripts and stylesheets, and not as folders of them. */
+/** Up to this size a project is drawn as its files, and not as folders with a file or two in each. */
+const SMALL = 9;
+/** A site gets a little more room: `css` and `js` say less about it than its pages do. */
 const SMALL_SITE = 12;
 
 export type BoxKind = SymbolKind | 'area' | 'folder';
@@ -158,7 +160,8 @@ function projectScene(atlas: Atlas): Sheet {
   // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
   const main = filled.filter((a) => !BESIDE.has(a.id) && a.files.some((f) => atlas.inFile(f).length > 0));
   const only =
-    smallSite(atlas, main) ?? (filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined);
+    smallProject(atlas, filled) ??
+    (filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined);
   if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
     const sheet = filesScene(atlas, only, only.files, only.folder);
     const there = new Set(sheet.boxes.map((b) => b.id));
@@ -182,11 +185,11 @@ function projectScene(atlas: Atlas): Sheet {
   return finish(atlas, boxes, wires, filled.length - shown.length);
 }
 
-/** With a few pages and what they load, the files say more than `css` and `js` would. */
-function smallSite(atlas: Atlas, areas: Area[]): Area | undefined {
-  const files = areas.flatMap((area) => area.files);
-  if (areas.length < 2 || files.length > SMALL_SITE) return undefined;
-  if (!files.some((path) => atlas.graph.files[path]?.language === 'html')) return undefined;
+function smallProject(atlas: Atlas, areas: Area[]): Area | undefined {
+  // The file that starts everything often has no box in it, only wires going out.
+  const files = areas.filter((area) => !BESIDE.has(area.id)).flatMap((area) => area.files);
+  const isSite = files.some((path) => atlas.graph.files[path]?.language === 'html');
+  if (files.length < 2 || files.length > (isSite ? SMALL_SITE : SMALL)) return undefined;
   return { id: 'area:', name: '', folder: '', files };
 }
 
@@ -253,7 +256,7 @@ function groupBox(
 // The files of an area
 
 function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: string): Sheet {
-  const styles = stylesBeside(atlas, files);
+  const styles = new Map([...stylesBeside(atlas, files), ...headersBeside(atlas, files)]);
   const groups = groupFiles(
     files.filter((f) => !styles.has(f)),
     folder,
@@ -382,6 +385,26 @@ function stylesBeside(atlas: Atlas, files: ProjectPath[]): Map<ProjectPath, Proj
       const home = isStyle(path) ? homes.get(stem(path)) : undefined;
       const isUsed = home && atlas.usersOf(path).some((link) => pathOfSymbol(link.from) === home);
       return home && isUsed ? [[path, home] as const] : [];
+    }),
+  );
+}
+
+/** `mixer.h` only says what's in `mixer.cpp`, often from another folder. They're one box. */
+function headersBeside(atlas: Atlas, files: ProjectPath[]): Map<ProjectPath, ProjectPath> {
+  const isHeader = (path: string) => /\.(h|hh|hpp|hxx)$/i.test(path);
+  const stem = (path: string) =>
+    nameOfSymbol(path)
+      .replace(/\.\w+$/, '')
+      .toLowerCase();
+  const homes = new Map<string, ProjectPath[]>();
+  for (const path of files) {
+    if (isHeader(path) || !/^(c|cpp|objc)$/.test(atlas.graph.files[path]?.language ?? '')) continue;
+    homes.set(stem(path), [...(homes.get(stem(path)) ?? []), path]);
+  }
+  return new Map(
+    files.filter(isHeader).flatMap((path) => {
+      const [home, ...others] = homes.get(stem(path)) ?? [];
+      return home && others.length === 0 ? [[path, home] as const] : [];
     }),
   );
 }
