@@ -3,7 +3,7 @@ import { builtInAssets } from './assets';
 import { readPython } from './python/read';
 import { scanPython } from './python/scan';
 import { boxesOf, readProject, wiresOf } from './testing';
-import { loadTree } from './tree';
+import { loadTree } from './load';
 
 const parse = await loadTree('python', builtInAssets);
 const read = (text: string, path = 'a.py') => readPython(path, parse(text));

@@ -5,7 +5,7 @@ import { scanJava } from './java/scan';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './tree';
+import { loadTree } from './load';
 
 const files = {
   'src/main/java/shop/App.java': `package shop;

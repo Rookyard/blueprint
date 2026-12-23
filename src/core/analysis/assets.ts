@@ -1,7 +1,8 @@
-import type { TreeLanguage } from './tree';
+import type { LanguageId } from '../../shared';
+import { languageCalled } from './languages';
 
 /**
- * The big files the readers need: type libraries for TypeScript, and grammars for Python, Go, Java and Swift.
+ * The big files the readers need: type libraries for TypeScript, and grammars for other languages.
  * They're built into their own chunks, so the packaged app, the browser preview and the tests all find
  * them the same way and nothing extra has to be shipped. Whoever needs other files swaps `assets`.
  */
@@ -10,7 +11,7 @@ export interface AnalysisAssets {
   typeLibraries(): Promise<Map<string, string>>;
   /** What runs the grammars, as WebAssembly. */
   engine(): Promise<Uint8Array>;
-  grammar(language: TreeLanguage): Promise<Uint8Array>;
+  grammar(language: LanguageId): Promise<Uint8Array>;
 }
 
 const fromDataUrl = (url: string): Uint8Array => {
@@ -28,13 +29,8 @@ export const builtInAssets: AnalysisAssets = {
     return fromDataUrl((await import('./data/engine')).engine);
   },
   async grammar(language) {
-    // Each in a chunk of its own, so only the ones a project needs are loaded.
-    const load = {
-      python: () => import('./data/python'),
-      go: () => import('./data/go'),
-      java: () => import('./data/java'),
-      swift: () => import('./data/swift'),
-    }[language];
+    const load = languageCalled(language)?.grammar;
+    if (!load) throw new Error(`There is no grammar for ${language}.`);
     return fromDataUrl((await load()).grammar);
   },
 };
