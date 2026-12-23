@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import { dependencies } from './package.json';
-import { packed } from './packaging/packed';
+import { packed } from './packaging/packed.ts';
 import { shippedPackages } from './packaging/shipped';
 
 /** Packages with programs or WebAssembly in them stay outside the bundle. All others go in. */
