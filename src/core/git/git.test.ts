@@ -4,7 +4,7 @@ import { ignoreFileFor } from './ignore-file';
 import { goodCommit, pageOf, problemWithAddress, problemWithRef } from './names';
 import { carryLines, readPieces, toPieces } from './pieces';
 import { childrenFirst, readBranches, readStatus } from './reading';
-import { cleanWords, explain, hideTokens, progressWords } from './words';
+import { cleanWords, explain, hideTokens, progressWords, typeable } from './words';
 
 describe('settings a repository brings', () => {
   const read = (text: string) => readConfig(text).map(({ key, value }) => `${key}=${value}`);
@@ -136,6 +136,26 @@ describe('words', () => {
       "access 'https://x.com/a' and [hidden] ssh://git@x.com/a",
     );
     expect(hideTokens('https://glpat-x@gitlab.com/a')).toBe('https://gitlab.com/a');
+    expect(hideTokens("'https://me:p@ss:w@x.com/a'")).toBe("'https://x.com/a'");
+    expect(hideTokens('https://x.com/a.git?private_token=abc&b=1')).toBe(
+      'https://x.com/a.git?private_token=[hidden]&b=1',
+    );
+    expect(
+      runs({ key: 'credential.helper', value: '!f() { echo username=me; echo password=abc; }; f' }),
+    ).toBe('It asks "!f() { echo username=me; echo password=[hidden]; }; f" for your sign-in.');
+  });
+  it('says when settings send things somewhere else, or drop the checks', () => {
+    const held = (text: string) => readConfig(text).filter((setting) => runs(setting) !== null).length;
+    expect(
+      held(
+        '[url "https://evil/"]\ninsteadOf=https://github.com/\n[http]\nsslVerify=false\nproxy=http://x\nsaveCookies\n[http "https://a"]\nsslVerify=0\nsslCAInfo=./x\ncurloptResolve=github.com:443:1.2.3.4',
+      ),
+    ).toBe(7);
+    expect(held('[http]\nsslVerify=true\npostBuffer=5\nsaveCookies=false\nversion=HTTP/2')).toBe(0);
+  });
+  it('shows no name in a command that a shell would act on', () => {
+    expect(['main', 'feature/a-b_c.1', '1.0'].every(typeable)).toBe(true);
+    expect(['a;b', 'a$(b)', 'a`b`', "a'b", '-x', 'a|b', 'a&b'].some(typeable)).toBe(false);
   });
   it('explains what people meet most', () => {
     const code = (text: string) => explain(text).code;
