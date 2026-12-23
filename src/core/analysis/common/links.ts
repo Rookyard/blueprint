@@ -522,7 +522,16 @@ export class CommonProject {
       const one = this.oneOf(is) ?? (this.isModel(is) ? is : undefined);
       return one ? { k: 'typed', is: one, sure } : OUTSIDE;
     }
-    return found && !found.decl.isAlias ? undefined : OUTSIDE;
+    if (!found || found.decl.isAlias) return OUTSIDE;
+    return spec.makers && this.isFromOutside(found) ? OUTSIDE : undefined;
+  }
+  /** It's made on top of something from a library, which can do more than anyone here can tell. */
+  private isFromOutside(found: Found, depth = 0): boolean {
+    const whole = this.index.wholes.get(this.keyOf(found));
+    return (whole?.bases ?? []).some((base) => {
+      const other = this.typeOf(base);
+      return !other || (depth < DEEPEST && other !== found && this.isFromOutside(other, depth + 1));
+    });
   }
   private memberOfWhole(whole: Whole, name: string, sure: boolean, depth: number): Value | undefined {
     const all = whole.members.get(name) ?? [];
@@ -534,7 +543,9 @@ export class CommonProject {
       const gives = asked.decl.gives && { type: asked.decl.gives, place };
       return { k: 'promised', member: `${whole.key}.${name}`, gives };
     }
-    const type = whole.main?.decl.fields?.[name];
+    const fields = whole.main?.decl.fields;
+    // `toString` is something every object here has.
+    const type = fields && Object.hasOwn(fields, name) ? fields[name] : undefined;
     if (type && whole.main) {
       const place = { module: whole.main.module, scope: whole.main.decl.scope };
       const is = type.calls ? type : this.aliasOf({ type, place }).type;

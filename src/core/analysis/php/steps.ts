@@ -34,21 +34,36 @@ function choice(node: CodeNode, others: CodeNode[], steps: CommonSteps): Step[] 
     },
   ];
 }
-function arms(node: CodeNode, steps: CommonSteps): Step {
+/** `match`, as steps. With `isGiven`, what comes out of it is what the function gives back. */
+function arms(node: CodeNode, steps: CommonSteps, isGiven = false): Step[] {
   const on = field(node, 'condition');
-  return {
-    ...steps.base(node),
-    s: 'switch',
-    on: on && !/^\(\s*true\s*\)$/i.test(steps.code(on)) ? steps.condition(on) : EMPTY,
-    cases: real(field(node, 'body')).map((arm) => {
-      const value = field(arm, 'return_expression');
-      return {
-        range: steps.range(arm),
-        values: real(field(arm, 'conditional_expressions')).map((one) => steps.say(one)),
-        body: value ? steps.own(value) : [],
-      };
-    }),
-  };
+  const cases = real(field(node, 'body')).map((arm) => {
+    const value = field(arm, 'return_expression');
+    const isThrown = value?.type === 'throw_expression';
+    const given = value && isGiven && !isThrown;
+    return {
+      range: steps.range(arm),
+      values: real(field(arm, 'conditional_expressions')).map((one) => steps.say(one)),
+      body: given
+        ? [{ ...steps.base(value), s: 'return' as const, what: steps.say(value) }]
+        : value
+          ? steps.own(value)
+          : [],
+    };
+  });
+  if (!on || !/^\(\s*true\s*\)$/i.test(steps.code(on)))
+    return [{ ...steps.base(node), s: 'switch', on: on ? steps.condition(on) : EMPTY, cases }];
+  // `match (true)` is a row of conditions.
+  const last = cases.find((one) => one.values.length === 0);
+  return cases
+    .filter((one) => one !== last)
+    .reduceRight<Step[]>((no, one, at) => {
+      const [first = EMPTY, ...more] = one.values;
+      const cond = more.reduce<Say>((a, b) => ({ t: 'pair', op: '||', a, b }), first);
+      if (no[0]?.s === 'if') no[0].inline = true;
+      const range = at === 0 ? steps.range(node) : one.range;
+      return [{ range, gap: false, s: 'if', cond, yes: one.body, yesRange: one.range, no, noRange: last?.range }];
+    }, last?.body ?? []);
 }
 function pieces(node: CodeNode, steps: CommonSteps): Say {
   const values = node.children.filter((child) => !/^(string_content|escape_sequence|heredoc_)/.test(child.type));
@@ -116,10 +131,10 @@ export const steps: StepSpec = {
         return [{ ...base, s: 'switch', on: on ? steps.condition(on) : EMPTY, cases: joined }];
       }
       case 'match_expression':
-        return [arms(node, steps)];
+        return arms(node, steps);
       case 'return_statement': {
         const value = node.children[0];
-        return value?.type === 'match_expression' ? [arms(value, steps)] : undefined;
+        return value?.type === 'match_expression' ? arms(value, steps, true) : undefined;
       }
       case 'colon_block':
         return steps.steps(node);
@@ -143,6 +158,10 @@ export const steps: StepSpec = {
         return real(node).map((one) => ({ ...base, s: 'delete' as const, what: steps.say(one) }));
       case 'assignment_expression': {
         const [left, right] = [field(node, 'left'), field(node, 'right')];
+        if (right && left && /^(variable_name|list_literal)$/.test(left.type)) {
+          const names = steps.namesIn(left).map((name) => name.replace(/^\$/, ''));
+          return [{ ...base, s: 'make', names, from: steps.say(right), taken: false }];
+        }
         // `$items[] = $item`
         if (left?.type !== 'subscript_expression' || left.children.length !== 1 || !right) return undefined;
         const [of] = left.children;

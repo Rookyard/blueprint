@@ -113,6 +113,16 @@ const method: OwnRule = Object.assign(
     // What's in the method was added behind it.
     const own = other && decls.findLast((one) => one.name === read.say(name) && one.id);
     if (own) decls.push({ ...own, name: `$${own.name}`, kind: 'value', gives: other });
+    // `Cart::open()` runs `scopeOpen()`, and what comes after it is still about carts.
+    const [, first = '', rest = ''] = /^scope([A-Z])(\w*)$/.exec(read.say(name)) ?? [];
+    const scope = first && decls.findLast((one) => one.name === read.say(name) && one.id);
+    if (scope)
+      decls.push({
+        ...scope,
+        name: first.toLowerCase() + rest,
+        gives: scope.on,
+        takes: scope.takes && [Math.max(0, scope.takes[0] - 1), Math.max(0, scope.takes[1] - 1)],
+      });
   },
   { rule: functionRule },
 );
@@ -260,12 +270,34 @@ function methodCall(node: CodeNode, read: Reader): Ex {
   }
   const said = read.say(name);
   if (scope && read.say(scope) === 'Route') routed(said, args, read);
+  // `$this->hasMany(Item::class)` is a wire to `Item`.
+  const [first] = real(args).map(valueOf);
+  const [other] = MANY.test(`->${said}(`) || ONE.test(`->${said}(`) ? real(first) : [];
+  if (first && other && isName(other) && classIn(first, read))
+    read.use({ k: 'member', of: { k: 'name', path: nameParts(read.say(other)) }, name: '::class' }, 'calls', other);
   const ex = read.called({ k: 'member', of, name: said }, args, name);
   // What a container, a factory or a test makes is what it was asked for.
-  const type = /^(make|get|resolve|create|createMock|createStub|mock|factory|find|getRepository)$/.test(said)
+  const type = /^(make|get|resolve|create|createMock|createStub|mock|find)$/.test(said)
     ? classIn(valueOf(real(args)[0]), read)
     : undefined;
-  return type && !/Repository$/.test(said) ? typed(type) : ex;
+  return type ? typed(type) : (factory(node, said, read) ?? ex);
+}
+/** Laravel's `Cart::factory()->open()->create()`: a `CartFactory` until it makes one. */
+function factory(node: CodeNode, name: string, read: Reader): Ex | undefined {
+  if (!/^(factory|count|create|createOne|createQuietly|make|makeOne)$/.test(name)) return undefined;
+  let at: CodeNode | undefined = node;
+  let isMany = false;
+  while (at?.type === 'member_call_expression') {
+    isMany ||= read.say(field(at, 'name')) === 'count';
+    at = field(at, 'object');
+  }
+  const scope = field(at, 'scope');
+  if (at?.type !== 'scoped_call_expression' || !isName(scope) || read.say(field(at, 'name')) !== 'factory')
+    return undefined;
+  const type = scope && read.type(scope);
+  if (!type) return undefined;
+  if (!/^(factory|count)$/.test(name)) return typed(isMany ? { path: ['[]'], args: [type] } : type);
+  return typed({ path: [TOP, 'Database', 'Factories', `${type.path[type.path.length - 1]}Factory`] });
 }
 /** Laravel's `Route::resource('carts', CartController::class)` leads to all of these methods. */
 function routed(how: string, args: CodeNode | undefined, read: Reader) {
@@ -543,6 +575,7 @@ export const spec: Spec = {
     validate getName getId getValue setName getData setData getType getMessage getCode format parse not is exists
     remove insert select query fetch prepare bind join merge sort view response request json redirect log info error
     debug warning message path url route config env auth user session cache assertEquals assertSame assertTrue toBe
+    contains greeting subject artisan pluck implode values keys flatten match when diff
     addAction addColumn setUp tearDown configure describe option argument table line text title label`),
   steps,
 };
