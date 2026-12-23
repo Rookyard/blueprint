@@ -630,7 +630,9 @@ export class CommonProject {
   private oneOf(typed: Typed): Typed | undefined {
     const is = this.unwrapped(this.aliasOf(this.unwrapped(typed)));
     const one = is.type.args?.[is.type.args.length - 1];
-    return one && { type: one, place: is.place };
+    if (one) return { type: one, place: is.place };
+    // What `Option<Cart>` hands out is the cart.
+    return is.type === typed.type || is.type.path[0] === '[]' ? undefined : is;
   }
 
   // Expressions
@@ -648,6 +650,8 @@ export class CommonProject {
         if (found || of?.k === 'outside') return found;
         return isCalled ? this.memberByName(ex.name, place.module) : undefined;
       }
+      case 'either':
+        return this.known(ex.a, place, depth) ?? this.value(ex.b, place, isCalled, depth + 1);
       case 'each': {
         const of = this.value(ex.of, place, false, depth + 1);
         const is = of && this.typedOf(of);
@@ -671,6 +675,11 @@ export class CommonProject {
       default:
         return undefined;
     }
+  }
+  /** Only when it's certain, and from this project. */
+  private known(ex: Ex, place: Place, depth: number): Value | undefined {
+    const value = this.value(ex, place, false, depth + 1);
+    return value?.k === 'outside' || (value?.k === 'found' && !value.sure) ? undefined : value;
   }
   private typedOf(of: Value): Typed | undefined {
     if (of.k === 'typed') return of.is;

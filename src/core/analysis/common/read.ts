@@ -292,6 +292,13 @@ export class Reader {
       return { k: 'call', of, count: list.length };
     });
   }
+  /** Goes through a function that's handed over and called with this. */
+  handed(node: CodeNode | undefined, given: Ex) {
+    const was = this.given;
+    this.given = given;
+    this.loud(() => this.ex(node));
+    this.given = was;
+  }
   /** `Cart { items }`, `new Cart()`. */
   made(type: Ty | undefined, rest: CodeNode[], site: CodeNode): Ex {
     return this.loud(() => {

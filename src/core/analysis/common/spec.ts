@@ -30,6 +30,8 @@ export type Ex =
   | { k: 'typed'; type: Ty }
   /** One of the things in it. */
   | { k: 'each'; of: Ex }
+  /** The first of these that's known to lead somewhere: `load()` in `with(store) { load() }`. */
+  | { k: 'either'; a: Ex; b: Ex }
   | { k: 'unknown' };
 export const UNKNOWN: Ex = { k: 'unknown' };
 
