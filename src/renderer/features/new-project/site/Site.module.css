@@ -16,6 +16,17 @@
 .stage canvas {
   display: block;
 }
+/* The picture has gone ahead, and what the page puts under it would be in the way of the workspace. */
+div:has(> .site[data-away]) {
+  background: none;
+}
+.under {
+  position: fixed;
+  /* Under the page with the questions, over everything else. */
+  z-index: 37;
+  inset: 0;
+  background: var(--panel);
+}
 /* On the way to the town it lies over everything. */
 .flight {
   position: fixed;

@@ -74,7 +74,10 @@ export function App() {
   const { calm } = useMotion();
   /** The workspace covers the whole window, so the sky behind it can rest. */
   const [covered, setCovered] = useState(false);
-  const arrived = useCallback(() => setCovered(true), []);
+  const arrived = useCallback(() => {
+    setCovered(true);
+    usePhase.setState({ covered: true });
+  }, []);
 
   useStartup();
   useTheRest(phase !== 'opening');

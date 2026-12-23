@@ -96,7 +96,7 @@ interface Flight {
   over: boolean;
   /** Called with false when it went back to the questions. */
   done: (there: boolean) => void;
-  onBeat: (beat: 'signs' | 'sign' | 'in') => void;
+  onBeat: (beat: 'covered' | 'signs' | 'sign' | 'in') => void;
   told: Set<string>;
 }
 
@@ -303,6 +303,7 @@ export class SiteScene implements Layer {
     if (flight.hurried && flight.ready) {
       if (flight.leaving < 0) {
         flight.leaving = 0;
+        flight.onBeat('covered');
         flight.onBeat('in');
       }
       flight.leaving += delta;
@@ -314,7 +315,7 @@ export class SiteScene implements Layer {
     if (!flight.ready) next = Math.min(next, BEATS.in);
     flight.time = next;
     if (before < BEATS.lands && next >= BEATS.lands) this.dust.push({ x: 0.5, up: 0, half: 0.5, since: 0 });
-    for (const beat of ['signs', 'sign', 'in'] as const) {
+    for (const beat of ['covered', 'signs', 'sign', 'in'] as const) {
       if (next < BEATS[beat] || flight.told.has(beat) || (beat === 'in' && !flight.ready)) continue;
       flight.told.add(beat);
       flight.onBeat(beat);
