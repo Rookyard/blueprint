@@ -65,6 +65,8 @@ export interface DebugFrame {
   line: number;
   column: number;
   symbolId?: SymbolId;
+  /** What started the ones above it, before an `await` or a timer. It has no values to look at. */
+  earlier?: boolean;
 }
 export interface DebugValue {
   /** Null for things with a value that can't be looked into. */
@@ -75,7 +77,7 @@ export interface DebugValue {
   type?: string;
   /** How many things are inside, when known. */
   size?: number;
-  /** A value the program computes when asked, such as a getter. Asking may run code. */
+  /** A value the program computes when asked, such as a getter. `inside(ref)` asks, and gives just that one. */
   lazy?: boolean;
   /** `setValue` works on it. */
   canSet?: boolean;

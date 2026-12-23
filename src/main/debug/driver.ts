@@ -47,6 +47,8 @@ export interface DriverFrame {
   column: number;
   /** Part of the language or the debugger itself. */
   system?: boolean;
+  /** What started the ones above it, before an `await` or a timer. It isn't running anymore. */
+  earlier?: boolean;
 }
 export interface DriverScope extends DebugValue {
   ref: string;
@@ -65,7 +67,18 @@ export interface DriverEvents {
     line?: number;
   }): void;
   /** The program said where a breakpoint really is, or that it can't be reached. */
-  breakpoint(id: string, state: { state: 'set' | 'never' | 'waiting'; why?: string; hit?: boolean }): void;
+  breakpoint(
+    id: string,
+    state: {
+      state: 'set' | 'never' | 'waiting';
+      why?: string;
+      hit?: boolean;
+      /** Where it stops, when that's further down than it was asked for. The breakpoint moves there. */
+      line?: number;
+      /** How often it was reached so far, when it was counted inside the program. */
+      hits?: number;
+    },
+  ): void;
   /** Once, at the very end. Null when it was stopped rather than finished. */
   ended(exitCode: number | null): void;
 }
@@ -84,6 +97,8 @@ export interface DriverSession {
   can: DebugSession['can'];
   /** Replaces the breakpoints of one file. */
   setBreakpoints(file: string, list: DriverBreakpoint[]): Promise<void>;
+  /** The person typed above them. What runs now keeps its places; what's loaded from here on has new lines. */
+  linesMoved?(file: string, list: DriverBreakpoint[]): Promise<void>;
   setStopOnErrors(when: StopOnErrors): Promise<void>;
   pause(): Promise<void>;
   goOn(threadId?: string): Promise<void>;
