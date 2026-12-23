@@ -36,13 +36,14 @@ export function useStopSource(): Source {
 export function useOwnSource(sessionId: string, start: Record<string, boolean> = {}): Source {
   const [inside, setInside] = useState<Source['inside']>({});
   const [open, setOpen] = useState(start);
-  const read = async (ref: string) => {
+  const read = async (ref: string, way?: string) => {
     const old = inside[ref]?.values ?? [];
     try {
       const found = await api.debug.inside(sessionId, ref, old.length, 100);
       setInside((s) => ({ ...s, [ref]: { values: [...old, ...found.values], more: found.more } }));
     } catch (error) {
-      setInside((s) => ({ ...s, [ref]: { values: [], more: false } }));
+      // Its program is gone, most likely. An open arrow with nothing below would say it's empty.
+      if (way !== undefined) setOpen((s) => ({ ...s, [way]: false }));
       toastError(error);
     }
   };
@@ -51,7 +52,7 @@ export function useOwnSource(sessionId: string, start: Record<string, boolean> =
     open,
     toggle: (way, ref, next) => {
       setOpen((s) => ({ ...s, [way]: next }));
-      if (next && !inside[ref]) void read(ref);
+      if (next && !inside[ref]) void read(ref, way);
     },
     more: (ref) => void read(ref),
   };

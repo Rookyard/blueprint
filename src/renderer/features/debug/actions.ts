@@ -42,8 +42,19 @@ async function saveAll(): Promise<boolean> {
   for (const path of unsavedFiles()) if (!(await saveFile(path))) return false;
   return true;
 }
+/** Between the key and the program there's a moment, and a key pressed twice means one program. */
+let beginning = false;
 /** Throws when it can't be started. The dialog says why, and everyone else uses `run`. */
 export async function begin(start: DebugStart, title: string): Promise<void> {
+  if (beginning) return;
+  beginning = true;
+  try {
+    await beginOne(start, title);
+  } finally {
+    beginning = false;
+  }
+}
+async function beginOne(start: DebugStart, title: string): Promise<void> {
   if (!(await saveAll())) return;
   // The ones that are over make room. Those still going stay.
   for (const old of now().sessions) if (old.state === 'ended') await api.debug.clear(old.id).catch(() => {});
@@ -59,6 +70,7 @@ export const choose = (path?: ProjectPath): void => useDebugUi.setState({ choosi
 /** The first time it asks what to run. After that, the same thing again. */
 export async function startOrChoose(): Promise<void> {
   const { last } = remembered();
+  if (beginning) return;
   if (!last || now().sessions.some(isGoing)) return choose();
   try {
     await begin(last.start, last.title);
@@ -87,9 +99,15 @@ export const stop = withCurrent(async (s) => {
   putAway(s.id);
 });
 export const again = withCurrent(async (s) => {
-  if (!(await saveAll())) return;
-  const next = await api.debug.again(s.id);
-  useDebug.setState({ current: next.id });
+  if (beginning) return;
+  beginning = true;
+  try {
+    if (!(await saveAll())) return;
+    const next = await api.debug.again(s.id);
+    useDebug.setState({ current: next.id });
+  } finally {
+    beginning = false;
+  }
 });
 export const step = (kind: StepKind) =>
   withCurrent((s) => api.debug.step(s.id, kind, useLook.getState().threadId ?? undefined))();

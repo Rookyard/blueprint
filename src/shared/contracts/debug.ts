@@ -46,6 +46,8 @@ export interface DebugSession {
 }
 export interface DebugPause {
   threadId: string;
+  /** Goes up with every stop. In a loop everything else about the next one can be the same. */
+  n?: number;
   why: 'breakpoint' | 'step' | 'exception' | 'pause' | 'start' | 'statement';
   /** The breakpoint it stopped at. */
   breakpointId?: string;

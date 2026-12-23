@@ -238,6 +238,7 @@ export function DebugAloud({ say }: { say: (session: DebugSession) => string }) 
       if (!session || session === was) return;
       clearTimeout(timer);
       if (session.state === 'paused') {
+        // Another program of it that goes on or ends isn't a new stop.
         const same = JSON.stringify(was?.paused) === JSON.stringify(session.paused);
         if (!same || was?.state !== 'paused') add(words.current(session));
       } else if (session.state !== was?.state) {
