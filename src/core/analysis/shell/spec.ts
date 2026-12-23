@@ -85,7 +85,7 @@ const constant: OwnRule = Object.assign(
 /** The end of a path that's put together: `"$(dirname "$0")/lib.sh"` is `lib.sh`. */
 function fileIn(node: CodeNode | undefined, read: Reader): string | undefined {
   const text = read.say(node).replace(/["']/g, '');
-  const said = /^(?:\$\([^)]*\)|\$\{[^}]*\}|\$\w+|`[^`]*`)*((?:\/?[\w.@%+-]+)+)$/.exec(text)?.[1];
+  const said = /^(?:\$\([^)]*\)|\$\{[^}]*\}|\$\w+|`[^`]*`)*(\/?[\w.@%+-]+(?:\/[\w.@%+-]+)*)$/.exec(text)?.[1];
   if (!said) return undefined;
   return text === said ? said.replace(/^\/(?!\/)/, '') : `./${said.replace(/^\//, '')}`;
 }

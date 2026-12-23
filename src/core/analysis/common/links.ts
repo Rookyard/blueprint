@@ -73,6 +73,8 @@ interface Index {
 }
 
 const DEEPEST = 12;
+/** How many files a name is looked for in when each hands on what others have. They can go round in circles. */
+const MOST_HANDED = 300;
 const MOST_ALIKE = 3;
 const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
   const list = map.get(key);
@@ -564,7 +566,7 @@ export class CommonProject {
   }
   /** `add(tea)` in a method of the same type. The type itself is looked up from outside of it. */
   /** Through the imports of this file. */
-  private brought(path: string[], place: Place): Value | undefined {
+  private brought(path: string[], place: Place, lent = 0): Value | undefined {
     const { module, scope } = place;
     const [first = '', ...rest] = path;
     const counts = (item: Import) =>
@@ -589,20 +591,26 @@ export class CommonProject {
           : this.inFiles(this.filesOf(item, module), path);
       if (found && found.k !== 'outside') return found;
     }
-    const other = module.spec.borrows?.(module.path, this);
+    const other = lent < DEEPEST ? module.spec.borrows?.(module.path, this) : undefined;
     const lender = other !== undefined && other !== module.path ? this.modules.get(other) : undefined;
-    return lender && this.brought(path, { module: lender, scope: { path: [], wall: 0 } });
+    return lender && this.brought(path, { module: lender, scope: { path: [], wall: 0 } }, lent + 1);
   }
-  private inFiles(files: ProjectPath[], path: string[]): Value | undefined {
+  private inFiles(
+    files: ProjectPath[],
+    path: string[],
+    tried = new Set<string>(),
+  ): Value | undefined {
     for (const file of files) {
       const module = this.modules.get(file);
-      if (!module) continue;
+      const key = `${file}\u0000${path.join('.')}`;
+      if (!module || tried.has(key) || tried.size > MOST_HANDED) continue;
+      tried.add(key);
       const place = { module, scope: { path: [], wall: 0 } };
       const all = this.index.full.get([...this.homeOf(module), ...path].join('.'));
       const own = all?.filter((found) => found.module.path === module.path && !found.decl.isHidden);
       if (own && own.length > 0) return { k: 'found', found: own, sure: true };
       const [name = '', ...rest] = path;
-      const first = rest.length > 0 ? this.inFiles([file], [name]) : undefined;
+      const first = rest.length > 0 ? this.inFiles([file], [name], tried) : undefined;
       if (first)
         return rest.reduce<Value | undefined>((of, part) => of && this.memberOf(of, part, place), first);
       // What it hands on from other files.
@@ -611,6 +619,7 @@ export class CommonProject {
         const found = this.inFiles(
           this.filesOf(item, module).filter((other) => other !== file),
           path,
+          tried,
         );
         if (found) return found;
       }
