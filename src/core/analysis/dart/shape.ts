@@ -471,6 +471,8 @@ export function shape(tree: CodeTree) {
 /** An enum and the methods that were taken out of it, a widget and the state that belongs only to it. */
 function together(list: CodeNode[], text: string): CodeNode[] {
   const out: CodeNode[] = [];
+  /** The last one that's no comment and no annotation. */
+  let before: CodeNode | undefined;
   for (let i = 0; i < list.length; i++) {
     const node = list[i]!;
     const body = field(node, 'body');
@@ -493,7 +495,6 @@ function together(list: CodeNode[], text: string): CodeNode[] {
       node.type = 'type_alias';
       node.children = [make('identifier', at - name.length, at, []), ...(type ? [type] : [])];
     }
-    const before = out.findLast((one) => !/^(comment|marker_annotation|annotation)$/.test(one.type));
     const own = before?.type === 'class_definition' ? stateOf(before, node, text) : undefined;
     if (before && own) {
       own.children.push(...(body?.children ?? []));
@@ -507,6 +508,7 @@ function together(list: CodeNode[], text: string): CodeNode[] {
       continue;
     }
     out.push(node);
+    if (!/^(comment|marker_annotation|annotation)$/.test(node.type)) before = node;
   }
   return out;
 }
