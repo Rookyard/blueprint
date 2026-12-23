@@ -144,13 +144,26 @@ export default async ({ page, shot, open }) => {
     },
     async debug() {
       await workspace('cyanotype');
-      await alone();
-      await call('debug', 'setBreakpoint', { path: 'src/lib/steep.ts', line: 22 });
+      await call('debug', 'setBreakpoint', { path: 'src/lib/steep.ts', line: 12 });
       await page.keyboard.press('Alt+1');
       await wait(900);
       await page.keyboard.press('F5');
+      await page.getByRole('button', { name: 'Run it' }).click();
       await page.getByRole('list', { name: /^How it got here/ }).waitFor({ timeout: 15_000 });
-      await wait(1800);
+      await wait(900);
+      // The drawing on the left, and on the right the line it waits at, with values beside the code.
+      await page.evaluate(async (file) => {
+        const { goTo, toggleSidebar, togglePanel, useWorkspace } = await import(file);
+        toggleSidebar();
+        togglePanel('bottom', undefined, false);
+        togglePanel('right', undefined, false);
+        useWorkspace.setState({ split: 0.52 });
+        const range = { start: { line: 12, column: 1 }, end: { line: 12, column: 1 } };
+        goTo({ path: 'src/lib/steep.ts', range }, { beside: true, quietly: true });
+      }, `/@fs${root}/src/renderer/workspace/store.ts`);
+      await wait(900);
+      await run('blueprint.fit');
+      await wait(1500);
       await take('debug');
     },
     async swarm() {
