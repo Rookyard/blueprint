@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   app = await App.start(home);
   const appearance = { theme: 'day', opening: 'never', motion: 'calm' };
   await app.call('settings', 'update', { name: 'Sam', setupDone: true, appearance });
-  await app.call('agents', 'connect', { kind: 'practice', name: 'Practice agent' });
+  await app.call('agents', 'connect', { kind: 'practice', name: 'Practice agent', auth: 'none' });
   await app.page.reload();
   await expect(screens.home(app.page).open).toBeVisible({ timeout: 20_000 });
 });
@@ -94,7 +94,7 @@ test('a project on a baseplate, with a message that reaches the agent', async ()
 test('another one from inside a project, empty, and the first one is still what it was', async () => {
   const { page } = app;
   const making = screens.newProject(page);
-  await page.keyboard.press(`${screens.mod}+k`);
+  await page.keyboard.press(`${screens.mod}+Shift+P`);
   await page.keyboard.type('make a new project');
   await page.keyboard.press('Enter');
   await expect(making.name).toBeFocused();
