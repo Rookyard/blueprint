@@ -7,6 +7,8 @@ export { Choice, Select, Slider, Switch, TextField } from './Fields';
 export { Keys } from './Keys';
 export { CTRL_CLICK, keysInWords } from './key-names';
 export { Menu, type MenuItem, RightClickMenu } from './Menu';
+export { Picture } from './Picture';
+export type { PictureName } from './pictures';
 export { Plain } from './Plain';
 export { Splitter } from './Splitter';
 export { takeToastAway, toast, toastError } from './Toasts';

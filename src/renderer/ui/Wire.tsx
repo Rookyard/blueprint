@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useState } from 'react';
+import { type ComponentProps, type RefObject, useLayoutEffect, useState } from 'react';
 import { type From, type Run, rectOf, wireBetween } from './opened-from';
 import css from './Wire.module.css';
 
@@ -44,9 +44,9 @@ export function Wire({ from, box, color }: { from: From; box: RefObject<HTMLElem
   );
 }
 /** What a menu hangs from: a short piece of the same wire. Turned the right way by what places it. */
-export function Hook() {
+export function Hook(props: ComponentProps<'svg'>) {
   return (
-    <svg className={css.hook} width={12} height={10} viewBox="0 0 12 10" aria-hidden="true">
+    <svg {...props} className={css.hook} width={12} height={10} viewBox="0 0 12 10" aria-hidden="true">
       <path d="M5 10V5h2v5zM1 7l5-7 5 7z" />
     </svg>
   );
