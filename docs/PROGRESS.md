@@ -2,6 +2,12 @@
 
 Where Blueprint stands, for whoever picks it up next.
 
+## 1.1.1, December 23, 2026
+
+- Making a project is a page over the whole window. A building goes up with every answer, and is set down in the town on
+  the way into the project. It can start on a baseplate, a small program that runs, in 22 kinds.
+- On a Mac, Rust's enums show the right kind in the debugger, and a program that gave up ends when it goes on.
+
 ## 1.1.0, December 23, 2026
 
 - 20 more languages, all in one table (`src/core/analysis/table.ts`), and a debugger for Rust, C, C++ and Ruby.
