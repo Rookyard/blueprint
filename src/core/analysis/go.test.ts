@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
 import { readGo } from './go/read';
 import { scanGo } from './go/scan';
+import { loadTree } from './load';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './load';
 
 const files = {
   'go.mod': 'module example.com/shop\n\ngo 1.24\n',
