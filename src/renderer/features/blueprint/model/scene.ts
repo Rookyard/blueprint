@@ -12,7 +12,7 @@ import type {
   SymbolNode,
 } from '../../../../shared';
 import { nameOfSymbol, pathOfSymbol } from '../../../../shared';
-import { type Atlas, isSheet, type Link, type LinkKind } from './atlas';
+import { type Atlas, BESIDE, isSheet, type Link, type LinkKind } from './atlas';
 import { type Scope, scopeKey } from './scope';
 
 export const MOST_BOXES = 40;
@@ -21,10 +21,6 @@ const MOST_PINS = 12;
 const MOST_ROWS = 8;
 const MOST_FILES = 26;
 const MOST_ROW_WIRES = 70;
-/** Up to this size a project is drawn as its files, and not as folders with a file or two in each. */
-const SMALL = 9;
-/** A site gets a little more room: `css` and `js` say less about it than its pages do. */
-const SMALL_SITE = 12;
 
 export type BoxKind = SymbolKind | 'area' | 'folder';
 /**
@@ -148,8 +144,6 @@ export function buildScene(atlas: Atlas, scope: Scope, options: SceneOptions = {
   }
 }
 type Sheet = Omit<Scene, 'key'>;
-/** Areas that stand beside a project's own code. */
-const BESIDE = new Set(['area:tests', 'area:setup', 'area:examples', 'area:benchmarks', 'area:docs']);
 const nothing: Sheet = { boxes: [], wires: [], hidden: 0 };
 
 // The whole project
@@ -159,9 +153,8 @@ function projectScene(atlas: Atlas): Sheet {
   const filled = areas.filter((a) => a.files.length > 0);
   // Tests and examples beside one folder of code: that folder is the project, so it shows its files.
   const main = filled.filter((a) => !BESIDE.has(a.id) && a.files.some((f) => atlas.inFile(f).length > 0));
-  const only =
-    smallProject(atlas, filled) ??
-    (filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined);
+  const small = atlas.small && { id: 'area:', name: '', folder: '', files: atlas.small };
+  const only = small ?? (filled.length === 1 ? filled[0] : main.length === 1 ? main[0] : undefined);
   if (only && (filled.length === 1 || (only.files.length > 1 && only.files.length <= MOST_FILES))) {
     const sheet = filesScene(atlas, only, only.files, only.folder);
     const there = new Set(sheet.boxes.map((b) => b.id));
@@ -183,14 +176,6 @@ function projectScene(atlas: Atlas): Sheet {
     if (from && to && from !== to && known.has(from) && known.has(to)) wires.add(from, null, to, null, link);
   }
   return finish(atlas, boxes, wires, filled.length - shown.length);
-}
-
-function smallProject(atlas: Atlas, areas: Area[]): Area | undefined {
-  // The file that starts everything often has no box in it, only wires going out.
-  const files = areas.filter((area) => !BESIDE.has(area.id)).flatMap((area) => area.files);
-  const isSite = files.some((path) => atlas.graph.files[path]?.language === 'html');
-  if (files.length < 2 || files.length > (isSite ? SMALL_SITE : SMALL)) return undefined;
-  return { id: 'area:', name: '', folder: '', files };
 }
 
 /** Another area, as one small box beside the files of this one. */

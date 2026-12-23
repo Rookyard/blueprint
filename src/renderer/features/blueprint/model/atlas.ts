@@ -57,7 +57,16 @@ const byFirstUse = (a: Link, b: Link) =>
   firstLine(a) - firstLine(b) ||
   (a.sites[0]?.range.start.column ?? 0) - (b.sites[0]?.range.start.column ?? 0);
 
+/** Up to this size a project is drawn as its files, and not as folders with a file or two in each. */
+const SMALL = 9;
+/** A site gets a little more room: `css` and `js` say less about it than its pages do. */
+const SMALL_SITE = 12;
+/** Areas that stand beside a project's own code. */
+export const BESIDE = new Set(['area:tests', 'area:setup', 'area:examples', 'area:benchmarks', 'area:docs']);
+
 export class Atlas {
+  /** Every file of its own, in a project small enough to start with those. */
+  readonly small: ProjectPath[] | undefined;
   private outWires = new Map<SymbolId, Wire[]>();
   private inWires = new Map<SymbolId, Wire[]>();
   private uses = new Map<SymbolId, Link[]>();
@@ -73,6 +82,10 @@ export class Atlas {
       this.areaById.set(area.id, area);
       for (const path of area.files) this.areaByPath.set(path, area);
     }
+    // The file that starts everything often has no box in it, only wires going out, so all of them count.
+    const files = graph.areas.filter((area) => !BESIDE.has(area.id)).flatMap((area) => area.files);
+    const isSite = files.some((path) => graph.files[path]?.language === 'html');
+    this.small = files.length > 1 && files.length <= (isSite ? SMALL_SITE : SMALL) ? files : undefined;
     for (const symbol of Object.values(graph.symbols)) {
       // A file's own code is a box, but not one of the things inside the file.
       if (symbol.kind !== 'file') push(this.symbolsByPath, symbol.path, symbol);

@@ -2,6 +2,7 @@
 import {
   baseName,
   nameOfSymbol,
+  ownWord,
   type ProjectGraph,
   type ProjectPath,
   pathOfSymbol,
@@ -37,6 +38,18 @@ export const kindWord: Record<SymbolKind, string> = {
   style: 'Style',
   file: 'File',
 };
+/** "Function", and "Struct" or "Trait" where the language has a word of its own. */
+export const wordFor = (symbol: SymbolNode): string => {
+  const own = ownWord(symbol);
+  return own ? own.charAt(0).toUpperCase() + own.slice(1) : kindWord[symbol.kind];
+};
+/** `Cart.add` for what's in a class. A namespace around it has no box, and says nothing here. */
+export function fullName(graph: ProjectGraph, symbol: SymbolNode): string {
+  const parent = symbol.parentId ? graph.symbols[symbol.parentId] : undefined;
+  if (!parent) return symbol.name;
+  const isJoined = /^(rust|cpp)$/.test(graph.files[symbol.path]?.language ?? '');
+  return `${fullName(graph, parent)}${isJoined ? '::' : '.'}${symbol.name}`;
+}
 export const kindColor: Record<SymbolKind, string> = {
   function: 'var(--box-function)',
   component: 'var(--box-component)',

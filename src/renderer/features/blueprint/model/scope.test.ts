@@ -3,9 +3,11 @@ import type { Moment } from '../../../../shared';
 import { atlasOf } from './atlas';
 import { changedBoxes, pointsToCompare } from './changes';
 import { crumbsOf, direction, doorway, outOf, scopeFor } from './scope';
-import { makeGraph } from './testing';
+import { makeGraph, OTHERS } from './testing';
 
-const atlas = atlasOf(makeGraph({ 'src/lib/a.ts': 'one two', 'src/app/b.ts': 'main' }, ['main>one']));
+const atlas = atlasOf(
+  makeGraph({ 'src/lib/a.ts': 'one two', 'src/app/b.ts': 'main', ...OTHERS }, ['main>one']),
+);
 
 describe('places', () => {
   it('reads what other areas pass in', () => {
@@ -18,6 +20,11 @@ describe('places', () => {
     expect(scopeFor('src/lib/a.ts#gone', atlas)).toEqual({ at: 'file', path: 'src/lib/a.ts' });
     expect(scopeFor('src/lib/gone.ts#gone', atlas)).toEqual({ at: 'project' });
     expect(scopeFor('area:gone', atlas)).toEqual({ at: 'project' });
+  });
+  it('has nothing between a small project and its files', () => {
+    const small = atlasOf(makeGraph({ 'src/lib/a.ts': 'one two', 'src/app/b.ts': 'main' }, ['main>one']));
+    const crumbs = crumbsOf({ at: 'box', id: 'src/lib/a.ts#one' }, small, 'Kettle');
+    expect(crumbs.map((c) => c.label)).toEqual(['Kettle', 'a.ts', 'one']);
   });
   it('knows the way in and out', () => {
     const box = scopeFor('src/lib/a.ts#one', atlas);
