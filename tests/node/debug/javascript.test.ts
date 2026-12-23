@@ -337,6 +337,23 @@ look.call({ shop: { teas: ['Mint', 'Assam'] } });
 });
 
 describe('programs', () => {
+  it('shows what a program writes while it waits for another one', async () => {
+    const w = await debugWorld({
+      'wait.js': `const { execFileSync } = require('child_process');
+console.log('before'); // before
+execFileSync(process.execPath, ['-e', 'console.log("inside"); setTimeout(() => {}, 1500)'], { stdio: 'inherit' });
+console.log('after'); // after
+`,
+    });
+    const { id } = await w.start({ path: 'wait.js' });
+    // It can't tell its debugger anything while it waits, and its lines are shown anyway.
+    await w.until('the line of the other one', () => w.text().includes('inside'), 5000);
+    expect((await w.debug.sessions())[0]?.state).toBe('running');
+    await w.ended(id);
+    expect(w.text()).toEqual(['before', 'inside', 'after']);
+    expect(w.lines.map((l) => l.at?.line).filter(Boolean)).toEqual([2, 4]);
+  });
+
   it('shows what a program writes, with things that can be opened, and lets a person answer it', async () => {
     const w = await debugWorld({
       'ask.js': `console.log({ teas: [1, 2, 3], shop: 'The one at the corner of the long street', open: true, more: { a: 1 } });
@@ -358,6 +375,29 @@ process.stdin.once('data', (d) => { console.log('Hello', String(d).trim()); proc
     const all = await w.debug.lines(id);
     expect(all.map((l) => l.n)).toEqual(all.map((_, i) => i + 1));
     expect(await w.debug.lines(id, all.length)).toEqual([]);
+  });
+
+  it('knows where a line was written, also when this computer is busy with something else', async () => {
+    const w = await debugWorld({
+      'lines.js': `let n = 0;
+const timer = setInterval(() => {
+  console.log('line', ++n); // here
+  if (n === 40) clearInterval(timer);
+}, 4);
+`,
+    });
+    // Our own program stands still again and again, for longer than lines wait to be handed on.
+    const busy = setInterval(() => {
+      const end = Date.now() + 90;
+      while (Date.now() < end);
+    }, 5);
+    try {
+      const { id } = await w.start({ path: 'lines.js' });
+      await w.ended(id);
+    } finally {
+      clearInterval(busy);
+    }
+    expect(w.lines.filter((l) => l.at?.line === 3)).toHaveLength(40);
   });
 
   it('keeps up with one that writes far too much', async () => {

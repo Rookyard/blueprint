@@ -101,8 +101,14 @@ class NodeSession implements DriverSession {
     this.points = new Map([...start.breakpoints].map(([file, list]) => [fileKey(file), { file, list }]));
     this.errors = start.stopOnErrors;
     this.beginning = input.stopAtStart === true;
-    this.output = new Output(events.line, this.opened, input.port !== undefined, (on) =>
-      this.program?.hold(on),
+    this.output = new Output(
+      events.line,
+      this.opened,
+      input.port !== undefined,
+      (on) => this.program?.hold(on),
+      async () => {
+        await Promise.all([...this.threads.values()].map((thread) => thread.heardAll()));
+      },
     );
   }
 

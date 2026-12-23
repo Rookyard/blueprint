@@ -77,6 +77,8 @@ const STATES = { uncaught: 'uncaught', all: 'all', never: 'none' } as const;
  */
 const NOT_PACKAGES = '[\\\\/]node_modules[\\\\/](?!\\.(?!pnpm|bun|store))';
 const GATE = `^(?!node:)(?!.*${NOT_PACKAGES}).+`;
+/** A program that's busy outside of JavaScript can't answer. Nobody waits longer for it than this. */
+const ANSWERS = 400;
 /** How far below its line a breakpoint may move. */
 const REACH = 60;
 
@@ -180,6 +182,25 @@ export class Thread {
       worker.gone();
     }
     this.workers.clear();
+  }
+
+  private silent = false;
+  /** What it tells comes in order, so once it answers, everything it told before has been heard. */
+  async heardAll(): Promise<void> {
+    if (this.over || this.silent) return;
+    const answer = this.talk.tell('Runtime.getIsolateId').then(() => {
+      this.silent = false;
+    });
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.silent = true;
+        // If it was us who were busy, the answer lies here already and is read before this is over.
+        setImmediate(() => setImmediate(resolve));
+      }, ANSWERS);
+    });
+    await Promise.race([answer, late]);
+    clearTimeout(timer);
   }
 
   // Scripts and their maps
