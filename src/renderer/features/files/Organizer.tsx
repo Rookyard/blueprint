@@ -217,7 +217,7 @@ export function Organizer() {
               const row = rowOf(event.target);
               if (row && !selected.has(row.key)) selectOnly(row.key);
               const chosen = row && selected.has(row.key) ? picked() : row ? [row] : [];
-              setMenu(menuFor(chosen, { arrange, isFinding }));
+              setMenu(menuFor(chosen, { arrange, isFinding, all: rows }));
             }}
             {...dragging.handlers}
           >
