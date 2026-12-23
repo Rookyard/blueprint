@@ -15,6 +15,7 @@ export function AttachDialog() {
       open={note !== null}
       onClose={close}
       title="Where does this note belong now?"
+      art="note"
       text={
         note && (
           <>

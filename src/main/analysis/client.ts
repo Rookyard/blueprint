@@ -29,6 +29,11 @@ interface Waiting {
   reject: (error: Error) => void;
 }
 const MOST_CRASHES = 3;
+/** A file that takes longer than this never ends: twelve looks, five seconds apart. */
+const LOOKS = 12;
+const LOOK_EVERY = 5000;
+/** Somebody who wants the reader to stop can fill a project with such files. */
+const MOST_SKIPPED = 8;
 
 export class GraphClient implements GraphReader {
   private process: ReaderProcess | null = null;
@@ -39,6 +44,11 @@ export class GraphClient implements GraphReader {
   private counter = 0;
   private crashes = 0;
   private stopped = false;
+  /** The file it's reading now, and how often we looked and it was still that one. */
+  private at: string | null = null;
+  private looks = 0;
+  private skip = new Set<string>();
+  private watch: NodeJS.Timeout | undefined;
 
   constructor(
     private root: string,
@@ -57,7 +67,16 @@ export class GraphClient implements GraphReader {
     process.onExit((code) => {
       if (this.process === process) this.crashed(code);
     });
-    process.send({ say: 'open', root: this.root });
+    process.send({ say: 'open', root: this.root, skip: [...this.skip] });
+    this.at = null;
+    // Counted and not timed, because a computer that slept isn't a reader that hangs.
+    clearInterval(this.watch);
+    this.watch = setInterval(() => {
+      if (this.at === null || ++this.looks < LOOKS) return;
+      process.kill();
+      this.crashed(`it took too long for ${this.at}`);
+    }, LOOK_EVERY);
+    this.watch.unref();
     return process;
   }
 
@@ -65,6 +84,10 @@ export class GraphClient implements GraphReader {
     switch (message.say) {
       case 'delta':
         this.follow(message.delta);
+        return;
+      case 'at':
+        this.at = message.path;
+        this.looks = 0;
         return;
       case 'list':
         void this.listFiles()
@@ -94,10 +117,13 @@ export class GraphClient implements GraphReader {
     this.emitter.emit('graph:changed', next);
   }
 
-  private crashed(code: number) {
+  private crashed(code: number | string) {
     this.process = null;
+    clearInterval(this.watch);
     if (this.stopped) return;
-    this.crashes++;
+    // Without the file it stopped at, the next one gets further.
+    if (this.at !== null && !this.skip.has(this.at) && this.skip.size < MOST_SKIPPED) this.skip.add(this.at);
+    else this.crashes++;
     console.error(`[analysis] The code reader stopped (${code}).`);
     if (this.crashes >= MOST_CRASHES) {
       const error = new AppError(
@@ -110,6 +136,12 @@ export class GraphClient implements GraphReader {
       return;
     }
     this.again = emptyGraph();
+    // Everything is read again anyway, and the change may be what it stopped at.
+    for (const [id, call] of this.waiting) {
+      if (call.method !== 'filesChanged') continue;
+      call.resolve(undefined);
+      this.waiting.delete(id);
+    }
     const process = this.open();
     const calls = [...this.waiting];
     if (!calls.some(([, call]) => call.method === 'get')) void this.call('get').catch(() => {});
@@ -150,6 +182,7 @@ export class GraphClient implements GraphReader {
   }
   async stop() {
     this.stopped = true;
+    clearInterval(this.watch);
     for (const call of this.waiting.values()) call.reject(new AppError('closed', 'That project is closed.'));
     this.waiting.clear();
     this.process?.kill();

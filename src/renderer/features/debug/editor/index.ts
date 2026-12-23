@@ -42,6 +42,13 @@ const RUNS = new Set([
   'py',
   'pyw',
   'go',
+  'rs',
+  ...['c', 'cc', 'cpp', 'cxx', 'h', 'hh', 'hpp', 'm', 'mm'],
+  'zig',
+  'swift',
+  'cs',
+  'fs',
+  'rb',
   'vue',
   'svelte',
 ]);
@@ -50,7 +57,7 @@ export const canStopIn = (path: ProjectPath): boolean =>
 const isTest = (path: ProjectPath) => /(^|[/_.])(tests?|spec)([/_.]|$)/i.test(path);
 /** Files that can be started by themselves. A piece of a page runs with its page, unless it's a test. */
 export const canStart = (path: ProjectPath): boolean =>
-  canStopIn(path) && (isTest(path) || !/\.(tsx|jsx|vue|svelte)$/i.test(path));
+  canStopIn(path) && !/\.(h|hh|hpp)$/i.test(path) && (isTest(path) || !/\.(tsx|jsx|vue|svelte)$/i.test(path));
 
 /** The same lines for the margin, the code and the panel. */
 export function pointMenu(path: ProjectPath, line: number): MenuItem[] {

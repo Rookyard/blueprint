@@ -1,7 +1,7 @@
 /** The code of a box, beside the picture and ready to edit, with everything it connects to. */
 import { CrosshairSimple, X } from '@phosphor-icons/react';
-import { type CSSProperties, useState } from 'react';
-import { Button, cx, IconButton, Plain, Splitter } from '../../ui';
+import type { CSSProperties } from 'react';
+import { Button, cx, IconButton, Plain, Splitter, useKeptSize } from '../../ui';
 import { goTo } from '../../workspace/store';
 import { CodeBox } from '../editor/public';
 import { About } from '../notes/public';
@@ -13,6 +13,8 @@ import { count, type SceneWire, shortPath } from './model/scene';
 import { kindWord, sayLink } from './model/words';
 import { kindColor } from './sheet';
 
+const CODE_WIDTH = 400;
+
 export type DrawerContent = { kind: 'box'; id: string } | { kind: 'wire'; wire: SceneWire };
 interface Props {
   content: DrawerContent;
@@ -22,7 +24,7 @@ interface Props {
   onFocusOn: (id: string) => void;
 }
 export function Drawer({ content, atlas, onClose, onPick, onFocusOn }: Props) {
-  const [width, setWidth] = useState(400);
+  const [width, setWidth] = useKeptSize('blueprint.code', CODE_WIDTH);
   return (
     <>
       <div className={css.edge}>
@@ -33,6 +35,7 @@ export function Drawer({ content, atlas, onClose, onPick, onFocusOn }: Props) {
           min={260}
           max={760}
           grows="backward"
+          usual={CODE_WIDTH}
           onResize={setWidth}
         />
       </div>
@@ -77,7 +80,7 @@ function BoxDetails({ id, atlas, onClose, onPick, onFocusOn }: Omit<Props, 'cont
       <header className={css.head} style={{ '--kind': kindColor(box.kind) } as CSSProperties}>
         <Glyph size={16} aria-hidden="true" />
         <strong className="code">{box.name}</strong>
-        <span>{kindWord(box.kind)}</span>
+        <span>{kindWord(box.kind, box.name)}</span>
         <IconButton icon={CrosshairSimple} size="s" label="Focus on this" onClick={() => onFocusOn(id)} />
         <IconButton icon={X} size="s" label="Close" onClick={onClose} />
       </header>

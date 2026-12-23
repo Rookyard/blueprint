@@ -110,6 +110,7 @@ function SignIn({
       onClose={leave}
       className={css.signIn}
       title={`Sign in to ${agent.name}`}
+      art="agent"
       text={`This is ${info?.name ?? agent.name}'s own sign-in, with ${maker}. It usually opens your browser. ${PRODUCT.name} never sees your password.`}
       actions={
         <>

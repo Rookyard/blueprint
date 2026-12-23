@@ -39,7 +39,7 @@ export const argumentsOf = ({ how, what, args }: PythonRun) => [
 ];
 
 const HAS_MAIN = /^if\s+__name__\s*==\s*(['"])__main__\1/m;
-const RELATIVE = /^\s*from\s+\.+\w*\s+import\b/m;
+const RELATIVE = /^[ \t]*from\s+\.+\w*\s+import\b/m;
 const TEST_FILE = /^(test_.*|.*_test|tests)\.py$/;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -78,14 +78,14 @@ function webApps(file: string, text: string, { files }: Look): PythonFound[] {
       path: file,
       needs: what,
     });
-  if (/^\s*(from|import)\s+flask\b/m.test(text)) {
+  if (/^[ \t]*(from|import)\s+flask\b/m.test(text)) {
     const name = /^(\w+)\s*(?::\s*\w+\s*)?=\s*Flask\(/m.exec(text)?.[1];
     if (name || /^def\s+(create_app|make_app)\(/m.test(text)) {
       const app = name && !/^(app|application)$/.test(name) ? `${module}:${name}` : module;
       add('flask', ['--app', app, 'run', '--no-debugger', '--no-reload'], `flask run (${file})`);
     }
   }
-  if (/^\s*(from|import)\s+(fastapi|starlette)\b/m.test(text)) {
+  if (/^[ \t]*(from|import)\s+(fastapi|starlette)\b/m.test(text)) {
     const name = /^(\w+)\s*(?::\s*\w+\s*)?=\s*(?:FastAPI|Starlette)\(/m.exec(text)?.[1];
     if (name) add('uvicorn', [`${module}:${name}`], `uvicorn ${module}:${name}`);
   }
@@ -110,7 +110,7 @@ function homeOf(file: string, files: Set<string>): string {
 const isTest = (file: string, text: string) =>
   TEST_FILE.test(nameOf(file)) && /^(async\s+)?def\s+test|^class\s+\w*Test|\bTestCase\b/m.test(text);
 const usesPytest = (text: string, look: Look) =>
-  look.pytest || /^\s*(from|import)\s+pytest\b/m.test(text) || /^(async\s+)?def\s+test/m.test(text);
+  look.pytest || /^[ \t]*(from|import)\s+pytest\b/m.test(text) || /^(async\s+)?def\s+test/m.test(text);
 
 function testsIn(file: string, text: string, look: Look): PythonFound {
   const folder = homeOf(file, look.files);

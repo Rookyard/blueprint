@@ -72,6 +72,7 @@ export function kindColor(kind: SceneBox['kind']): string {
       return 'var(--box-class)';
     case 'type':
     case 'value':
+    case 'style':
       return 'var(--box-value)';
     case 'file':
     case 'folder':

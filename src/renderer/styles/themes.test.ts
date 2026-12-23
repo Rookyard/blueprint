@@ -45,6 +45,12 @@ describe.each(THEME_IDS)('%s', (id) => {
       .filter((p) => p.ratio < 4.5);
     expect(weak).toEqual([]);
   });
+  it('keeps selected code readable, and still shows what is selected', () => {
+    const { selection, activeLine, match, ...inks } = theme.code;
+    const weak = Object.entries(inks).filter(([, color]) => contrast(color, selection) < 3);
+    expect(weak).toEqual([]);
+    expect(contrast(selection, theme.colors.panel)).toBeGreaterThan(1.25);
+  });
   it('shows controls and window buttons clearly', () => {
     const { colors: c, sky } = theme;
     expect(contrast(c.accent, c.panel)).toBeGreaterThanOrEqual(3);

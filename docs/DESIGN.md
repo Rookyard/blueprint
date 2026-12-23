@@ -58,8 +58,35 @@ Color is never the only sign: added, changed and removed also differ by mark or 
   line runs straight across the window. No second header in a different size.
 - Rows are 26px, controls 30px. The IDE is dense and lines up. The outside screens have air.
 - Structure comes from space and alignment first, then one-pixel lines. Not from boxes in boxes.
-- Things that float (menus, dialogs) use `--lift`: a hard edge, never a soft shadow.
+- Things that float (menus, dialogs) use `--lift` with `--radius-float`: a hard edge with a dot missing at
+  each corner, never a soft shadow. See "Things that open".
 - Icons: Phosphor, regular weight, 14 to 20px. Filled when pressed. Every icon button has a label.
+
+## Things that open
+
+What opens over the work is printed by the same hand as the sky, and wired like the blueprint.
+
+- **A dialog is a box.** A head in the color of a kind, corners cut in dots of 4px, a shadow of every other
+  dot. A wire runs from what was pressed into its head, the way wires reach boxes. Opened with a shortcut,
+  or by the app itself, it has no wire. `ui/opened-from.ts` finds out by itself what was pressed.
+- Its head has a small picture, `art`, which also picks the color. Draw a new one in `ui/pictures.ts`: at most
+  13 rows, standing on the last row. It says what the dialog is about, never how it feels.
+- What's behind is under the window's own ink, in dots (`ui/Shade.tsx`). Never black, never blurred.
+- **A menu hangs** from its button on a short wire. Under the right mouse button it starts where the hand is.
+- **A message is a note** with a piece of tape: the accent, or the color of removed things when something went
+  wrong. One with a problem says what to do next.
+- **A tooltip** is ink on its own. A plain `title` looks the same by itself (`ui/Titles.tsx`), so use one for
+  a name or a path that's cut off, and `Tooltip` for a button.
+- The command box and other quick lists don't dim anything. They're there at once.
+- They're quick: 90ms for a menu, 160ms for a dialog, no bounce. Closing gives the keyboard back at once.
+- A main button that can't work yet is drawn but not inked, with a dashed line like a planned box. Give it
+  `waits`, a few words on what's missing. It stays in reach, and pressing it goes to the empty field.
+- No native lists or boxes: `Select` or `Menu` instead of `<select>` and `<datalist>`, `askPerson` instead
+  of `confirm`.
+
+The next one: use `Dialog`, `Menu`, `askPerson` or `toast`. For something that floats in another way, take
+`--lift` and `--radius-float`. Then give it a line in `scripts/popups.mjs`, which opens all of them one by
+one, and look at it by day, at night and in high contrast, also at 860x560. A test asks for that line.
 
 ## Words on the sky
 
@@ -73,6 +100,9 @@ Color is never the only sign: added, changed and removed also differ by mark or 
 - 110ms for feedback, 200ms for things arriving, 420ms for big moves. Leaving is faster than arriving.
   Nothing bounces. Only `opacity` and `transform` animate in the IDE.
 - The outside may take its time: the opening is about 3.5 seconds, and any key or click skips it.
+- The very first start is a film of 15 to 17 seconds over the whole screen, once. Its beats are written down
+  at the top of `features/opening/first/score.ts`. It's one shot: things turn into other things, nothing is
+  cut. There's a still part before every big one. Skipping it is also one move, in under 400ms.
 - Ambient art runs at 12 frames a second on purpose and stops when the window is hidden.
 - Character marks (`<Working kind="write" />`) show that something is busy. They look like
   letters in a terminal but are drawn, so they're the same on every computer. Never spin a circle.

@@ -13,7 +13,7 @@
   width: min(520px, calc(100vw - 32px));
   max-height: min(440px, calc(100vh - 80px));
   overflow: hidden;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);
@@ -59,7 +59,7 @@
   gap: 9px;
   min-height: 32px;
   padding: 3px 9px;
-  border-radius: var(--radius-s);
+  border-radius: 2px;
 }
 .row[aria-selected='true'] {
   background: var(--accent-soft);

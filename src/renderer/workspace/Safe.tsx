@@ -3,7 +3,7 @@ import { ArrowClockwise, Copy } from '@phosphor-icons/react';
 import { Component, type ErrorInfo, type ReactNode, Suspense } from 'react';
 import { PRODUCT } from '../../shared';
 import { useProject } from '../state/project';
-import { Button, toast } from '../ui';
+import { Button, Picture, toast } from '../ui';
 import css from './Safe.module.css';
 
 interface Props {
@@ -17,9 +17,6 @@ interface State {
   error: Error | null;
   where: string;
 }
-
-/** A wire that came apart. */
-const ART = ['+------+       +------+', '|      o--   --o      |', '+------+       +------+'].join('\n');
 
 export class Safe extends Component<Props, State> {
   override state: State = { error: null, where: '' };
@@ -48,7 +45,7 @@ export class Safe extends Component<Props, State> {
     const { name, onClose } = this.props;
     return (
       <div className={css.trouble} role="alert">
-        <pre aria-hidden="true">{ART}</pre>
+        <Picture name="broken" dot={8} />
         <h2>{name} stopped working</h2>
         <p>The rest of the app is fine, and nothing you saved is affected. This is what went wrong:</p>
         <p className={`${css.message} code selectable`}>{error.message || error.name}</p>

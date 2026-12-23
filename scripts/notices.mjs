@@ -7,6 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { RECIPES } from './grammar-recipes.mjs';
 
 /** Licenses that allow shipping in any app, as long as we name them. */
 const ALLOWED = new Set([
@@ -25,7 +26,12 @@ const ALLOWED = new Set([
   'Python-2.0',
 ]);
 /** Shipped, but not among the packages the app depends on at run time. */
-const ALSO_SHIPPED = ['tree-sitter-python', 'tree-sitter-go', 'tree-sitter-java'];
+const analysis = path.resolve(import.meta.dirname, '../src/core/analysis');
+const ALSO_SHIPPED = readdirSync(analysis, { withFileTypes: true }).flatMap((entry) => {
+  const file = path.join(analysis, entry.name, 'grammar.ts');
+  const text = entry.isDirectory() && existsSync(file) ? readFileSync(file, 'utf8') : '';
+  return /node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(text)?.[1] ?? [];
+});
 /** Programs that come inside another package, with licenses of their own. */
 const INSIDE = [
   {
@@ -45,14 +51,12 @@ const INSIDE = [
 ];
 
 /** Made by us from someone else's source, and kept in the repository. */
-const KEPT = [
-  {
-    name: 'tree-sitter-swift@0.7.1',
-    license: 'MIT',
-    source: 'https://github.com/alex-pinkus/tree-sitter-swift',
-    file: 'src/core/analysis/data/tree-sitter-swift.LICENSE.txt',
-  },
-];
+const KEPT = Object.entries(RECIPES).map(([folder, recipe]) => ({
+  name: recipe.package,
+  license: recipe.license,
+  source: recipe.source,
+  file: `src/core/analysis/${folder}/grammar.LICENSE.txt`,
+}));
 
 const root = path.resolve(import.meta.dirname, '..');
 const target = path.join(root, 'resources/THIRD-PARTY-NOTICES.txt');

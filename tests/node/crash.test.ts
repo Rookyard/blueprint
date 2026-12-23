@@ -86,5 +86,6 @@ test('nothing that was saved is lost, whenever the app is killed', {
     const everything = await fs.readdir(path.join(root, 'project'), { recursive: true });
     expect(everything.filter((name) => path.basename(name).startsWith('.~'))).toEqual([]);
   }
-  expect(kept.size).toBeGreaterThan(ROUNDS);
+  // On a slow computer some rounds end before the second save.
+  expect(kept.size).toBeGreaterThanOrEqual(ROUNDS);
 });

@@ -1,5 +1,5 @@
 /** What boxes and wires are called, for the hover line over a wire and for screen readers. */
-import type { SymbolId } from '../../../../shared';
+import { ownWord, type SymbolId, type SymbolNode } from '../../../../shared';
 import type { Atlas, Link, LinkKind } from './atlas';
 import { type BoxKind, count, type SceneBox, type SceneWire } from './scene';
 
@@ -11,11 +11,14 @@ const KINDS: Record<BoxKind, string> = {
   class: 'class',
   type: 'type',
   value: 'value',
+  style: 'style',
   file: 'file',
   area: 'area',
   folder: 'folder',
 };
-export const kindWord = (kind: BoxKind) => KINDS[kind];
+/** An element of a page looks like a component and is called what it is. So is a struct or a trait. */
+export const kindWord = (kind: BoxKind, name = '', symbol?: SymbolNode) =>
+  kind === 'component' && /^[#.]/.test(name) ? 'element' : ((symbol && ownWord(symbol)) ?? KINDS[kind]);
 const VERBS: Record<LinkKind, string> = {
   calls: 'calls',
   renders: 'renders',
@@ -66,7 +69,7 @@ export function sayBox(box: SceneBox, atlas: Atlas): string {
     return `${box.name}, file, ${inside.length ? `has ${list(inside, inside.length + more)}` : 'has no boxes'}`;
   }
   if (box.kind === 'area') return `${box.name}, area, ${box.where}`;
-  return `${box.name}, ${KINDS[box.kind]}, ${sayConnections(box.id, atlas)}`;
+  return `${box.name}, ${kindWord(box.kind, box.name, box.node)}, ${sayConnections(box.id, atlas)}`;
 }
 export function sayConnections(id: SymbolId, atlas: Atlas): string {
   const users = atlas.usersOf(id);

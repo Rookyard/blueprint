@@ -58,8 +58,8 @@ const looks: Record<FileKind, { icon: Icon; tint: string }> = {
   code: { icon: BracketsCurly, tint: 'var(--box-function-text)' },
   script: { icon: BracketsCurly, tint: 'var(--box-class-text)' },
   test: { icon: Flask, tint: 'var(--box-class-text)' },
-  style: { icon: Hash, tint: 'var(--box-hook-text)' },
-  markup: { icon: Code, tint: 'var(--box-value-text)' },
+  style: { icon: Hash, tint: 'var(--box-value-text)' },
+  markup: { icon: Code, tint: 'var(--box-component-text)' },
   data: { icon: BracketsSquare, tint: 'var(--box-value-text)' },
   setup: { icon: SlidersHorizontal, tint: 'var(--box-file-text)' },
   package: { icon: Package, tint: 'var(--box-value-text)' },
@@ -87,12 +87,16 @@ teach('screen', 'tsx jsx vue svelte astro razor cshtml xaml erb ejs hbs liquid t
 teach('code', 'ts mts cts js mjs cjs');
 teach(
   'script',
-  'py pyi go rs java kt kts swift c h cc cpp cxx hpp cs fs vb rb php lua dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
+  'py pyi go rs java kt kts swift c h cc cpp cxx c++ hpp hh hxx h++ inl ipp tpp cppm ixx ino cs fs vb rb rake ru php phtml lua luau dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
 );
 teach('style', 'css scss sass less styl pcss');
 teach('markup', 'html htm xhtml xml');
 teach('data', 'json json5 jsonc ndjson jsonl geojson graphql gql proto');
-teach('setup', 'yaml yml toml ini cfg conf config properties editorconfig csproj sln slnx gradle cmake');
+teach('markup', 'heex eex leex');
+teach(
+  'setup',
+  'godot import tres zon yaml yml toml ini cfg conf config properties editorconfig csproj sln slnx gradle cmake',
+);
 teach('lock', 'lock');
 teach('secret', 'pem crt cer pub pfx p12');
 teach('words', 'md mdx markdown txt rst adoc org tex log rtf doc docx');
@@ -109,10 +113,16 @@ teach('database', 'sql sqlite sqlite3 db prisma');
 const byName: Record<string, FileKind> = {
   'package.json': 'package',
   'cargo.toml': 'package',
+  'pubspec.yaml': 'package',
+  'mix.exs': 'package',
+  'build.zig.zon': 'package',
+  'mix.lock': 'lock',
+  'project.godot': 'package',
   'pyproject.toml': 'package',
   'go.mod': 'package',
   'package.swift': 'package',
   gemfile: 'package',
+  rakefile: 'script',
   'composer.json': 'package',
   'requirements.txt': 'package',
   'package-lock.json': 'lock',

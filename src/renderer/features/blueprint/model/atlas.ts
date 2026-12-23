@@ -4,6 +4,7 @@
  */
 import type {
   Area,
+  LanguageId,
   ProjectGraph,
   ProjectPath,
   Range,
@@ -32,6 +33,15 @@ export interface Link {
   likely: boolean;
 }
 
+/**
+ * A component uses thirty rules of one stylesheet, and thirty wires would say less than one. So from
+ * outside, a stylesheet is one box, and its rules are inside of it. A page is, too, once a function
+ * takes hold of more than a few of its elements.
+ */
+export const isSheet = (language: LanguageId | undefined) =>
+  language === 'css' || language === 'scss' || language === 'less';
+const MOST_ELEMENTS = 4;
+
 const STRENGTH: Record<LinkKind, number> = {
   renders: 6,
   calls: 5,
@@ -47,7 +57,16 @@ const byFirstUse = (a: Link, b: Link) =>
   firstLine(a) - firstLine(b) ||
   (a.sites[0]?.range.start.column ?? 0) - (b.sites[0]?.range.start.column ?? 0);
 
+/** Up to this size a project is drawn as its files, and not as folders with a file or two in each. */
+const SMALL = 9;
+/** A site gets a little more room: `css` and `js` say less about it than its pages do. */
+const SMALL_SITE = 12;
+/** Areas that stand beside a project's own code. */
+export const BESIDE = new Set(['area:tests', 'area:setup', 'area:examples', 'area:benchmarks', 'area:docs']);
+
 export class Atlas {
+  /** Every file of its own, in a project small enough to start with those. */
+  readonly small: ProjectPath[] | undefined;
   private outWires = new Map<SymbolId, Wire[]>();
   private inWires = new Map<SymbolId, Wire[]>();
   private uses = new Map<SymbolId, Link[]>();
@@ -63,6 +82,10 @@ export class Atlas {
       this.areaById.set(area.id, area);
       for (const path of area.files) this.areaByPath.set(path, area);
     }
+    // The file that starts everything often has no box in it, only wires going out, so all of them count.
+    const files = graph.areas.filter((area) => !BESIDE.has(area.id)).flatMap((area) => area.files);
+    const isSite = files.some((path) => graph.files[path]?.language === 'html');
+    this.small = files.length > 1 && files.length <= (isSite ? SMALL_SITE : SMALL) ? files : undefined;
     for (const symbol of Object.values(graph.symbols)) {
       // A file's own code is a box, but not one of the things inside the file.
       if (symbol.kind !== 'file') push(this.symbolsByPath, symbol.path, symbol);
@@ -134,7 +157,7 @@ export class Atlas {
   usedIn(id: SymbolId): Link[] {
     let links = this.uses.get(id);
     if (!links) {
-      links = this.merge(this.outWires.get(id) ?? [], 'to').sort(byFirstUse);
+      links = this.merge(this.bundled(id, this.outWires.get(id) ?? []), 'to').sort(byFirstUse);
       const linked = new Set(links.map((l) => l.to));
       for (const method of this.methods.get(id) ?? []) {
         if (!linked.has(method.id)) links.push(this.has(id, method));
@@ -149,7 +172,7 @@ export class Atlas {
     if (!links) {
       const home = pathOfSymbol(id);
       const far = (l: Link) => (pathOfSymbol(l.from) === home ? 0 : 1);
-      links = this.merge(this.inWires.get(id) ?? [], 'from');
+      links = this.merge(this.arriving(id), 'from');
       const box = this.graph.symbols[id];
       if (box?.kind === 'method' && box.parentId && !links.some((l) => l.from === box.parentId)) {
         if (this.box(box.parentId)) links.push(this.has(box.parentId, box));
@@ -162,6 +185,34 @@ export class Atlas {
   /** How many other boxes it touches, on both sides. */
   degree(id: SymbolId): number {
     return (this.outWires.get(id)?.length ?? 0) + (this.inWires.get(id)?.length ?? 0);
+  }
+
+  /** Wires to the rules of another file's stylesheet, as wires to that stylesheet. */
+  private bundled(id: SymbolId, wires: Wire[]): Wire[] {
+    const elements = new Map<ProjectPath, number>();
+    for (const { to } of wires) {
+      const path = pathOfSymbol(to);
+      if (path !== to && this.graph.files[path]?.language === 'html')
+        elements.set(path, (elements.get(path) ?? 0) + 1);
+    }
+    return wires.map((wire) => {
+      const path = pathOfSymbol(wire.to);
+      if (path === wire.to || path === pathOfSymbol(id)) return wire;
+      const isMany = (elements.get(path) ?? 0) > MOST_ELEMENTS;
+      const isPart =
+        isSheet(this.graph.files[path]?.language) || (isMany && isElement(this.graph.symbols[wire.to]));
+      return isPart ? { ...wire, to: path } : wire;
+    });
+  }
+  /** A stylesheet is used by everyone who uses a rule in it. */
+  private arriving(id: SymbolId): Wire[] {
+    const own = this.inWires.get(id) ?? [];
+    if (!isSheet(this.graph.files[id]?.language)) return own;
+    const rules = this.inFile(id).flatMap((box) => this.inWires.get(box.id) ?? []);
+    return [
+      ...own,
+      ...rules.filter((wire) => pathOfSymbol(wire.from) !== id).map((wire) => ({ ...wire, to: id })),
+    ];
   }
 
   private has(from: SymbolId, method: SymbolNode): Link {
@@ -198,6 +249,8 @@ export class Atlas {
     return [...links.values()];
   }
 }
+
+const isElement = (box: SymbolNode | undefined) => box?.kind === 'component';
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
   const list = map.get(key);

@@ -1,20 +1,57 @@
-/** Which files Blueprint reads, and in what language. */
+/** Which files Blueprint reads, and in what language. What each language is, is in `table.ts`. */
 import type { LanguageId } from '../../shared';
 import { baseName, extensionOf } from '../../shared';
+import type { Language } from './language';
+import { LANGUAGES } from './table';
 
-/** Vue and Svelte files hold a script, which is what is read of them. */
-const TS = new Set(['ts', 'tsx', 'mts', 'cts', 'vue', 'svelte']);
-const JS = new Set(['js', 'jsx', 'mjs', 'cjs']);
-
-export function languageOf(path: string): LanguageId {
-  const ext = extensionOf(path);
-  if (TS.has(ext)) return 'typescript';
-  if (JS.has(ext)) return 'javascript';
-  if (ext === 'py' || ext === 'pyi' || ext === 'pyw') return 'python';
-  return ext === 'go' || ext === 'java' || ext === 'swift' ? ext : 'other';
+interface Found {
+  byId: Map<LanguageId, Language>;
+  byEnding: Map<string, Language>;
+  byName: Map<string, Language>;
+  taken: Map<string, Language[]>;
+  made: Set<string>;
+  madePaths: RegExp[];
 }
+/** Put together the first time it's asked for, because the languages themselves use this file. */
+let found: Found | undefined;
+function table(): Found {
+  if (found) return found;
+  const next: Found = {
+    byId: new Map(LANGUAGES.map((language) => [language.id, language])),
+    byEnding: new Map(LANGUAGES.flatMap((language) => language.endings.map((ending) => [ending, language]))),
+    byName: new Map(LANGUAGES.flatMap((language) => (language.names ?? []).map((name) => [name, language]))),
+    taken: new Map(),
+    made: new Set(LANGUAGES.flatMap((language) => language.made?.folders ?? [])),
+    madePaths: LANGUAGES.flatMap((language) => language.made?.path ?? []),
+  };
+  for (const language of LANGUAGES) {
+    for (const ending of language.takes?.endings ?? []) {
+      next.taken.set(ending, [...(next.taken.get(ending) ?? []), language]);
+    }
+  }
+  found = next;
+  return next;
+}
+
+export const languageCalled = (id: LanguageId): Language | undefined => table().byId.get(id);
+
+/** With its text, a file can turn out to be something else than its name says. */
+export function languageFor(path: string, text?: string): Language | undefined {
+  const { byName, byEnding, taken } = table();
+  const ending = extensionOf(path);
+  if (text !== undefined) {
+    const other = taken.get(ending)?.find((language) => language.takes?.when.test(text));
+    if (other) return other;
+  }
+  return byName.get(baseName(path)) ?? byEnding.get(ending);
+}
+/** What's in this file can make it another language than its name says. */
+export const isTakenByText = (path: string) => table().taken.has(extensionOf(path));
+export const languageOf = (path: string, text?: string): LanguageId => languageFor(path, text)?.id ?? 'other';
+
 /** The files whose settings say how others are read, besides what TypeScript has. */
-export const isGoSettings = (path: string) => baseName(path) === 'go.mod';
+export const isLanguageSettings = (path: string) =>
+  LANGUAGES.some((language) => language.settings?.test(path) === true);
 export const isScript = (path: string) => {
   const language = languageOf(path);
   return language === 'typescript' || language === 'javascript';
@@ -40,26 +77,15 @@ const MADE_BY_TOOLS = new Set([
   '.yarn',
   '.pnpm-store',
   'coverage',
-  '__pycache__',
-  '.venv',
-  'venv',
-  '.tox',
-  '.mypy_cache',
-  '.pytest_cache',
-  'site-packages',
-  '.eggs',
-  '.build',
-  '.swiftpm',
-  'DerivedData',
-  'Pods',
-  'Carthage',
 ]);
 /** Left out only at the top of a project or a package, because people also use these as real names. */
 const MADE_AT_TOP = new Set(['dist', 'build', 'out', 'target', 'vendor', '.idea', '.vscode']);
 
 export function isMadeByTools(path: string): boolean {
   const folders = path.split('/').slice(0, -1);
-  if (folders.some((folder) => MADE_BY_TOOLS.has(folder))) return true;
+  const { made, madePaths } = table();
+  if (folders.some((folder) => MADE_BY_TOOLS.has(folder) || made.has(folder))) return true;
+  if (madePaths.some((made) => made.test(path))) return true;
   if (folders[0] && MADE_AT_TOP.has(folders[0])) return true;
   if (['packages', 'apps', 'libs'].includes(folders[0] ?? '') && MADE_AT_TOP.has(folders[2] ?? ''))
     return true;

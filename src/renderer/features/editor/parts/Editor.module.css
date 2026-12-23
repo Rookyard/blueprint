@@ -166,7 +166,7 @@
   max-height: min(420px, 60vh);
   padding: 5px;
   overflow-y: auto;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);
@@ -410,8 +410,9 @@
 .cardAbout:empty {
   display: none;
 }
-/* The card about a function already says what it is and what its comment says. */
-.card:has(.cardAbout:not(:empty)) > .cardCode,
+/* The card about a function already says what it is and what its comment says. What a class looks like is
+   only in its rule. */
+.card:has(.cardAbout:not(:empty)) > .cardCode[data-rule='false'],
 .card:has(.cardAbout:not(:empty)) > .cardDoc {
   display: none;
 }
@@ -424,7 +425,7 @@
   width: min(620px, calc(100vw - 32px));
   max-height: min(360px, 60vh);
   overflow: hidden;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);

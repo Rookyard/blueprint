@@ -40,7 +40,9 @@ export function HoverCard({
           </p>
         );
       })}
-      {info?.code && <TypeLine path={path} code={info.code} />}
+      {info?.code && (
+        <TypeLine path={info.codePath ?? path} code={info.code} isRule={info.codePath !== undefined} />
+      )}
       {info?.doc && <p className={`${css.cardDoc} voice`}>{info.doc}</p>}
       {symbolId && (
         <div className={css.cardAbout} data-about-shown="">
@@ -50,10 +52,10 @@ export function HoverCard({
     </div>
   );
 }
-function TypeLine({ path, code }: { path: ProjectPath; code: string }) {
+function TypeLine({ path, code, isRule }: { path: ProjectPath; code: string; isRule: boolean }) {
   const lines = useTokens(path, code);
   return (
-    <pre className={css.cardCode}>
+    <pre className={css.cardCode} data-rule={isRule}>
       {lines.map((line, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines of one type never move
         <span key={index}>

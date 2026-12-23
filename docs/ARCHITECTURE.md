@@ -86,6 +86,13 @@ together about thirty times a second. A computer that can't keep up with the ope
 of it, never a longer one (`stepFor` in `field/Field.ts`).
 `tests/node/weight.test.ts` notices when something heavy sneaks into the start.
 
+**The very first start.** When there's no settings file yet, a film covers the whole screen and ends in the
+app's window. It has a window of its own (`main/stage-window.ts`), see-through and on top of everything, with
+a page (`renderer/stage.html`) and a preload script that can only ask where the app's window is and say how
+far the film is. `main/first-opening.ts` gives the screen back: when the film is over, after a key it doesn't
+react to, when someone goes to another app, when its page breaks, and after 30 seconds whatever happens. The
+app gets ready behind it meanwhile (`app.behindFirstOpening()`).
+
 **Agents.** `core/agents/service.ts` runs conversations and knows nothing about any provider. A driver
 (`AgentDriver` in `core/ports.ts`) talks to one kind of agent. Programs the person already has run
 unmodified, with their own sign-in. [AGENTS.md](AGENTS.md) has the rules and the facts.
@@ -106,8 +113,10 @@ on the timeline.
 **Debugger.** `main/debug/service.ts` keeps the programs, the breakpoints, what they print and the way they took
 (`core/debug/path.ts`), and a driver for each language does the rest. The one for Node loads a small script into every
 Node that a command starts (`NODE_OPTIONS`), which opens Node's own debugger on 127.0.0.1 and waits for the
-breakpoints. Python and Go go through debugpy and Delve, in the Debug Adapter Protocol (`dap`). Finding what can be
-started only reads files.
+breakpoints. The others speak the Debug Adapter Protocol (`dap`): Python through debugpy, Go through Delve, Ruby
+through `rdbg`, C# through `netcoredbg`, and Rust, C, C++, Zig and Swift through LLDB or GDB. Those five share one
+session (`native.ts`) and only say how a program is built. Finding what can be started only reads files, and building
+waits for `F5`.
 
 **New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
 four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,

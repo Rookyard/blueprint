@@ -77,13 +77,14 @@ export interface WorkspaceState {
 /** The panel on the right, until someone pulls at its edge. */
 export const RIGHT_WIDTH = 380;
 export const BOTTOM_HEIGHT = 260;
+export const SIDEBAR_WIDTH = 264;
 export const firstPane: Pane = { id: 'pane_1', tabs: [], active: null };
 export const initialWorkspace = (): WorkspaceState => ({
   tabs: {},
   panes: [firstPane],
   activePane: firstPane.id,
   reveals: {},
-  sidebar: { open: true, width: 264 },
+  sidebar: { open: true, width: SIDEBAR_WIDTH },
   right: { open: true, panel: 'chat', width: RIGHT_WIDTH },
   bottom: { open: false, panel: 'terminal', height: BOTTOM_HEIGHT },
   split: 0.5,

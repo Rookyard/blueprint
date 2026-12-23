@@ -26,7 +26,8 @@ Keys are written the Windows way. On a Mac, read `Ctrl` as ⌘ and `Alt` as ⌥.
 
 ## The first start
 
-After the opening, which any key skips, Blueprint asks three things: what to call you, which look you like, and
+The very first time, a short film takes over the whole screen. Any key or click skips it, and Settings, You can play
+it again. After that, Blueprint asks three things: what to call you, which look you like, and
 which agent you'd like to use. You can leave the last one for later. **Look around with the practice agent** opens
 a small project, a tea timer called Kettle, with an agent that follows a script. You get your own copy, so change
 anything you like.
@@ -52,7 +53,8 @@ At home you find your projects as houses in a town. Open a folder with the butto
 - **The bottom** holds the terminal, and beside it what a program says that you run with the debugger.
 
 `Ctrl+\` puts a tab beside another one. `Shift+F11` leaves only the tab in front. `F6` goes from part to part by
-keyboard, and `Alt+Left` goes back to where you were.
+keyboard, and `Alt+Left` goes back to where you were. Drag the edge of a panel to change its size, and double-click the
+edge for the usual size.
 
 ## The blueprint
 
@@ -71,7 +73,8 @@ the code doesn't say for sure.
 - **Focus on this** (`F`) leaves only what's connected to a box, one to three steps around it.
 - **What changed** shows only the boxes that changed today, by you or by one agent, with what they're connected
   to.
-- **Move a box** and it stays where you put it. "Tidy up", with a right-click on the paper, puts everything back.
+- **Move a box** and it stays where you put it. `Ctrl+Z` puts it back, and "Tidy up", with a right-click on the paper,
+  puts everything back.
 - **Put a frame** around boxes that belong together (`C`), and give it a title.
 - **Save a picture** of what you see, as PNG or SVG, with a right-click on the paper.
 
@@ -88,8 +91,40 @@ people and works well with a screen reader.
 | `+` `-` `0`    | Closer, further, fit to the screen                                     |
 | `Escape`       | Go out                                                                 |
 
-It reads TypeScript, JavaScript, Python, Go, Java and Swift, and the scripts in Vue and Svelte files. Projects
-without any of those have no boxes, and everything else works as usual.
+### What it reads
+
+In all of these you get boxes and wires, notes, `F12` and `Shift+F12`, and [functions taken apart](#take-it-apart). The
+table says what the wires follow and what they miss.
+
+| Language | What it follows | What it doesn't see | [Debugger](#what-it-needs-for-each-language) |
+| --- | --- | --- | --- |
+| TypeScript, JavaScript | Calls by type, with what React, Vue and Nuxt add | Names that are only put together while the program runs | Yes |
+| Vue, Svelte | One box for each component: its script, its markup and its styles | What a plugin writes into it | No |
+| Python | Calls through imports, classes and written types | Without written types, some wires are only likely | Yes |
+| Go | Calls by type, also through interfaces and embedded types | Code that a generator would still have to write | Yes |
+| Java | Calls by type, with inheritance and overloads | What annotations add, like Lombok's getters. Calls to and from Kotlin | No |
+| Kotlin | Calls by type, through extensions, flows, `with` and `apply`. A `@Composable` is a component | Calls to and from Java | No |
+| Scala | Calls by type, through traits, companions, cases, `for` and implicit classes. Scala 3 too, with `enum`, `extension` and `given` | What's handed over as `implicit` or `using`, and what macros write | No |
+| C# | Calls by type, through interfaces, extension methods, LINQ and partial classes, with ASP.NET's services and Unity's messages | Razor and XAML files | Yes, but see below |
+| Swift | Calls by type, through extensions and protocols. A SwiftUI view is a component | What a macro writes | Yes, but see below |
+| Rust | Calls through modules, crates of a workspace, traits, closures, and inside macros | What a macro writes | Yes |
+| C | Calls through headers, macros and structs of functions | A `#define` for a plain value has no box | Yes |
+| C++ | Calls by type, through namespaces, templates, overrides, lambdas and smart pointers, and from a Qt signal to its slot | Operators. Overloads that take the same number of things are one | Yes |
+| Objective-C | Messages by type, with categories, protocols, properties and blocks | C++ inside a `.mm` file is only partly seen | On a Mac |
+| Zig | Calls through imports, types that are values, and functions that make types | What only `comptime` works out | Yes, but see below |
+| Dart | Calls by type, through parts, exports and mixins. A Flutter widget is a component | Code that `build_runner` would still have to write | No |
+| PHP | Calls through namespaces, `use`, `require` and traits, and types in comments, with Laravel's routes and WordPress' hooks | Blade templates | No |
+| Ruby | Calls through modules, blocks and what `new` makes, with Rails' models, routes and jobs, and RSpec | Ruby has no written types, so some wires are only likely. What a gem adds by itself | Yes |
+| Elixir | Calls through aliases, pipes, protocols and behaviours, with Phoenix' routes and pages. All clauses of a function are one box | What a macro writes | No |
+| Lua | Calls through `require`, tables, metatables and the usual ways to make classes, with LÖVE and Roblox (Luau) | Calls inside Luau's `{}` texts | No |
+| GDScript | Every script is a class. Calls through singletons, scenes and signals | Shaders, and scripts in C#, which count as C# | No |
+| Shell | Functions, also from scripts that `source` brings in | Scripts that another one only runs have no wire. Much of what only zsh knows | No |
+| PowerShell | Functions and classes, also from modules and through `.`, and what comes along a pipe | Names have to be written the same way, capitals too. A script that another one only runs has no wire | No |
+| HTML | The page, and the elements that a script or a style is about | Pages that a program puts together | No |
+| CSS, SCSS, Less | Groups of rules, and which page, component or script uses them | Class names that are put together while the program runs | No |
+
+A lighter wire means probably: the name fits, and nothing says for sure. Other files are text, with colors for more than
+a hundred languages. A project with none of these languages has no boxes, and everything else works as usual.
 
 ## Take it apart
 
@@ -243,8 +278,40 @@ send your work somewhere else, nothing runs until you've seen them and said yes.
 - **Errors.** It stops at errors nobody caught. "Ask your agent about this" puts the error, the way there and the
   values in a message, which you read and send yourself.
 
-What you need: for JavaScript and TypeScript, your own Node.js. For Python, `debugpy` in the project's environment. For Go,
-Delve. If something is missing, Blueprint says which command gets it. It doesn't install anything by itself.
+### What it needs for each language
+
+The debugger uses the tools of the language itself, the ones you have or would install anyway. If something is
+missing, Blueprint says which command gets it. It doesn't install anything by itself, and it builds only after `F5`.
+
+| Language | What it needs | What you can start | Tried with the real one |
+| --- | --- | --- | --- |
+| JavaScript and TypeScript | Node.js | Scripts from `package.json`, files, tests | Yes |
+| Python | `debugpy` in the project's environment | Files, modules, tests | Yes |
+| Go | Delve | Packages, tests, single files | Yes |
+| Rust | Cargo and LLDB | Programs, examples, tests of a package or of one file, a file by itself | Yes, but not on Windows |
+| C and C++ | A compiler, and LLDB or GDB 14 and newer | CMake and Make targets, a file by itself, a program that's there already | Yes |
+| Objective-C | Apple's command line tools | The same as C | Only on a Mac |
+| Ruby | `rdbg`, which comes with Ruby 3.1 and newer | Scripts, tests, RSpec, the Rails server | Yes |
+| C# and F# | The .NET SDK 8 or newer, and `netcoredbg` | Projects that make a program | Not yet |
+| Zig | Zig and LLDB | Programs from `build.zig`, a file by itself, the tests in a file | Not yet |
+| Swift | Swift with its own LLDB (Xcode has it) | Programs of a package, `main.swift` by itself | Not yet |
+
+"Not yet" means that it was only tried with a debugger that pretends. Tell us how it goes.
+
+LLDB means `lldb-dap`. On a Mac it comes with Apple's command line tools (Xcode 16 and newer), on Windows with LLVM.
+
+Good to know:
+
+- **Rust, C and C++ on Windows.** Programs built with Microsoft's tools, which is how Rust does it there by default,
+  keep what a debugger needs in a separate `.pdb` file. LLDB reads it: lines, steps and simple values work. Lists,
+  texts and maps can look raw. Programs built with Clang or MinGW show all of it.
+- **On Windows these programs can open a window of their own**, and print and read there.
+- **CMake.** Set up a build folder once, with `-DCMAKE_BUILD_TYPE=Debug`. Blueprint finds it and builds the target you
+  pick. A release build runs too, but lines and values are missing, and Blueprint says so.
+- **Rust.** It stops at every panic, with what the panic says. You can ask for names, fields and sums, not for functions.
+- **C and C++.** "Every error" also stops where something is thrown, before anybody catches it.
+- **Ruby.** Pointing at a name shows it. Behind a dot everything in Ruby runs something, so ask for that yourself.
+- **C#.** What you type doesn't reach the program while it's debugged. Test projects can't be started here yet.
 
 Only programs you start are followed, and only on this computer. Pages in a browser aren't, for now.
 
@@ -260,6 +327,7 @@ show who changed a file lately. Start typing in the list to find a file. Drag to
 | `F2`        | Rename                                         |
 | `Ctrl+D`    | Duplicate                                      |
 | `Delete`    | Move to the Recycle Bin, or the Trash on a Mac |
+| `Ctrl+Z`    | Take back the last delete, move or new name    |
 
 `Ctrl+Shift+F` searches in all files. Whole words, capitals and patterns are the buttons in the field, and replacing goes
 on the timeline as one change you can take back. `F4` goes to the next result from anywhere.
@@ -381,6 +449,7 @@ give them one.
 | Move lines in | `Ctrl+]` | `⌘]` |
 | Move lines out | `Ctrl+[` | `⌘[` |
 | Move lines up | `Alt+Up` | `⌥↑` |
+| New line above | `Ctrl+Shift+Enter` | `⇧⌘↩` |
 | New line below | `Ctrl+Enter` | `⌘↩` |
 | Next match | `F3` | `⌘G` |
 | Replace in this file | `Ctrl+H` | `⌥⌘F` |

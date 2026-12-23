@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { askPerson, Dialog, Menu, RightClickMenu } from '.';
+import { askPerson, Button, Dialog, Menu, RightClickMenu } from '.';
 import { UiProvider } from './UiProvider';
 
 afterEach(cleanup);
@@ -107,5 +107,62 @@ describe('closing a dialog gives the keyboard back', () => {
     await userEvent.keyboard('{Escape}');
     expect(await answer).toBe('no');
     await keyboardIsOn(named('Straight'));
+  });
+  it('answers with Enter only where that was allowed', async () => {
+    render(<Page />);
+    const safe = askPerson({ title: 'Move it?', yes: 'Move it', enter: true });
+    await screen.findByRole('dialog', { name: 'Move it?' });
+    await userEvent.keyboard('{Enter}');
+    expect(await safe).toBe('yes');
+    const unsafe = askPerson({ title: 'Throw it away?', yes: 'Throw it away', danger: true });
+    await screen.findByRole('dialog', { name: 'Throw it away?' });
+    await userEvent.keyboard('{Enter}');
+    expect(await unsafe).toBe('no');
+  });
+});
+
+it('a button that waits stays in reach, and says that it waits', async () => {
+  let pressed = 0;
+  const page = (waits: string | false) => (
+    <UiProvider>
+      <Button waits={waits} onClick={() => pressed++}>
+        Save note
+      </Button>
+    </UiProvider>
+  );
+  const { rerender } = render(page('Write a few words first'));
+  const button = named('Save note');
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  await userEvent.tab();
+  expect(document.activeElement).toBe(button);
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Write a few words first');
+  // The one who made it decides what a press does: it goes to the empty field.
+  await userEvent.keyboard('{Enter}');
+  expect(pressed).toBe(1);
+  rerender(page(false));
+  expect(named('Save note')).toBe(button);
+  expect(button.hasAttribute('aria-disabled')).toBe(false);
+  expect(document.activeElement).toBe(button);
+});
+
+describe('a question', () => {
+  it('that takes the place of another starts over, and answers the first with no', async () => {
+    render(
+      <UiProvider>
+        <button type="button">Page</button>
+      </UiProvider>,
+    );
+    named('Page').focus();
+    const first = askPerson({ title: 'Save it?', yes: 'Save', enter: true });
+    await keyboardIsOn(await screen.findByRole('button', { name: 'Save' }));
+    const second = askPerson({ title: 'Remove it for good?', yes: 'Remove', danger: true });
+    expect(await first).toBe('no');
+    await screen.findByRole('dialog', { name: 'Remove it for good?' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // Not on the button that was where "Save" had been.
+    await keyboardIsOn(named('Cancel'));
+    await userEvent.keyboard('{Escape}');
+    expect(await second).toBe('no');
+    await keyboardIsOn(named('Page'));
   });
 });

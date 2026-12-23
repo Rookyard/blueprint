@@ -38,7 +38,10 @@ const GRANTED = new Set(['clipboard-read', 'clipboard-sanitized-write']);
 
 const devServer = () => (app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL);
 /** What the window opens. A web address only while developing, never in the installed app. */
-export const startPage = () => devServer() ?? `${SCHEME}://${HOST}/index.html`;
+export const startPage = (page = 'index.html') => {
+  const dev = devServer();
+  return dev ? new URL(page, dev).href : `${SCHEME}://${HOST}/${page}`;
+};
 
 /** Call once, before the app is ready. */
 export function prepareLocks() {

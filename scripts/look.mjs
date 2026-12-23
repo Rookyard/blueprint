@@ -4,7 +4,7 @@
  *   node scripts/look.mjs --at home --theme night --size 1440x900 --out shots/home.png
  *   node scripts/look.mjs --script my-steps.mjs        (exports default async ({ page, shot, open }) => {})
  *
- * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
+ * --at opening|first|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
  * --programs some|apps   coding agents to pretend are here, or only their desktop apps
  * --tour          with the walkthrough that starts when a first project opens. Left out otherwise
  * --wait 800      milliseconds before the picture
@@ -13,6 +13,7 @@
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
  * --agents <dir>  with --desktop: the only folder where coding agents are looked for. Without it none are
  *                 found, so a picture never starts a real one or asks about anyone's sign-in
+ * --project <dir> with --desktop: opens this folder, past the setup, in the theme and with the name given
  * --sharp 2       that many dots for each pixel, as on a screen with small ones
  * --gpu           draw WebGL in software, to see what computers with a graphics card see
  *
@@ -42,6 +43,7 @@ const { values } = parseArgs({
     script: { type: 'string' },
     desktop: { type: 'boolean', default: false },
     agents: { type: 'string' },
+    project: { type: 'string' },
     sharp: { type: 'string', default: '1' },
     gpu: { type: 'boolean', default: false },
     tour: { type: 'boolean', default: false },
@@ -91,9 +93,18 @@ async function main() {
     });
   }
   let electron = null;
-  if (values.desktop && !values.tour) {
+  if (values.desktop) {
+    // With settings there, it isn't the very first start, which would take over the whole screen.
+    const settings = {
+      ...(!values.tour && { walkthrough: { state: 'done' } }),
+      ...(values.project && {
+        name: values.name,
+        setupDone: true,
+        appearance: { theme: values.theme, motion: values.motion === 'calm' ? 'calm' : 'system' },
+      }),
+    };
     await mkdir(path.join(temporary, 'data/data'), { recursive: true });
-    await writeFile(path.join(temporary, 'data/data/settings.json'), '{"walkthrough":{"state":"done"}}');
+    await writeFile(path.join(temporary, 'data/data/settings.json'), JSON.stringify(settings));
   }
   try {
     electron = await _electron.launch({
@@ -163,6 +174,7 @@ async function main() {
       await page.evaluate(() => document.fonts.ready);
     };
     await open();
+    if (values.desktop && values.project) await openFolder(electron, page, path.resolve(values.project));
     if (values.script) {
       const steps = await import(pathToFileURL(path.resolve(values.script)));
       await steps.default({ page, shot, open, electron, lights });
@@ -174,6 +186,22 @@ async function main() {
     await electron?.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server?.kill();
   }
+}
+
+/** Answers the system's folder picker with this folder. */
+async function openFolder(electron, page, folder) {
+  await electron.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  }, folder);
+  // The opening leaves with any key.
+  const button = page.getByRole('button', { name: 'Open a project' });
+  for (let i = 0; i < 10 && !(await button.count()); i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+  }
+  await button.first().click();
+  await page.getByRole('navigation', { name: 'Views' }).waitFor();
+  await page.waitForTimeout(2500);
 }
 
 /** Runs in the page: room for a Mac's three buttons, and the buttons themselves for the picture. */
