@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { EditorState, Text } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 import type { SymbolNode } from '../../../../shared';
 import { changedByOther } from '../buffers';
@@ -11,6 +12,7 @@ import { toCompletion } from './complete';
 import { columnsIn, detectIndent, guidesFor } from './indent';
 import { lensSpot } from './margins';
 import { offsetOf, positionOf } from './position';
+import { selecting } from './setup';
 import { stuckAt } from './sticky';
 import { around, place, setSymbols, symbolsField } from './symbols';
 
@@ -133,5 +135,21 @@ describe('keys and suggestions', () => {
       apply: 'steep()',
       sortText: '11',
     });
+  });
+});
+
+describe('the line of the cursor', () => {
+  it('steps back while something is selected, because its color would cover that', () => {
+    const view = new EditorView({
+      state: EditorState.create({ doc: 'one\ntwo\nthree', extensions: [selecting] }),
+      parent: document.body,
+    });
+    expect(view.dom.classList.contains('cm-selecting')).toBe(false);
+    // Everything, with the cursor on the first line, as after selecting upwards.
+    view.dispatch({ selection: { anchor: view.state.doc.length, head: 0 } });
+    expect(view.dom.classList.contains('cm-selecting')).toBe(true);
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(view.dom.classList.contains('cm-selecting')).toBe(false);
+    view.destroy();
   });
 });

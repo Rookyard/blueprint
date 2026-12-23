@@ -494,8 +494,17 @@ class Builder {
           },
         ];
       }
+      const [test, ...others] = callback?.body ?? [];
+      const isTest = test?.s === 'return' && test.brief && others.length === 0;
+      // `plants.RemoveAll(one => one.Id == id)`
+      if (isTest && test.what && what.fn.t === 'member' && /^(removeAll|removeIf|removeWhere)$/i.test(name)) {
+        const label = `Remove ${thing(what.fn.of) || 'those'} where ${condition(test.what)}`;
+        return [{ kind: 'step', label, range, children: [], plain: true }];
+      }
       if (callback) {
-        const inner = this.callback(callback.body);
+        const all = this.callback(callback.body);
+        // What a test gives back is only worth a line where that's what it is all about.
+        const inner = isTest && all.length === 1 && all[0]?.kind === 'output' ? [] : all;
         const [only] = inner;
         const ms = thing(what.args[1]);
         let label = action(what, this.known);

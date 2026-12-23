@@ -144,8 +144,8 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
             const Glyph = kindIcon(box.kind);
             const noteCount = noted.get(box.id);
             const says = link
-              ? `${side === 'in' ? 'Used by' : `${verb(link.kind)}`} ${box.name}, ${kindWord(box.kind)}`
-              : `${box.name}, ${kindWord(box.kind)}, ${sayConnections(box.id, atlas)}${noteCount ? `, ${count(noteCount, 'note')}` : ''}, in ${shortPath(box.path)}`;
+              ? `${side === 'in' ? 'Used by' : `${verb(link.kind)}`} ${box.name}, ${kindWord(box.kind, box.name, box)}`
+              : `${box.name}, ${kindWord(box.kind, box.name, box)}, ${sayConnections(box.id, atlas)}${noteCount ? `, ${count(noteCount, 'note')}` : ''}, in ${shortPath(box.path)}`;
             return (
               // biome-ignore lint/a11y/useKeyWithClickEvents: the tree around it handles the keys
               <div
@@ -178,7 +178,7 @@ export function ListView({ scope, atlas, changed, onOut, onShow }: Props) {
                   <About target={{ symbolId: box.id }}>
                     <span className={cx('code', css.name)}>{box.name}</span>
                   </About>
-                  <small>{kindWord(box.kind)}</small>
+                  <small>{kindWord(box.kind, box.name, box)}</small>
                   {noteCount && !link ? <small className={css.note}>{count(noteCount, 'note')}</small> : null}
                 </span>
                 <span className={css.where}>{shortPath(box.path)}</span>

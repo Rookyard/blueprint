@@ -1,0 +1,20 @@
+.picture {
+  display: block;
+  flex: none;
+}
+.ink {
+  fill: currentColor;
+}
+.middle {
+  fill: color-mix(in srgb, currentColor 34%, transparent);
+}
+/* Light in every theme, like the paper it is. */
+.paper {
+  fill: light-dark(var(--panel), var(--ink));
+}
+/* There the words on a head are cut out of it, and so is the picture. */
+@media (forced-colors: active) {
+  .paper {
+    fill: none;
+  }
+}

@@ -7,6 +7,17 @@ import { codeHighlighter } from '../code/highlight';
 const soft = (color: string, percent: number, on = 'var(--panel)') =>
   `color-mix(in srgb, ${color} ${percent}%, ${on})`;
 
+/**
+ * A line with a color of its own keeps it under everything else: the selection is drawn behind the lines,
+ * and a colored line would cover it.
+ */
+export const UNDER = {
+  position: 'absolute',
+  inset: '0',
+  zIndex: '-9',
+  content: '""',
+};
+
 const theme = EditorView.theme({
   '&': {
     height: '100%',
@@ -28,12 +39,16 @@ const theme = EditorView.theme({
     marginLeft: '-1px',
   },
   '.cm-dropCursor': { borderLeft: '2px solid var(--accent)' },
-  '& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { background: 'var(--panel-3)' },
+  // Paler while the keyboard is somewhere else, for example in a menu about the selection, but still there.
+  '& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    background: soft('var(--code-selection)', 62),
+  },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     background: 'var(--code-selection)',
   },
   '.cm-activeLine': { background: 'transparent' },
-  '&.cm-focused .cm-activeLine': { background: 'var(--code-active-line)' },
+  // The selection is drawn behind the lines. A line with a color of its own would cover it.
+  '&.cm-focused:not(.cm-selecting) .cm-activeLine': { background: 'var(--code-active-line)' },
   '.cm-selectionMatch': {
     background: 'var(--panel-3)',
     borderRadius: '2px',
@@ -115,16 +130,15 @@ const theme = EditorView.theme({
   },
   '.cm-theirs': { position: 'relative' },
   '.cm-theirs::before': {
-    position: 'absolute',
-    inset: '0',
-    zIndex: '-1',
+    ...UNDER,
     background: soft('var(--who)', 11),
-    content: '""',
     opacity: '1',
     transition: 'opacity 1600ms linear',
   },
   '.cm-theirs[data-age="old"]::before': { opacity: '0' },
-  '.cm-revealed': { background: 'var(--accent-soft) !important' },
+  // Not the color of the line the cursor is on, which would cover this one.
+  '.cm-line.cm-line.cm-line.cm-revealed': { position: 'relative', background: 'transparent' },
+  '.cm-revealed::after': { ...UNDER, background: 'var(--accent-soft)' },
 
   // Marks beside functions
   '.cm-aboutGutter .cm-gutterElement': {
@@ -196,7 +210,7 @@ const theme = EditorView.theme({
   // Things that float
   '.cm-tooltip': {
     border: '0',
-    borderRadius: 'var(--radius-m)',
+    borderRadius: 'var(--radius-float)',
     background: 'var(--panel)',
     boxShadow: 'var(--lift)',
     color: 'var(--ink)',

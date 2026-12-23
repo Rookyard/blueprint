@@ -8,6 +8,7 @@ import {
   FolderSimple,
   Function as FunctionIcon,
   type Icon,
+  PaintBrush,
   Stack,
 } from '@phosphor-icons/react';
 import type { BoxKind } from './model/scene';
@@ -20,6 +21,7 @@ const ICONS: Record<BoxKind, Icon> = {
   class: Cube,
   type: BracketsCurly,
   value: Equals,
+  style: PaintBrush,
   file: FileCode,
   folder: FolderSimple,
   area: Stack,

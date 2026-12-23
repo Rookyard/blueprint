@@ -12,6 +12,8 @@ export interface ScannedBox {
   kind: 'function' | 'class' | 'method' | 'value';
   start: number;
   end: number;
+  /** Where its comment starts, when it isn't the one right above it. */
+  comment?: number;
   parent?: ScannedBox;
 }
 

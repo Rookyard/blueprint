@@ -31,7 +31,7 @@ import { askAgent } from '../chat/public';
 import { debugMenu } from '../debug/public';
 import { writeNote } from '../notes/public';
 import { takeApart } from '../parts/public';
-import { copyPath, duplicate, hold, paste, trash } from './actions';
+import { copyPath, duplicate, hold, paste, rowBeside, trash } from './actions';
 import type { Arrange, Row } from './rows';
 import { openSearch } from './searchState';
 import { collapseAll, revealInTree, startNew, startRename, toggle, useTree } from './tree';
@@ -41,7 +41,7 @@ const afterMenu = (work: () => unknown) => () => void setTimeout(work, 40);
 
 export function menuFor(
   rows: readonly Row[],
-  { arrange, isFinding }: { arrange: Arrange; isFinding: boolean },
+  { arrange, isFinding, all }: { arrange: Arrange; isFinding: boolean; all: readonly Row[] },
 ): MenuItem[] {
   const [row, ...others] = rows;
   const { held } = useTree.getState();
@@ -82,7 +82,7 @@ export function menuFor(
     icon: Trash,
     keys: keysHere('Delete'),
     danger: true,
-    run: afterMenu(() => trash(paths)),
+    run: afterMenu(() => trash(paths, rowBeside(all, paths))),
   };
   if (others.length > 0) {
     const files = rows.filter((r) => r.kind === 'file');

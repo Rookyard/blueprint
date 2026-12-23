@@ -151,8 +151,13 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.actions > [role='status'] {
+.actions > [role='status'],
+.actions > small {
   margin-right: auto;
+}
+.actions > small {
+  color: var(--ink-2);
+  font-size: var(--text-s);
 }
 
 .ways {
@@ -180,6 +185,14 @@
 .way svg {
   flex: none;
   margin-top: 1px;
+  color: var(--accent-text);
+}
+.way > svg:last-child {
+  align-self: center;
+  margin: 0 0 0 auto;
+  color: var(--ink-3);
+}
+.way:hover:not(:disabled) > svg:last-child {
   color: var(--accent-text);
 }
 .way > span {

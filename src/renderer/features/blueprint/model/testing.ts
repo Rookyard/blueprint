@@ -6,6 +6,9 @@ const at = (line: number, column = 0): Range => ({
   end: { line, column: column + 1 },
 });
 
+/** So many more files that a project isn't small, and starts with its areas. */
+export const OTHERS = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`src/other/file${i}.ts`, '']));
+
 /** `makeGraph({ 'src/a.ts': 'one two:hook Three:component' }, ['one>two', 'two>Three renders 12'])` */
 export function makeGraph(files: Record<string, string>, wires: string[] = []): ProjectGraph {
   const graph: ProjectGraph = { version: 1, status: 'ready', files: {}, symbols: {}, wires: {}, areas: [] };

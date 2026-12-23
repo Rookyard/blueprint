@@ -3,7 +3,6 @@ import { acceptCompletion, closeBrackets, closeBracketsKeymap } from '@codemirro
 import {
   cursorMatchingBracket,
   indentLess,
-  indentMore,
   selectParentSyntax,
   selectSyntaxLeft,
   selectSyntaxRight,
@@ -23,12 +22,12 @@ import {
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
-  lineNumbers,
   rectangularSelection,
   scrollPastEnd,
   tooltips,
 } from '@codemirror/view';
 import type { Settings } from '../../../../shared';
+import { foldsByDepth } from '../code/folds';
 import { changeMarks, changesField } from './changes';
 import { keysFor } from './commands';
 import { completions } from './complete';
@@ -44,6 +43,7 @@ import { ruler } from './ruler';
 import { type Session, sessionFacet } from './session';
 import { stickyFunctions } from './sticky';
 import { symbolReader, symbolsField } from './symbols';
+import { enterInTag, numbers, quotes, starOnEnter, tabKey } from './typing';
 
 /** Parts that can be swapped while the editor is open. */
 export class Parts {
@@ -59,6 +59,7 @@ export class Parts {
 const FOLD =
   '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="%"/></svg>';
 const folding: Extension = [
+  foldsByDepth,
   codeFolding({
     preparePlaceholder: (state, range) =>
       state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number,
@@ -85,12 +86,17 @@ const folding: Extension = [
   }),
 ];
 
+/** While something is selected, the line of the cursor has no color of its own. See `look.ts`. */
+export const selecting: Extension = EditorView.editorAttributes.compute(['selection'], (state) => ({
+  class: state.selection.ranges.some((range) => !range.empty) ? 'cm-selecting' : '',
+}));
+
 export function settingsPart(settings: Settings['editor']): Extension {
   return [
     settings.wrap ? EditorView.lineWrapping : [],
     // Inside everything else, so a joined symbol takes the color of what it's in.
     settings.ligatures ? Prec.lowest(joinedSymbols) : [],
-    settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
+    settings.lineNumbers ? [numbers, highlightActiveLineGutter()] : [],
     EditorView.editorAttributes.of({
       style: [`--code-size: ${settings.fontSize}px`, `--code-line: ${settings.lineHeight}`].join('; '),
     }),
@@ -109,8 +115,17 @@ export const basics = (session: Session): Extension => [
   // Its own list misses some letters that turn code around.
   highlightSpecialChars({ addSpecialChars: /[\u202a-\u202c\u2060-\u2069]/gu }),
   dropCursor(),
+  // Its own way is to write what's in a dropped file into the code.
+  EditorView.domEventHandlers({
+    drop: (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return false;
+      event.preventDefault();
+      return true;
+    },
+  }),
   indentOnInput(),
   bracketMatching(),
+  quotes,
   closeBrackets(),
   tooltips({ position: 'fixed', parent: document.body }),
   EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
@@ -121,7 +136,9 @@ export const basics = (session: Session): Extension => [
     { key: 'Mod-z', run: (view) => session.buffer.undo(view), preventDefault: true },
     { key: 'Mod-y', run: (view) => session.buffer.redo(view), preventDefault: true },
     { key: 'Mod-Shift-z', run: (view) => session.buffer.redo(view), preventDefault: true },
-    { key: 'Tab', run: indentMore, shift: indentLess },
+    { key: 'Tab', run: tabKey, shift: indentLess },
+    { key: 'Enter', run: starOnEnter },
+    { key: 'Enter', run: enterInTag },
     { key: 'Escape', run: simplifySelection },
     // On a Mac, Option with Shift and an arrow selects a word.
     { key: 'Shift-Alt-ArrowLeft', mac: 'Shift-Ctrl-Cmd-ArrowLeft', run: selectSyntaxLeft },
@@ -156,6 +173,7 @@ export function fullEditor(
     parts.indent.of([]),
     parts.readonly.of(EditorState.readOnly.of(readonly)),
     highlightActiveLine(),
+    selecting,
     highlightSelectionMatches({ minSelectionLength: 2, highlightWordAroundCursor: false }),
     indentGuides,
     finding,

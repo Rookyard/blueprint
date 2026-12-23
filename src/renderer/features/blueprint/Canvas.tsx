@@ -25,7 +25,8 @@ import {
 } from 'react';
 import { useMotion } from '../../app/motion';
 import { useProject } from '../../state/project';
-import { dragged, layoutFor, rememberMoved } from './arrangements';
+import { withCtrl } from '../../workspace/keys';
+import { dragged, layoutFor, rememberMoved, startMove, undoMove } from './arrangements';
 import { Box, type BoxProps } from './Box';
 import css from './Canvas.module.css';
 import { Frames } from './Frames';
@@ -391,11 +392,19 @@ export function Canvas(props: CanvasProps) {
       ? selected
       : (e.target as HTMLElement).closest<HTMLElement>('[data-box]')?.dataset.box;
     const box = shown.scene.boxes.find((b) => b.id === boxId);
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const handled = () => {
       e.preventDefault();
       e.stopPropagation();
     };
+    if (withCtrl(e) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      const back = undoMove(project, shownNow.current.scene);
+      if (!back) return;
+      handled();
+      show({ ...shownNow.current, layout: back.layout, arrived: new Set() });
+      bring(back.box);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       handled();
       onOut();
@@ -543,6 +552,11 @@ export function Canvas(props: CanvasProps) {
           else actions.select(node.id);
         }}
         onNodeDoubleClick={(_, node) => !isDoor(node.data.box) && actions.code(node.id)}
+        onNodeDragStart={(_, node) => {
+          startMove(project, shownNow.current.scene, node.id);
+          // Taking hold of a box takes no focus by itself, and Ctrl+Z should come here.
+          if (!frame.current?.contains(document.activeElement)) frame.current?.focus({ preventScroll: true });
+        }}
         onNodeDragStop={(_, node) => rememberMoved(project, shownNow.current.scene, node.id)}
         onPaneClick={() => actions.select(null)}
         onMoveStart={(event) => {

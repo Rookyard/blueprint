@@ -2,7 +2,7 @@
  * What the walkthrough shows, in order. Each stop knows when it makes sense for this project, what it
  * says right now, what on the screen it's about, and how to tell that the person did it.
  */
-import type { SymbolId, SymbolNode } from '../../../shared';
+import type { LanguageId, SymbolId, SymbolNode } from '../../../shared';
 import { api } from '../../api';
 import { useAgents } from '../../state/agents';
 import { useDebug } from '../../state/debug';
@@ -91,6 +91,20 @@ const has = (group: string) => allCommands().some((c) => c.id.startsWith(`${grou
 
 /** The debugger's own command for it. Without a debugger there's no such stop. */
 const HALT = 'debug.breakpoint';
+/** What the debugger can follow, see `src/main/debug`. */
+const DEBUGGED = new Set<LanguageId>([
+  'typescript',
+  'javascript',
+  'python',
+  'go',
+  'rust',
+  'c',
+  'cpp',
+  'csharp',
+  'ruby',
+  'swift',
+  'zig',
+]);
 
 /* ---- Agents ---- */
 
@@ -300,9 +314,7 @@ export const STOPS: Record<StopId, Stop> = {
     fits: (story) => {
       const { graph } = useGraph.getState();
       const language = graph.files[symbolOf(story)?.path ?? '']?.language ?? 'other';
-      return (
-        commandById(HALT) !== undefined && ['typescript', 'javascript', 'python', 'go'].includes(language)
-      );
+      return commandById(HALT) !== undefined && DEBUGGED.has(language);
     },
     words: (story) => {
       const symbol = symbolOf(story);

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
 import { readJava } from './java/read';
 import { scanJava } from './java/scan';
+import { loadTree } from './load';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './tree';
 
 const files = {
   'src/main/java/shop/App.java': `package shop;

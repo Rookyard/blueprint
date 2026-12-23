@@ -92,6 +92,9 @@ export class DapRefusal extends AppError {
 }
 
 type Take = (body: never) => void;
+/** For tests that failed on a computer nobody can look at: what was said, both ways. */
+export const overheard: { take: ((way: '>' | '<', message: DebugProtocol.ProtocolMessage) => void) | null } =
+  { take: null };
 interface Waiting {
   command: string;
   done(body: unknown): void;
@@ -158,12 +161,14 @@ export class DapClient {
   }
 
   private send(message: DebugProtocol.ProtocolMessage) {
+    overheard.take?.('>', message);
     const text = JSON.stringify(message);
     this.wire.write(`Content-Length: ${Buffer.byteLength(text)}\r\n\r\n${text}`);
   }
 
   private take(message: DebugProtocol.ProtocolMessage) {
     if (this.isClosed) return;
+    overheard.take?.('<', message);
     if (message.type === 'response') {
       const response = message as DebugProtocol.Response;
       const waiting = this.waiting.get(response.request_seq);

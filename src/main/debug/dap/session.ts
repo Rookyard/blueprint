@@ -23,6 +23,7 @@ import type {
   DriverStart,
 } from '../driver';
 import type { DapClient } from './client';
+import { ownPath } from './paths';
 
 export type Variable = DebugProtocol.Variable;
 export type Frame = DebugProtocol.StackFrame;
@@ -96,6 +97,9 @@ export const INITIALIZE = {
   supportsRunInTerminalRequest: true,
 };
 const QUICK = 15_000;
+const PAUSES_WITHIN = 2500;
+/** Going into and out of packages on one line ends somewhere, even in very long lines. */
+const MOST_DETOURS = 40;
 
 export interface SessionParts {
   title: string;
@@ -171,13 +175,101 @@ export abstract class DapSession implements DriverSession {
     return false;
   }
 
+  private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
+  /**
+   * For debuggers that know no "my code only". A step that ends in a package goes back out, and further in
+   * from there. True when it already goes on.
+   */
+  protected async aroundOthers(peer: Peer, stopped: Stopped): Promise<boolean> {
+    const { stepping } = this;
+    if (stopped.reason !== 'step' || !stepping) {
+      this.stepping = null;
+      return false;
+    }
+    const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
+    const skipped = (frame: Frame | undefined) => !!frame && this.isOthers(frame);
+    if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
+      stepping.detours++;
+      // Nothing of the project is left below: the function that was stepped through has ended.
+      const way = frames.every(skipped) ? 'continue' : this.wayOut(frames, stepping.kind);
+      stepping.back = way === 'stepOut';
+      await this.quietly(peer, way);
+      return true;
+    }
+    if (stepping.back && stepping.kind === 'into') {
+      stepping.back = false;
+      await this.quietly(peer, 'stepIn');
+      return true;
+    }
+    this.stepping = null;
+    return false;
+  }
+
+  /** Whether nobody wants to stop there on the way through. */
+  protected isOthers({ source }: Frame): boolean {
+    return !!source?.path && this.start.skip(source.path);
+  }
+
+  /** False for debuggers that can't count and can't write anything down. Then it happens here. */
+  protected readonly countsItself: boolean = true;
+  private passed = new Map<string, number>();
+  /** Whether somebody wants to stop at this breakpoint, this time. */
+  protected async isMeant(peer: Peer): Promise<boolean> {
+    const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
+    const here = [...this.files].find(([file]) => samePath(top?.source?.path, file))?.[1] ?? [];
+    const points = here.filter(({ line }) => line === top?.line);
+    if (!points.length || !top) return true;
+    let stops = false;
+    for (const point of points) {
+      const times = (this.passed.get(point.id) ?? 0) + 1;
+      this.passed.set(point.id, times);
+      if (times < (point.after ?? 1)) continue;
+      if (point.log) await this.writeDown(peer, point, top);
+      else stops = true;
+    }
+    return stops;
+  }
+  protected isAnswer(_body: DebugProtocol.EvaluateResponse['body']): boolean {
+    return true;
+  }
+  protected async writeDown(peer: Peer, point: DriverBreakpoint, { id, source, line }: Frame): Promise<void> {
+    const texts = await Promise.all(
+      (point.log ?? '').split(/\{([^{}]*)\}/).map(async (part, index) => {
+        if (index % 2 === 0) return part;
+        const asked = { expression: part, frameId: id, context: 'watch' };
+        const body = await peer.client
+          .request<DebugProtocol.EvaluateResponse['body']>('evaluate', asked, 5000)
+          .catch(() => null);
+        return body && this.isAnswer(body) ? body.result.replace(/^"(.*)"$/s, '$1') : `{${part}?}`;
+      }),
+    );
+    this.events.line({ kind: 'log', text: texts.join(''), file: source?.path, line });
+    this.hit(point.id);
+  }
+  /** Goes on past something. Somebody who takes a step still wants to get there. */
+  protected goPast(peer: Peer): Promise<void> {
+    const kind = this.stepping?.kind;
+    return this.quietly(peer, kind ? { over: 'next', into: 'stepIn', out: 'stepOut' }[kind] : 'continue');
+  }
+
+  /** The way out of a function nobody wants to be in. */
+  protected wayOut(_frames: Frame[], _kind: StepKind): string {
+    return 'stepOut';
+  }
+
   // Joining programs.
 
   /** Says hello, sets everything that has to be there before the first line, and lets it run. */
   protected async join(
     client: DapClient,
     name: string | null,
-    how: { command: 'launch' | 'attach'; args: object; adapter: string },
+    how: {
+      command: 'launch' | 'attach';
+      args: object;
+      adapter: string;
+      /** GDB until 15 runs the program as soon as it hears of it, so everything else is said before that. */
+      last?: boolean;
+    },
   ): Promise<Peer> {
     const peer: Peer = {
       key: this.made++,
@@ -194,15 +286,22 @@ export abstract class DapSession implements DriverSession {
     };
     this.peers.push(peer);
     this.listen(peer);
-    await client.request('initialize', { ...INITIALIZE, adapterID: how.adapter }, QUICK * 2);
+    // It can come together with the answer to hello.
     const ready = new Promise<void>((resolve) => client.on('initialized', () => resolve()));
-    const started = client.request(how.command, how.args);
-    started.catch(() => {});
-    await Promise.race([ready, started.then(() => ready)]);
+    await client.request('initialize', { ...INITIALIZE, adapterID: how.adapter }, QUICK * 2);
+    const launch = () => {
+      const started = client.request(how.command, how.args);
+      started.catch(() => {});
+      return started;
+    };
+    let started = how.last ? null : launch();
+    await (started ? Promise.race([ready, started.then(() => ready)]) : ready);
     peer.ready = true;
     await this.configure(peer);
     if (peer.key === 0) this.events.running();
-    await client.request('configurationDone', {}, QUICK);
+    if (started) await client.request('configurationDone', {}, QUICK);
+    // It hangs when something comes while it begins, and this would say nothing new to it.
+    started ??= launch();
     await started;
     return peer;
   }
@@ -282,7 +381,7 @@ export abstract class DapSession implements DriverSession {
     else this.files.delete(file);
     await Promise.all(this.peers.map((peer) => this.sendBreakpoints(peer, file)));
   }
-  private async sendBreakpoints(peer: Peer, file: string): Promise<void> {
+  protected async sendBreakpoints(peer: Peer, file: string): Promise<void> {
     if (peer.client.closed || !peer.ready) return;
     const key = `${peer.key} ${file}`;
     const round = (this.rounds.get(key) ?? 0) + 1;
@@ -293,8 +392,8 @@ export abstract class DapSession implements DriverSession {
     const breakpoints: DebugProtocol.SourceBreakpoint[] = list.map((b) => ({
       line: b.line,
       condition: b.when?.trim() || undefined,
-      hitCondition: b.after && b.after > 1 ? `>= ${b.after}` : undefined,
-      logMessage: b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
+      hitCondition: this.countsItself && b.after && b.after > 1 ? this.afterText(b.after) : undefined,
+      logMessage: this.countsItself && b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
     }));
     if (to !== null) breakpoints.push({ line: to });
     const body = await peer.client.request<DebugProtocol.SetBreakpointsResponse['body']>(
@@ -310,6 +409,10 @@ export abstract class DapSession implements DriverSession {
       if (got.id !== undefined) peer.numbers.set(got.id, asked.id);
       this.tell(peer, asked, got);
     });
+  }
+  /** "From the nth time on", as the debugger wants to hear it. */
+  protected afterText(times: number): string {
+    return `>= ${times}`;
   }
   /** Both debuggers put values in with `%s`, so a `%` of the person's own can need another. */
   protected logText(text: string): string {
@@ -387,6 +490,7 @@ export abstract class DapSession implements DriverSession {
     for (const id of why === 'breakpoint' ? hits : []) this.hit(id);
     peer.pause = { threadId: this.threadName(peer, peer.thread), why, breakpointId: hits[0], text };
     this.last = peer;
+    clearTimeout(this.slow);
     this.tellThreads();
     this.events.paused(peer.pause);
   }
@@ -439,13 +543,24 @@ export abstract class DapSession implements DriverSession {
         .filter((peer) => !peer.paused && !peer.client.closed)
         .map((peer) => peer.client.request('pause', { threadId: [...peer.threads.keys()][0] ?? 1 }, QUICK)),
     );
+    clearTimeout(this.slow);
+    this.slow = setTimeout(() => {
+      if (this.isOver || this.stopping || this.peers.some((peer) => peer.paused)) return;
+      const text = "It's waiting for something, and pauses as soon as it gets to its next line.";
+      this.events.line({ kind: 'app', text });
+    }, PAUSES_WITHIN);
+    this.slow.unref();
   }
+  /** Many programs can only stop between two lines, and one line can take for ever. */
+  private slow: NodeJS.Timeout | undefined;
   async goOn(threadId?: string): Promise<void> {
+    this.stepping = null;
     const peers = threadId ? [this.find(threadId).peer] : this.peers;
     await Promise.all(peers.filter((p) => p.paused).map((peer) => this.move(peer, 'continue', peer.thread)));
   }
   async step(kind: StepKind, threadId?: string): Promise<void> {
     const { peer, thread } = this.pausedAt(threadId);
+    this.stepping = { kind, detours: 0, back: false };
     await this.move(peer, { over: 'next', into: 'stepIn', out: 'stepOut' }[kind], thread);
   }
   async runTo(file: string, line: number): Promise<void> {
@@ -522,7 +637,9 @@ export abstract class DapSession implements DriverSession {
       { threadId: thread, startFrame: 0, levels },
       QUICK,
     );
-    return body.stackFrames ?? [];
+    const frames = body.stackFrames ?? [];
+    for (const { source } of frames) if (source?.path) source.path = ownPath(source.path);
+    return frames;
   }
   async stack(threadId?: string): Promise<DriverFrame[]> {
     const { peer, thread } = this.pausedAt(threadId);
@@ -655,8 +772,12 @@ export abstract class DapSession implements DriverSession {
   }
   async inside(ref: string, from: number, count: number): Promise<{ values: DebugValue[]; more: boolean }> {
     const held = this.holding(ref);
-    // One more than asked for, to know whether there is more.
-    const part = held.indexed ? { filter: 'indexed', start: from, count: count + 1 } : undefined;
+    if (held.indexed && from >= held.indexed) return { values: [], more: false };
+    // One more than asked for, to know whether there is more. Past the end some give an error, or things
+    // that aren't there.
+    const part = held.indexed
+      ? { filter: 'indexed', start: from, count: Math.min(count + 1, held.indexed - from) }
+      : undefined;
     const got = await this.variables(held, part);
     const page = part ? got : got.slice(from, from + count + 1);
     return { values: this.toValues(page.slice(0, count), held), more: page.length > count };
@@ -680,9 +801,16 @@ export abstract class DapSession implements DriverSession {
           await this.whyNotSet(error, held, value),
         );
       });
-    const variable: Variable = { ...body, name, variablesReference: body.variablesReference ?? 0 };
+    // Older versions of LLDB call it something else.
+    const now = body.value ?? (body as { result?: string }).result ?? value;
+    const variable: Variable = {
+      ...body,
+      name,
+      value: now,
+      variablesReference: body.variablesReference ?? 0,
+    };
     const shown = this.toValue(variable, { ...held, names: undefined });
-    return { ...(shown ?? { ref: null, value: body.value }), name, canSet: true };
+    return { ...(shown ?? { ref: null, value: now }), name, canSet: true };
   }
 
   protected async whyNotSet(error: Error, _held: Held, _value: string): Promise<string | undefined> {
@@ -728,6 +856,7 @@ export abstract class DapSession implements DriverSession {
   protected async finish(code: number | null): Promise<void> {
     if (this.isOver) return;
     this.isOver = true;
+    clearTimeout(this.slow);
     if (!this.stopping) await this.endPrograms().catch(() => {});
     for (const peer of this.peers) peer.client.close();
     this.peers = [];

@@ -13,10 +13,10 @@ import {
   isValid,
   replaceAll,
   replaceNext,
-  selectedText,
   showFirst,
   startFinding,
   stopFinding,
+  wantedText,
 } from '../view/find';
 import { reveal } from '../view/jump';
 import type { Session } from '../view/session';
@@ -36,10 +36,11 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
   const barCount = useStore(session.ui, (s) => s.barCount);
   const [find, setFind] = useState<Find>(() => ({
     ...last,
-    text: (view && selectedText(view.state)) ?? last.text,
+    text: (view && wantedText(view.state, last)) ?? last.text,
   }));
   const [count, setCount] = useState<Count>({ total: 0, at: 0, more: false });
   const input = useRef<HTMLInputElement>(null);
+  const other = useRef<HTMLInputElement>(null);
   const from = useRef(view?.state.selection.main.from ?? 0);
   const valid = isValid(find);
 
@@ -47,18 +48,23 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
   // biome-ignore lint/correctness/useExhaustiveDependencies: asking for the bar again starts over with the selection
   useEffect(() => {
     if (!view) return;
-    const text = selectedText(view.state);
+    // From inside the bar, what's selected in the file is only the match that shows. Their words stay.
+    const inside = input.current?.closest('search')?.contains(document.activeElement);
+    const text = inside ? null : wantedText(view.state, find);
     if (text) setFind((f) => ({ ...f, text }));
-    from.current = view.state.selection.main.from;
-    input.current?.focus();
-    input.current?.select();
+    if (!inside) from.current = view.state.selection.main.from;
+    const field = inside && replacing && find.text ? other.current : input.current;
+    field?.focus();
+    field?.select();
   }, [barCount]);
+  const opening = useRef(find);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new search is the only reason to look again
   useEffect(() => {
     if (!view) return;
     last = find;
     startFinding(view, find);
-    showFirst(view, find, from.current);
+    // Only opening the bar moves nobody away from where they are.
+    if (find !== opening.current) showFirst(view, find, from.current);
     refresh();
   }, [find]);
   // The count follows typing in the file and moving between matches.
@@ -166,6 +172,7 @@ export function FindBar({ session, replacing }: { session: Session; replacing: b
         <div className={css.barRow}>
           <div className={css.barField}>
             <input
+              ref={other}
               value={find.replace}
               placeholder="Replace with"
               aria-label="Replace with"
@@ -213,6 +220,7 @@ export function LineBar({ session }: { session: Session }) {
   const { view } = session;
   const barCount = useStore(session.ui, (s) => s.barCount);
   const input = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
   // biome-ignore lint/correctness/useExhaustiveDependencies: asking for the bar again takes the keyboard back
   useEffect(() => input.current?.focus(), [barCount]);
@@ -232,7 +240,7 @@ export function LineBar({ session }: { session: Session }) {
     reveal(view, { start: at, end: at }, true);
   };
   return (
-    <div className={css.bar}>
+    <div ref={bar} className={css.bar}>
       <div className={css.barRow}>
         <div className={css.barField} style={{ flexBasis: 160 }} data-problem={!valid}>
           <input
@@ -243,7 +251,11 @@ export function LineBar({ session }: { session: Session }) {
             inputMode="numeric"
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
-            onBlur={() => text === '' && session.set({ bar: null })}
+            onBlur={(e) => {
+              // Anywhere else in the window closes it. Another window doesn't, and neither does its own button.
+              if (!document.hasFocus() || bar.current?.contains(e.relatedTarget)) return;
+              session.set({ bar: null });
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') go();
               else if (e.key === 'Escape') close();

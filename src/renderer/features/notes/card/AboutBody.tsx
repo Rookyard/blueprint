@@ -12,7 +12,7 @@ import type { AboutTarget } from '../hover/controller';
 import { NoteSheet } from '../sheet/NoteSheet';
 import { writeNote } from '../write/open';
 import css from './AboutBody.module.css';
-import { endsOf, fileEnds, insideOf, kindColor, kindWord, membersOf } from './facts';
+import { endsOf, fileEnds, fullName, insideOf, kindColor, kindWord, membersOf, wordFor } from './facts';
 import { useLastChange } from './useLastChange';
 import { Wiring } from './Wiring';
 
@@ -49,7 +49,7 @@ function AboutSymbol({ id, notes, onLeave }: { id: SymbolId; notes: boolean; onL
   const out = useGraph((s) => s.out.get(id));
   const symbol = graph.symbols[id];
   const path = symbol?.path ?? pathOfSymbol(id);
-  const name = symbol ? id.slice(id.indexOf('#') + 1).replace(/~\d+$/, '') : nameOfSymbol(id);
+  const name = symbol ? fullName(graph, symbol) : nameOfSymbol(id);
   if (!symbol) {
     return (
       <>
@@ -88,7 +88,7 @@ function AboutSymbol({ id, notes, onLeave }: { id: SymbolId; notes: boolean; onL
             onLeave();
           }}
         >
-          {kindWord[symbol.kind]} in {path}, line {symbol.nameRange.start.line}
+          {wordFor(symbol)} in {path}, line {symbol.nameRange.start.line}
         </button>
       </div>
       {members.length > 0 && <Inside symbols={members} onLeave={onLeave} />}

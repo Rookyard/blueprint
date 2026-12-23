@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
 import { readGo } from './go/read';
 import { scanGo } from './go/scan';
+import { loadTree } from './load';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './tree';
 
 const files = {
   'go.mod': 'module example.com/shop\n\ngo 1.24\n',
@@ -110,7 +110,7 @@ describe('Go', () => {
     const graph = await readProject({
       'a.go': 'package a\n',
       'B.java': 'class B {}\n',
-      'c.css': '',
+      'c.txt': '',
     }).service.get();
     const said = Object.values(graph.files).map((f) => [f.path, f.language]);
     expect(said).toEqual([

@@ -30,6 +30,8 @@ export class PythonProject {
   readonly modules = new Map<ProjectPath, PyModule>();
   private methods: Map<string, SymbolId[]> | undefined;
   private roots: string[] | undefined;
+  /** Every folder with Python somewhere in it. */
+  private folders: Set<string> | undefined;
   private cache = new Map<string, Value | undefined>();
 
   set(module: PyModule) {
@@ -43,6 +45,7 @@ export class PythonProject {
   private forget() {
     this.methods = undefined;
     this.roots = undefined;
+    this.folders = undefined;
     this.cache.clear();
   }
 
@@ -79,8 +82,13 @@ export class PythonProject {
     const prefix = folder === '' ? '' : `${folder}/`;
     if (this.modules.has(`${prefix}__init__.py`))
       return { k: 'module', file: `${prefix}__init__.py`, folder };
-    for (const path of this.modules.keys()) if (path.startsWith(prefix)) return { k: 'module', folder };
-    return undefined;
+    if (!this.folders) {
+      this.folders = new Set(this.modules.size > 0 ? [''] : []);
+      for (const path of this.modules.keys())
+        for (let at = folderOf(path); at !== '' && !this.folders.has(at); at = folderOf(at))
+          this.folders.add(at);
+    }
+    return this.folders.has(folder) ? { k: 'module', folder } : undefined;
   }
   /** `shop.cart`, `.cart`, `..shop` */
   private findModule(from: ProjectPath, name: string): Value | undefined {

@@ -1,11 +1,13 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { packed } from './packaging/packed.ts';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), packed()],
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tests/node/**/*.test.ts'],
     environment: 'node',
+    setupFiles: ['tests/page.ts'],
     // Words and keys are those of Windows on every computer. Tests about a Mac ask for one themselves.
     env: { BLUEPRINT_SYSTEM: 'windows' },
     // Screen tests start with: // @vitest-environment happy-dom

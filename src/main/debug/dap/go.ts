@@ -4,14 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { DebugProtocol } from '@vscode/debugprotocol';
-import {
-  AppError,
-  type DebugTarget,
-  type DebugValue,
-  PRODUCT,
-  type StepKind,
-  type StopOnErrors,
-} from '../../../shared';
+import { AppError, type DebugTarget, type DebugValue, PRODUCT, type StopOnErrors } from '../../../shared';
 import { programEnv } from '../../agents/launch';
 import type { DebugDriver, DriverEvents, DriverFrame, DriverPause, DriverStart } from '../driver';
 import { DapClient, socketWire } from './client';
@@ -37,9 +30,9 @@ import {
   type Variable,
 } from './session';
 
+/** What Delve calls the two ways a program ends by itself, since version 1.26. */
+const FATAL = ['unrecovered-panic', 'runtime-fatal-throw'];
 const PANIC = 'runtime.gopanic';
-/** Going into and out of packages on one line ends somewhere, even in very long lines. */
-const MOST_DETOURS = 40;
 
 class GoSession extends DapSession {
   private program: Program | null = null;
@@ -51,7 +44,6 @@ class GoSession extends DapSession {
   private functions = new Map<number, string>();
   /** The function of ours it stopped at just now. */
   private at: string | undefined;
-  private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
 
   constructor(
     start: DriverStart,
@@ -137,8 +129,11 @@ class GoSession extends DapSession {
   }
 
   protected errorStops(when: StopOnErrors) {
-    // Delve always stops at a panic nobody catches. See `passBy` for "never".
-    return { filters: [], functions: [...(when === 'all' ? [PANIC] : []), ...this.entry] };
+    // Older ones always stop at a panic nobody catches, and don't listen here. See `passBy` for "never".
+    return {
+      filters: when === 'never' ? [] : FATAL,
+      functions: [...(when === 'all' ? [PANIC] : []), ...this.entry],
+    };
   }
   protected override async sendFunctions(peer: Peer, names: string[]): Promise<void> {
     const body = await peer.client.request<DebugProtocol.SetFunctionBreakpointsResponse['body']>(
@@ -159,10 +154,6 @@ class GoSession extends DapSession {
     return super.why(stopped, hit);
   }
 
-  override async step(kind: StepKind, threadId?: string): Promise<void> {
-    this.stepping = { kind, detours: 0, back: false };
-    await super.step(kind, threadId);
-  }
   protected override async passBy(peer: Peer, stopped: Stopped): Promise<boolean> {
     if (stopped.reason === 'exception' && this.errors === 'never') {
       await this.quietly(peer, 'continue');
@@ -173,41 +164,28 @@ class GoSession extends DapSession {
       this.entry = [];
       void this.setStopOnErrors(this.errors).catch(() => {});
     }
-    const { stepping } = this;
-    if (stopped.reason !== 'step' || !stepping) {
-      this.stepping = null;
-      return false;
-    }
-    // Delve knows no "my code only". A step that ends in a package goes back out, and further in from there.
-    const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
-    const skipped = (frame: Frame | undefined) => !!frame?.source?.path && this.start.skip(frame.source.path);
-    if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
-      stepping.detours++;
-      stepping.back = true;
-      // Nothing of the project is left below: the function that was stepped through has ended.
-      await this.quietly(peer, frames.every(skipped) ? 'continue' : 'stepOut');
-      return true;
-    }
-    if (stepping.back && stepping.kind === 'into') {
-      stepping.back = false;
-      await this.quietly(peer, 'stepIn');
-      return true;
-    }
-    this.stepping = null;
-    return false;
+    return this.aroundOthers(peer, stopped);
   }
 
   protected override async errorText(stopped: Stopped, peer: Peer): Promise<string | undefined> {
     if (this.at === PANIC) {
       const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
-      const value = await peer.client
-        .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
-          expression: 'e',
-          frameId: top?.id,
-          context: 'watch',
-        })
-        .catch(() => null);
-      return value ? `panic: ${panicText(value.result)}` : 'panic';
+      const read = (expression: string) =>
+        peer.client
+          .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
+            expression,
+            frameId: top?.id,
+            context: 'watch',
+          })
+          .catch(() => null);
+      let value = await read('e');
+      if (/unreadable/.test(value?.result ?? '')) {
+        // It looks up the kinds of things in the wrong place while they're only in a register. An error of
+        // Go's own lies in memory, and what it learns there it keeps.
+        await read('runtime.divideError');
+        value = await read('e');
+      }
+      return value && !/unreadable/.test(value.result) ? `panic: ${panicText(value.result)}` : 'panic';
     }
     const info = await peer.client
       .request<DebugProtocol.ExceptionInfoResponse['body']>('exceptionInfo', { threadId: peer.thread })
@@ -375,17 +353,18 @@ function toTarget({ run, title, kind, path: file }: GoFound, home: GoHome): Debu
   };
 }
 
-export const goDriver: DebugDriver = {
+/** Tests bring their own way to find it. */
+export const goDriverWith = (look: () => Promise<GoHome>): DebugDriver => ({
   language: 'go',
   find: async (project) => {
     const found = await findGoTargets(project);
     if (!found.length) return [];
-    const home = await findGo();
+    const home = await look();
     return found.map((one) => toTarget(one, home));
   },
   forFile: async (project, file) => {
     const found = await goFile(project, file);
-    return found && toTarget(found, await findGo());
+    return found && toTarget(found, await look());
   },
   start: async (start, events) => {
     const run = start.target && runOf(start.target.id);
@@ -395,7 +374,7 @@ export const goDriver: DebugDriver = {
         "There's nothing here to start.",
         'Choose a package or its tests.',
       );
-    const home = await findGo();
+    const home = await look();
     if (!home.go)
       throw new AppError('needs', "Go isn't installed.", 'Get it from go.dev, then try once more.');
     if (!home.dlv) throw new AppError('needs', "Delve isn't installed, and Go needs it for this.", GET_DELVE);
@@ -406,4 +385,5 @@ export const goDriver: DebugDriver = {
     await session.open();
     return session;
   },
-};
+});
+export const goDriver = goDriverWith(() => findGo());

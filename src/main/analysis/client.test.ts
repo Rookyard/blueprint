@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Emitter } from '../../core/emitter';
 import type { GraphDelta } from '../../shared';
 import { GraphClient, type ReaderProcess } from './client';
@@ -19,6 +19,7 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 /** Both sides in one thread, with everything copied on the way like between real processes. */
 function together() {
   const crash: Array<() => void> = [];
+  let hangsAt: string | null = null;
   const start = (): ReaderProcess => {
     let isAlive = true;
     const toDesktop: Array<(message: FromReader) => void> = [];
@@ -30,7 +31,15 @@ function together() {
         if (isAlive) for (const listener of listeners) listener(copy);
       });
     };
-    serveReader({ send: (m) => post(toDesktop, m), listen: (l) => toReader.push(l) });
+    let hangs = false;
+    serveReader({
+      send: (m) => {
+        // Nobody hears from it again after that.
+        if (!hangs) post(toDesktop, m);
+        hangs ||= m.say === 'at' && m.path !== null && m.path === hangsAt;
+      },
+      listen: (l) => toReader.push(l),
+    });
     crash.push(() => {
       isAlive = false;
       for (const exit of exits) exit(1);
@@ -48,7 +57,15 @@ function together() {
   const deltas: GraphDelta[] = [];
   emitter.on('graph:changed', (delta) => deltas.push(delta));
   const client = new GraphClient(root, async () => ['a.ts', 'b.ts'], emitter, start);
-  return { client, deltas, crash: () => crash[crash.length - 1]?.(), starts: () => crash.length };
+  return {
+    client,
+    deltas,
+    crash: () => crash[crash.length - 1]?.(),
+    starts: () => crash.length,
+    hangAt: (path: string) => {
+      hangsAt = path;
+    },
+  };
 }
 
 describe('reading code in another process', () => {
@@ -92,5 +109,45 @@ describe('reading code in another process', () => {
     await client.get();
     crash();
     await expect(client.get()).rejects.toMatchObject({ code: 'reader-stopped' });
+  });
+  it('leaves out a file that it never comes back from, and reads the rest', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { client, hangAt, starts } = together();
+      hangAt('b.ts');
+      const reading = client.get();
+      while (starts() < 2) {
+        await vi.advanceTimersByTimeAsync(5000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const graph = await reading;
+      expect(Object.keys(graph.symbols)).toEqual(['a.ts#a']);
+      expect(graph.files['b.ts']?.problem).toContain('stopped the code reader');
+      expect(graph.status).toBe('ready');
+      await client.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('leaves out a file that a change made endless', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { client, hangAt, starts } = together();
+      await client.get();
+      hangAt('b.ts');
+      await writeFile(path.join(root, 'b.ts'), 'export function b(): number { return 3; }\nlet endless;\n');
+      await client.filesChanged(['b.ts']);
+      while (starts() < 2) {
+        await vi.advanceTimersByTimeAsync(5000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const graph = await client.get();
+      expect(graph.files['b.ts']?.problem).toContain('stopped the code reader');
+      expect(Object.keys(graph.symbols)).toEqual(['a.ts#a']);
+      expect(starts()).toBe(2);
+      await client.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -90,7 +90,7 @@ export function pictureOf(
       parts.push(`<rect x="${x + 11}" y="${y + 10}" width="7" height="11" rx="1.5" fill="${kind}"/>`);
     }
     const onHead = box.outside ? ink : color('var(--box-ink)');
-    const says = box.look === 'full' ? kindWord(box.kind) : '';
+    const says = box.look === 'full' ? kindWord(box.kind, box.name) : '';
     text(
       x + (box.outside ? 26 : 12),
       y + 20,

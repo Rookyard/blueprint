@@ -38,6 +38,9 @@ describe('colored lines', () => {
     expect(languageOf('.gitignore')?.name).toBe('Properties files');
     expect(languageOf('Dockerfile')?.name).toBe('Dockerfile');
     expect(languageOf('notes.txt')).toBeNull();
+    // Mathematica and Octave have this ending too.
+    expect(languageOf('Cart.m')?.name).toBe('Objective-C');
+    expect(languageOf('cart.inl')?.name).toBe('C++');
   });
 });
 describe('small tools', () => {

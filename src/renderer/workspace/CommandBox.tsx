@@ -341,6 +341,7 @@ const BOX_COLORS: Record<SymbolKind, string> = {
   class: 'var(--box-class)',
   type: 'var(--box-value)',
   value: 'var(--box-value)',
+  style: 'var(--box-value)',
   file: 'var(--box-file)',
 };
 const boxIcon = (kind: SymbolKind) => (

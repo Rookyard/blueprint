@@ -1,6 +1,7 @@
 /** Groups a project's files the way a person would explain it: "Screens", "Hooks", "Data". */
 import type { Area, ProjectPath } from '../../shared';
 import { baseName, folderOf } from '../../shared';
+import { languageFor } from './languages';
 
 const MOST = 12;
 /** So many files fit in one picture. More need groups. */
@@ -36,6 +37,9 @@ const FRIENDLY: Record<string, string> = {
   img: 'Images',
   infra: 'Infrastructure',
   interfaces: 'Types',
+  js: 'Scripts',
+  layouts: 'Layouts',
+  less: 'Styles',
   lib: 'Library',
   libs: 'Libraries',
   locales: 'Translations',
@@ -48,12 +52,17 @@ const FRIENDLY: Record<string, string> = {
   prisma: 'Database',
   public: 'Public files',
   routes: 'Routes',
+  sass: 'Styles',
   schemas: 'Data shapes',
   screens: 'Screens',
   scripts: 'Scripts',
+  scss: 'Styles',
   src: 'App',
+  static: 'Public files',
   stores: 'State',
   store: 'State',
+  styles: 'Styles',
+  stylesheets: 'Styles',
   types: 'Types',
   typings: 'Types',
   ui: 'Interface',
@@ -112,14 +121,11 @@ export function isTestFile(path: ProjectPath): boolean {
   )
     return true;
   const name = baseName(path);
-  return (
-    /\.(test|spec|e2e|cy|stories)\.[a-z]+$/i.test(name) ||
-    /^test_.+\.py$|_test\.(py|go)$|^conftest\.py$|[a-z]Tests?\.swift$/.test(name)
-  );
+  return /\.(test|spec|e2e|cy|stories)\.[a-z]+$/i.test(name) || languageFor(path)?.tests?.test(path) === true;
 }
 const isSetupFile = (path: ProjectPath) =>
-  /(^|\/)Package(@swift-[\d.]+)?\.swift$/.test(path) ||
-  /^\.[^/]+\/|(^|\/)docs?\/(source\/)?conf\.py$|(^|\/)([^/]*\.config|\.[^/]*rc|jest\.preset)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
+  languageFor(path)?.setup?.test(path) === true ||
+  /^\.[^/]+\/|(^|\/)([^/]*\.config|\.[^/]*rc|jest\.preset)\.[a-z.]+$|(^|\/)(setup|noxfile|gulpfile|gruntfile|jest\.setup|vitest\.setup|vite-env\.d|next-env\.d|env\.d)\.[a-z]+$/i.test(
     path,
   );
 
@@ -375,6 +381,7 @@ function splitByName(group: Group, room: number): Group[] {
     const name = stem(path);
     if (/^use[A-Z-]/.test(name)) put('Hooks', path);
     else if (/\.(tsx|jsx|vue|svelte)$/.test(path) && /^[A-Z]/.test(name)) put('Components', path);
+    else if (/\.(css|scss|less)$/.test(path)) put('Styles', path);
     else if ((heads.get(headOf(path)) ?? 0) >= 2 && headOf(path).length > 2)
       put(friendlyName(headOf(path)), path);
     else if (/^(types?|interfaces?|constants?)$|\.d$/.test(name)) put('Types', path);
@@ -411,9 +418,13 @@ function splitByName(group: Group, room: number): Group[] {
     result.push({ folder, files: rest.sort(), id: `area:${folder}`, name: 'Everything else' });
   return result;
 }
-const stem = (path: ProjectPath) => baseName(path).replace(/\.[^.]+$/, '');
+const stem = (path: ProjectPath) => baseName(path).replace(/(\.module)?\.[^.]+$/, '');
 
 function nameFor(group: Group): string {
+  if (group.files.length > 1 && group.files.every((path) => /\.(h|hh|hpp|hxx)$/i.test(path)))
+    return 'Headers';
+  if (group.files.length > 0 && group.files.every((path) => /\.html?$/.test(path)) && group.folder === '')
+    return 'Pages';
   if (group.folder === '') return group.rest || group.files.length > 0 ? 'Main files' : 'Project';
   const parts = group.folder.split('/');
   // `packages/cart/src` is about the cart.

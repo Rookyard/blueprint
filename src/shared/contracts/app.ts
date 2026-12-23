@@ -11,6 +11,8 @@ export interface AppInfo {
   hours24?: boolean;
   /** The person's own folder, like `/Users/sam`. A Mac writes addresses in it as `~/Projects/kettle`. */
   home?: string;
+  /** The film of the very first start plays over the window right now. */
+  firstOpening?: boolean;
 }
 
 export interface WindowState {
@@ -56,6 +58,10 @@ export interface AppApi {
    * `app:command` and `app:open-folder` from now on. Call it again when commands or keys change.
    */
   menuBar(input: MenuBarInput): Promise<void>;
+  /** Plays the film of the very first start over the whole screen. It ends in this window. */
+  playFirstOpening(): Promise<void>;
+  /** The room behind that film is ready. Answers when the film hands over to it, or at once if none plays. */
+  behindFirstOpening(): Promise<void>;
 }
 
 export interface AppEvents {

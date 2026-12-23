@@ -1,6 +1,8 @@
 import type { ProjectPath, Range, SymbolId } from './common';
 
-export type SymbolKind = 'function' | 'component' | 'hook' | 'method' | 'class' | 'type' | 'value' | 'file';
+/** `style` is a rule in a stylesheet, or a few that are about the same thing. */
+export type SymbolKind =
+  'function' | 'component' | 'hook' | 'method' | 'class' | 'type' | 'value' | 'style' | 'file';
 
 export interface Param {
   name: string;
@@ -57,7 +59,35 @@ export interface GraphFile {
   packages: string[];
   problem?: string;
 }
-export type LanguageId = 'typescript' | 'javascript' | 'python' | 'go' | 'java' | 'swift' | 'other';
+/** What each one is, and which files are in it, is in `core/analysis/table.ts`. */
+export type LanguageId =
+  | 'typescript'
+  | 'javascript'
+  | 'python'
+  | 'go'
+  | 'java'
+  | 'swift'
+  | 'rust'
+  | 'c'
+  | 'cpp'
+  | 'objc'
+  | 'csharp'
+  | 'kotlin'
+  | 'scala'
+  | 'dart'
+  | 'php'
+  | 'ruby'
+  | 'lua'
+  | 'elixir'
+  | 'gdscript'
+  | 'shell'
+  | 'powershell'
+  | 'zig'
+  | 'html'
+  | 'css'
+  | 'scss'
+  | 'less'
+  | 'other';
 
 /** A group of folders that belong together, for the top level of the blueprint. */
 export interface Area {
@@ -120,6 +150,8 @@ export interface HoverInfo {
   range: Range;
   /** Type line, as code. */
   code?: string;
+  /** The file it's from, when that's in another language: the rule behind a class. */
+  codePath?: ProjectPath;
   doc?: string;
   /** Set when the thing under the pointer is a box in the blueprint. */
   symbolId?: SymbolId;

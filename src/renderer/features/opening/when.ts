@@ -1,5 +1,6 @@
 /** Should the opening play? The answer stays the same until it has played. */
 import { PRODUCT } from '../../../shared';
+import { useProject } from '../../state/project';
 import { settingsNow } from '../../state/settings';
 
 const KEY = `${PRODUCT.slug}.opening.day`;
@@ -22,7 +23,13 @@ export function rememberOpening(now = new Date()) {
   }
 }
 
+/** The film of the very first start plays over this window right now, in a window of its own. */
+export const behindTheFilm = (): boolean => useProject.getState().app.firstOpening === true;
+/** The film is over, or this window started again without it. */
+export const filmIsOver = () => useProject.setState((s) => ({ app: { ...s.app, firstOpening: false } }));
+
 export function shouldPlayOpening(now = new Date()): boolean {
+  if (behindTheFilm()) return true;
   const { opening } = settingsNow().appearance;
   if (opening === 'never') return false;
   return opening === 'always' || remembered() !== dayOf(now);

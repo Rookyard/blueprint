@@ -40,6 +40,7 @@ async function open(
       attribution: new ChangeAttribution(),
       settings: () => ({ keepDays: 90, maxSizeMb: 1000, maxFileMb: 5, ...more.settings }),
       symbols: (path, text) => graph.parseText(path, text),
+      touched: (...change) => graph.touched(...change),
       now: more.now ?? (() => clock.now),
     });
     await history.start();

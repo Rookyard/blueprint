@@ -118,7 +118,12 @@ function ChangeKeys({
   onClose: () => void;
 }) {
   return (
-    <Dialog open={command !== null} onClose={onClose} title={command ? `Keys for ${command.title}` : ''}>
+    <Dialog
+      open={command !== null}
+      onClose={onClose}
+      title={command ? `Keys for ${command.title}` : ''}
+      art="keys"
+    >
       {command && <Recorder command={command} commands={commands} own={own} onClose={onClose} />}
     </Dialog>
   );

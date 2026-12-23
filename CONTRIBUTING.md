@@ -161,18 +161,16 @@ Your change is shared under the same [MIT license](LICENSE) as the rest, and you
 <summary><b>A language in the blueprint</b></summary>
 <br>
 
-Go is a good one to copy: a grammar and about four files.
+Rust is a good one to copy: one folder, `src/core/analysis/rust`, and one line in `src/core/analysis/table.ts`.
 
-1. Add the grammar as a development package. It has to come with WebAssembly, like `tree-sitter-go` does. Load
-   it in `src/core/analysis/data`, next to the others, and list it in `assets.ts` and `tree.ts`.
-2. Tell `src/core/analysis/languages.ts` which files are in it, and add its name to `LanguageId` in
-   `src/shared/contracts/graph.ts`.
-3. Make a folder like `src/core/analysis/go`: `read.ts` finds the boxes in one file, `links.ts` finds what they
-   use in other files, `scan.ts` finds functions without a parser, for changes that come in while you type.
-4. Say how a function comes apart into steps in `src/core/analysis/parts`, and put it all together in `trees.ts`
-   and `touched.ts`.
-5. Write tests like `go.test.ts`, with small projects that look like real ones. Then open a big open source
-   project in that language and check a few wires by hand.
+1. Add the grammar as a development package. If it comes without WebAssembly, `node scripts/grammar.mjs` makes that
+   from its source.
+2. Describe the language in a `spec.ts`: which parts of the code are functions, types and calls, and how one file
+   names another. The boxes, wires, notes and steps come from that.
+3. Write a small project in it (`sample.ts`). Every language has to pass the same checklist with its own.
+4. Open a big open source project in that language and check a few wires by hand.
+
+[Adding a language](src/core/analysis/README.md#adding-a-language) has all of it in a page.
 
 A wire that's missing is better than one that's wrong. When you can only guess, mark it `likely`.
 

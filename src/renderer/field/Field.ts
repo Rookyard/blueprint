@@ -21,7 +21,7 @@ import {
   skyInks,
   sunStamp,
 } from './sky';
-import { type Building, chimneyOf, drawBuilding, planTown, type TownProject } from './town';
+import { type Building, chimneyOf, drawBuilding, planTown, type TownProject, topOf } from './town';
 
 export interface FieldOptions {
   /** CSS pixels per dot. Very large windows get slightly bigger dots. */
@@ -32,6 +32,8 @@ export interface FieldOptions {
   calm?: boolean;
   /** The element the picture fills. Without it, the canvas is stretched by its own styles. */
   frame?: HTMLElement;
+  /** Dots that a layer empties let through what's behind the canvas. */
+  seeThrough?: boolean;
 }
 
 /**
@@ -66,6 +68,22 @@ export interface Layer {
   /** Before the picture is drawn: move things. Gets the milliseconds since the last frame. */
   move?: (delta: number) => void;
   draw: (frame: LayerFrame) => void;
+  /**
+   * After everything is drawn, right before it's shown: the last word on every dot. `still` is the part
+   * of the picture that never moves: sky, hills and ground.
+   */
+  finish?: (dots: Dots, still: Uint32Array) => void;
+}
+
+/** Someone else says how far each part of the town is, by its place from left to right, in dots. */
+export interface Direction {
+  /** 0 is under the ground, 1 is all there. */
+  house: (x: number) => number;
+  pole: (x: number) => number;
+  /** The wire hangs from the left edge up to here. */
+  wire: number;
+  /** Which share of the usual lights is on. */
+  lit: (x: number) => number;
 }
 
 /** A part of the picture, in CSS pixels. */
@@ -112,6 +130,11 @@ const SPARK = 420;
 const brightness = (color: Ink) => (color & 0xff) * 3 + ((color >>> 8) & 0xff) * 6 + ((color >>> 16) & 0xff);
 const clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 const settle = (t: number) => 1 - (1 - clamp(t)) ** 3;
+/** How high a wire between two poles hangs, a part of the way from one to the other. */
+function hangs(a: { x: number; y: number }, b: { x: number; y: number }, t: number, ground: number) {
+  const sag = Math.min(8, (b.x - a.x) / 9);
+  return Math.min(ground - 1, a.y + 2 + (b.y - a.y) * t + Math.sin(Math.PI * t) * sag);
+}
 
 export class Field {
   private context: CanvasRenderingContext2D;
@@ -145,6 +168,9 @@ export class Field {
   private buildings: Building[] = [];
   private hovered: string | null = null;
   private town: Growth = { state: 'up', at: 0, ms: 0, from: 0 };
+  private direction: Direction | null = null;
+  /** The wire from pole to pole, as it was drawn last. */
+  private hung: Array<{ x: number; y: number }> = [];
 
   private before: Uint32Array<ArrayBuffer> | null = null;
   private blank: Ink | null = null;
@@ -178,7 +204,7 @@ export class Field {
     private canvas: HTMLCanvasElement,
     options: FieldOptions = {},
   ) {
-    const context = canvas.getContext('2d', { alpha: false });
+    const context = canvas.getContext('2d', { alpha: options.seeThrough ?? false });
     if (!context) throw new Error('This window has no canvas.');
     this.context = context;
     this.wanted = options.dot ?? 3;
@@ -276,6 +302,33 @@ export class Field {
     this.town = { state: 'hidden', at: this.time, ms: 0, from: 0 };
     this.wake();
   }
+  /** Someone else decides how far the town is, until they hand back null. */
+  direct(direction: Direction | null) {
+    this.direction = direction;
+    if (direction) this.town = { state: 'up', at: this.time, ms: 0, from: 0 };
+    this.wake();
+  }
+  /** The buildings of the projects, left to right, in dots. */
+  houses(): Array<{ x: number; width: number; height: number }> {
+    return this.buildings.flatMap((b) =>
+      b.project ? [{ x: b.x, width: b.width, height: Math.max(b.height, topOf(b)) }] : [],
+    );
+  }
+  /** The tops of the poles, left to right, in dots, once the town was drawn. */
+  poles(): Array<{ x: number; y: number }> {
+    return this.hung.slice(1, -1);
+  }
+  /** How high the wire hangs at a place, in dots. */
+  wireAt(x: number): number {
+    const i = this.hung.findIndex((pole) => pole.x > x);
+    const [a, b] = [this.hung[i - 1], this.hung[i]];
+    return a && b ? hangs(a, b, (x - a.x) / (b.x - a.x), this.groundAt()) : this.groundAt() - POLE;
+  }
+  /** Draws fewer and bigger dots from now on, for a computer that can't keep up. */
+  coarser(by = 1.35) {
+    this.wanted = this.size * by;
+    this.resize();
+  }
   /** The project whose building is under a point in the canvas, in CSS pixels. */
   projectAt(x: number, y: number): { project: TownProject; box: DOMRect } | null {
     if (this.town.state === 'hidden') return null;
@@ -341,14 +394,14 @@ export class Field {
     this.sunShape = shape;
     this.wake();
   }
-  /** Where the sun or moon is, in dots. */
-  sunSpot(): { x: number; y: number; r: number } {
+  /** Where the sun or moon is, in dots, or where it would be at another height. */
+  sunSpot(at = this.sky?.sunHeight ?? 0.5): { x: number; y: number; r: number } {
     const { width, height } = this.dots;
     const ground = this.groundAt();
     const r = Math.max(8, Math.round(Math.min(width, height) * 0.085));
     return {
       x: Math.round(width * 0.76),
-      y: Math.round(ground - r * 0.2 - (this.sky?.sunHeight ?? 0.5) * (ground - r * 1.6)),
+      y: Math.round(ground - r * 0.2 - at * (ground - r * 1.6)),
       r,
     };
   }
@@ -639,6 +692,7 @@ export class Field {
         },
       });
     }
+    this.layer?.finish?.(dots, this.base);
     this.context.putImageData(dots.image, 0, 0);
     this.drawn = true;
   }
@@ -849,11 +903,17 @@ export class Field {
       }
     }
     this.drawWires(inks, ground, time, spark);
+    const { direction } = this;
     for (const b of this.buildings) {
-      const rise = this.grown(b.x + b.width / 2);
+      const middle = b.x + b.width / 2;
+      const rise = direction ? direction.house(middle) : this.grown(middle);
       const hovered = this.hovered !== null && b.project?.id === this.hovered;
-      drawBuilding(dots, b, ground, inks, time, rise, hovered, b === first ? litFirst : lit);
-      if (rise === 1) this.drawSmoke(b, inks, ground, time);
+      const light = direction ? usual * direction.lit(middle) : b === first ? litFirst : lit;
+      // Clocks and lamps are always on, unless the whole house has no light yet.
+      const dim = direction ? 1 - direction.lit(middle) : 0;
+      const own = dim > 0 ? { ...inks, window: mix(inks.window, inks.town, dim * 0.88) } : inks;
+      drawBuilding(dots, b, ground, own, time, rise, hovered, light);
+      if (rise === 1 && (!direction || light > 0)) this.drawSmoke(b, inks, ground, time);
     }
   }
   /** The house that lights up first: the one asked for, or a tall one near the middle. */
@@ -888,7 +948,7 @@ export class Field {
   }
   /** Poles stand between the buildings and carry one wire through the whole town. */
   private drawWires(inks: SkyInks, ground: number, time: number, spark: number | null) {
-    const { dots } = this;
+    const { dots, direction } = this;
     const poles: Array<{ x: number; y: number }> = [];
     let end = -40;
     for (const [i, b] of this.buildings.entries()) {
@@ -898,7 +958,7 @@ export class Field {
       const x = Math.round(b.x + b.width + gap / 2);
       if (x - end < MIN_SPAN) continue;
       end = x;
-      const up = Math.round(POLE * this.grown(x, 60));
+      const up = Math.round(POLE * (direction ? direction.pole(x) : this.grown(x, 60)));
       poles.push({ x, y: ground - up });
       if (up < 1) continue;
       dots.rect(x, ground - up, 1, up, inks.town);
@@ -913,15 +973,15 @@ export class Field {
       ...poles,
       { x: Math.max(dots.width + 10, last.x + 60), y: last.y },
     ];
+    this.hung = line;
+    const reach = direction?.wire ?? dots.width;
     for (const [i, a] of line.entries()) {
       const b = line[i + 1];
       if (!b) break;
       const span = b.x - a.x;
-      const sag = Math.min(8, span / 9);
-      const yAt = (t: number) =>
-        Math.min(ground - 1, a.y + 2 + (b.y - a.y) * t + Math.sin(Math.PI * t) * sag);
+      const yAt = (t: number) => hangs(a, b, t, ground);
       let was = Math.round(yAt(0));
-      for (let step = 0; step <= span; step++) {
+      for (let step = 0; step <= span && a.x + step <= reach; step++) {
         const y = Math.round(yAt(step / span));
         // Fill the steps, so a steep wire has no holes.
         dots.rect(a.x + step, Math.min(y, was + 1), 1, Math.max(1, Math.abs(y - was)), inks.town);
@@ -931,7 +991,7 @@ export class Field {
         const y = yAt((spark - a.x) / span);
         dots.rect(spark - 1, y - 1, 3, 3, inks.window);
       }
-      if (this.calm || this.town.state !== 'up') continue;
+      if (this.calm || direction || this.town.state !== 'up') continue;
       // Now and then something travels along the wire.
       const t = ((time / 26 + i * 137) % 620) / span;
       if (t < 1) dots.rect(a.x + span * t - 1, yAt(t) - 1, 2, 2, inks.window);

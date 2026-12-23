@@ -47,9 +47,20 @@ export const debugLook = EditorView.theme({
   },
   '.cm-stop[data-point][data-here] svg:first-child': { width: '6px', height: '6px', marginRight: '3px' },
 
-  '.cm-line.cm-nowLine, &.cm-focused .cm-line.cm-nowLine': { background: 'var(--changed-soft)' },
-  '.cm-line.cm-errorLine, &.cm-focused .cm-line.cm-errorLine': { background: 'var(--removed-soft)' },
-  '.cm-line.cm-callerLine, &.cm-focused .cm-line.cm-callerLine': { background: 'var(--panel-3)' },
+  // Under the selection, and stronger than the color of the line the cursor is on.
+  '.cm-line.cm-line.cm-line:is(.cm-nowLine, .cm-errorLine, .cm-callerLine)': {
+    position: 'relative',
+    background: 'transparent',
+  },
+  '.cm-line:is(.cm-nowLine, .cm-errorLine, .cm-callerLine)::after': {
+    position: 'absolute',
+    inset: '0',
+    zIndex: '-9',
+    background: 'var(--panel-3)',
+    content: '""',
+  },
+  '.cm-line.cm-nowLine::after': { background: 'var(--changed-soft)' },
+  '.cm-line.cm-errorLine::after': { background: 'var(--removed-soft)' },
 
   '.cm-values': {
     display: 'inline-flex',
@@ -62,6 +73,9 @@ export const debugLook = EditorView.theme({
     userSelect: 'none',
     pointerEvents: 'none',
   },
+  // Where long lines wrap nothing may be wider than the text, or the whole file slides sideways.
+  '.cm-lineWrapping .cm-values': { maxWidth: 'calc(100% - 4ch)' },
+  '.cm-lineWrapping .cm-values > span': { overflow: 'hidden', minWidth: '0', textOverflow: 'ellipsis' },
   '.cm-values i': { marginRight: '6px', fontStyle: 'normal', '--mono': '0' },
   '.cm-values span': { color: 'var(--ink-2)' },
   '.cm-values i, .cm-values span i': { color: 'var(--ink-3)' },
