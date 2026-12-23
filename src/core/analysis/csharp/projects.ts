@@ -21,7 +21,7 @@ export function implied(from: ProjectPath, project: CommonProject): Import[] {
     all.set('', []);
     for (const folder of folders) all.set(folder, []);
     for (const [path, text] of project.configs) {
-      for (const [tag] of text.matchAll(/<Using\s[^>]*>/g)) {
+      for (const [tag] of text.matchAll(/<Using\s[^<>]*>/g)) {
         const name = /\bInclude\s*=\s*"([\w.]+)"/.exec(tag)?.[1];
         const as = /\bAlias\s*=\s*"(\w+)"/.exec(tag)?.[1];
         if (name)

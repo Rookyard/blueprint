@@ -40,9 +40,9 @@ export function scriptAt(said: string, from: ProjectPath, project: CommonProject
   const scene = project.configs.get(path);
   let found: ProjectPath | undefined;
   if (scene !== undefined && path.endsWith('.tscn')) {
-    const node = /^\[node [^\]]*\]([^[]*)/m.exec(scene)?.[1] ?? '';
+    const node = /^\[node [^\]\n]*\]([^[]*)/m.exec(scene)?.[1] ?? '';
     const id = /^script\s*=\s*ExtResource\(\s*"?([^")\s]+)"?\s*\)/m.exec(node)?.[1];
-    for (const line of id === undefined ? [] : scene.matchAll(/^\[ext_resource [^\]]*\]/gm)) {
+    for (const line of id === undefined ? [] : scene.matchAll(/^\[ext_resource [^\]\n]*\]/gm)) {
       if (new RegExp(`\\bid="?${id?.replace(/\W/g, '\\$&')}"?[\\s\\]]`).test(line[0])) {
         const script = /\bpath="([^"]+)"/.exec(line[0])?.[1];
         const at = script && full(script, path, project);

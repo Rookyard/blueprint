@@ -5,7 +5,7 @@ export const rust: Language = {
   title: 'Rust',
   endings: ['rs'],
   settings: /(^|\/)Cargo\.toml$/,
-  made: { path: /(^|\/)target\/(debug|release|doc|package|tmp|[\w-]+-[\w-]+-[\w-]+)\// },
+  made: { path: /(^|\/)target\/(debug|release|doc|package|tmp|\w+(-\w*){2,})\// },
   tests: /(^|\/)tests?\.rs$|_tests?\.rs$/,
   setup: /(^|\/)build\.rs$/,
   joiner: '::',
