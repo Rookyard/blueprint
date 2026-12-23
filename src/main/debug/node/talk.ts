@@ -33,8 +33,8 @@ export class Talk {
   }
   /**
    * Node holds a small message back until the one before it is known to have arrived, and a system says
-   * so only after 40 to 200 ms, or together with the next thing that's sent. So something is sent. With
-   * this a step takes a few milliseconds.
+   * so only after 40 to 200 ms, or together with the next thing that's sent. So something is sent, and
+   * nobody waits that long for a step.
    */
   private nudge() {
     if (!this.direct || this.nudging) return;
