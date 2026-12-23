@@ -27,7 +27,7 @@ const LANGUAGES: Array<{ value: DebugLanguage; label: string }> = [
   { value: 'go', label: 'Go' },
 ];
 /** The usual port each language waits on. */
-const PORTS: Record<DebugLanguage, string> = { javascript: '9229', python: '5678', go: '2345' };
+const PORTS: Partial<Record<DebugLanguage, string>> = { javascript: '9229', python: '5678', go: '2345' };
 
 /** A file somebody pointed at comes first. The one that's only open comes after the project's own. */
 async function findTargets(path: ProjectPath | null, pointed: boolean): Promise<DebugTarget[]> {
@@ -157,7 +157,7 @@ function Choose({ path }: { path?: ProjectPath }) {
             label="Port"
             code
             inputMode="numeric"
-            placeholder={PORTS[language]}
+            placeholder={PORTS[language] ?? ''}
             value={port}
             problem={goodPort ? undefined : 'A number up to 65535.'}
             onChange={(e) => setPort(e.target.value.trim())}

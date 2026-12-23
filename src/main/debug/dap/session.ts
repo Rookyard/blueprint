@@ -96,6 +96,8 @@ export const INITIALIZE = {
   supportsRunInTerminalRequest: true,
 };
 const QUICK = 15_000;
+/** Going into and out of packages on one line ends somewhere, even in very long lines. */
+const MOST_DETOURS = 40;
 
 export interface SessionParts {
   title: string;
@@ -168,6 +170,38 @@ export abstract class DapSession implements DriverSession {
   protected said(_body: DebugProtocol.OutputEvent['body']): void {}
   /** True when this stop is nobody's business, and it already goes on. */
   protected async passBy(_peer: Peer, _stopped: Stopped): Promise<boolean> {
+    return false;
+  }
+
+  protected get stepsNow(): StepKind | null {
+    return this.stepping?.kind ?? null;
+  }
+  private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
+  /**
+   * For debuggers that know no "my code only". A step that ends in a package goes back out, and further in
+   * from there. True when it already goes on.
+   */
+  protected async aroundOthers(peer: Peer, stopped: Stopped): Promise<boolean> {
+    const { stepping } = this;
+    if (stopped.reason !== 'step' || !stepping) {
+      this.stepping = null;
+      return false;
+    }
+    const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
+    const skipped = (frame: Frame | undefined) => !!frame?.source?.path && this.start.skip(frame.source.path);
+    if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
+      stepping.detours++;
+      stepping.back = true;
+      // Nothing of the project is left below: the function that was stepped through has ended.
+      await this.quietly(peer, frames.every(skipped) ? 'continue' : 'stepOut');
+      return true;
+    }
+    if (stepping.back && stepping.kind === 'into') {
+      stepping.back = false;
+      await this.quietly(peer, 'stepIn');
+      return true;
+    }
+    this.stepping = null;
     return false;
   }
 
@@ -293,7 +327,7 @@ export abstract class DapSession implements DriverSession {
     const breakpoints: DebugProtocol.SourceBreakpoint[] = list.map((b) => ({
       line: b.line,
       condition: b.when?.trim() || undefined,
-      hitCondition: b.after && b.after > 1 ? `>= ${b.after}` : undefined,
+      hitCondition: b.after && b.after > 1 ? this.afterText(b.after) : undefined,
       logMessage: b.log ? `${MARK}${b.id}${MARK}${this.logText(b.log)}` : undefined,
     }));
     if (to !== null) breakpoints.push({ line: to });
@@ -310,6 +344,10 @@ export abstract class DapSession implements DriverSession {
       if (got.id !== undefined) peer.numbers.set(got.id, asked.id);
       this.tell(peer, asked, got);
     });
+  }
+  /** "From the nth time on", as the debugger wants to hear it. */
+  protected afterText(times: number): string {
+    return `>= ${times}`;
   }
   /** Both debuggers put values in with `%s`, so a `%` of the person's own can need another. */
   protected logText(text: string): string {
@@ -441,11 +479,13 @@ export abstract class DapSession implements DriverSession {
     );
   }
   async goOn(threadId?: string): Promise<void> {
+    this.stepping = null;
     const peers = threadId ? [this.find(threadId).peer] : this.peers;
     await Promise.all(peers.filter((p) => p.paused).map((peer) => this.move(peer, 'continue', peer.thread)));
   }
   async step(kind: StepKind, threadId?: string): Promise<void> {
     const { peer, thread } = this.pausedAt(threadId);
+    this.stepping = { kind, detours: 0, back: false };
     await this.move(peer, { over: 'next', into: 'stepIn', out: 'stepOut' }[kind], thread);
   }
   async runTo(file: string, line: number): Promise<void> {
@@ -680,9 +720,16 @@ export abstract class DapSession implements DriverSession {
           await this.whyNotSet(error, held, value),
         );
       });
-    const variable: Variable = { ...body, name, variablesReference: body.variablesReference ?? 0 };
+    // Older versions of LLDB call it something else.
+    const now = body.value ?? (body as { result?: string }).result ?? value;
+    const variable: Variable = {
+      ...body,
+      name,
+      value: now,
+      variablesReference: body.variablesReference ?? 0,
+    };
     const shown = this.toValue(variable, { ...held, names: undefined });
-    return { ...(shown ?? { ref: null, value: body.value }), name, canSet: true };
+    return { ...(shown ?? { ref: null, value: now }), name, canSet: true };
   }
 
   protected async whyNotSet(error: Error, _held: Held, _value: string): Promise<string | undefined> {
