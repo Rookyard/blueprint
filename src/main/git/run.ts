@@ -91,14 +91,25 @@ export async function findGit(): Promise<FoundGit> {
 }
 
 /** For everything. Without these, a folder that only looks like a repository could bring settings along. */
-const ALWAYS = ['-c', 'safe.bareRepository=explicit', '-c', 'core.quotePath=false', '-c', 'color.ui=false'];
+const set = (...settings: string[]) => settings.flatMap((setting) => ['-c', setting]);
+const ALWAYS = set(
+  'safe.bareRepository=explicit',
+  'core.quotePath=false',
+  'color.ui=false',
+  // Repositories inside this one are left alone. They'd bring settings that nobody said yes to.
+  'submodule.recurse=false',
+  'diff.ignoreSubmodules=dirty',
+);
 /** For looking. It writes nothing and starts nothing, whatever the settings say. */
 const LOOKING = [
   '--no-optional-locks',
-  ...['core.fsmonitor=false', 'log.showSignature=false', 'submodule.recurse=false'].flatMap((setting) => [
-    '-c',
-    setting,
-  ]),
+  ...set(
+    'core.fsmonitor=false',
+    'log.showSignature=false',
+    'i18n.logOutputEncoding=UTF-8',
+    // It would take the lock to write down which files are the same after all, right under someone's commit.
+    'diff.autoRefreshIndex=false',
+  ),
 ];
 
 export interface Ran {
@@ -137,6 +148,8 @@ export class Git {
     readonly program: GitProgram,
     /** The top of the repository. */
     readonly cwd: string,
+    /** For every run, like where the files are when the settings say something else. */
+    public env: Record<string, string> = {},
   ) {}
 
   async run(args: string[], input: RunInput = {}): Promise<Ran> {
@@ -153,6 +166,7 @@ export class Git {
       // A repository further up isn't this one.
       env: {
         ...this.program.env,
+        ...this.env,
         GIT_CEILING_DIRECTORIES: path.dirname(this.cwd),
         ...(takesNames(args) ? { GIT_LITERAL_PATHSPECS: '1' } : {}),
         ...input.env,

@@ -4,13 +4,17 @@ import { AppError } from '../../shared';
 /** A name and a password or token in an address are nobody's business. `git@host` stays: it's no secret. */
 export const hideTokens = (text: string): string =>
   text
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s@'"]*:)?([^/\s@'"]*)@/gi, (_whole, scheme, name, last) =>
-      name === undefined && /^(ssh|git)/i.test(scheme) ? `${scheme}${last}@` : scheme,
+    // Up to the last @ before the path: a password may hold one itself.
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s'"]*)@/gi, (_whole, scheme: string, who: string) =>
+      /^(ssh|git)/i.test(scheme) && !who.includes(':') ? `${scheme}${who}@` : scheme,
     )
+    .replace(/([?&][\w-]*(?:token|secret|password|key)=)[^&\s'"]+/gi, '$1[hidden]')
     .replace(
-      /\b(gh[opsu]_|github_pat_|glpat-|gldt-|ATBB|ATATT|x-token-auth:)[A-Za-z0-9_=-]{8,}/g,
+      /\b(gh[oprsu]_|github_pat_|glpat-|gldt-|ATBB|ATATT|x-token-auth:)[A-Za-z0-9_=-]{8,}/g,
       '[hidden]',
     );
+/** A name that's safe to show in a command someone may copy. Git allows signs a shell would act on. */
+export const typeable = (name: string): boolean => /^[\w./@+-]+$/.test(name) && !name.startsWith('-');
 
 /** What git or a script said, without colors, its hints and its own prefixes. */
 export function cleanWords(text: string, most = 1500): string {
@@ -54,6 +58,21 @@ export function explain(text: string, trying: Trying = {}): AppError {
     has(/Please tell me who you are|empty ident name|unable to auto-detect email|no (name|email) was given/)
   ) {
     return new AppError('no-name', "Git doesn't know who you are yet.", 'Say your name and email first.');
+  }
+  if (has(/cannot lock ref 'refs\/remotes/)) {
+    return new AppError(
+      'locked',
+      'Something else is getting commits from the server right now.',
+      'Wait a moment and try again.',
+    );
+  }
+  if (has(/submodule paths contain changes that can/)) {
+    const inside = listed(text);
+    return new AppError(
+      'inside-first',
+      `${inside.length > 0 ? some(inside) : 'A repository inside this one'} has commits that its own server doesn't have yet.`,
+      'Push those first, in its own folder. Otherwise nobody else could open this version.',
+    );
   }
   // Reaching a server.
   if (has(/Host key verification failed/)) {

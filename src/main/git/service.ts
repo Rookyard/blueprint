@@ -12,7 +12,7 @@ import { settingOf } from '../../core/git/config';
 import { ignoreFileFor } from '../../core/git/ignore-file';
 import { goodCommit, goodName, problemWithAddress, problemWithRef } from '../../core/git/names';
 import { bytesOf, carryLines, toPieces } from '../../core/git/pieces';
-import { explain, hideTokens } from '../../core/git/words';
+import { explain, hideTokens, typeable } from '../../core/git/words';
 import type { Folder } from '../../core/platform';
 import type { OpenProject } from '../../core/project';
 import {
@@ -34,7 +34,16 @@ import { followGit } from './follow';
 import { Look, latin, type Middle, mineFirst, zeros } from './look';
 import { messagePrompt, readMessage } from './message';
 import { findPlace, type Place } from './place';
-import { type FoundGit, findGit, Git, hookSaidNo, LOTS, type RunInput, sshCommand } from './run';
+import {
+  type FoundGit,
+  findGit,
+  Git,
+  type GitProgram,
+  hookSaidNo,
+  LOTS,
+  type RunInput,
+  sshCommand,
+} from './run';
 
 export interface GitParts {
   emitter: Emitter;
@@ -46,6 +55,10 @@ export interface GitParts {
   data?: Folder;
   /** Asks a connected agent one thing. It can look at the project, but not touch it. */
   ask?: (agentId: string | undefined, text: string) => Promise<string>;
+  /** Whether to look on the server by itself now and then. */
+  mayFetch?: () => boolean;
+  /** How long between two looks on the server. */
+  fetchEvery?: number;
 }
 export type GitService = GitApi & { stop(): Promise<void> };
 
@@ -58,6 +71,12 @@ const LOOK_AGAIN = 3000;
 /** From here on the timeline looks at the whole project instead of at a list. */
 const MANY = 500;
 const FROM_A_LIST = ['--pathspec-from-file=-', '--pathspec-file-nul'];
+
+const FETCH_EVERY = 5 * 60_000;
+/** A server that didn't answer is asked less and less often, down to this. */
+const FETCH_RARELY = 60 * 60_000;
+/** How long the app waits with closing, so that nothing is left half done. */
+const PATIENCE = 6000;
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const nameFiles = (paths: ProjectPath[]) =>
@@ -80,6 +99,7 @@ interface Session {
 /** Something that takes a while, with the programs it runs. */
 interface Doing extends GitBusy {
   cancelled?: boolean;
+  /** Only those that can be ended halfway without leaving a mess in the project. */
   programs: Set<Running>;
 }
 
@@ -110,15 +130,28 @@ class Service implements GitService {
       }),
     ];
   }
+  private stopped = false;
   async stop() {
     for (const stop of this.listeners) stop();
+    this.stopped = true;
     this.close();
+    for (const doing of this.busy) for (const program of doing.programs) void program.end(0);
+    void this.quiet?.end(0);
+    let late: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(this.queues.values()),
+      new Promise((resolve) => {
+        late = setTimeout(resolve, PATIENCE);
+      }),
+    ]);
+    clearTimeout(late);
     await Promise.all([...this.programs].map((program) => program.end(0)));
   }
 
   // Following the project
 
   private open(): Session | null {
+    if (this.stopped) return null;
     const project = this.parts.project();
     const root = this.parts.root();
     if (!project || !root) {
@@ -137,12 +170,15 @@ class Service implements GitService {
       followed: '',
       over: false,
     };
-    void this.refreshNow().catch((error) => console.warn('[git] could not look', String(error)));
+    void this.refreshNow().catch((error) => console.warn('[git] could not look', hideTokens(String(error))));
+    this.fetchLater(this.parts.fetchEvery ?? FETCH_EVERY);
     return this.session;
   }
   private close() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    clearTimeout(this.fetching);
+    void this.quiet?.end(0);
     if (!this.session) return;
     this.session.over = true;
     this.session.unfollow?.();
@@ -164,12 +200,61 @@ class Service implements GitService {
     this.timer = setTimeout(
       () => {
         this.timer = null;
-        this.refreshNow().catch((error) => console.warn('[git] could not look', String(error)));
+        this.refreshNow().catch((error) => console.warn('[git] could not look', hideTokens(String(error))));
       },
       Math.max(calm, rest),
     );
     this.timer.unref?.();
   };
+
+  private fetching: ReturnType<typeof setTimeout> | undefined;
+  /** The look on the server that nobody asked for just now. It makes way for anyone who does. */
+  private quiet: Running | null = null;
+  private fetchLater(wait: number) {
+    clearTimeout(this.fetching);
+    const usual = this.parts.fetchEvery ?? FETCH_EVERY;
+    this.fetching = setTimeout(() => {
+      const { session } = this;
+      if (!session || session.over) return;
+      this.fetchQuietly().then(
+        (went) => this.fetchLater(went ? usual : Math.min(wait * 2, FETCH_RARELY)),
+        () => this.fetchLater(usual),
+      );
+    }, wait);
+    this.fetching.unref?.();
+  }
+  /** False when the server didn't answer. It says nothing about that, asks nothing, and moves no file. */
+  private async fetchQuietly(): Promise<boolean> {
+    if (!this.parts.mayFetch?.() || this.busy.length > 0) return true;
+    if (this.session?.state.kind !== 'ready' || this.session.state.remotes.length === 0) return true;
+    const { look } = await this.need();
+    const trying = await this.talk(look);
+    const [major, minor] = look.git.program.version;
+    let mine: Running | null = null;
+    const ran = await look.git.run(
+      [
+        'fetch',
+        '--quiet',
+        '--prune',
+        '--no-auto-gc',
+        '--no-recurse-submodules',
+        // Someone may be about to use what their own fetch left there.
+        ...(major > 2 || minor >= 29 ? ['--no-write-fetch-head'] : []),
+        '--all',
+      ],
+      {
+        acts: true,
+        // No window that asks for a password comes up out of nowhere.
+        env: { ...trying.env, GIT_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never', GCM_INTERACTIVE: 'never' },
+        running: (now) => {
+          if (now) this.quiet = mine = now;
+          else if (this.quiet === mine) this.quiet = null;
+        },
+      },
+    );
+    if (ran.code === 0) await this.refreshNow();
+    return ran.code === 0;
+  }
 
   private looking: Promise<GitState> | null = null;
   private again: Promise<GitState> | null = null;
@@ -208,7 +293,7 @@ class Service implements GitService {
     const git = await this.program();
     if (!git) return { kind: 'no-program' };
     if ('old' in git) return { kind: 'no-program', old: git.old };
-    const place = await findPlace(session.root);
+    const place = await this.placeOf(git, session.root);
     this.follow(session, place);
     session.look = place ? this.lookFor(session, git, place) : null;
     if (!place || !session.look) return { kind: 'no-repository' };
@@ -218,17 +303,17 @@ class Service implements GitService {
     }
     return session.look.state(0);
   }
-  private lookFor(
-    session: Session,
-    program: Exclude<Awaited<FoundGit>, { old: string } | null>,
-    place: Place,
-  ) {
+  private lookFor(session: Session, program: GitProgram, place: Place) {
+    // Settings can say that the files are in another folder. What's in this one is what's shown and changed.
+    const moved = settingOf(place.settings, 'core.worktree') !== undefined;
+    const env: Record<string, string> = moved ? { GIT_WORK_TREE: place.top } : {};
     const { look } = session;
     if (look && look.git.program === program && look.place.top === place.top) {
       Object.assign(look.place, place);
+      look.git.env = env;
       return look;
     }
-    return new Look(new Git(program, place.top), place);
+    return new Look(new Git(program, place.top, env), place);
   }
   private follow(session: Session, place: Place | null) {
     const dirs = place ? [...new Set([place.gitDir, place.commonDir])] : [];
@@ -254,6 +339,27 @@ class Service implements GitService {
     return mine.git;
   }
 
+  /** Repositories inside this one, asked again only when git's list of files is another one. */
+  private links = new Map<string, { when: string; folders: string[] }>();
+  private placeOf(program: GitProgram, root: string): Promise<Place | null> {
+    return findPlace(root, async (top, gitDir) => {
+      const stat = await fs.stat(path.join(gitDir, 'index')).catch(() => null);
+      if (!stat) return [];
+      const when = `${stat.mtimeMs} ${stat.size}`;
+      const known = this.links.get(top);
+      if (known?.when === when) return known.folders;
+      const { out } = await new Git(program, top).run(['ls-files', '--stage', '-z']);
+      const folders: string[] = [];
+      const mark = '160000 ';
+      for (let at = out.indexOf(mark); at !== -1; at = out.indexOf(mark, at + 1)) {
+        if (at > 0 && out[at - 1] !== 0) continue;
+        const end = out.indexOf(0, at);
+        folders.push(out.toString('utf8', out.indexOf(9, at) + 1, end === -1 ? out.length : end));
+      }
+      this.links.set(top, { when, folders });
+      return folders;
+    });
+  }
   private async isTrusted(place: Place): Promise<boolean> {
     if (!place.mark) return true;
     return this.trusted ? this.trusted.has(place.top, place.mark) : this.yes.has(place.top + place.mark);
@@ -267,7 +373,7 @@ class Service implements GitService {
     if (!git || 'old' in git) {
       throw new AppError('no-program', git ? 'This git is too old.' : "Git isn't on this computer yet.");
     }
-    const place = await findPlace(session.root);
+    const place = await this.placeOf(git, session.root);
     if (!place) throw new AppError('no-repository', "This project doesn't use git yet.");
     if (!(await this.isTrusted(place))) {
       throw new AppError('held', 'This project came with git settings of its own.', 'Look at them first.');
@@ -289,7 +395,8 @@ class Service implements GitService {
   };
   async trust(): Promise<GitState> {
     const session = this.open();
-    const place = session && (await findPlace(session.root));
+    const git = await this.program();
+    const place = session && git && 'file' in git ? await this.placeOf(git, session.root) : null;
     if (!session || !place) return this.refreshNow();
     // Only what was shown. If it changed since, the question comes back with the new things.
     if (place.mark && session.state.kind === 'held' && session.shown === place.mark) {
@@ -305,7 +412,7 @@ class Service implements GitService {
       if (!session) throw new AppError('no-project', 'Open a project first.');
       const program = await this.program();
       if (!program || 'old' in program) throw new AppError('no-program', "Git isn't on this computer yet.");
-      if (await findPlace(session.root))
+      if (await this.placeOf(program, session.root))
         throw new AppError('there-already', 'This project uses git already.');
       const git = new Git(program, await fs.realpath(session.root));
       const { project } = session;
@@ -494,6 +601,11 @@ class Service implements GitService {
         const away = new Set(notKept);
         if (away.size > 0) await project.trash([...away]);
         for (const name of fresh) if (!away.has(name)) await project.folder.remove(name);
+        // Git may have been told that a new file is coming (`add -N`). It isn't, anymore.
+        if (fresh.length > 0) {
+          const stdin = zeros(fresh.map(look.full));
+          await look.git.must(['update-index', '--force-remove', '-z', '--stdin'], { acts: true, stdin });
+        }
         const back = files.filter((file) => file.open !== 'new').map((file) => look.full(file.path));
         if (back.length > 0) {
           await look.git.must(['checkout', '--quiet', ...FROM_A_LIST], { acts: true, stdin: zeros(back) });
@@ -563,11 +675,12 @@ class Service implements GitService {
           ...(input.again ? ['--amend'] : []),
           ...(message ? ['-F', '-'] : ['--no-edit']),
         ],
-        message ? { stdin: `${message}\n` } : {},
+        { ...(message ? { stdin: `${message}\n` } : {}), mayEnd: true },
       );
       const now = await look.has('HEAD');
-      if (ran.code !== 0 && now === head) {
+      if ((ran.code !== 0 || ran.stopped) && now === head) {
         if (tree) await git.maybe(['read-tree', tree], { acts: true });
+        if (ran.stopped) throw stoppedHere();
         throw this.whyNot(look, ran.err, [
           'pre-commit',
           'commit-msg',
@@ -696,7 +809,9 @@ class Service implements GitService {
         args = own ? [to] : ['-b', to, '--track', `refs/remotes/${wanted}`];
         goal = own ? own.id : `refs/remotes/${wanted}`;
       }
-      const shelve = options.open === 'shelve' && state.files.some((file) => !file.repository);
+      const shelve =
+        options.open === 'shelve' &&
+        state.files.some((file) => !file.repository || (file.open !== 'new' && file.chosen));
       if (shelve && !state.head) throw noFirstCommit();
       await session.project.history.carry(
         {
@@ -717,8 +832,18 @@ class Service implements GitService {
           // A hook can complain after the switch. That's no reason to say it didn't happen.
           const now = (await look.git.maybe(['symbolic-ref', '--quiet', 'HEAD']))?.trim();
           if (now === `refs/heads/${to}` && !/^(error|fatal):/m.test(ran.err)) return;
-          if (shelve) await look.git.maybe(['stash', 'pop', '--index', '--quiet'], { acts: true });
-          throw explain(ran.err);
+          const problem = explain(ran.err);
+          if (
+            shelve &&
+            (await look.git.maybe(['stash', 'pop', '--index', '--quiet'], { acts: true })) === null
+          ) {
+            throw new AppError(
+              problem.code,
+              problem.message,
+              `${problem.hint ? `${problem.hint} ` : ''}Your open changes are on the shelf now.`,
+            );
+          }
+          throw problem;
         },
       );
     });
@@ -768,36 +893,49 @@ class Service implements GitService {
   }
   removeBranch(name: string, force = false): Promise<void> {
     return this.act(null, async () => {
-      const { look } = await this.need();
+      const { look, session } = await this.need();
       const branch = goodName(name);
       const known = (await look.branches()).find((one) => !one.remote && one.name === branch);
       if (!known) throw new AppError('no-branch', `There's no branch called ${branch} on this computer.`);
       if (known.current) {
         throw new AppError('current', `You're on ${branch} right now.`, 'Switch to another branch first.');
       }
-      if (!force) {
-        const text = await look.git.text([
-          'rev-list',
-          '--count',
-          known.id,
-          '--not',
-          'HEAD',
-          `--exclude=${branch}`,
-          '--branches',
-          '--remotes',
-          '--tags',
-          '--',
-        ]);
-        const lost = Number(text.trim());
-        if (lost > 0) {
-          throw new AppError(
-            'only-here',
-            `${plural(lost, 'commit')} on ${branch} ${lost === 1 ? 'is' : 'are'} nowhere else, and would be lost.`,
-            'Merge or push the branch first, or remove it anyway.',
-          );
-        }
+      const text = await look.git.text([
+        'rev-list',
+        '--count',
+        known.id,
+        '--not',
+        'HEAD',
+        `--exclude=${branch}`,
+        '--branches',
+        '--remotes',
+        '--tags',
+        '--',
+      ]);
+      const lost = Number(text.trim());
+      if (lost > 0 && !force) {
+        throw new AppError(
+          'only-here',
+          `${plural(lost, 'commit')} on ${branch} ${lost === 1 ? 'is' : 'are'} nowhere else, and would be lost.`,
+          'Merge or push the branch first, or remove it anyway.',
+        );
       }
-      await look.git.must(['branch', '--quiet', '-D', branch], { acts: true });
+      const remove = () => look.git.must(['branch', '--quiet', '-D', branch], { acts: true });
+      if (lost === 0) return void (await remove());
+      // Commits aren't files of the project, so the timeline can only say how to get them back.
+      const title = `Removed branch ${branch}, with ${plural(lost, 'commit')} only it had`;
+      await session.project.history.carry(
+        {
+          title,
+          through: 'git',
+          paths: [],
+          keep: {
+            title,
+            detail: `Git still has them for about two weeks. To get them back, run this in the terminal: git branch ${typeable(branch) ? branch : 'brought-back'} ${known.id}`,
+          },
+        },
+        remove,
+      );
     });
   }
 
@@ -813,6 +951,7 @@ class Service implements GitService {
       const from = (await look.has(ref)) ? (remote ? ref : name) : id;
       return this.mix(look, session, {
         args: ['merge', '--no-edit', '--no-overwrite-ignore', '--no-autostash', '--progress', from],
+        writes: { names: await look.written(`HEAD...${id}`), to: id },
         done: `Brought ${name} into ${state.branch ?? 'this commit'}`,
         ...(await this.betweenHere(look, id)),
         clashed: `Started bringing ${name} into ${state.branch ?? 'this commit'}`,
@@ -842,8 +981,11 @@ class Service implements GitService {
       keep?: { title: string };
       atRisk?: ProjectPath[];
       paths?: ProjectPath[];
+      /** The files it can write, and the version they come from. */
+      writes?: { names: string[]; to: string };
     },
   ): Promise<{ clashes: ProjectPath[] }> {
+    if (input.writes) await this.refuseOverIgnored(look, input.writes);
     const { result } = await session.project.history.carry(
       {
         title: ({ clashes }: { clashes: ProjectPath[] }) => (clashes.length > 0 ? input.clashed : input.done),
@@ -868,6 +1010,18 @@ class Service implements GitService {
       },
     );
     return result;
+  }
+  /** Git itself only looks out for new files that aren't ignored. */
+  private async refuseOverIgnored(look: Look, { names, to }: { names: string[]; to: string }) {
+    const lost = await look.ignoredInTheWay(names, to);
+    if (lost.length === 0) return;
+    const some =
+      lost.length > 3 ? `${lost.slice(0, 3).join(', ')} and ${lost.length - 3} more` : lost.join(', ');
+    throw new AppError(
+      'in-the-way',
+      `${some} would be written over, and git ignores ${lost.length === 1 ? 'it' : 'them'} here, so there's no other copy.`,
+      `What comes in has ${lost.length === 1 ? 'a file' : 'files'} with the same name. Move yours somewhere else first, then try again.`,
+    );
   }
   settle(path: ProjectPath, how: 'ours' | 'theirs' | 'by-hand'): Promise<void> {
     return this.act('merge', async () => {
@@ -925,12 +1079,16 @@ class Service implements GitService {
         middle.of
       ];
       if (how === 'give-up') {
+        // Giving up moved commits puts every file back, also ones that were changed since.
+        const { files } = await look.status();
+        const open = files.filter((file) => file.open && file.open !== 'new' && !file.repository);
+        const mine = middle.of === 'rebase' ? open.map((file) => file.path) : [];
         return this.mix(look, session, {
           args: [middle.of, '--abort'],
           done: `Gave up the ${what}`,
           clashed: `Gave up the ${what}`,
           keep: { title: `Before giving up the ${what}` },
-          atRisk: clashes,
+          atRisk: [...new Set([...clashes, ...mine])],
         });
       }
       const [first] = clashes;
@@ -938,7 +1096,10 @@ class Service implements GitService {
         throw new AppError('clashes', `Settle ${baseName(first)} first. Both sides changed it.`);
       }
       return this.mix(look, session, {
-        args: middle.of === 'merge' ? ['commit', '--no-edit', '--quiet'] : [middle.of, '--continue'],
+        args:
+          middle.of === 'merge'
+            ? ['commit', '--no-edit', '--quiet', '--cleanup=strip']
+            : [middle.of, '--continue'],
         done: `Finished the ${what}`,
         clashed: `Went on with the ${what}`,
       });
@@ -969,8 +1130,9 @@ class Service implements GitService {
     const ran = await this.running(
       look,
       ['fetch', '--prune', '--progress', '--no-recurse-submodules', ...what],
-      { env: trying.env },
+      { env: trying.env, mayEnd: true },
     );
+    if (ran.stopped) throw stoppedHere();
     if (ran.code !== 0) throw explain(ran.err, trying);
   }
   pull() {
@@ -1006,8 +1168,11 @@ class Service implements GitService {
             theirs,
           ]
         : ['rebase', ...(/^m(erges)?$/i.test(rebase) ? ['--rebase-merges'] : []), '--no-autostash', theirs];
+      const names = await look.written(`HEAD...${theirs}`);
+      if (args[0] === 'rebase') names.push(...(await look.everWritten(theirs, 'HEAD')));
       return this.mix(look, session, {
         args,
+        writes: { names, to: theirs },
         done: `Pulled from ${upstream}`,
         clashed: `Started pulling from ${upstream}`,
         ...(await this.betweenHere(look, theirs)),
@@ -1036,12 +1201,17 @@ class Service implements GitService {
       if (options.replace && seen) await this.refuseUnseen(look, branch, seen);
       const lease = options.replace ? [`--force-with-lease=${there}:${seen ?? ''}`] : [];
       const track = usual ? [] : ['--set-upstream'];
-      const trying = { ...(await this.talk(look)), command: `git push ${remote} ${target}` };
+      const command = typeable(remote) && typeable(branch) ? `git push ${remote} ${branch}` : 'git push';
+      const trying = { ...(await this.talk(look)), command };
+      // Sending what's inside this repository too would run things nobody here said yes to. Git can still check.
+      const inside = (await look.git.maybe(['config', '--get', 'push.recursesubmodules']))?.trim();
+      const inner = /^(on-demand|only)$/i.test(inside ?? '') ? ['--recurse-submodules=check'] : [];
       const ran = await this.running(
         look,
-        ['push', '--progress', ...lease, ...track, remote, `refs/heads/${branch}:${there}`],
-        { env: trying.env },
+        ['push', '--progress', ...inner, ...lease, ...track, remote, `refs/heads/${branch}:${there}`],
+        { env: trying.env, mayEnd: true },
       );
+      if (ran.stopped) throw stoppedHere();
       if (ran.code === 0) return;
       const known = explain(ran.err, trying);
       const isHook = look.place.hooks.includes('pre-push') && known.code === 'git';
@@ -1139,9 +1309,11 @@ class Service implements GitService {
         );
       }
       const title = `Took back "${commit.title}"`;
+      const [before] = commit.parents;
       const parent = commit.parents.length > 1 ? ['-m', '1'] : [];
       return this.mix(look, session, {
         args: ['revert', '--no-edit', ...parent, commit.id],
+        ...(before ? { writes: { names: await look.written(commit.id, before), to: before } } : {}),
         done: title,
         clashed: `Started taking back "${commit.title}"`,
       }).catch(async (error) => {
@@ -1209,6 +1381,7 @@ class Service implements GitService {
       const middle = await look.middle();
       if (middle) throw inTheMiddle(middle);
       if ((await this.clashesNow(look)).length > 0) throw explain('unmerged files');
+      await this.refuseOverIgnored(look, { names: await look.written(`${id}^1`, id), to: id });
       const { result } = await session.project.history.carry(
         {
           title: ({ clashes }: { clashes: ProjectPath[] }) =>
@@ -1271,6 +1444,7 @@ class Service implements GitService {
    */
   private act<T>(doing: GitBusy['doing'] | null, work: () => Promise<T>): Promise<T> {
     const lane = doing === 'fetch' || doing === 'push' ? 'there' : 'here';
+    if (lane === 'there' || doing === 'pull') void this.quiet?.end(0);
     const run = async () => {
       const mine: Doing | null = doing ? { doing, programs: new Set() } : null;
       if (mine) this.busy.push(mine);
@@ -1278,7 +1452,6 @@ class Service implements GitService {
       try {
         return await this.own.run(mine, work);
       } catch (error) {
-        if (mine?.cancelled) throw new AppError('cancelled', 'Stopped.');
         if (error instanceof AppError) throw error;
         console.warn('[git]', hideTokens(String(error)));
         throw explain(String(error instanceof Error ? error.message : error));
@@ -1308,8 +1481,13 @@ class Service implements GitService {
     this.parts.emitter.emit('git:busy', busy);
   }
   /** Runs what `busy` shows, with its progress, so that it can be ended. */
-  private async running(look: Look, args: string[], input: RunInput = {}) {
+  private async running(
+    look: Look,
+    args: string[],
+    { mayEnd = false, ...input }: RunInput & { mayEnd?: boolean } = {},
+  ) {
     const mine = this.own.getStore();
+    if (mine?.cancelled) throw stoppedHere();
     let told = 0;
     let program: Running | null = null;
     const ran = await look.git.run(args, {
@@ -1320,7 +1498,7 @@ class Service implements GitService {
         if (now) {
           program = now;
           this.programs.add(now);
-          mine?.programs.add(now);
+          if (mayEnd) mine?.programs.add(now);
         } else if (program) {
           this.programs.delete(program);
           mine?.programs.delete(program);
@@ -1333,8 +1511,7 @@ class Service implements GitService {
         this.sayBusy();
       },
     });
-    if (mine?.cancelled) throw new AppError('cancelled', 'Stopped.');
-    return ran;
+    return { ...ran, stopped: mayEnd && !!mine?.cancelled && ran.code !== 0 };
   }
   async cancel(): Promise<void> {
     const top = this.busy.at(-1);
@@ -1344,6 +1521,7 @@ class Service implements GitService {
   }
 }
 
+const stoppedHere = () => new AppError('cancelled', 'Stopped.');
 const notInParts = (path: ProjectPath) =>
   new AppError('whole-only', `${baseName(path)} can only be taken as a whole.`);
 const changedSince = () =>

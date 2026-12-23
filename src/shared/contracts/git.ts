@@ -86,6 +86,8 @@ export interface GitReady {
   branch: string | null;
   /** The commit it's on. Null before the first one. */
   head: string | null;
+  /** Another one whenever any branch or tag comes, goes or moves, also those of the server. */
+  names?: string;
   upstream?: string;
   ahead: number;
   behind: number;
@@ -105,7 +107,14 @@ export interface GitReady {
     steps?: number;
     theirs?: string;
   };
-  remotes: Array<{ name: string; address: string /** A page to open in a browser. */; page?: string }>;
+  remotes: Array<{
+    name: string;
+    address: string;
+    /** Where commits are sent, when that's another place than where they come from. */
+    sendsTo?: string;
+    /** A page to open in a browser. */
+    page?: string;
+  }>;
   /** Work put aside. */
   shelf: Array<{ id: string; title: string; at: IsoTime; files: number }>;
   /** Who commits are signed with. Missing when git doesn't know a name yet. */

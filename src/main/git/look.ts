@@ -1,4 +1,5 @@
 /** Everything that only looks at a repository. Nothing in here writes to it or starts what it brought. */
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { decode, withPlainEndings } from '../../core/files/text';
@@ -165,12 +166,13 @@ export class Look {
       const { out, code } = await this.git.run(['diff', ...args, '--numstat', '-z', ...DIFF, ...this.here()]);
       return code === 0 ? readCounts(out.toString('utf8').split('\0')) : [];
     };
-    const [status, elsewhere, middle, shelf, me] = await Promise.all([
+    const [status, elsewhere, middle, shelf, me, names] = await Promise.all([
       this.status(),
       this.elsewhere(),
       this.middle(),
       this.shelf(),
       this.me(),
+      this.names(),
     ]);
     // Starting a program takes longer than anything else here, so nothing is asked for nothing.
     const [open, chosen] = await Promise.all([
@@ -185,6 +187,7 @@ export class Look {
       version,
       branch: status.branch,
       head: status.head,
+      names,
       ...(status.upstream ? { upstream: status.upstream } : {}),
       ahead: status.ahead ?? 0,
       behind: status.behind ?? 0,
@@ -196,6 +199,20 @@ export class Look {
       shelf,
       ...(me ? { me } : {}),
     };
+  }
+  /** The same for every commit on the way from one to the other: moving commits writes each of them. */
+  async everWritten(from: string, to: string): Promise<string[]> {
+    const list = [
+      'log',
+      '--format=',
+      '--name-only',
+      '--no-renames',
+      '--diff-filter=d',
+      '-z',
+      '--no-show-signature',
+    ];
+    const text = await this.git.text([...list, ...DIFF, to, '--not', from, '--']);
+    return [...new Set(text.split(/[\0\n]/).filter(Boolean))];
   }
   private async count(files: GitFile[], counts: Counts[]) {
     const byPath = new Map<string, GitFile>(files.map((file) => [this.full(file.path), file]));
@@ -236,12 +253,81 @@ export class Look {
     return [...names].filter((name) => this.own(name) === null).length;
   }
   remotes(): GitReady['remotes'] {
-    const names = this.place.settings.flatMap(({ key }) => /^remote\.(.+)\.url$/.exec(key)?.[1] ?? []);
+    const { settings } = this.place;
+    const names = settings.flatMap(({ key }) => /^remote\.(.+)\.url$/.exec(key)?.[1] ?? []);
     return [...new Set(names)].map((name) => {
-      const address = settingOf(this.place.settings, `remote.${name}.url`) ?? '';
+      const address = settingOf(settings, `remote.${name}.url`) ?? '';
       const page = pageOf(address);
-      return { name, address: hideTokens(address), ...(page ? { page } : {}) };
+      const sends = settings.filter(({ key }) => key === `remote.${name}.pushurl`).map((one) => one.value);
+      const elsewhere = sends.some((one) => one !== address);
+      return {
+        name,
+        address: hideTokens(address),
+        ...(elsewhere ? { sendsTo: hideTokens(sends.join(', ')) } : {}),
+        ...(page ? { page } : {}),
+      };
     });
+  }
+  /** Changes when any branch or tag does, whoever moved it. */
+  private async names(): Promise<string> {
+    const text = (await this.git.maybe(['for-each-ref', '--format=%(objectname)%(refname)'])) ?? '';
+    return createHash('sha256').update(text).digest('hex').slice(0, 16);
+  }
+
+  /**
+   * Files git was told to ignore, where a change would put one of its own. Git writes over those without
+   * a word when it brings two versions together, and nobody else has a copy: neither git nor the timeline.
+   */
+  async ignoredInTheWay(names: Iterable<string>, to: string): Promise<string[]> {
+    const list = ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'];
+    const same = process.platform === 'linux' ? (name: string) => name : (name: string) => name.toLowerCase();
+    const above = (name: string) => {
+      const parts = name.split('/');
+      return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('/'));
+    };
+    const wanted = new Map([...names].map((name) => [same(name), name]));
+    if (wanted.size === 0) return [];
+    const ignored = (await this.git.text(list)).split('\0').filter(Boolean);
+    const folders = new Set(ignored.filter((name) => name.endsWith('/')).map(same));
+    const files = new Map(ignored.filter((name) => !name.endsWith('/')).map((name) => [same(name), name]));
+    const found = new Set<string>();
+    // A file or folder of theirs where there's one of ours already.
+    for (const name of wanted.values()) {
+      const key = same(name);
+      const mine = files.get(key) ?? above(key).flatMap((folder) => files.get(folder) ?? [])[0];
+      if (mine !== undefined) found.add(mine);
+      else if ([key, ...above(key)].some((folder) => folders.has(`${folder}/`))) {
+        const stat = await fs
+          .lstat(path.join(this.place.top, ...name.split('/')))
+          .catch((error: NodeJS.ErrnoException) => (error.code === 'ENOTDIR' ? 'in the way' : null));
+        if (stat) found.add(name);
+      }
+    }
+    // A file of theirs where we have a folder with ignored things in it.
+    for (const mine of files.values())
+      if (above(same(mine)).some((folder) => wanted.has(folder))) found.add(mine);
+    const lost: string[] = [];
+    for (const name of found) {
+      // Written over with the same thing, nothing is lost.
+      const [now, next] = await Promise.all([this.onDisk(name, HUGE), this.blob(`${to}:${name}`)]);
+      if (!now || !next || !now.equals(next)) lost.push(name);
+    }
+    return lost.sort();
+  }
+  /** Files that are there at the end and different from the start, over the whole repository. */
+  async written(...range: string[]): Promise<string[]> {
+    const text = await this.git.maybe([
+      'diff',
+      '--name-only',
+      '--no-renames',
+      '--diff-filter=d',
+      '-z',
+      ...DIFF,
+      ...range,
+      '--',
+    ]);
+    // Two that have nothing in common can't be compared, and git won't mix those anyway.
+    return (text ?? '').split('\0').filter(Boolean);
   }
   private known: { at: number; me: GitReady['me'] } | null = null;
   private async me(): Promise<GitReady['me']> {

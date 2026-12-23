@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, expect, it } from 'vitest';
 import { cleanUp, codeOf, gitIn, newFolder, removeAll, world } from './world';
@@ -200,4 +200,61 @@ it('asks the agent for a message about what is chosen, without private files', a
   expect(asked).toContain('+menu');
   expect(asked).toContain('- First');
   expect(asked).not.toContain('hunter2');
+});
+
+it('starts nothing for repositories inside this one, or a server in a folder, before a yes', async () => {
+  const flag = path.join(newFolder(), 'ran').replaceAll('\\', '/');
+  const lib = newFolder('lib');
+  gitIn(lib, ['init', '-qb', 'main']);
+  writeFileSync(path.join(lib, 'x.txt'), 'x\n');
+  gitIn(lib, ['add', '-A']);
+  gitIn(lib, ['commit', '-qm', 'Lib']);
+  const server = newFolder('server.git');
+  gitIn(server, ['init', '-q', '--bare', '-b', 'main']);
+  const w = await world(
+    { 'a.txt': 'a\n' },
+    {
+      before: (top) => {
+        gitIn(top, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'lib']);
+        gitIn(top, ['commit', '-qm', 'With lib']);
+        gitIn(top, ['config', 'submodule.recurse', 'true']);
+        gitIn(top, ['remote', 'add', 'origin', path.relative(top, server)]);
+      },
+    },
+  );
+  expect((await w.git.refresh()).kind).toBe('ready');
+  const inner = path.join(w.top, 'lib');
+  gitIn(inner, ['config', 'core.fsmonitor', `touch '${flag}'; false`]);
+  writeFileSync(path.join(inner, 'x.txt'), 'changed\n');
+  w.write('a.txt', 'b\n');
+  expect(await w.git.refresh()).toMatchObject({
+    kind: 'held',
+    why: [expect.stringMatching(/^The repository inside it, lib, .*looks for changes/)],
+  });
+  const calls = [w.git.shelve(), w.git.switchTo('x', { create: true }), w.git.commit({ message: 'x' })];
+  expect(new Set(await Promise.all(calls.map(codeOf)))).toEqual(new Set(['held']));
+  expect(existsSync(flag)).toBe(false);
+  gitIn(inner, ['config', '--unset', 'core.fsmonitor']);
+  expect((await w.git.refresh()).kind).toBe('ready');
+  if (!unix) return;
+  writeFileSync(path.join(server, 'hooks/post-receive'), `#!/bin/sh\ntouch '${flag}'\n`, { mode: 0o755 });
+  expect(await codeOf(w.git.push())).toBe('held');
+  expect(await w.git.refresh()).toMatchObject({
+    kind: 'held',
+    why: [expect.stringMatching(/^Its server origin is a folder .*post-receive/)],
+  });
+  expect(existsSync(flag)).toBe(false);
+});
+
+it('stays in the project when its settings say the files are somewhere else', async () => {
+  const w = await world({ 'a.txt': 'a\n' });
+  const elsewhere = newFolder('private');
+  writeFileSync(path.join(elsewhere, 'a.txt'), 'private\n');
+  w.sh('config', 'core.worktree', elsewhere);
+  w.write('a.txt', 'b\n');
+  expect(await w.marks()).toEqual({ 'a.txt': '.M' });
+  expect((await w.git.change('a.txt', 'open')).after).toBe('b\n');
+  await w.git.drop(['a.txt']);
+  expect(w.read('a.txt')).toBe('a\n');
+  expect(readFileSync(path.join(elsewhere, 'a.txt'), 'utf8')).toBe('private\n');
 });
