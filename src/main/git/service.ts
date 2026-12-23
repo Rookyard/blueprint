@@ -589,9 +589,9 @@ class Service implements GitService {
     const what = nameFiles(names);
     const { before } = await project.history.carry(
       {
-        title: `Dropped the open changes in ${what}`,
+        title: `Threw away the open changes in ${what}`,
         through: 'git',
-        keep: { title: `Before dropping changes in ${what}` },
+        keep: { title: `Before throwing away changes in ${what}` },
         paths: names,
         atRisk: names,
       },
@@ -628,9 +628,9 @@ class Service implements GitService {
       if (!after || typeof text !== 'string') throw changedSince();
       const { before } = await session.project.history.carry(
         {
-          title: `Dropped some changes in ${baseName(path)}`,
+          title: `Threw away some changes in ${baseName(path)}`,
           through: 'git',
-          keep: { title: `Before dropping changes in ${baseName(path)}` },
+          keep: { title: `Before throwing away changes in ${baseName(path)}` },
           paths: [path],
         },
         () => session.project.folder.write(path, bytesOf(text), after),

@@ -114,22 +114,25 @@ export class Look {
     }
     const head = merging ?? picking ?? reverting;
     if (!head) return undefined;
-    const theirs = await this.nameOf(head.split('\n')[0] as string);
+    // One commit goes by its own title, and what's brought in whole by the name of its branch.
+    const theirs = await this.nameOf(head.split('\n')[0] as string, !merging);
     return {
       of: merging ? 'merge' : picking ? 'cherry-pick' : 'revert',
       ...(theirs ? { theirs } : {}),
     };
   }
   /** The branch that ends at a commit, or else the commit's own title. */
-  private async nameOf(id: string): Promise<string | undefined> {
+  private async nameOf(id: string, byTitle = false): Promise<string | undefined> {
     if (!/^[0-9a-f]{40,64}$/.test(id)) return undefined;
-    const refs = await this.git.maybe([
-      'for-each-ref',
-      '--format=%(refname)%09%(refname:short)',
-      `--points-at=${id}`,
-      'refs/heads',
-      'refs/remotes',
-    ]);
+    const refs = byTitle
+      ? null
+      : await this.git.maybe([
+          'for-each-ref',
+          '--format=%(refname)%09%(refname:short)',
+          `--points-at=${id}`,
+          'refs/heads',
+          'refs/remotes',
+        ]);
     // Newer versions of git also keep what a server's own HEAD is, and call that by the server's name alone.
     const [, name] =
       refs

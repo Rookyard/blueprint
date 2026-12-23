@@ -40,8 +40,8 @@ export const CLASH_WORDS: Record<NonNullable<GitFile['clash']>, string> = {
 export const MIDDLE_WORDS = {
   merge: 'Merging',
   rebase: 'Moving commits',
-  'cherry-pick': 'Copying a commit',
-  revert: 'Taking a commit out',
+  'cherry-pick': 'Copying',
+  revert: 'Taking out',
 } as const;
 
 /** Until git says how far it is. */

@@ -42,7 +42,7 @@ export function Clash({ git, file, onBack }: { git: GitReady; file: GitFile; onB
 
 /** One side has the file and the other doesn't, or there are no lines to choose from. */
 function OneOrOther({ git, file, why }: { git: GitReady; file: GitFile; why?: string }) {
-  const theirs = git.middle?.theirs ?? 'the other side';
+  const theirs = (git.middle?.of !== 'revert' && git.middle?.theirs) || 'the other side';
   const { path, clash } = file;
   const [ours, other] = {
     'we-removed': ['Leave it out', `Take it from ${theirs}`],
@@ -162,7 +162,12 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   const mine = git.branch ? `on ${git.branch}` : 'in your commits';
   const [first] = pieces;
   // Without a merge or a move it can only come from the shelf.
-  const theirs = git.middle ? (git.middle.theirs ?? (first?.there || 'the other side')) : 'the shelf';
+  const theirs =
+    git.middle?.of === 'revert'
+      ? 'before that commit'
+      : git.middle
+        ? (git.middle.theirs ?? (first?.there || 'the other side'))
+        : 'the shelf';
   return (
     <>
       <p className={css.says}>

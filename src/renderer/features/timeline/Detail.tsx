@@ -377,7 +377,7 @@ function Nothing({ moment }: { moment: Moment }) {
   }, [moment.id]);
   const about = {
     start: 'The project as it was the first time you opened it here.',
-    safety: 'A copy of everything, made right before going back.',
+    safety: 'A copy of everything, made right before that.',
     checkpoint: 'You saved this point by hand.',
   } as Record<string, string>;
   return (
