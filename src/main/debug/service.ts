@@ -29,7 +29,7 @@ import {
   type SymbolId,
 } from '../../shared';
 import { JsonFile } from '../json-file';
-import { goDriver, pythonDriver } from './dap';
+import { goDriver, pythonDriver, rustDriver } from './dap';
 import type {
   DebugDriver,
   DebugProject,
@@ -42,7 +42,7 @@ import { nodeDriver } from './node';
 import { fullPath, originOf } from './places';
 
 /** Every language that can be debugged. Another one only has to be added here. */
-export const DRIVERS: DebugDriver[] = [nodeDriver, pythonDriver, goDriver];
+export const DRIVERS: DebugDriver[] = [nodeDriver, pythonDriver, goDriver, rustDriver];
 
 export interface DebugParts {
   emitter: Emitter;
