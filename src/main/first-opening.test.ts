@@ -20,6 +20,7 @@ class FakeStage extends EventEmitter {
 let stages: FakeStage[];
 let shown: string[];
 let other: boolean;
+let isAppGone: boolean;
 let film: FirstOpening;
 const stage = () => stages.at(-1) as FakeStage;
 beforeEach(() => {
@@ -27,13 +28,17 @@ beforeEach(() => {
   stages = [];
   shown = [];
   other = false;
+  isAppGone = false;
   film = new FirstOpening({
     open: () => {
       const made = new FakeStage();
       stages.push(made);
       return made as unknown as StageWindow;
     },
-    show: (how) => void shown.push(how),
+    show: (how) => {
+      if (isAppGone) throw new TypeError('Object has been destroyed');
+      shown.push(how);
+    },
     inUse: () => other,
   });
 });
@@ -48,6 +53,20 @@ const givenBack = () => {
 };
 
 describe('the film of the very first start', () => {
+  it("gives the screen back when the app's window is gone already", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    film.play();
+    const landed = vi.fn();
+    void film.behind().then(landed);
+    isAppGone = true;
+    film.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(film.playing).toBe(false);
+    expect(stage().gone).toBe(true);
+    expect(landed).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.restoreAllMocks();
+  });
   it('lets the window come up behind it, hands over, and goes', async () => {
     film.play();
     const landed = vi.fn();

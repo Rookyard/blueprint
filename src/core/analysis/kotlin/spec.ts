@@ -8,6 +8,7 @@ import {
   type OwnRule,
   type Reader,
   type Spec,
+  START_OF,
   type Ty,
   UNKNOWN,
 } from '../common';
@@ -143,6 +144,7 @@ function addedTo(node: CodeNode, read: Reader): Ty | undefined {
 const signature = (body: (node: CodeNode) => CodeNode | undefined) => (node: CodeNode, read: Reader) =>
   read.tree.text
     .slice(node.start, body(node)?.start ?? node.end)
+    .slice(0, START_OF)
     .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
     .replace(/(?<![\w])@(?:\w+:)?[A-Z][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?/g, ' ')
     .replace(/\s+/g, ' ')

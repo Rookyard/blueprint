@@ -108,7 +108,7 @@ async function start() {
   const film = new FirstOpening({
     open: () => (window ? openStage(window) : null),
     show: (how) => {
-      if (!window) return;
+      if (!window || window.isDestroyed()) return;
       if (how === 'front') {
         window.webContents.setBackgroundThrottling(true);
         window.show();
@@ -267,6 +267,8 @@ async function start() {
       opened.on(event as 'focus', report);
     }
     opened.on('close', (event) => {
+      // What it may ask now has to be seen.
+      film.end();
       if (mayClose || opened.webContents.isCrashed()) return;
       event.preventDefault();
       // Asked for each time: someone who stayed after "quit" may only want the window gone later.

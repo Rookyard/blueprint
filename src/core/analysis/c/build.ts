@@ -7,7 +7,7 @@ interface Build {
   /** Folders to look for headers in. */
   headers: string[];
 }
-const SOURCE = /[\w./+-]+\.(?:c|cc|cpp|cxx|m|mm|o)\b/g;
+const SOURCE = /(?<![\w./+-])[\w./+-]+\.(?:c|cc|cpp|cxx|m|mm|o)\b/g;
 
 export function buildOf(project: CommonProject): Build {
   const known = project.notes.get('c') as Build | undefined;
@@ -24,7 +24,7 @@ export function buildOf(project: CommonProject): Build {
         '',
       );
     const lists = isCMake
-      ? [...text.matchAll(/\b(?:add_executable|add_library|target_sources|set)\s*\(([^)]*)\)/gi)].map(
+      ? [...text.matchAll(/\b(?:add_executable|add_library|target_sources|set)\s*\(([^()]*)\)/gi)].map(
           (m) => m[1] ?? '',
         )
       : [...text.matchAll(/^[ \t]*[\w.%$(){}/-]+[ \t]*(?:[:+?]?=|:)([^\n]*)/gm)].map((m) => m[1] ?? '');
@@ -42,7 +42,7 @@ export function buildOf(project: CommonProject): Build {
       if (files.size > 1) build.programs.push(files);
     }
     const folders = isCMake
-      ? [...text.matchAll(/\b(?:target_)?include_directories\s*\(([^)]*)\)/gi)].flatMap((m) =>
+      ? [...text.matchAll(/\b(?:target_)?include_directories\s*\(([^()]*)\)/gi)].flatMap((m) =>
           (m[1] ?? '')
             .split(/\s+/)
             .filter((name) => name && !/^(PUBLIC|PRIVATE|INTERFACE|SYSTEM|BEFORE|AFTER)$/.test(name)),

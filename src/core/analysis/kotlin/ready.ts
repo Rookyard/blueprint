@@ -11,7 +11,7 @@ const ADDED =
 
 /** After two notes the grammar takes `private fun` for a sum of two names. */
 const NOTED =
-  /^((?:[ \t]*@[A-Z][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?(?:[ \t]*\r?\n|[ \t]+)){2,}[ \t]*)(private|internal|public)(?=[ \t]+(?:[a-z]+[ \t]+)*fun\b)/gm;
+  /^([ \t]*(?:@[A-Z][\w.]*(?:\((?:[^()]|\([^()]*\))*\))?(?:[ \t]*\r?\n)?[ \t]*(?<=\s)){2,40})(private|internal|public)(?=[ \t]+(?:[a-z]+[ \t]+)*fun\b)/gm;
 
 export const ready = (text: string): string =>
   text
@@ -39,7 +39,7 @@ export const repairs = [
         (_, first: string, rest: string) => first + ' '.repeat(rest.length),
       )
       // A comma or a dot at the start of a line, and `$$"` in front of a text.
-      .replace(/\$\$+(?=")/g, (signs) => ' '.repeat(signs.length));
+      .replace(/(?<!\$)\$\$+(?=")/g, (signs) => ' '.repeat(signs.length));
     return other;
   },
 ];

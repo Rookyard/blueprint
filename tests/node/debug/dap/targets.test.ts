@@ -153,3 +153,27 @@ end
     ]);
   });
 });
+
+describe('settings that somebody made to stop the app', () => {
+  it('names made of names that never stop growing', () => {
+    const doubled = (say: (name: string, of: string) => string) =>
+      Array.from({ length: 60 }, (_, i) => say(`a${i + 1}`, `a${i}`)).join('\n');
+    const cmake = doubled((name, of) => `set(${name} \${${of}} \${${of}})`);
+    expect(readCMake(`set(a0 xx)\n${cmake}\nadd_executable(shop main.c \${a60})`, '').programs).toMatchObject(
+      [{ name: 'shop', sources: ['main.c'] }],
+    );
+    const make = doubled((name, of) => `${name} = ${`$(${of}) `.repeat(200)}`);
+    expect(readMake(`${make}\nCC = cc\nshop: main.c $(a60)\n\t$(CC) -o shop main.c\n`)).toContain('shop');
+  });
+  it('blank lines, open brackets and long lines', async () => {
+    const room = '\n'.repeat(300_000);
+    expect(readCMake(`${room}${'#[['.repeat(100_000)}`, '').programs).toEqual([]);
+    expect(readMake(`a = b${' '.repeat(300_000)}c\n${room}${'a '.repeat(100_000)}\n`)).toEqual([]);
+    const project = await makeProject({
+      'main.c': `${'int\n'.repeat(80_000)}int main(void) {}\n`,
+      'main.rs': `${'#[test]\n'.repeat(50_000)}${room}${MAIN}`,
+    });
+    expect((await findCppTargets(project)).map(({ title }) => title)).toEqual(['main.c']);
+    expect(await rustFile(project, 'main.rs')).toBeTruthy();
+  });
+});

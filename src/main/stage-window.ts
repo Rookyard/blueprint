@@ -1,6 +1,6 @@
 /** The window that covers a whole screen for the film of the very first start. */
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, powerMonitor, screen } from 'electron';
 import { isMac, PRODUCT, type Settings } from '../shared';
 import { STAGE_NEWS, type StageInfo, type StageNews } from '../shared/stage';
 import type { FirstOpening, StageWindow } from './first-opening';
@@ -83,6 +83,9 @@ export function serveStage(film: FirstOpening, window: () => BrowserWindow | nul
   ipcMain.on('stage', (event, news: StageNews) => {
     if (film.owns(event.sender) && STAGE_NEWS.includes(news)) film.hear(news);
   });
+  // Nobody wants to come back to the rest of it.
+  powerMonitor.on('suspend', () => film.end());
+  powerMonitor.on('lock-screen', () => film.end());
   // A screen that came, went or changed: nobody knows where the window is now.
   screen.on('display-removed', () => film.end());
   screen.on('display-metrics-changed', (_event, _display, changed) => {

@@ -10,6 +10,6 @@ const ready = (text: string) =>
   text
     .replace(NOTED, (_, before: string, notes: string) => before + blank(notes))
     // A comma behind the last thing in a list, as long as only room comes after it.
-    .replace(/,(?=\s*\r?\n\s*[)\]])/g, ' ');
+    .replace(/,(?=[^\S\n]*\n\s*[)\]])/g, ' ');
 
 export const reader: LanguageReader = { tree: { texts: true, ready }, start: startCommon(spec) };

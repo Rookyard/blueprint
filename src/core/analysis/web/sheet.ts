@@ -146,8 +146,8 @@ function blocks(text: string, kind: SheetKind, lines: Lines) {
       else if ((c === '#' || c === '@') && text[at + 1] === '{') {
         // `#{$name}` and `@{name}` are a piece of what's written, not a block.
         const end = text.indexOf('}', at);
-        if (end === -1) break;
-        at = end;
+        if (end === -1) wrong(at, 'this has no "}" at its end.');
+        at = end === -1 ? text.length : end;
       } else if (c === 'u' && /^url\(/i.test(text.slice(at, at + 4))) {
         const end = text.indexOf(')', at);
         at = end === -1 ? at : end;
@@ -450,7 +450,7 @@ class SheetReader {
   private statement(rule: Rule) {
     const found = /^@(import|use|forward|reference|config|plugin)\b/.exec(rule.head);
     if (!found || /^(config|plugin)$/.test(found[1] ?? '')) return;
-    const written = /url\(\s*["']?([^"')]+)["']?\s*\)|"([^"]+)"|'([^']+)'/g;
+    const written = /url\(\s*([^\s"')]+)\s*\)|"([^"]+)"|'([^']+)'/g;
     for (const match of rule.head.matchAll(written)) {
       const path = match[1] ?? match[2] ?? match[3] ?? '';
       if (match.index > 0 && /\bwith\s*\(|\bas\s/.test(rule.head.slice(0, match.index))) break;

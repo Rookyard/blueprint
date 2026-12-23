@@ -30,6 +30,7 @@ export function runOf(id: string): CppRun | null {
     if (!HOW.includes(how) || typeof folder !== 'string' || typeof what !== 'string') return null;
     // It has to stay what it was found as: a name in the project, and nothing a program reads as a switch.
     if (/^-|(^|[\\/])\.\.([\\/]|$)/.test(what) || path.isAbsolute(what)) return null;
+    if (/^-|(^|[\\/])\.\.([\\/]|$)/.test(folder) || path.isAbsolute(folder)) return null;
     return { how, folder, what };
   } catch {
     return null;
@@ -47,7 +48,9 @@ export const partsIn = (text: string): string[] => [
   ),
 ];
 /** Comments and texts could have anything in them. */
-const STARTS = /^[ \t]*(?:[\w:]+\s+)*(?:int|void|auto)\s+(?:\w+\s+)*w?main\s*\(/m;
+const STARTS = /^[ \t]*(?:[\w:]+\s+){0,6}(?:int|void|auto)\s+(?:\w+\s+){0,3}w?main\s*\(/m;
+/** Names can be made of names that are made of names, and so grow without end. */
+const LONGEST = 20_000;
 const isTestName = (name: string) => /(^|[-_.])tests?([-_.]|$)|tests?$/i.test(name);
 
 export interface CMakeProgram {
@@ -57,15 +60,21 @@ export interface CMakeProgram {
 }
 /** `add_executable(shop main.c tea.c)`, with the few names a file gives itself put in. */
 export function readCMake(text: string, folder: string): { isTop: boolean; programs: CMakeProgram[] } {
-  const plain = text.replace(/#\[\[[\s\S]*?\]\]/g, '').replace(/#[^\n]*/g, '');
+  const plain = text.replace(/#\[\[[\s\S]*?(?:\]\]|$)/g, '').replace(/#[^\n]*/g, '');
   const known = new Map<string, string>();
-  const project = /^\s*project\s*\(\s*"?([\w.+-]+)/im.exec(plain)?.[1];
+  const project = /^[ \t]*project\s*\(\s*"?([\w.+-]+)/im.exec(plain)?.[1];
   if (project) known.set('PROJECT_NAME', project).set('CMAKE_PROJECT_NAME', project);
-  const fill = (words: string) =>
-    words.replace(/\$\{(\w+)\}/g, (whole, name: string) => known.get(name) ?? whole);
+  const fill = (words: string) => {
+    let left = LONGEST;
+    return words.replace(/\$\{(\w+)\}/g, (whole, name: string) => {
+      const value = known.get(name) ?? whole;
+      left -= value.length;
+      return left > 0 ? value : whole;
+    });
+  };
   const programs: CMakeProgram[] = [];
   for (const [, call = '', inside = ''] of plain.matchAll(
-    /^\s*(set|add_executable|qt_add_executable)\s*\(([^()]*)\)/gim,
+    /^[ \t]*(set|add_executable|qt_add_executable)\s*\(([^()]*)\)/gim,
   )) {
     const [name, ...rest] = fill(inside)
       .trim()
@@ -83,17 +92,25 @@ export function readCMake(text: string, folder: string): { isTop: boolean; progr
 export function readMake(text: string): string[] {
   const known = new Map<string, string>();
   const joined = text.replace(/\\\r?\n/g, ' ');
-  for (const [, name, value] of joined.matchAll(/^([\w.-]+)\s*(?::|\?|::)?=\s*(.*?)\s*(?:#.*)?$/gm))
-    if (name && !known.has(name)) known.set(name, value ?? '');
-  const fill = (words: string, deep = 0): string =>
-    words.replace(/\$[({]([\w.-]+)[)}]/g, (whole, name: string) =>
-      deep < 5 && known.has(name) ? fill(known.get(name) as string, deep + 1) : whole,
-    );
+  for (const [, name, value = ''] of joined.matchAll(/^([\w.-]+)[ \t]*(?::|\?|::)?=(.*)$/gm))
+    if (name && !known.has(name)) known.set(name, value.replace(/#.*$/, '').trim());
+  let left = LONGEST;
+  const inside = (words: string, deep: number): string =>
+    words.replace(/\$[({]([\w.-]+)[)}]/g, (whole, name: string) => {
+      const value = deep < 5 ? known.get(name) : undefined;
+      if (value === undefined || left <= 0) return whole;
+      left -= 1 + value.length;
+      return inside(value, deep + 1);
+    });
+  const fill = (words: string): string => {
+    left = LONGEST;
+    return inside(words, 0);
+  };
   const found: string[] = [];
   const phony = /^\.PHONY\s*:\s*(.*)$/gm;
   const pretend = new Set([...joined.matchAll(phony)].flatMap(([, names]) => fill(names ?? '').split(/\s+/)));
   for (const [, names = '', needs = '', recipe = ''] of joined.matchAll(
-    /^([^\s:#=][^:#=\n]*?)\s*:(?!=)([^\n;]*)(?:;[^\n]*)?\n((?:\t[^\n]*\n?)*)/gm,
+    /^([^\s:#=][^:#=\n]*):(?!=)([^\n;]*)(?:;[^\n]*)?\n((?:\t[^\n]*\n?)*)/gm,
   )) {
     for (const name of fill(names).split(/\s+/)) {
       if (!/^[\w./+-]+$/.test(name) || /^[.-]|\.(o|a|so|dylib|dll|d|h|hpp|c|cc|cpp)$/.test(name)) continue;
