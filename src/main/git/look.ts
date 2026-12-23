@@ -139,7 +139,31 @@ export class Look {
     return name || (await this.git.maybe(['log', '-1', '--format=%s', id]))?.trim() || undefined;
   }
 
+  /**
+   * What the last state was read from: the chosen versions, and when each open file was last written.
+   * Another line can be chosen, or a changed line changed again, with every count staying the same.
+   */
+  seen = '';
+  private async see(files: GitFile[], raw: string) {
+    const mark = createHash('sha256').update(raw);
+    const open = files.filter((file) => file.open && file.open !== 'removed');
+    for (let i = 0; i < open.length; i += 64) {
+      const stats = await Promise.all(
+        open
+          .slice(i, i + 64)
+          .map((file) =>
+            fs.lstat(path.join(this.place.top, ...this.full(file.path).split('/'))).catch(() => null),
+          ),
+      );
+      for (const stat of stats) mark.update(`${stat?.mtimeMs} ${stat?.size}\n`);
+    }
+    this.seen = mark.digest('hex');
+  }
+
   async status(): Promise<Status> {
+    return (await this.statusNow()).status;
+  }
+  private async statusNow(): Promise<{ status: Status; raw: string }> {
     const { out } = await this.git.must([
       'status',
       '--porcelain=v2',
@@ -150,7 +174,8 @@ export class Look {
       '--ahead-behind',
       ...this.here(),
     ]);
-    const status = readStatus(out.toString('utf8'), MOST_FILES);
+    const raw = out.toString('utf8');
+    const status = readStatus(raw, MOST_FILES);
     const files = status.files.flatMap((file): GitFile[] => {
       const own = this.own(file.path);
       if (own === null) return [];
@@ -158,7 +183,7 @@ export class Look {
       const { from: _from, ...rest } = file;
       return [{ ...rest, path: own, ...(from === null ? {} : { from }) }];
     });
-    return { ...status, files };
+    return { status: { ...status, files }, raw };
   }
 
   async state(version: number): Promise<GitReady> {
@@ -166,14 +191,15 @@ export class Look {
       const { out, code } = await this.git.run(['diff', ...args, '--numstat', '-z', ...DIFF, ...this.here()]);
       return code === 0 ? readCounts(out.toString('utf8').split('\0')) : [];
     };
-    const [status, elsewhere, middle, shelf, me, names] = await Promise.all([
-      this.status(),
+    const [{ status, raw }, elsewhere, middle, shelf, me, names] = await Promise.all([
+      this.statusNow(),
       this.elsewhere(),
       this.middle(),
       this.shelf(),
       this.me(),
       this.names(),
     ]);
+    await this.see(status.files, raw);
     // Starting a program takes longer than anything else here, so nothing is asked for nothing.
     const [open, chosen] = await Promise.all([
       status.files.some((file) => file.open && file.open !== 'new') ? counts([]) : [],

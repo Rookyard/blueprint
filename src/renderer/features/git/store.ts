@@ -189,7 +189,7 @@ export function startGitView(): void {
     if (!git) return;
     settleFront(git);
     // The line of commits only changes when a commit, a branch or the server did.
-    const now = [git.head, git.branch, git.ahead, git.behind].join(' ');
+    const now = [git.head, git.branch, git.ahead, git.behind, git.names].join(' ');
     if (now !== heads) {
       heads = now;
       if (get().status !== 'idle') void loadLog();

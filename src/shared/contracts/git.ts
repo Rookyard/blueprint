@@ -126,6 +126,8 @@ export interface GitBusy {
   doing: 'commit' | 'push' | 'pull' | 'fetch' | 'switch' | 'merge' | 'clone' | 'other';
   /** What git says about it, already in plain words, like `Sending 40%`. */
   words?: string;
+  /** It can be stopped now. Something that changes files goes on to its end, which takes a moment. */
+  mayStop?: boolean;
 }
 
 /** A piece of a change that can be chosen on its own. */

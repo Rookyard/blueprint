@@ -121,3 +121,33 @@ export const walkthrough = (page: Page) => {
     putAway: page.locator('[data-walkthrough][data-folded]'),
   };
 };
+
+export const git = (page: Page) => {
+  const list = page.getByRole('listbox', { name: 'Changed files' });
+  const commits = page.getByRole('listbox', { name: /^commits/i });
+  return {
+    page: (name: 'Changes' | 'History' | 'Branches') =>
+      page.getByRole('tablist', { name: 'Git' }).getByRole('tab', { name: new RegExp(`^${name}`) }),
+    list,
+    /** A file or a function in the list. `where` is the half it's in. */
+    row: (name: string, where: 'in this commit' | 'not in it yet' = 'not in it yet') =>
+      list.getByRole('option', { name: new RegExp(`^${name.replaceAll('.', '\\.')},.*${where}$`) }),
+    /** The box in front of a row. */
+    tick: (row: Locator) => row.locator('[data-tick]'),
+    /** What changed in the file in front. */
+    changes: (file: string) => page.getByRole('region', { name: `Changes in ${file}` }),
+    line: (words: string) => page.getByRole('checkbox', { name: words }),
+    title: page.getByRole('textbox', { name: 'What this commit does' }),
+    commit: page.getByRole('button', { name: /^Commit (all )?\d/ }),
+    commits,
+    one: (title: string | RegExp) => commits.getByRole('option', { name: title }).first(),
+    detail: (title: string) => page.getByRole('article', { name: `Commit: ${title}` }),
+    /** The small blueprint of what a commit is about. */
+    touches: page.getByRole('region', { name: /^What this commit touches/ }),
+    /** The branch in the title bar. */
+    branch: page.locator('header').getByRole('button', { name: /branch/i }),
+    branches: page.getByRole('listbox', { name: 'Branches' }),
+    settle: (file: string) => page.getByRole('region', { name: `Settle ${file}` }),
+    message: (words: string | RegExp) => page.locator('[data-part="messages"]').getByText(words).first(),
+  };
+};

@@ -18,7 +18,7 @@ import { keysNow } from '../../workspace/keys';
 import { addServer, fetchNow, openPage, pullNow, pushNow, replaceThere, shelve, stop } from './actions';
 import { openSwitcher } from './BranchSwitcher';
 import css from './Git.module.css';
-import { MIDDLE_WORDS, shortId } from './words';
+import { BUSY_WORDS, MIDDLE_WORDS, shortId } from './words';
 
 /** What to do next with the server, or null when both have the same. */
 function nextStep(git: GitReady): { label: string; run: () => void } | null {
@@ -104,10 +104,12 @@ export function Server({ git }: { git: GitReady }) {
   if (busy) {
     return (
       <div className={css.server}>
-        <Working kind="wire" label={busy.words ?? 'Working'} />
-        <Button look="quiet" onClick={stop}>
-          Stop
-        </Button>
+        <Working kind="wire" label={busy.words ?? BUSY_WORDS[busy.doing]} />
+        {busy.mayStop && (
+          <Button look="quiet" onClick={stop}>
+            Stop
+          </Button>
+        )}
       </div>
     );
   }
