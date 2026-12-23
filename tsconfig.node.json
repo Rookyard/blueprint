@@ -13,6 +13,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "tests/node",
+    "tests/page.ts",
     "tests/e2e"
   ],
   "exclude": ["**/*.test.tsx"]

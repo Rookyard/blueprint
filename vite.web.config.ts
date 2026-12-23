@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { packed } from './packaging/packed';
+import { packed } from './packaging/packed.ts';
 
 /** The app in a normal browser, with a practice project kept in memory. */
 export default defineConfig({
