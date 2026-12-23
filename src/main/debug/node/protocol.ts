@@ -155,6 +155,7 @@ export namespace Protocol {
     'Debugger.stepOut': None;
     'Debugger.setAsyncCallStackDepth': Does<{ maxDepth: number }>;
     'Debugger.setBlackboxPatterns': Does<{ patterns: string[] }>;
+    'Debugger.getScriptSource': { params: { scriptId: string }; result: { scriptSource: string } };
     'Debugger.setPauseOnExceptions': Does<{ state: 'none' | 'uncaught' | 'all' }>;
     'Debugger.setInstrumentationBreakpoint': {
       params: { instrumentation: 'beforeScriptExecution' | 'beforeScriptWithSourceMapExecution' };

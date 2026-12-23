@@ -11,13 +11,38 @@ interface Waiting {
   reject(error: Error): void;
 }
 
+const NUDGE = JSON.stringify({ id: 0, method: 'Runtime.getIsolateId', params: {} });
+
 export class Talk {
   private last = 0;
   private waiting = new Map<number, Waiting>();
   private listeners = new Map<string, Array<(payload: never) => void>>();
   private over = false;
+  private nudging: NodeJS.Immediate | null = null;
 
-  constructor(private write: (text: string) => void) {}
+  constructor(
+    private write: (text: string) => void,
+    /** It goes over a connection of its own, and not through another one. */
+    private direct = false,
+  ) {}
+
+  private send(text: string) {
+    if (this.nudging) clearImmediate(this.nudging);
+    this.nudging = null;
+    this.write(text);
+  }
+  /**
+   * Node holds a small message back until the one before it is known to have arrived, and a system says
+   * so only after 40 to 200 ms, or together with the next thing that's sent. So something is sent. With
+   * this a step takes a few milliseconds.
+   */
+  private nudge() {
+    if (!this.direct || this.nudging) return;
+    this.nudging = setImmediate(() => {
+      this.nudging = null;
+      if (!this.over) this.write(NUDGE);
+    });
+  }
 
   ask<M extends keyof Methods>(
     method: M,
@@ -27,7 +52,7 @@ export class Talk {
     const id = ++this.last;
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve: resolve as (value: unknown) => void, reject });
-      this.write(JSON.stringify({ id, method, params: params ?? {} }));
+      this.send(JSON.stringify({ id, method, params: params ?? {} }));
     });
   }
   /** For what an older Node may not know, or what doesn't matter when it fails. */
@@ -56,6 +81,8 @@ export class Talk {
     } catch {
       return;
     }
+    if (message.id === 0) return;
+    if (message.id !== undefined || /^(Debugger|NodeWorker)\./.test(message.method ?? '')) this.nudge();
     if (message.id !== undefined) {
       const waiting = this.waiting.get(message.id);
       this.waiting.delete(message.id);
@@ -70,6 +97,7 @@ export class Talk {
   closed() {
     if (this.over) return;
     this.over = true;
+    if (this.nudging) clearImmediate(this.nudging);
     for (const waiting of this.waiting.values()) waiting.reject(new Refused('The program has ended.'));
     this.waiting.clear();
   }
