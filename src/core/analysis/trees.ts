@@ -1,8 +1,7 @@
 /** Every language with a syntax tree behind one shape, so the service needs to know only that. */
-import type { LanguageId, Part, ProjectPath, SymbolId, SymbolNode } from '../../shared';
+import type { Part, ProjectPath, SymbolId, SymbolNode } from '../../shared';
 import type { FileLinks } from './links';
 import type { Around } from './parts/members';
-import { LANGUAGES } from './table';
 import type { CodeTree } from './tree';
 
 export interface TreeModule {
@@ -57,9 +56,4 @@ export function files<M extends TreeModule>(
     parts,
     setConfigs,
   };
-}
-
-export function startReaders(): Map<LanguageId, TreeFiles> {
-  const shared = new Map<string, unknown>();
-  return new Map(LANGUAGES.flatMap(({ id, start }) => (start ? [[id, start(shared)] as const] : [])));
 }

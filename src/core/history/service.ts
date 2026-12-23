@@ -60,7 +60,7 @@ export interface HistoryOptions {
   shut?: () => ProjectPath[];
   /** Functions in a piece of code, for going back with one function only. */
   symbols?: ReadSymbols;
-  /** Which functions a change touched. Without it, this thread reads the code itself. */
+  /** Which functions a change touched. Without it, only the files are listed. */
   touched?: Touched;
   /** Tells the rest of the app that going back changed files, without waiting for the watcher. */
   changed?: (changes: FileChange[]) => Promise<void>;

@@ -1,4 +1,4 @@
-/** Every language that is read. One line each: the README next to this says how to add one. */
+/** Every language that is read, one line each. The README next to this says how to add one. */
 import { c } from './c';
 import { go } from './go';
 import { java } from './java';

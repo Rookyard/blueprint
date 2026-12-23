@@ -35,12 +35,13 @@ import {
 } from './languages';
 import { loadTree } from './load';
 import { scriptParts } from './parts';
+import { startReaders } from './readers';
 import { Slice } from './slices';
 import { GraphStore } from './store';
 import { contains, sameRange } from './text';
 import { touchedIn } from './touched';
 import type { ReadTree } from './tree';
-import { startReaders, type TreeFiles } from './trees';
+import type { TreeFiles } from './trees';
 import { ScriptHelpers } from './typescript/helpers';
 import { readLinks } from './typescript/links';
 import { parseSource, readOutline } from './typescript/outline';

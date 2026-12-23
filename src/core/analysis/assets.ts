@@ -1,5 +1,5 @@
 import type { LanguageId } from '../../shared';
-import { languageCalled } from './languages';
+import { grammarFor } from './readers';
 
 /**
  * The big files the readers need: type libraries for TypeScript, and grammars for other languages.
@@ -29,7 +29,7 @@ export const builtInAssets: AnalysisAssets = {
     return fromDataUrl((await import('./data/engine')).engine);
   },
   async grammar(language) {
-    const load = languageCalled(language)?.grammar;
+    const load = grammarFor(language);
     if (!load) throw new Error(`There is no grammar for ${language}.`);
     return fromDataUrl((await load()).grammar);
   },
