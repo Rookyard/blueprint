@@ -69,9 +69,10 @@ export function You() {
       <Row
         label="The opening"
         help={`How ${PRODUCT.name} starts. Appearance says how often it plays.`}
-        keywords="intro animation film replay"
+        keywords="intro animation film replay first time full screen"
       >
         <CommandButton id="opening.replay" label="Play it now" />
+        <CommandButton id="opening.first" label="Play the very first one" />
       </Row>
     </>
   );
