@@ -33,7 +33,8 @@ const theme = EditorView.theme({
     background: 'var(--code-selection)',
   },
   '.cm-activeLine': { background: 'transparent' },
-  '&.cm-focused .cm-activeLine': { background: 'var(--code-active-line)' },
+  // The selection is drawn behind the lines. A line with a color of its own would cover it.
+  '&.cm-focused:not(.cm-selecting) .cm-activeLine': { background: 'var(--code-active-line)' },
   '.cm-selectionMatch': {
     background: 'var(--panel-3)',
     borderRadius: '2px',

@@ -85,6 +85,11 @@ const folding: Extension = [
   }),
 ];
 
+/** While something is selected, the line of the cursor has no color of its own. See `look.ts`. */
+export const selecting: Extension = EditorView.editorAttributes.compute(['selection'], (state) => ({
+  class: state.selection.ranges.some((range) => !range.empty) ? 'cm-selecting' : '',
+}));
+
 export function settingsPart(settings: Settings['editor']): Extension {
   return [
     settings.wrap ? EditorView.lineWrapping : [],
@@ -156,6 +161,7 @@ export function fullEditor(
     parts.indent.of([]),
     parts.readonly.of(EditorState.readOnly.of(readonly)),
     highlightActiveLine(),
+    selecting,
     highlightSelectionMatches({ minSelectionLength: 2, highlightWordAroundCursor: false }),
     indentGuides,
     finding,
