@@ -13,9 +13,15 @@ New since 0.1:
 - A version for macOS.
 - An MIT license, a guide, and docs for taking part.
 
-[The README](../README.md) says what it can't do yet. Unit tests, and tests that use the whole app like a person,
-run on Linux, on Windows and on a Mac. On GitHub's Windows computers the installer also installs, opens and uninstalls.
-<!-- check: which of these really ran on a Mac, and whether they passed -->
+[The README](../README.md) says what it can't do yet.
+
+What was tried, apart from the unit tests:
+
+- On GitHub's Windows: installing, using the installed app like a person would, updating it from an older build, and
+  uninstalling.
+- On GitHub's Mac, with Apple silicon and macOS 26: making the app, installing it from the disk image, opening it, and
+  the same use. It isn't signed.
+- No agent with a real account, and none of the copies that the Claude and ChatGPT desktop apps bring along.
 
 ## 0.1.0, December 22, 2026
 
@@ -34,6 +40,7 @@ Before it's public:
 The app:
 
 - Try every agent with a real account. Nobody was signed in yet, in any of them.
+- Try the Claude Code and Codex inside the real desktop apps. Where they are is partly a guess.
 - Sign the installer for Windows and the app for macOS. Then the warnings go away, and a Mac can update by itself.
 - A few days of real work on a Mac, and on Windows at 125% and 150%, with a graphics card and with a screen
   reader.

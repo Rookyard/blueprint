@@ -29,7 +29,7 @@ export function timeline(theme: Theme): string {
     houseAt(good, at(3), 1.15),
     houseAt(wild, at(4), 1.3),
   ];
-  const delays = [0, 500, 1300, 2500, 4100];
+  const delays = [0, 200, 600, 1500, 2600];
   const dark = theme.sky.star !== null;
   street(
     sheet,
@@ -43,8 +43,8 @@ export function timeline(theme: Theme): string {
   const over = (from: Point, to: Point, top: number) =>
     `M${from.x} ${num(from.y)}C${from.x} ${top} ${from.x + 30} ${top} ${from.x + 90} ${top}H${to.x - 90}C${to.x - 30} ${top} ${to.x} ${top} ${to.x} ${num(to.y)}`;
   const jumps = [
-    { from: 1, to: 3, top: 60, text: 'Go back to here', delay: 1900, lift: 40, tag: 0.5 },
-    { from: 2, to: 4, top: 122, text: 'Undo that', delay: 3500, lift: 18, tag: 0.73 },
+    { from: 1, to: 3, top: 60, text: 'Go back to here', delay: 1000, lift: 40, tag: 0.5 },
+    { from: 2, to: 4, top: 122, text: 'Undo that', delay: 2100, lift: 18, tag: 0.73 },
   ];
   for (const { from, to, top, text, delay, lift, tag } of jumps) {
     const [a, b] = [roof(from), roof(to)];
@@ -77,7 +77,8 @@ export function timeline(theme: Theme): string {
   for (const [i, { who, what, color }] of marks.entries()) {
     const x = places[i] ?? 0;
     const inks = dark ? c.frameInk : c.panel;
-    const name = sheet.enter({ from: 'opacity:0', ms: 250, delay: (delays[i] ?? 0) + 250 });
+    // The words can be read from the start. Browsers wait with the motion until the picture comes into view.
+    const name = sheet.enter({ from: 'opacity:.35', ms: 250, delay: (delays[i] ?? 0) + 250 });
     sheet.add(
       `<g class="${name}"><rect x="${x - 14}" y="${y - 14}" width="28" height="28" rx="7" fill="${color}" stroke="${theme.sky.town}" stroke-width="5"/>` +
         sheet.text(who, x, y + 60, { size: 30, weight: 700 }, inks, 'middle') +

@@ -73,7 +73,7 @@ export function levels(theme: Theme): string {
     if (!look) return '';
     const [box, room, from] = look;
     const x = box.x + box.w + from.x;
-    const name = sheet.enter({ from: 'opacity:0;transform:scaleX(.02)', ms: 500, delay: 500 + i * 1100 });
+    const name = sheet.enter({ from: 'opacity:0;transform:scaleX(.02)', ms: 420, delay: 300 + i * 700 });
     return `<g class="${name}" style="transform-origin:${num(x)}px 0"><path d="M${num(x)} ${num(from.y + 9)}L${room.x} ${TOP}V${bottom}L${num(x)} ${num(from.y + from.h - 9)}z" fill="${c.accentSoft}"/><path d="M${num(x)} ${num(from.y + 9)}L${room.x} ${TOP}M${num(x)} ${num(from.y + from.h - 9)}L${room.x} ${bottom}" stroke="${c.accent}" stroke-width="2.5" stroke-dasharray="9 7" fill="none"/></g>`;
   };
   for (const [i, room] of sheets.entries()) {
@@ -81,7 +81,7 @@ export function levels(theme: Theme): string {
       `<rect x="${room.x}" y="${TOP}" width="${room.w}" height="${bottom - TOP}" rx="12" fill="${c.panel}" stroke="${i ? c.accent : c.line2}" stroke-width="${i ? 2.5 : 2}"/>` +
       sheet.text(room.title, room.x + 4, 72, { size: 30, weight: 680 }, c.ink);
     const name = i
-      ? ` class="${sheet.enter({ from: 'opacity:0', ms: 350, delay: 700 + (i - 1) * 1100 })}"`
+      ? ` class="${sheet.enter({ from: 'opacity:.4', ms: 350, delay: 500 + (i - 1) * 700 })}"`
       : '';
     const inside: string[] = [];
     const wire = (from: BoxPlan, to: BoxPlan, row = 0, target = 0) => {

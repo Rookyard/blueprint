@@ -117,8 +117,9 @@ node scripts/look.mjs --at home --theme night --out shots/home.png
 node scripts/look.mjs --desktop --script my-steps.mjs      the real app, after npm run build
 ```
 
-The top of `scripts/look.mjs` lists the rest: sizes, themes, the calm motion, pretend agents. Look at every
-screen you changed
+The top of `scripts/look.mjs` lists the rest: sizes, themes, the calm motion, pretend agents. When the look
+changes, `npm run readme:pictures`, `readme:screens`, `readme:watch` and `readme:opening` make the pictures of these
+pages again. Look at every screen you changed
 
 - in a light theme, a dark one and High contrast,
 - at 1440x900 and 1000x640,
