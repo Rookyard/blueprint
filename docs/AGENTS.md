@@ -172,7 +172,7 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 - **Never try a real sign-in command to test something.** To look at the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with pretend ones. Without it none are found.
 - The folders of the desktop apps: built with stand-in programs, in `tests/e2e/desktop-apps.test.ts` and on a
-  real Windows by `tests/windows/desktop-apps.ps1`. **That Windows script has not run yet.**
+  real Windows by `tests/windows/desktop-apps.ps1`. It passed on December 23, 2026.
 - Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked on GitHub's
   Windows computers with the same pretend programs, installed the way npm installs them.
 

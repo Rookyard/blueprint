@@ -1,7 +1,7 @@
 {
   "name": "blueprint",
   "productName": "Blueprint",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "An IDE that shows you what your coding agents are building.",
   "author": "Rookyard",
