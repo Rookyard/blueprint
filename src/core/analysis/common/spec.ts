@@ -15,6 +15,10 @@ export interface Ty {
   args?: Ty[];
   /** Something to call: a function pointer, a closure. It gives the first of `args`. */
   calls?: boolean;
+  /** It stands for whatever is given in place of this name: `T`. The path is what's known of it anyway. */
+  own?: string;
+  /** Where it was written, when that's somewhere else than the type around it. */
+  at?: Place;
 }
 
 /** An expression, reduced to what can be followed. */
@@ -26,6 +30,8 @@ export type Ex =
   | { k: 'typed'; type: Ty }
   /** One of the things in it. */
   | { k: 'each'; of: Ex }
+  /** The first of these that's known to lead somewhere: `load()` in `with(store) { load() }`. */
+  | { k: 'either'; a: Ex; b: Ex }
   | { k: 'unknown' };
 export const UNKNOWN: Ex = { k: 'unknown' };
 
@@ -58,7 +64,15 @@ export interface Decl {
   isHidden?: boolean;
   /** Says more about a type that's written somewhere else: `impl`, `extension`, `partial class`. */
   isMore?: boolean;
+  /** What stands between its brackets: `T` in `class Shelf<T>`. */
+  open?: string[];
   isAlias?: boolean;
+  /** One of several pieces that are one type together: `partial class`. */
+  isPart?: boolean;
+  /** Written somewhere else for a type that isn't its own: `static decimal Sum(this Cart cart)`. */
+  isAdded?: boolean;
+  /** Has code, and is used like something that's kept: `Total => Items.Sum()`. */
+  isRead?: boolean;
 }
 
 export interface Import {
@@ -87,8 +101,8 @@ export interface BoxRule {
   kind: BoxKind | From<BoxKind | undefined>;
   /** Without these, the parts of the node called `name`, `body`, `parameters` and `return_type`. */
   name?: From<CodeNode | undefined>;
-  /** When the whole name isn't written in one piece: `addItem:count:`. The other one is where to find it. */
-  called?: From<string>;
+  /** When that isn't what is written: `constructor`, or `addItem:count:` in several pieces. `name` is where it is. */
+  called?: string | From<string>;
   body?: From<CodeNode | undefined>;
   params?: From<CodeNode | undefined>;
   returns?: From<CodeNode | undefined>;
@@ -109,6 +123,8 @@ export interface BoxRule {
   isAsync?: From<boolean>;
   /** Written in place of `add(item: Item): Cart`. */
   signature?: From<string>;
+  isPart?: From<boolean>;
+  isRead?: boolean;
 }
 
 /** Does everything itself. With `rule`, the steps know where the parts of such a box are. */
@@ -159,12 +175,22 @@ export interface Spec {
   isGlobal?: boolean;
   /** Both files are in one program, as far as the settings say. */
   isTogether?: (a: ProjectPath, b: ProjectPath, project: CommonProject) => boolean;
+  /** What a file brings in counts only there, also when other files share its namespace. */
+  keepsImports?: boolean;
+  /** Namespaces are left out of what boxes are called, because every file only repeats where it is. */
+  hidesSpaces?: boolean;
+  /** What every file here gets without asking: `global using`, or what the settings say. */
+  implied?: (from: ProjectPath, project: CommonProject) => Import[];
+  /** Code at the top of a file makes names of its own, as in a function. */
+  isScript?: boolean;
   /** What a method calls the thing it belongs to: `self`, `this`. */
   self?: string[];
   /** What it calls the type: `Self`. */
   selfType?: string;
   /** Members can be called without saying whose they are. */
   hasBareMembers?: boolean;
+  /** Functions can be added to any type, so a type from outside may have one from this project. */
+  hasAdded?: boolean;
 
   /** Types that only hold another one: `Box<Cart>` can do what a `Cart` can. */
   wrappers?: Set<string>;

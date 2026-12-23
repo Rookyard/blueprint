@@ -118,6 +118,8 @@ like it still, there's a calm version of everything that moves.
 | Go                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with Delve   |
 | C++, Objective-C           | Yes                                       | Yes                                      | Only errors in how it's written           | C++, with LLDB or GDB |
 | Rust, C, Java, Swift       | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
+| C#                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with netcoredbg |
+| Kotlin                     | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
 | Vue, Svelte                | The script in each file                   | Yes                                      | No                                        | No                |
 | More than a hundred others | No                                        | No                                       | Colors                                    | No                |
 
@@ -320,7 +322,6 @@ This is where things are in the code:
 - No agent has been tried with a real account yet. [The table](#which-agents-and-how-sure-we-are) says what was.
 - The installers aren't signed, so your system warns you the first time.
 - Suggestions and most error marks are for TypeScript and JavaScript only.
-- C#, PHP, Ruby and Kotlin aren't drawn as boxes.
 - The debugger follows programs, not a page in a browser.
 - There are no extensions, and the interface is in English only.
 

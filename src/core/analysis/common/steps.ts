@@ -331,7 +331,7 @@ export class CommonSteps extends TreeSteps {
         return { t: 'pair', op, a: this.say(left), b: this.say(right) };
       }
     }
-    if (/^(not|unary|prefix)(_expression|_operator|_op_expression)?$/.test(type) && first) {
+    if (/^(not|(prefix_)?unary|prefix)(_expression|_operator|_op_expression)?$/.test(type) && first) {
       const inner = at('operand', 'argument') ?? children[children.length - 1] ?? first;
       if (/^(!|not\b)/.test(text)) return { t: 'not', of: this.say(inner) };
       if (/^-[\d.]+$/.test(text)) return { t: 'number', value: text };
@@ -398,7 +398,7 @@ export class CommonSteps extends TreeSteps {
         if (/content|text|fragment/.test(child.type)) pieces.push(this.text(child));
         continue;
       }
-      const only = child.children.filter((one) => one.type !== 'comment');
+      const only = child.children.filter((one) => !/^comment$|brace|_clause$|format/.test(one.type));
       pieces.push(only.length === 1 && only[0] ? this.say(only[0]) : EMPTY);
     }
     return { t: 'template', pieces };
