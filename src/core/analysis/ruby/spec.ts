@@ -376,8 +376,12 @@ function call(node: CodeNode, read: Reader): Ex {
     const related = relatedTo(node, read);
     if (related)
       read.use({ k: 'member', of: { k: 'name', path: related.one.path }, name: ':class' }, 'calls', related.name);
-    if (!read.isInFunction && /(^|\/)config\/routes(\/[^/]+)?\.rb$|(^|\/)routes\.rb$/.test(read.path))
+    if (/(^|\/)config\/routes(\/[^/]+)?\.rb$|(^|\/)routes\.rb$/.test(read.path))
       routed(node, name, read);
+  }
+  if (receiver && read.say(receiver) === 'RSpec' && /^(shared_\w+|\w*describe|\w*context|feature)$/.test(name)) {
+    described(first, block, read);
+    return UNKNOWN;
   }
   const of = receiver && read.ex(receiver);
   if (TAKES_METHODS.test(name)) given(name, of ?? ownType(read), real(args), read);
@@ -625,7 +629,7 @@ export const spec: Spec = {
     include extend attr_reader attr_accessor private public protected valid? invalid? empty? nil? any? none? include?
     present? blank? key? has_key? respond_to? is_a? parse dump join split strip gsub sub match replace merge push
     pop insert index select reject sort reverse sum min max reset clear send method freeze dup clone status code
-    options config env user current_user content children parent label description tag link_to version source host
+    options config env cache notifications settings user current_user content children parent label description tag link_to version source host
     port query result output input success? failure? expect eq be it let describe context before after subject
     allow receive and_return with not_to to have_http_status assert assert_equal get post patch root resources
     default filter validate register setup teardown attributes class instance link image to_param as_json permit`),
