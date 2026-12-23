@@ -19,6 +19,8 @@ export const MOST_BOXES = 40;
 const MOST_INPUTS = 7;
 const MOST_PINS = 12;
 const MOST_ROWS = 8;
+/** Rules of a stylesheet, which is there to be used and not to be read. */
+const MOST_RULES = 5;
 const MOST_FILES = 26;
 const MOST_ROW_WIRES = 70;
 
@@ -411,8 +413,11 @@ function fileBox(
   // One class in a file is all the file is about, so there's room for what it can do.
   const inside = new Map(tops.map((s) => [s.id, atlas.methodsOf(s.id)]));
   const methods = new Set([...inside.values()].flat());
+  const usual = isSheet(atlas.graph.files[path]?.language) ? Math.min(most, MOST_RULES) : most;
+  // "1 more" would take the very row it's about.
+  const room = tops.length + methods.size === usual + 1 ? usual + 1 : usual;
   const best = new Set(
-    keepBest([...tops, ...methods], most, (s) => (methods.has(s) ? 500 + atlas.degree(s.id) : reach(s))),
+    keepBest([...tops, ...methods], room, (s) => (methods.has(s) ? 500 + atlas.degree(s.id) : reach(s))),
   );
   const rows: Row[] = tops.flatMap((s) => {
     if (!best.has(s)) return [];
