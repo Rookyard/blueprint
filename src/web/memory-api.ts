@@ -6,6 +6,7 @@
 import { practiceDriver } from '../core/agents/drivers/practice';
 import { AgentsService } from '../core/agents/service';
 import { readHere } from '../core/analysis/service';
+import { baseplates, filesOf, ignoreFor } from '../core/baseplates';
 import { Emitter } from '../core/emitter';
 import { MemoryFolder } from '../core/platform/memory';
 import { OpenProject } from '../core/project';
@@ -115,15 +116,28 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     if (!open) throw new AppError('no-project', 'Open a project first.');
     return open.project;
   };
-  const openSample = async (): Promise<Project> => {
-    if (open) return open.info;
+  /** Made while this page is open. They're gone when it's closed. */
+  const made = new Map<string, { info: Project; disk: MemoryFolder; data: MemoryFolder }>();
+  const place = isMac ? `${HOME}/Documents` : 'C:\\Users\\you\\Documents';
+  const close = async () => {
+    const id = open?.info.id;
+    await open?.project.stop();
+    open = null;
+    if (id) emitter.emit('projects:closed', { id });
+  };
+  const openHere = async (
+    { id, name, root, isSample }: Pick<Project, 'id' | 'name' | 'root' | 'isSample'>,
+    disk: MemoryFolder,
+    data: MemoryFolder,
+  ): Promise<Project> => {
+    await close();
     const project = new OpenProject(
       {
-        id: 'sample',
+        id,
         root: null,
-        isSample: true,
+        isSample,
         folder: disk,
-        data: sampleData,
+        data,
         readGraph: readHere(disk),
         hide: () => settings.files.hide,
         history: () => settings.history,
@@ -136,22 +150,38 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
     );
     await project.start();
     const now = new Date().toISOString();
-    const info: Project = {
-      id: 'sample',
-      name: 'Kettle',
-      root: isMac ? `${HOME}/Documents/Kettle` : 'C:\\Users\\you\\Documents\\Kettle',
-      openedAt: now,
-      fileCount: disk.paths().length,
-      isSample: true,
-    };
+    const info: Project = { id, name, root, openedAt: now, fileCount: disk.paths().length, isSample };
     open = { info, project };
     recent = [
       { ...info, lastOpenedAt: now, exists: true, pinned: false },
-      ...recent.filter((r) => r.id !== 'sample'),
+      ...recent.filter((r) => r.id !== id),
     ];
     emitter.emit('projects:recent-changed', recent);
     emitter.emit('projects:opened', info);
     return info;
+  };
+  const inPlace = (parent: string, name: string) => `${parent}${isMac ? '/' : '\\'}${name.trim()}`;
+  const openSample = async (): Promise<Project> => {
+    if (open?.info.isSample) return open.info;
+    const info = { id: 'sample', name: 'Kettle', root: inPlace(place, 'Kettle'), isSample: true };
+    return openHere(info, disk, sampleData);
+  };
+  const checkNew = async ({ parent, name }: { parent: string; name: string }) => {
+    const root = inPlace(parent, name).toLowerCase();
+    const taken = recent.some((r) => r.exists && r.root.toLowerCase() === root);
+    const clean = name.trim();
+    const problem = taken
+      ? {
+          message: `There's already a folder called ${clean} there.`,
+          hint: 'Use another name, or open that folder instead.',
+        }
+      : /[<>:"/\\|?*]/.test(clean)
+        ? {
+            message: 'That name has a sign in it that a folder on Windows cannot have.',
+            hint: 'Letters, numbers, spaces and dashes are safe.',
+          }
+        : null;
+    return { problem, id: null };
   };
   /** Calls whatever project is open at that moment. */
   const lazy = <T extends object>(pick: (project: OpenProject) => T): T =>
@@ -214,20 +244,30 @@ export function createMemoryApi(options: MemoryApiOptions = {}): ApiClient {
       pickFolder: async () => {
         throw new AppError('preview', "This preview can't see the folders on your computer.");
       },
-      newProjectPlace: async () => (isMac ? `${HOME}/Documents` : 'C:\\Users\\you\\Documents'),
+      newProjectPlace: async () => place,
+      checkNew,
+      baseplates: async () => baseplates(),
       show: async () => {
         throw new AppError('preview', "The preview keeps files in memory, so there's no folder to show.");
       },
       relink: async () => openSample(),
-      open: async () => openSample(),
-      create: async () => openSample(),
-      openSample,
-      close: async () => {
-        const id = open?.info.id;
-        await open?.project.stop();
-        open = null;
-        if (id) emitter.emit('projects:closed', { id });
+      open: async (root) => {
+        const known = made.get(root);
+        return known ? openHere(known.info, known.disk, known.data) : openSample();
       },
+      create: async ({ parent, name, id = `made-${made.size}`, start }) => {
+        const { problem } = await checkNew({ parent, name });
+        if (problem) throw new AppError('name-taken', problem.message, problem.hint);
+        const files = start && (start.files === 'all' ? filesOf : ignoreFor)(start.baseplate, name.trim());
+        const disk = new MemoryFolder(name.trim(), files ?? {});
+        const data = new MemoryFolder('data');
+        const root = inPlace(parent, name);
+        const info = await openHere({ id, name: name.trim(), root, isSample: false }, disk, data);
+        made.set(root, { info, disk, data });
+        return info;
+      },
+      openSample,
+      close,
       forget: async (id) => {
         recent = recent.filter((r) => r.id !== id);
         emitter.emit('projects:recent-changed', recent);

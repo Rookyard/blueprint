@@ -261,11 +261,18 @@ describe('the panel', () => {
   });
 
   it('keeps a draft within its project', () => {
+    useProject.setState({ current: null });
     draftMessage({ text: 'Before any project' });
     enterProject('one');
     expect(useChat.getState().drafts[NEW]?.text).toBe('Before any project');
     enterProject('two');
     expect(useChat.getState().drafts).toEqual({});
+    // The next project opened while the chat was closed, so the chat hasn't been in it yet.
+    const now = { id: 'three', name: 'Three', root: '/three', openedAt: '', fileCount: 0, isSample: false };
+    useProject.setState({ current: now });
+    draftMessage({ text: 'For the third' });
+    enterProject('three');
+    expect(useChat.getState().drafts[NEW]?.text).toBe('For the third');
   });
 
   it('looks through what was said with Ctrl+F, and goes back with Escape', async () => {

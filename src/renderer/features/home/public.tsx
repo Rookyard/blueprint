@@ -1,5 +1,7 @@
 /** What other features may use from projects: opening, switching and making them. */
-import { type Arrival, openRoot, pickAndOpen, showDialog } from './projects';
+import { type Arrival, arrive, openRoot, pick, pickAndOpen, showDialog } from './projects';
+
+export { type Arrival, arrive };
 
 /** Asks for a folder and opens it. Settles unsaved work first and explains what goes wrong. */
 export const openFolder = (arrival?: Arrival): Promise<void> => pickAndOpen(arrival);
@@ -7,5 +9,5 @@ export const openFolder = (arrival?: Arrival): Promise<void> => pickAndOpen(arri
 export const openProject = (root: string, arrival?: Arrival): Promise<void> => openRoot(root, arrival);
 /** Every project the app remembers, in a dialog, from anywhere. */
 export const showProjects = (): void => showDialog('list');
-/** The "New project" dialog, from anywhere. */
-export const newProject = (): void => showDialog('new');
+/** Asks for the folder a new project goes into. Null when they changed their mind. */
+export const pickPlace = (): Promise<string | null> => pick('new');

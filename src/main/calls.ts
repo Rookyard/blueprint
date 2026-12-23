@@ -28,6 +28,8 @@ const METHODS: { [D in Domain]: Record<keyof Api[D], true> } = {
     pickFolder: true,
     open: true,
     create: true,
+    checkNew: true,
+    baseplates: true,
     newProjectPlace: true,
     openSample: true,
     close: true,

@@ -33,6 +33,21 @@ export const home = (page: Page) => ({
       .getByRole('button', { name: new RegExp(`^${name}`) }),
 });
 
+export const newProject = (page: Page) => {
+  const area = page.getByRole('dialog', { name: 'New project' });
+  return {
+    area,
+    menu: page.getByRole('menuitem', { name: 'New project' }),
+    back: area.getByRole('button', { name: 'Back' }),
+    name: area.getByRole('textbox', { name: 'Name' }),
+    language: area.getByRole('textbox', { name: 'Language' }),
+    baseplate: (words: string) =>
+      area.getByRole('radiogroup', { name: 'Start on a baseplate' }).getByRole('radio', { name: words }),
+    message: area.getByRole('textbox', { name: /^message/i }),
+    create: area.getByRole('button', { name: 'Create project' }),
+  };
+};
+
 export const workspace = (page: Page) => ({
   view: (name: string) =>
     page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) }),
