@@ -27,6 +27,7 @@ import {
   tooltips,
 } from '@codemirror/view';
 import type { Settings } from '../../../../shared';
+import { foldsByDepth } from '../code/folds';
 import { changeMarks, changesField } from './changes';
 import { keysFor } from './commands';
 import { completions } from './complete';
@@ -58,6 +59,7 @@ export class Parts {
 const FOLD =
   '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="%"/></svg>';
 const folding: Extension = [
+  foldsByDepth,
   codeFolding({
     preparePlaceholder: (state, range) =>
       state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number,

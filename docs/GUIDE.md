@@ -100,6 +100,8 @@ people and works well with a screen reader.
 | Python                 | Yes. Where types aren't written down, some wires are only likely                   | Yes           | Yes      |
 | Go                     | Yes, by type, also through interfaces                                              | Yes           | Yes      |
 | Java                   | Yes, by type, with inheritance and overloads                                       | Yes           | No       |
+| C++                    | Yes, by type, through headers, namespaces, templates, overrides, lambdas and smart pointers. Reads past the macros of Qt and Unreal, and follows a Qt signal to its slot. Overloads are told apart by how many things they take, and operators have no wires | Yes | Yes |
+| Objective-C            | Yes, by type, with categories, protocols, properties and blocks. C++ inside a `.mm` file is only partly seen | Yes | No |
 | Swift                  | Yes, by type. A SwiftUI view is a component                                        | Yes           | No       |
 | Rust                   | Yes, through modules, crates in a workspace, traits, closures and calls in macros. Code that a macro writes isn't seen | Yes | No |
 | C                      | Yes, through headers, macros and structs of functions. `#define` for a plain value has no box | Yes | No |

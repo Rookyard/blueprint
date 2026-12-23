@@ -50,15 +50,14 @@ describe.each(LANGUAGES.map(({ id, title }) => ({ id, title, sample: sampleOf(id
       for (const [box, is] of Object.entries(sample.boxes)) expect(graph.symbols[box], box).toMatchObject(is);
       for (const file of Object.values(graph.files)) {
         expect(file.problem, file.path).toBeUndefined();
-        expect(file.language).toBe(languageOf(file.path));
+        expect(file.language).toBe(languageOf(file.path, sample.files[file.path]));
       }
       // A name is where it says it is, or jumping there would miss.
       for (const { path, name, nameRange } of boxes) {
         const line = sample.files[path]?.split('\n')[nameRange.start.line - 1] ?? '';
-        expect(
-          name.endsWith(line.slice(nameRange.start.column, nameRange.end.column)),
-          `${path} ${name}`,
-        ).toBe(true);
+        const said = line.slice(nameRange.start.column, nameRange.end.column);
+        // `addItem:count:` is found by its first word.
+        expect(name.endsWith(said) || name.includes(`${said}:`), `${path} ${name}`).toBe(true);
       }
     });
 

@@ -87,6 +87,8 @@ export interface BoxRule {
   kind: BoxKind | From<BoxKind | undefined>;
   /** Without these, the parts of the node called `name`, `body`, `parameters` and `return_type`. */
   name?: From<CodeNode | undefined>;
+  /** When the whole name isn't written in one piece: `addItem:count:`. The other one is where to find it. */
+  called?: From<string>;
   body?: From<CodeNode | undefined>;
   params?: From<CodeNode | undefined>;
   returns?: From<CodeNode | undefined>;
@@ -94,8 +96,8 @@ export interface BoxRule {
   on?: From<Ty | undefined>;
   /** What a type is made on top of. */
   bases?: From<CodeNode[]>;
-  /** What a type keeps, by name. */
-  fields?: From<Array<{ name: CodeNode; type?: CodeNode; ty?: Ty }>>;
+  /** What a type keeps, by name. `as`: what else it's called, as `_items` for `items`. */
+  fields?: From<Array<{ name: CodeNode; type?: CodeNode; ty?: Ty; as?: string }>>;
   /** What another name for a type stands for, or what type a constant has. */
   type?: From<CodeNode | undefined>;
   /** The same, already read. */
@@ -135,6 +137,8 @@ export interface Spec {
   scopes: string[];
   /** Kinds of nodes that say something about the box after them: `#[test]`. */
   before?: string[];
+  /** What stands around a box and belongs to it: `template <class T>`. */
+  outer?: (node: CodeNode) => CodeNode;
   /** Kinds of nodes with nothing to follow in them. */
   skip?: string[];
 
