@@ -150,14 +150,16 @@ function choices(body: CodeNode | undefined, tree: CodeTree, steps: CommonSteps)
   );
   const [first, last] = [all[0], all[all.length - 1]];
   if (!first || !last) return [];
-  const names = all.map((node) => {
-    const name = field(node, 'name') ?? node.children[0] ?? node;
-    return words(
-      tree.text.slice(name.start, name.end).toLowerCase() === tree.text.slice(name.start, name.end)
-        ? tree.text.slice(name.start, name.end)
-        : plainCase(tree.text.slice(name.start, name.end)),
-    );
-  });
+  const names = withoutSame(
+    all.map((node) => {
+      const name = field(node, 'name') ?? node.children[0] ?? node;
+      return words(
+        tree.text.slice(name.start, name.end).toLowerCase() === tree.text.slice(name.start, name.end)
+          ? tree.text.slice(name.start, name.end)
+          : plainCase(tree.text.slice(name.start, name.end)),
+      );
+    }),
+  );
   return [
     {
       kind: 'state',
@@ -165,5 +167,17 @@ function choices(body: CodeNode | undefined, tree: CodeTree, steps: CommonSteps)
       range: { start: steps.range(first).start, end: steps.range(last).end },
     },
   ];
+}
+/** `CART_OPEN` and `CART_PAID` are open and paid. */
+function withoutSame(names: string[]): string[] {
+  const [first = [], ...rest] = names.map((name) => name.split(' '));
+  if (rest.length === 0) return names;
+  let same = 0;
+  while (
+    first.length > same + 1 &&
+    rest.every((name) => name.length > same + 1 && name[same] === first[same])
+  )
+    same++;
+  return names.map((name) => name.split(' ').slice(same).join(' '));
 }
 const plainCase = (name: string) => (/^[\p{Lu}\p{N}_]+$/u.test(name) ? name.toLowerCase() : name);

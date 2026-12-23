@@ -87,7 +87,7 @@ teach('screen', 'tsx jsx vue svelte astro razor cshtml xaml erb ejs hbs liquid t
 teach('code', 'ts mts cts js mjs cjs');
 teach(
   'script',
-  'py pyi go rs java kt kts swift c h cc cpp cxx hpp cs fs vb rb php lua dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
+  'py pyi go rs java kt kts swift c h cc cpp cxx c++ hpp hh hxx h++ inl ipp tpp cppm ixx ino cs fs vb rb php lua dart scala clj ex exs erl hs ml r jl zig nim pl m mm sol gd wgsl glsl hlsl vert frag',
 );
 teach('style', 'css scss sass less styl pcss');
 teach('markup', 'html htm xhtml xml');
