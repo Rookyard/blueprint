@@ -123,3 +123,12 @@
   color: var(--ink);
   font-weight: 600;
 }
+@container git (height < 400px) {
+  .composer {
+    gap: 6px;
+    padding-block: var(--space-2);
+  }
+  .paper textarea {
+    min-height: 34px;
+  }
+}

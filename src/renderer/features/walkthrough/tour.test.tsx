@@ -12,7 +12,7 @@ import { settingsNow, startSettings } from '../../state/settings';
 import { Toasts } from '../../ui/Toasts';
 import { UiProvider } from '../../ui/UiProvider';
 import { commandById, registerCommands } from '../../workspace/registry';
-import { goTo, openView, resetWorkspace } from '../../workspace/store';
+import { goTo, openView, resetWorkspace, useWorkspace } from '../../workspace/store';
 import '../../app/features';
 import { STOPS } from './stops';
 import { begin, finish, jump, leave, look, next, noteTyping, step, unfold, useTour } from './tour';
@@ -289,5 +289,49 @@ describe('on the screen', () => {
     act(() => next());
     act(() => next());
     expect(at()).toBeNull();
+  });
+});
+
+describe('in a big project, only part of the sheet can be seen', () => {
+  const box = (id: string, left: number, width: number) => {
+    const element = document.createElement('div');
+    element.dataset.box = id;
+    const at = { left, top: 0, width, height: 100, right: left + width, bottom: 100 } as DOMRect;
+    element.getBoundingClientRect = () => at;
+    element.getClientRects = () => [at] as unknown as DOMRectList;
+    return element;
+  };
+  const sheet = (...boxes: HTMLElement[]) => {
+    act(() => void openView('blueprint', { focus: null }));
+    const tab = Object.values(useWorkspace.getState().tabs).find((t) => t.type === 'blueprint');
+    const view = box('', 0, 1000);
+    delete view.dataset.box;
+    view.dataset.view = tab?.id;
+    view.append(...boxes);
+    document.body.append(view);
+  };
+  const begun = () => {
+    open([
+      ['far/a.ts', 'typescript', ['best']],
+      ['near/b.ts', 'typescript', ['shown']],
+    ]);
+    // The first one is the better example: it has a comment.
+    const { graph } = useGraph.getState();
+    (graph.symbols['far/a.ts#best'] as SymbolNode).doc = 'Does it.';
+    const area = (id: string, files: string[]) => ({ id: `area:${id}`, name: id, files }) as never;
+    graph.areas = [area('far', ['far/a.ts']), area('near', ['near/b.ts'])];
+  };
+  const example = () => useTour.getState().story.example;
+  test('the example is in a box that can be pointed at', () => {
+    begun();
+    sheet(box('area:far', 1200, 100), box('area:near', 100, 100));
+    begin();
+    expect(example()).toBe('near/b.ts#shown');
+  });
+  test('the best one is taken when its box is there', () => {
+    begun();
+    sheet(box('area:far', 300, 100), box('area:near', 100, 100));
+    begin();
+    expect(example()).toBe('far/a.ts#best');
   });
 });

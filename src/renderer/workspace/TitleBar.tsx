@@ -179,6 +179,7 @@ function SearchField() {
     <button
       type="button"
       className={css.search}
+      aria-label="Go to a file or function"
       aria-haspopup="dialog"
       aria-expanded={open}
       data-command-field

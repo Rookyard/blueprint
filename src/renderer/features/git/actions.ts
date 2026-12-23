@@ -501,11 +501,8 @@ export async function dropShelf(item: GitReady['shelf'][number]): Promise<void> 
 
 // Beginnings
 
-export const begin = () =>
-  tried(async () => {
-    await api.git.init();
-    toast('Git keeps track of this project now.');
-  });
+/** The list of files that appears says it all. */
+export const begin = () => tried(() => api.git.init());
 export const trust = () => tried(() => api.git.trust());
 export const setMe = (me: { name: string; email: string; here: boolean }) => tried(() => api.git.setMe(me));
 export const lookAgain = () => tried(() => api.git.refresh());

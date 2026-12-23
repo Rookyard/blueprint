@@ -22,7 +22,7 @@ const ASIDE =
 const ASIDE_FILE =
   /(\.(test|spec|config|conf|stories|gen|generated|min|d)\.[a-z]+|_test\.(go|py)|Tests?\.(java|swift)|(^|\/)(test_[^/]*|conftest|setup|manage|settings)\.py)$/i;
 const DULL = /^(_.*|main|default|index|init|run|setup|render|constructor|new|get|set|.{1,2})$/i;
-const isAside = (path: ProjectPath) => ASIDE.test(path) || ASIDE_FILE.test(path);
+export const isAside = (path: ProjectPath) => ASIDE.test(path) || ASIDE_FILE.test(path);
 
 /** Whether it can stand in the middle of the story at all. */
 export const isFunction = (symbol: SymbolNode | undefined): symbol is SymbolNode =>

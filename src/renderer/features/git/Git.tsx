@@ -201,8 +201,7 @@ function Tabs({ git, page }: { git: GitReady; page: Page }) {
           tabIndex={to === page ? 0 : -1}
           onClick={() => useGitView.setState({ page: to })}
         >
-          {label}
-          {to === 'changes' && count > 0 && <span>{count.toLocaleString()}</span>}
+          {label} {to === 'changes' && count > 0 && <span>{count.toLocaleString()}</span>}
         </button>
       ))}
     </div>

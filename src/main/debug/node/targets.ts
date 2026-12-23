@@ -4,6 +4,7 @@
  * really started is worked out from the target's id, at the moment it starts.
  */
 import { promises as fs } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import { AppError, type DebugTarget, folderOf, joinPath } from '../../../shared';
 import type { DebugProject } from '../driver';
@@ -104,6 +105,35 @@ async function missing(root: string, folder: string, pack: Package, manager: Man
     if (at === root || at === path.dirname(at)) break;
   }
   return { needs: { what: "the project's packages", fix: `${manager} install` } };
+}
+/** What a file asks for: `from 'x'`, `import 'x'`, `import('x')` and `require('x')`. */
+const ASKS =
+  /(?:\bfrom\s*|\bimport\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)(?:'([^'\n]+)'|"([^"\n]+)"|`([^`$\n]+)`)/g;
+const MOST_FOLLOWED = 60;
+/** A small script often does without packages, also in a project whose own ones aren't there yet. */
+export async function usesPackages(project: Readable, first: string): Promise<boolean> {
+  const files = [first];
+  for (const file of files) {
+    if (files.length > MOST_FOLLOWED) return true;
+    const text = (await project.read(file)) ?? '';
+    for (const [, a, b, c] of text.matchAll(ASKS)) {
+      const name = (a ?? b ?? c) as string;
+      if (isBuiltin(name)) continue;
+      if (!/^\.{1,2}(\/|$)/.test(name)) return true;
+      const next = await besides(project, joinPath(folderOf(file), name));
+      if (next && !files.includes(next)) files.push(next);
+    }
+  }
+  return false;
+}
+/** The file a relative import means. TypeScript is often imported by the name it gets later. */
+async function besides(project: Readable, name: string): Promise<string | null> {
+  const typed = name.replace(/\.([cm]?)js(x?)$/i, '.$1ts$2');
+  const ends = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx', '/index.ts', '/index.js'];
+  for (const file of [typed, ...ends.map((end) => name + end)]) {
+    if (CODE.test(file) && (await project.read(file)) !== null) return file;
+  }
+  return null;
 }
 
 export async function findTargets(project: DebugProject): Promise<DebugTarget[]> {
@@ -226,8 +256,9 @@ export async function targetForFile(project: Readable, file: string): Promise<De
   if (text === null) return null;
   const home = await packageOf(project, file);
   const manager = await managerOf(project, home?.pack ?? null);
-  const lacks = home ? await missing(project.root, home.folder, home.pack, manager) : {};
   const runner = await runnerOf(project, file, text);
+  const alone = (runner === null || runner === 'node') && !(await usesPackages(project, file));
+  const lacks = home && !alone ? await missing(project.root, home.folder, home.pack, manager) : {};
   if (runner) {
     const shown = { vitest: 'vitest run', jest: 'jest --runInBand', mocha: 'mocha', node: 'node --test' }[
       runner

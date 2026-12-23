@@ -18,10 +18,12 @@ import css from './History.module.css';
 import { type Drawn, type LogRow, MOST_LANES, toLogRows, type Wire, widestOf } from './lanes';
 import { loadOlder, setFilter, useGitView } from './store';
 
-const STEP = 13;
-const FIRST = 20;
 const NODE = 16;
-const x = (lane: number) => FIRST + Math.min(lane, MOST_LANES - 1) * STEP;
+/** Narrower than this, the wires move together so that the words get more room. */
+const NARROW = 400;
+/** Where a wire runs. */
+const laneAt = (lane: number, narrow: boolean) =>
+  narrow ? 15 + Math.min(lane, MOST_LANES - 1) * 8 : 20 + Math.min(lane, MOST_LANES - 1) * 13;
 
 export function History({
   git,
@@ -42,7 +44,6 @@ export function History({
     () => toLogRows(commits, git.head, more, filtered),
     [commits, git.head, more, filtered],
   );
-  const gutter = x(widestOf(rows) - 1) + 20;
   const at = rows.findIndex((r) => r.key === picked);
 
   // Something is always picked, so the other half is never empty.
@@ -52,6 +53,19 @@ export function History({
   }, [commits, picked]);
 
   const scroller = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const has = commits.length > 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list is only there with commits in it
+  useLayoutEffect(() => {
+    const list = scroller.current;
+    if (!list) return;
+    const measure = () => list.clientWidth > 0 && setNarrow(list.clientWidth < NARROW);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(list);
+    return () => watch.disconnect();
+  }, [has, status === 'reading']);
+  const gutter = laneAt(widestOf(rows) - 1, narrow) + (narrow ? 16 : 20);
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
@@ -140,6 +154,7 @@ export function History({
                   >
                     <RowView
                       row={row}
+                      narrow={narrow}
                       picked={row.key === picked}
                       head={git.head}
                       branch={git.branch}
@@ -225,6 +240,7 @@ function Find() {
 
 const RowView = memo(function RowView({
   row,
+  narrow,
   picked,
   head,
   branch,
@@ -232,6 +248,7 @@ const RowView = memo(function RowView({
   onPick,
 }: {
   row: LogRow;
+  narrow: boolean;
   picked: boolean;
   head: string | null;
   branch: string | null;
@@ -249,7 +266,7 @@ const RowView = memo(function RowView({
   if (row.type === 'day') {
     return (
       <div className={css.day} aria-hidden="true">
-        <Wires height={row.height} past={row.past} />
+        <Wires height={row.height} past={row.past} narrow={narrow} />
         {sayDay(row.at)}
       </div>
     );
@@ -269,6 +286,7 @@ const RowView = memo(function RowView({
       onContextMenu={() => useGitView.setState({ commit: commit.id, commitPath: null, symbol: null })}
     >
       <Wires
+        narrow={narrow}
         height={height}
         past={drawn.past}
         drawn={drawn}
@@ -368,6 +386,7 @@ const turn = (from: number, to: number, y: number, side: 'above' | 'below', heig
     : `M${to} ${y} H${from - step} Q${from} ${y} ${from} ${y + ROUND} V${height}`;
 };
 function Wires({
+  narrow,
   height,
   past,
   drawn,
@@ -375,6 +394,7 @@ function Wires({
   here = false,
   server = false,
 }: {
+  narrow: boolean;
   height: number;
   past: Wire[];
   drawn?: Drawn;
@@ -382,8 +402,9 @@ function Wires({
   here?: boolean;
   server?: boolean;
 }) {
+  const x = (lane: number) => laneAt(lane, narrow);
   const at = drawn ? x(drawn.lane) : 0;
-  const width = FIRST + MOST_LANES * STEP;
+  const width = x(MOST_LANES);
   // The strong line goes on top of the ones it crosses.
   const paths = [
     ...past.map((w) => ({ key: `p${w.lane}`, own: w.own, d: `M${x(w.lane)} 0 V${height}` })),
