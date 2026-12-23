@@ -7,6 +7,11 @@ import type { Locator, Page } from '@playwright/test';
 /** The practice project, in the documents folder. */
 export const PRACTICE = 'Kettle';
 export const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+/** A Mac shows the desktop with F11, so steps have other keys there. See `keys-mac.ts`. */
+export const steps =
+  process.platform === 'darwin'
+    ? { over: "Meta+'", into: 'Meta+;', out: 'Meta+Shift+;' }
+    : { over: 'F10', into: 'F11', out: 'Shift+F11' };
 
 export const setup = (page: Page) => ({
   name: page.getByRole('textbox', { name: /call you|name/i }),
