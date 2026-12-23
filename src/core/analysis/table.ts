@@ -15,6 +15,7 @@ import { less } from './less';
 import { lua } from './lua';
 import { objc } from './objc';
 import { php } from './php';
+import { powershell } from './powershell';
 import { python } from './python';
 import { ruby } from './ruby';
 import { rust } from './rust';
@@ -43,6 +44,7 @@ export const LANGUAGES: Language[] = [
   lua,
   objc,
   php,
+  powershell,
   python,
   ruby,
   rust,

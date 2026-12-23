@@ -164,4 +164,16 @@ deploy() {
       ]
     `);
   });
+  it('follows scripts that bring each other in', async () => {
+    const wires = await wiresOf({
+      'a.sh': 'source ./b.sh\none() { two; nobody; }\n',
+      'b.sh': 'source ./c.sh\ntwo() { three; }\n',
+      'c.sh': 'source ./a.sh\nthree() { one; }\n',
+    });
+    expect(wires).toEqual([
+      'a.sh#one calls b.sh#two',
+      'b.sh#two calls c.sh#three',
+      'c.sh#three calls a.sh#one',
+    ]);
+  });
 });
