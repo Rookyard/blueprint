@@ -1,0 +1,23 @@
+body {
+  margin: 0;
+  font: 18px/1.5 system-ui, sans-serif;
+  color: #1d2329;
+  background: #f6f4ee;
+}
+main {
+  max-width: 36rem;
+  margin: 12vh auto;
+  padding: 0 1.5rem;
+}
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #1d2329;
+  background: #fff;
+  font: inherit;
+}

@@ -1,4 +1,5 @@
-import type { AppErrorShape, IsoTime } from './common';
+import type { AppErrorShape, IsoTime, ProjectPath } from './common';
+import type { LanguageId } from './graph';
 
 export interface Project {
   /** Stable for one folder on this computer. */
@@ -40,6 +41,30 @@ export interface OpenOptions {
   force?: boolean;
 }
 
+/** A small program that runs, for a project to start on. */
+export interface Baseplate {
+  id: string;
+  language: LanguageId;
+  /** What it makes: "Web page". Tells them apart where a language has more than one. */
+  title: string;
+  /** What it would write, folders first. */
+  files: ProjectPath[];
+}
+export interface NewProject {
+  parent: string;
+  name: string;
+  /** The id it should have, so its building looks the same from the first moment on. */
+  id?: string;
+  /** Writes these files into the new folder. Without one it stays empty. */
+  start?: { baseplate: string; /** Everything, or only its `.gitignore`. */ files: 'all' | 'ignore' };
+}
+/** What would happen with this name in this place. */
+export interface NewProjectCheck {
+  problem: { message: string; hint?: string } | null;
+  /** There was a project here before. The new one goes on with its id, and so with its timeline. */
+  id: string | null;
+}
+
 export interface ProjectsApi {
   current(): Promise<Project | null>;
   recent(): Promise<RecentProject[]>;
@@ -50,8 +75,11 @@ export interface ProjectsApi {
    * call again with `force`. Other codes: `no-folder`, `no-access`, `offline`, `path-too-long`.
    */
   open(root: string, options?: OpenOptions): Promise<Project>;
-  /** Makes an empty project folder and opens it. */
-  create(input: { parent: string; name: string }): Promise<Project>;
+  /** Makes a project folder, empty or with a baseplate, and opens it. Starts nothing of what's in it. */
+  create(input: NewProject): Promise<Project>;
+  /** Looks without making anything, while someone types. */
+  checkNew(input: { parent: string; name: string }): Promise<NewProjectCheck>;
+  baseplates(): Promise<Baseplate[]>;
   /** Where a new project would go if the person doesn't pick a place. */
   newProjectPlace(): Promise<string>;
   /** Copies the practice project into the documents folder, or reuses the copy there. */

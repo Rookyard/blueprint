@@ -280,6 +280,71 @@ test('makes a new project and remembers where', async () => {
   expect(await service.newProjectPlace()).toBe(at('home', 'Documents'));
 });
 
+test('a new project starts on a baseplate, with the id it was given', async () => {
+  const id = 'abcdef0123456789';
+  const check = await service.checkNew({ parent: at('home'), name: 'Bird book' });
+  expect(check).toEqual({ problem: null, id: null });
+  const start = { baseplate: 'python', files: 'all' } as const;
+  const project = await service.create({ parent: at('home'), name: 'Bird book', id, start });
+  expect(project.id).toBe(id);
+  expect((await readdir(project.root)).sort()).toEqual(
+    ['.gitignore', 'README.md', 'main.py', 'test_words.py', 'words.py'].sort(),
+  );
+  expect(await readFile(path.join(project.root, 'README.md'), 'utf8')).toMatch(/^# Bird book\n/);
+  // Taken off the list and opened again, its timeline is still the same one.
+  await service.close();
+  await service.forget(id);
+  expect((await service.open(project.root)).id).toBe(id);
+  // The same id twice would be two projects with one timeline.
+  const other = await service.create({ parent: at('home'), name: 'Other', id });
+  expect(other.id).not.toBe(id);
+  expect(await readdir(other.root)).toEqual([]);
+  const plain = { baseplate: 'rust', files: 'ignore' } as const;
+  const third = await service.create({ parent: at('home'), name: 'Third', id: '../../x', start: plain });
+  expect(await readdir(third.root)).toEqual(['.gitignore']);
+  expect(third.id).toMatch(/^[0-9a-f]{16}$/);
+});
+
+test('a name is looked at without making anything', async () => {
+  await folder('home/Taken');
+  const look = (name: string, parent = at('home')) => service.checkNew({ parent, name });
+  expect((await look('Taken')).problem?.message).toBe("There's already a folder called Taken there.");
+  expect((await look('nul')).problem?.message).toContain('Windows keeps the name');
+  expect((await look('a?')).problem?.message).toContain('?');
+  expect((await look('fine')).problem).toBeNull();
+  expect(await readdir(at('home'))).not.toContain('fine');
+});
+
+test('a new project where one was deleted keeps the timeline that can bring it back', async () => {
+  const first = await service.create({ parent: at('home'), name: 'Bird book', id: 'aaaaaaaaaaaaaaaa' });
+  await service.close();
+  await rm(first.root, { recursive: true });
+  for (const forget of [false, true]) {
+    if (forget) await service.forget(first.id);
+    expect((await service.checkNew({ parent: at('home'), name: 'Bird book' })).id).toBe(first.id);
+  }
+  const again = await service.create({ parent: at('home'), name: 'Bird book', id: 'bbbbbbbbbbbbbbbb' });
+  expect(again.id).toBe(first.id);
+});
+
+test('a baseplate that can not be written leaves the name free', async () => {
+  const write = vi.spyOn(DiskFolder.prototype, 'write');
+  write.mockImplementationOnce(async function (this: DiskFolder, file, bytes) {
+    await mkdir(path.join(this.root, path.dirname(file)), { recursive: true });
+    await writeFile(path.join(this.root, file), bytes);
+  } as DiskFolder['write']);
+  write.mockRejectedValueOnce(new AppError('disk-full', 'That drive is full.'));
+  const input = { parent: at('home'), name: 'Full', start: { baseplate: 'c', files: 'all' } } as const;
+  await expect(service.create(input)).rejects.toMatchObject({ code: 'disk-full' });
+  write.mockRestore();
+  expect(await readdir(at('home'))).not.toContain('Full');
+  expect((await service.create(input)).name).toBe('Full');
+  await expect(
+    service.create({ ...input, name: 'No', start: { baseplate: 'cobol', files: 'all' } }),
+  ).rejects.toMatchObject({ code: 'no-baseplate' });
+  expect(await readdir(at('home'))).not.toContain('No');
+});
+
 test('the practice project is copied once and never over a folder of the same name', async () => {
   await folder('home/Documents/Kettle', { 'package.json': '{"name":"my own kettle"}' });
   const sample = await service.openSample();
