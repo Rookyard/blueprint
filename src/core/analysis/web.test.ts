@@ -122,6 +122,18 @@ describe('a small site', () => {
     const element = await service.references('index.html', ...line('index.html', 'cart" class'));
     expect(element.map(({ path }) => path)).toEqual(['index.html', 'js/main.js']);
   });
+  it('draws no wire to `.open` when several things can be open', async () => {
+    const files = {
+      'a.html': '<link rel="stylesheet" href="a.css"><p id="a" class="menu"></p><script src="a.js"></script>',
+      'a.css': '.menu { margin: 0; }\n.menu.open { top: 0; }\n.card { margin: 0; }\n.card.open { top: 0; }\n',
+      'a.js': "function open() { a.classList.add('open'); }\n",
+    };
+    const project = readProject(files);
+    expect((await project.wires()).filter((wire) => wire.startsWith('a.js'))).toEqual([]);
+    expect(await project.service.definition('a.js', 1, 36)).toMatchObject([{ path: 'a.css' }]);
+    await project.write({ 'a.css': files['a.css'].replace('.card.open', '.card.wide') });
+    expect(await project.wires()).toContain('a.js#open uses a.css#.menu');
+  });
   it('says which pieces of a page a change touched', async () => {
     const before = '<section id="teas"><h2>Teas</h2></section>\n<form id="order"><input></form>\n';
     const after = before.replace('<input>', '<input><button>Go</button>');
@@ -194,8 +206,8 @@ import './look.css';
       'src/Card.vue#Card uses src/look.css#.open',
       'src/Card.vue#Card uses src/look.css#.shell',
       'src/Card.vue#Card uses src/look.css#:root',
-      'src/Row.svelte#Row uses src/look.css#.open ?',
-      'src/Row.svelte#Row uses src/look.css#.shell ?',
+      'src/Row.svelte#Row uses src/look.css#.open',
+      'src/Row.svelte#Row uses src/look.css#.shell',
     ]);
     const { service } = readProject(files);
     expect(await service.definition('src/Card.vue', 2, 15)).toEqual([
@@ -219,7 +231,7 @@ describe('templates on a server', () => {
       'app/templates/cart.html renders app/templates/parts/row.html',
       'app/templates/cart.html uses app/static/css/app.css#.open',
       'app/templates/cart.html uses app/static/css/app.css#.total',
-      'app/templates/parts/row.html uses app/static/css/app.css#.row ?',
+      'app/templates/parts/row.html uses app/static/css/app.css#.row',
     ]);
   });
   it('keeps the functions of one page out of another', async () => {

@@ -31,6 +31,10 @@ export interface Defined extends Span {
   name: string;
   box: SymbolId;
   rule: Rule;
+  /** Only written together with something else, like `.open` in `.menu.open`. */
+  isExtra?: boolean;
+  /** Several things here have one of these, so the name alone doesn't say which. */
+  isShared?: boolean;
 }
 export type SheetUse = Span & { name: string; box: SymbolId } & (
     | { t: 'variable' | 'mixin' | 'function' | 'class' | 'animation' }
@@ -254,6 +258,8 @@ interface Named extends Span {
   name: string;
   /** It's what the rule is about, and not only something around it. */
   isSubject: boolean;
+  /** Written together with another name, in one piece. */
+  isExtra: boolean;
 }
 const NAME = /([.#%])((?:\\.|[-\w\u0080-\uFFFF])+)|&((?:\\.|[-\w\u0080-\uFFFF])+)/g;
 /** `.card:hover .title`: what a selector names, with `&__title` put together from what's around it. */
@@ -265,7 +271,11 @@ function namesIn(rule: Rule, around: readonly string[]): Named[] {
     const last = Math.max(0, bare.replace(/\([^)]*\)/g, (m) => 'x'.repeat(m.length)).search(/[^\s>+~]+$/));
     return [...bare.matchAll(NAME)].flatMap((match): Named[] => {
       const start = rule.start + at + match.index;
-      const place = { start, end: start + match[0].length, isSubject: match.index >= last };
+      const before = /[^\s>+~]*$/.exec(bare.slice(0, match.index))?.[0] ?? '';
+      const after = /^[^\s>+~]*/.exec(bare.slice(match.index + match[0].length))?.[0] ?? '';
+      const isExtra =
+        (match[3] === undefined && /[.&#]/.test(before)) || (after.includes('.') && isState(match[2] ?? ''));
+      const place = { start, end: start + match[0].length, isSubject: match.index >= last, isExtra };
       const [, sign, name, rest] = match;
       if (rest !== undefined) return around.map((outer) => ({ ...place, sign: '.', name: outer + rest }));
       // `.5` isn't a class, and `#fff` never stands in a selector.
@@ -578,8 +588,8 @@ class SheetReader {
     let subjects = around;
     if (isStyle(rule) && !isMoving) {
       const named = namesIn(rule, around);
-      for (const { sign, name, start, end, isSubject } of named) {
-        const one = { name: sign === '%' ? `%${name}` : name, start, end, box, rule };
+      for (const { sign, name, start, end, isSubject, isExtra } of named) {
+        const one: Defined = { name: sign === '%' ? `%${name}` : name, start, end, box, rule, isExtra };
         if (sign === '#') put(sheet.ids, one);
         else if (isSubject || !this.subjects.has(name)) put(sheet.classes, one);
       }
@@ -681,7 +691,12 @@ const span = (start: number, text: string): Span => ({ start, end: start + text.
 /** The first one stays: that's where a class is described, what comes later changes it. */
 function put(into: Map<string, Defined>, one: Defined) {
   const known = into.get(one.name);
-  if (!known || (isConditional(known.rule) && !isConditional(one.rule))) into.set(one.name, one);
+  if (known?.isExtra && one.isExtra && known.box !== one.box) known.isShared = true;
+  const isBetter =
+    known?.isExtra !== one.isExtra
+      ? known?.isExtra === true
+      : known && isConditional(known.rule) && !isConditional(one.rule);
+  if (!known || isBetter) into.set(one.name, one);
 }
 function isConditional(rule: Rule): boolean {
   for (let at = rule.parent; at; at = at.parent) if (CONDITION.test(at.head)) return true;
