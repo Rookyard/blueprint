@@ -34,7 +34,7 @@ export const commonParts =
     steps.selfName = around.symbols.find((s) => s.id === box.parentId)?.name ?? '';
     const body = rule.body ? rule.body(node, read) : field(node, 'body');
     if (box.kind === 'class' || box.kind === 'type') {
-      const fields = rule.fields?.(node, read) ?? [];
+      const fields = (rule.fields?.(node, read) ?? []).filter((one) => !one.as);
       const taken = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
       const held = fields.flatMap(({ name }): Held[] => {
         const whole = nodeAround(name, body ?? node);
@@ -125,8 +125,9 @@ function together(held: Held[], tree: CodeTree): Held[] {
 /** What an interface asks for has no box of its own. */
 function promised(body: CodeNode | undefined, spec: Spec, read: Reader, steps: CommonSteps): Held[] {
   return (body?.children ?? []).flatMap((node): Held[] => {
-    const rule = spec.boxes[node.type];
-    if (!rule || typeof rule === 'function') return [];
+    const written = spec.boxes[node.type];
+    const rule = typeof written === 'function' ? written.rule : written;
+    if (!rule) return [];
     const kind = typeof rule.kind === 'function' ? rule.kind(node, read) : rule.kind;
     if (kind !== 'function' || (rule.body ? rule.body(node, read) : field(node, 'body'))) return [];
     const name = read.say(rule.name ? rule.name(node, read) : field(node, 'name'));
@@ -149,14 +150,16 @@ function choices(body: CodeNode | undefined, tree: CodeTree, steps: CommonSteps)
   );
   const [first, last] = [all[0], all[all.length - 1]];
   if (!first || !last) return [];
-  const names = all.map((node) => {
-    const name = field(node, 'name') ?? node.children[0] ?? node;
-    return words(
-      tree.text.slice(name.start, name.end).toLowerCase() === tree.text.slice(name.start, name.end)
-        ? tree.text.slice(name.start, name.end)
-        : plainCase(tree.text.slice(name.start, name.end)),
-    );
-  });
+  const names = withoutSame(
+    all.map((node) => {
+      const name = field(node, 'name') ?? node.children[0] ?? node;
+      return words(
+        tree.text.slice(name.start, name.end).toLowerCase() === tree.text.slice(name.start, name.end)
+          ? tree.text.slice(name.start, name.end)
+          : plainCase(tree.text.slice(name.start, name.end)),
+      );
+    }),
+  );
   return [
     {
       kind: 'state',
@@ -164,5 +167,17 @@ function choices(body: CodeNode | undefined, tree: CodeTree, steps: CommonSteps)
       range: { start: steps.range(first).start, end: steps.range(last).end },
     },
   ];
+}
+/** `CART_OPEN` and `CART_PAID` are open and paid. */
+function withoutSame(names: string[]): string[] {
+  const [first = [], ...rest] = names.map((name) => name.split(' '));
+  if (rest.length === 0) return names;
+  let same = 0;
+  while (
+    first.length > same + 1 &&
+    rest.every((name) => name.length > same + 1 && name[same] === first[same])
+  )
+    same++;
+  return names.map((name) => name.split(' ').slice(same).join(' '));
 }
 const plainCase = (name: string) => (/^[\p{Lu}\p{N}_]+$/u.test(name) ? name.toLowerCase() : name);

@@ -43,7 +43,7 @@ see its functions. Open a function and you're in its code. Point at a box to see
 picture down to what's around it, or show only what changed today, by you or by one agent. A long function
 can be taken apart into named steps that read from top to bottom.
 
-It reads TypeScript, JavaScript, Python, Go, Rust, C, Java and Swift, and the scripts in Vue and Svelte files. There's
+It reads TypeScript, JavaScript, Python, Go, Rust, C, C++, Objective-C, Java and Swift, and the scripts in Vue and Svelte files. There's
 nothing to set up, and nothing is added to your code.
 
 ### Read why it's like this
@@ -116,6 +116,7 @@ like it still, there's a calm version of everything that moves.
 | TypeScript, JavaScript     | Yes                                       | Yes                                      | Yes                                       | Yes               |
 | Python                     | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with debugpy |
 | Go                         | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, with Delve   |
+| C++, Objective-C           | Yes                                       | Yes                                      | Only errors in how it's written           | C++, with LLDB or GDB |
 | Rust, C, Java, Swift       | Yes                                       | Yes                                      | Only errors in how it's written           | No                |
 | Vue, Svelte                | The script in each file                   | Yes                                      | No                                        | No                |
 | More than a hundred others | No                                        | No                                       | Colors                                    | No                |
@@ -319,7 +320,7 @@ This is where things are in the code:
 - No agent has been tried with a real account yet. [The table](#which-agents-and-how-sure-we-are) says what was.
 - The installers aren't signed, so your system warns you the first time.
 - Suggestions and most error marks are for TypeScript and JavaScript only.
-- C#, Rust, C++, PHP, Ruby and Kotlin aren't drawn as boxes.
+- C#, PHP, Ruby and Kotlin aren't drawn as boxes.
 - The debugger follows programs, not a page in a browser.
 - There are no extensions, and the interface is in English only.
 

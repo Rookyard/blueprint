@@ -29,6 +29,14 @@ const BY_EXTENSION: Record<string, string> = {
   cmd: 'Shell',
   htm: 'HTML',
   toml: 'TOML',
+  inl: 'C++',
+  ipp: 'C++',
+  tpp: 'C++',
+  cppm: 'C++',
+  ixx: 'C++',
+  ino: 'C++',
+  // Mathematica and Octave have the same ending.
+  m: 'Objective-C',
 };
 
 export function languageOf(path: ProjectPath): LanguageDescription | null {

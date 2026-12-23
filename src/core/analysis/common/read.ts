@@ -111,12 +111,14 @@ export class Reader {
         types.set([...scope.path, ...on.path, name].join('.'), id);
     }
     const byId = new Map(this.module.symbols.map((symbol) => [symbol.id, symbol]));
+    const spaces = new Set(this.module.decls.map((decl) => decl.scope.path.join('.')));
     for (const { id, on, scope } of this.module.decls) {
       const box = id && byId.get(id);
       if (!box || !on || box.parentId) continue;
-      box.parentId =
-        types.get([...scope.path, ...on.path].join('.')) ??
-        (on.path.length === 1 ? types.get(on.path[0] ?? '') : undefined);
+      const around = [...scope.path, ...on.path].join('.');
+      box.parentId = types.get(around) ?? (on.path.length === 1 ? types.get(on.path[0] ?? '') : undefined);
+      // `void shop::open() {}` is a function in a namespace.
+      if (!box.parentId && box.kind === 'method' && spaces.has(around)) box.kind = 'function';
       if (!box.parentId) box.name = [...on.path.slice(-1), box.name].join(this.spec.joiner);
     }
   }
@@ -396,7 +398,10 @@ export class Reader {
       this.from = from;
       const all = bases.flatMap(({ type }) => type ?? []);
       const { scope } = this;
-      if (all.length > 0) this.module.decls.push({ name, kind: 'type', scope, on, bases: all, isMore: true });
+      const fields = this.fieldsOf(node, rule);
+      const more = { ...(all.length > 0 ? { bases: all } : {}), ...(rule.fields ? { fields } : {}) };
+      if (all.length > 0 || Object.keys(fields).length > 0)
+        this.module.decls.push({ name, kind: 'type', scope, on, ...more, isMore: true });
       this.members(on, body);
     } else this.walk(body);
     this.generics.pop();
@@ -413,7 +418,7 @@ export class Reader {
   /** Adds a box and goes through what's in it. */
   box(node: CodeNode, nameNode: CodeNode, kind: SymbolKind, rule: BoxRule, body?: CodeNode) {
     const { spec, module, scope } = this;
-    const name = this.say(nameNode).trim();
+    const name = rule.called?.(node, this) ?? this.say(nameNode).trim();
     if (!name || name === '_') return;
     const isType = kind === 'class' || kind === 'type';
     const isValue = kind === 'value';
@@ -438,13 +443,7 @@ export class Reader {
       decl.takes = [params.filter((param) => !param.optional && !param.many).length, most];
     }
     if (bases.length > 0) decl.bases = bases.flatMap(({ type }) => type ?? []);
-    if (rule.fields) {
-      decl.fields = {};
-      for (const { name: at, type, ty } of rule.fields(node, this)) {
-        const is = ty ?? this.type(type);
-        if (is) decl.fields[this.say(at)] = is;
-      }
-    }
+    if (rule.fields) decl.fields = this.fieldsOf(node, rule);
     module.decls.push(decl);
 
     const isAnnounced = !isType && !isValue && !body;
@@ -455,7 +454,8 @@ export class Reader {
       const isMethod = kind === 'function' && on !== undefined;
       const said = rule.signature?.(node, this) ?? this.signature(node, body);
       const symbol: SymbolNode = {
-        id: symbolId(this.path, this.names.take(own)),
+        // `operator bool` has no other way to be called.
+        id: symbolId(this.path, this.names.take(own.replace(/\s+/g, '_'))),
         name,
         kind: isMethod ? 'method' : kind,
         path: this.path,
@@ -469,7 +469,7 @@ export class Reader {
         async: rule.isAsync?.(node, this) ?? false,
         lines: range.end.line - range.start.line + 1,
         parentId: this.holder?.id,
-        bodyHash: this.hash(node, name),
+        bodyHash: this.hash(node, this.say(nameNode).trim()),
       };
       module.symbols.push(symbol);
       decl.id = symbol.id;
@@ -485,6 +485,14 @@ export class Reader {
       });
     }
     this.generics.pop();
+  }
+  private fieldsOf(node: CodeNode, rule: BoxRule): Record<string, Ty> {
+    const fields: Record<string, Ty> = {};
+    for (const { name, type, ty, as } of rule.fields?.(node, this) ?? []) {
+      const is = ty ?? this.type(type);
+      if (is) fields[as ?? this.say(name)] = is;
+    }
+    return fields;
   }
   get isInFunction(): boolean {
     return this.locals.length > 0;
@@ -527,7 +535,7 @@ export class Reader {
 
   /** Everything up to the body, on one line. */
   private signature(node: CodeNode, body: CodeNode | undefined): string {
-    const text = this.tree.text.slice(node.start, body?.start ?? node.end);
+    const text = this.tree.text.slice(this.outerOf(node).start, body?.start ?? node.end);
     return text
       .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
@@ -535,6 +543,9 @@ export class Reader {
       .replace(/,? ([)\]])/g, '$1')
       .replace(/\s*(\{|=>?|;|:)?\s*$/, '')
       .trim();
+  }
+  private outerOf(node: CodeNode): CodeNode {
+    return this.spec.outer?.(node) ?? node;
   }
   /** With what stands right before it and belongs to it, like `#[test]`. */
   private firstOf(node: CodeNode): CodeNode {
@@ -551,10 +562,11 @@ export class Reader {
     return first;
   }
   private wholeRange(node: CodeNode): Range {
-    return this.tree.lines.range(this.firstOf(node).start, node.end);
+    const outer = this.outerOf(node);
+    return this.tree.lines.range(this.firstOf(outer).start, outer.end);
   }
   docAbove(node: CodeNode): string | undefined {
-    let at: CodeNode | undefined = this.firstOf(node);
+    let at: CodeNode | undefined = this.firstOf(this.outerOf(node));
     // `export`, `template <class T>` and the like stand around it.
     while (at?.parent?.parent && at.parent.children.find((c) => c.type !== 'comment') === at) {
       const kind: unknown = this.spec.boxes[at.parent.type];
