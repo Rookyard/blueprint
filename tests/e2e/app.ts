@@ -44,15 +44,16 @@ export interface Home {
 export const settingsFile = (home: Home) => path.join(home.data, 'data/settings.json');
 /**
  * Settings, projects and documents for one story. Nothing of the person's own is touched. The
- * walkthrough counts as seen, unless the story is about it.
+ * walkthrough counts as seen, unless the story is about it. Someone was here before, so the film of the
+ * very first start doesn't play, unless the home is `brandNew`.
  */
-export async function makeHome({ walkthrough = false } = {}): Promise<Home> {
+export async function makeHome({ walkthrough = false, brandNew = false } = {}): Promise<Home> {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'blueprint-e2e-'));
   const home = { folder, data: path.join(folder, 'data'), documents: path.join(folder, 'documents') };
   await mkdir(home.documents, { recursive: true });
-  if (!walkthrough) {
+  if (!brandNew) {
     await mkdir(path.dirname(settingsFile(home)), { recursive: true });
-    await writeFile(settingsFile(home), '{"walkthrough":{"state":"done"}}');
+    await writeFile(settingsFile(home), walkthrough ? '{}' : '{"walkthrough":{"state":"done"}}');
   }
   if (!windows) {
     // Stories type `node` into the terminal, and its usual folder may be left out below.
@@ -152,6 +153,12 @@ export class App {
     }
   }
 
+  /** The window over the whole screen that plays the film of the very first start. Null when there's none. */
+  film(): Page | null {
+    const pages = this.browser.contexts().flatMap((c) => c.pages());
+    return pages.find((p) => isFilm(p) && !p.isClosed()) ?? null;
+  }
+
   /** On a Mac, the window that comes after the first one was closed. */
   nextWindow(): Promise<Page> {
     return firstPage(this.browser);
@@ -211,13 +218,14 @@ async function connect(port: number, child: ChildProcess): Promise<Browser> {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
+const isFilm = (page: Page) => page.url().endsWith('/stage.html');
 async function firstPage(browser: Browser): Promise<Page> {
   const late = Date.now() + 20_000;
   while (Date.now() < late) {
     const page = browser
       .contexts()
       .flatMap((c) => c.pages())
-      .find((p) => !p.url().startsWith('devtools:') && p.url() !== 'about:blank');
+      .find((p) => !p.url().startsWith('devtools:') && p.url() !== 'about:blank' && !isFilm(p));
     if (page) return page;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

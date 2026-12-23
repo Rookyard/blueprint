@@ -66,7 +66,10 @@ export class FirstOpening {
     } catch (error) {
       console.error('[opening] the film has no window', error);
     }
-    if (!stage) return this.parts.show('front');
+    if (!stage) {
+      this.parts.show('front');
+      return;
+    }
     this.stage = stage;
     const only =
       (run: (...args: never[]) => void) =>

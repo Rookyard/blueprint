@@ -4,7 +4,7 @@
  *   node scripts/look.mjs --at home --theme night --size 1440x900 --out shots/home.png
  *   node scripts/look.mjs --script my-steps.mjs        (exports default async ({ page, shot, open }) => {})
  *
- * --at opening|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
+ * --at opening|first|setup|home|workspace   --theme <id|auto>   --name Sam   --motion calm   --agent practice
  * --programs some|apps   coding agents to pretend are here, or only their desktop apps
  * --tour          with the walkthrough that starts when a first project opens. Left out otherwise
  * --wait 800      milliseconds before the picture
@@ -91,9 +91,11 @@ async function main() {
     });
   }
   let electron = null;
-  if (values.desktop && !values.tour) {
+  if (values.desktop) {
+    // With settings there, it isn't the very first start, which would take over the whole screen.
+    const settings = values.tour ? '{}' : '{"walkthrough":{"state":"done"}}';
     await mkdir(path.join(temporary, 'data/data'), { recursive: true });
-    await writeFile(path.join(temporary, 'data/data/settings.json'), '{"walkthrough":{"state":"done"}}');
+    await writeFile(path.join(temporary, 'data/data/settings.json'), settings);
   }
   try {
     electron = await _electron.launch({

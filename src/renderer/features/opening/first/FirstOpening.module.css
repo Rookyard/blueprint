@@ -46,7 +46,6 @@
 }
 .skip[data-gone='true'] {
   opacity: 0;
-  pointer-events: none;
 }
 @keyframes skip-comes {
   from {
