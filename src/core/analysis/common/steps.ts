@@ -67,7 +67,7 @@ export class CommonSteps extends TreeSteps {
   /** In Rust and its like the last line is what a function gives back, without a word for it. */
   private given(steps: Step[], last: CodeNode): Step[] {
     const step = steps[steps.length - 1];
-    if (!step || step.s !== 'do' || /statement|declaration/.test(last.type)) return steps;
+    if (step?.s !== 'do' || /statement|declaration/.test(last.type)) return steps;
     if (this.spec.isQuiet?.(last, this)) return steps.slice(0, -1);
     const { range, gap, comment, what } = step;
     return [...steps.slice(0, -1), { s: 'return', what, range, gap, comment, brief: true }];
