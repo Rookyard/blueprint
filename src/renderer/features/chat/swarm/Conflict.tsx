@@ -45,6 +45,7 @@ export function ConflictDialog({
       onClose={onClose}
       className={css.wide}
       title={`Two versions of ${baseName(path)}`}
+      art="clash"
       text={
         both && both.project === null
           ? `The project doesn't have this file as text anymore. ${name} changed it.`

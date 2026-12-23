@@ -1,5 +1,5 @@
 /** A new project: a name, a place, and maybe the first thing to ask an agent. */
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { AppError } from '../../../shared';
 import { api } from '../../api';
 import { settleEverything } from '../../app/closing';
@@ -16,6 +16,7 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
   const [problem, setProblem] = useState<{ message: string; hint?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const messageId = useId();
+  const nameField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.projects.newProjectPlace().then(setParent).catch(toastError);
@@ -29,7 +30,8 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
     if (busy) return;
     setProblem(null);
     if (!name.trim()) {
-      setProblem({ message: 'Give the project a name.' });
+      setProblem({ message: 'It needs a name first.' });
+      nameField.current?.focus();
       return;
     }
     if (!(await settleEverything())) return;
@@ -47,10 +49,12 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
   };
 
   return (
-    <Dialog open onClose={closeDialog} title="New project">
+    <Dialog open onClose={closeDialog} title="New project" art="project">
       <form className={css.form} onSubmit={create}>
         <TextField
+          ref={nameField}
           label="Name"
+          placeholder="Bird book"
           value={name}
           autoFocus
           maxLength={120}
@@ -85,7 +89,12 @@ export function NewProject({ arrival }: { arrival: Arrival }) {
           <Button look="quiet" onClick={closeDialog}>
             Cancel
           </Button>
-          <Button look="primary" type="submit" disabled={busy}>
+          <Button
+            look="primary"
+            type="submit"
+            disabled={busy}
+            waits={!name.trim() && 'It needs a name first'}
+          >
             Create project
           </Button>
         </div>

@@ -25,12 +25,12 @@ function print(canvas: HTMLCanvasElement, color: string, share: number) {
   const image = g.createImageData(width, height);
   const dots = new Uint32Array(image.data.buffer);
   const solid = ink(color);
-  const wash = ((solid & 0xffffff) | (Math.round(150 * share) << 24)) >>> 0;
+  const wash = ((solid & 0xffffff) | (Math.round(168 * share) << 24)) >>> 0;
   for (let y = 0; y < height; y++) {
     const down = Math.abs(y / height - 0.5) * 2;
     for (let x = 0; x < width; x++) {
       const out = Math.max(down, Math.abs(x / width - 0.5) * 2);
-      dots[y * width + x] = threshold(x, y) < (0.08 + out * 0.6) * share ? solid : wash;
+      dots[y * width + x] = threshold(x, y) < (0.06 + out * 0.5) * share ? solid : wash;
     }
   }
   g.putImageData(image, 0, 0);

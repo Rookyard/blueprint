@@ -188,7 +188,7 @@
   height: 28px;
   padding: 0 10px 0 8px;
   overflow: hidden;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-float);
   background: var(--panel);
   box-shadow: var(--lift);
   color: var(--ink);

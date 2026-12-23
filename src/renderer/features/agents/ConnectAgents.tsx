@@ -59,6 +59,7 @@ export function ConnectDialog() {
         onClose={close}
         className={css.dialog}
         title="Connect an agent"
+        art="agent"
         text="Use a coding agent you already have, with your own account, or bring an API key."
         actions={
           <Button look={fresh ? 'primary' : 'quiet'} onClick={close}>

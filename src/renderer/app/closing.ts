@@ -76,6 +76,7 @@ async function settle(work: Work[]): Promise<boolean> {
   if (!only) return true;
   const alone = items.length === 1;
   const answer = await askPerson({
+    art: 'note',
     title: alone ? `Save your changes to ${only.name}?` : `${count(items.length)} changes you haven't saved`,
     text: alone ? 'Your last changes are only here until you save them.' : listOf(items),
     yes: alone ? 'Save' : 'Save all',

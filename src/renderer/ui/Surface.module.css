@@ -40,7 +40,6 @@
   padding: 5px 9px;
   background: var(--ink);
   /* The same missing dot, without a line. */
-  clip-path: none;
   box-shadow:
     0 -2px 0 0 var(--ink),
     0 2px 0 0 var(--ink);
@@ -48,6 +47,15 @@
   font-size: var(--text-s);
   overflow-wrap: anywhere;
   animation: arrive var(--fast) var(--ease-out);
+}
+/* For a `title`. See `Titles.tsx`. */
+.title {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  pointer-events: none;
+  white-space: pre-line;
 }
 .tip {
   display: block;
@@ -169,6 +177,10 @@
   min-height: 0;
   background: var(--panel);
   clip-path: var(--dots);
+
+  /* Fields and buttons in it are cut from the same sheet: small corners, not round ones. */
+  --radius-m: 3px;
+  --radius-s: 2px;
 }
 /* The head of a box, in the color of what it's about. */
 .head {
