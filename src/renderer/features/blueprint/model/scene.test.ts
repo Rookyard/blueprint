@@ -183,6 +183,20 @@ describe('a small project', () => {
     expect(left('index.html')).toBeLessThan(left('css/base.css'));
     expect(left('index.html')).toBeLessThan(left('js/menu.js'));
   });
+  it('keeps an app in front of its parts when they use the stylesheet beside it', () => {
+    const files = {
+      'src/App.tsx': 'App:component',
+      'src/styles.css': 'card:style',
+      'src/parts/Card.tsx': 'Card',
+    };
+    const graph = languages(makeGraph({ ...files, ...OTHERS }, ['App>Card renders', 'Card>card uses']));
+    const [app, parts] = [
+      graph.areas.find((area) => area.files.includes('src/App.tsx'))?.id,
+      graph.areas.find((area) => area.files.includes('src/parts/Card.tsx'))?.id,
+    ];
+    expect(graph.areas.find((area) => area.id === app)?.files).toContain('src/styles.css');
+    expect(drawn(sceneOf(graph, { at: 'project' }))).toEqual([`${app} > ${parts}`]);
+  });
   it('keeps the wires between pages when they say something', () => {
     const files = { 'index.html': '', 'about.html': '', 'base.html': '' };
     const only = sceneOf(languages(makeGraph(files, ['index.html>about.html uses'])), { at: 'project' });
