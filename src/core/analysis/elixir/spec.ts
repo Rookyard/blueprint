@@ -71,7 +71,7 @@ function template(node: CodeNode, read: Reader) {
       at(found.index + all.length - name.length, name.length),
     );
   }
-  for (const inside of text.matchAll(/<%=?(.*?)%>|\{([^{}]*)\}/gs)) {
+  for (const inside of text.matchAll(/<%=?((?:(?!<%).)*?)%>|\{([^{}]*)\}/gs)) {
     const code = inside[1] ?? inside[2] ?? '';
     const from = inside.index + inside[0].indexOf(code);
     for (const found of code.matchAll(/(?<![\w.:@])(?:([A-Z][\w.]*)\.)?([a-z_]\w*[?!]?)\(/g)) {

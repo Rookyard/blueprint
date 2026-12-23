@@ -72,6 +72,10 @@ export interface GraphOptions {
   assets?: AnalysisAssets;
   /** How much text to read with types before files are only listed. */
   mostText?: number;
+  /** Files that made the reader hang or crash before. */
+  skip?: Iterable<ProjectPath>;
+  /** Hears which file is worked on, so somebody else can notice when it never ends. Null in between. */
+  onFile?: (path: ProjectPath | null) => void;
 }
 
 /** Reads a folder's code in this same thread, for tests and the browser preview. */
@@ -86,6 +90,11 @@ export const readHere =
  */
 const MOST_TEXT = 24_000_000;
 
+/** Settings bigger than this were made by a tool. */
+const MOST_SETTINGS = 1_000_000;
+/** Nobody reads files like that, and their text wouldn't fit in one piece. */
+const MOST_BYTES = 32_000_000;
+
 /** How often an update goes out while a project is read for the first time. */
 const BEAT = 120;
 
@@ -99,6 +108,8 @@ export class GraphService implements GraphReader {
   private ignored: Array<{ folder: ProjectPath; rules: ReturnType<typeof ignore> }> = [];
   private assets: AnalysisAssets;
   private mostText: number;
+  private skip: Set<ProjectPath>;
+  private onFile: (path: ProjectPath | null) => void;
   private draftBoxes = new Map<ProjectPath, SymbolNode[]>();
   private draftTexts = new Map<ProjectPath, string>();
   /** Pages and styles, which scripts reach into. */
@@ -130,6 +141,8 @@ export class GraphService implements GraphReader {
   ) {
     this.assets = options.assets ?? builtInAssets;
     this.mostText = options.mostText ?? MOST_TEXT;
+    this.skip = new Set(options.skip);
+    this.onFile = options.onFile ?? (() => {});
     this.scripts = new ScriptProject(options.root ?? '/project', options.outside);
     this.helpers = new ScriptHelpers(this.scripts);
     this.web = this.readers().find((files) => files.web)?.web;
@@ -209,7 +222,7 @@ export class GraphService implements GraphReader {
 
     this.configs.clear();
     const settings = listed.filter((path) => isSettings(path) && !isMadeByTools(path));
-    for await (const [path, bytes] of this.readAhead(settings.slice(0, 2000))) {
+    for await (const [path, bytes] of this.readAhead(settings.slice(0, 2000), MOST_SETTINGS)) {
       if (bytes) this.configs.set(path, toText(bytes));
     }
     this.scripts.resolver.setFiles(listed);
@@ -229,14 +242,21 @@ export class GraphService implements GraphReader {
     for (const language of new Set(paths.map((path) => languageOf(path)))) await this.prepare(language);
     for await (const [path, bytes] of this.readAhead(paths)) {
       if (this.stopped) return;
-      if (bytes && isTakenByText(path)) await this.prepare(languageOf(path, toText(bytes)));
+      this.onFile(this.skip.has(path) ? null : path);
+      if (bytes && isTakenByText(path) && !this.skip.has(path))
+        await this.prepare(languageOf(path, toText(bytes)));
       this.takeBytes(path, bytes);
       this.toLink.add(path);
       done++;
       if (performance.now() - this.lastBeat > this.beat) this.say('reading', { done: done >> 1, total });
       await slice.rest();
     }
-    this.refreshImports();
+    this.onFile(null);
+    const read = [...this.store.files.keys()];
+    for (let i = 0; i < read.length; i += 100) {
+      this.refreshImports(new Set(read.slice(i, i + 100)));
+      await slice.rest();
+    }
     this.sayAllRead();
     this.say('reading', { done: total >> 1, total });
     if (this.stopped) return;
@@ -256,10 +276,10 @@ export class GraphService implements GraphReader {
   }
 
   /** Asks the disk for a few files at a time, but hands them over in order. */
-  private async *readAhead(paths: ProjectPath[], size = 16) {
+  private async *readAhead(paths: ProjectPath[], most = MOST_BYTES, size = 16) {
     for (let i = 0; i < paths.length; i += size) {
       const some = paths.slice(i, i + size);
-      const all = await Promise.all(some.map((path) => this.folder.read(path).catch(() => null)));
+      const all = await Promise.all(some.map((path) => this.folder.read(path, most).catch(() => null)));
       for (const [index, path] of some.entries()) yield [path, all[index] ?? null] as const;
     }
   }
@@ -284,11 +304,14 @@ export class GraphService implements GraphReader {
   }
 
   private takeText(path: ProjectPath, text: string, ready?: ParsedScript): 'nothing' | 'inside' | 'outside' {
-    const language = languageOf(path, text);
+    const isSkipped = this.skip.has(path);
+    const language = languageOf(path, isSkipped ? undefined : text);
     const known = this.store.files.get(path);
     // A header can turn into C++ with one more word in it.
     if (known && known.language !== language) this.trees.get(known.language)?.remove(path);
-    const skip = tooMuch(text) ?? this.noRoomFor(path, text);
+    const skip = isSkipped
+      ? 'This file stopped the code reader, so it is only listed.'
+      : (tooMuch(text) ?? this.noRoomFor(path, text));
     if (skip) {
       this.scripts.remove(path);
       this.web?.remove(path);
@@ -405,8 +428,12 @@ export class GraphService implements GraphReader {
         this.fromStart = true;
         return;
       }
-      const bytes = await this.folder.read(path).catch(() => null);
-      if (isSettings(path) && !isMadeByTools(path)) {
+      const isSetting = isSettings(path) && !isMadeByTools(path);
+      const most = isSetting ? MOST_SETTINGS : MOST_BYTES;
+      const bytes = await this.folder.read(path, most).catch(() => null);
+      // It's another file now, so it gets another try.
+      this.skip.delete(path);
+      if (isSetting) {
         const text = bytes ? toText(bytes) : undefined;
         if (text === this.configs.get(path)) continue;
         if (text === undefined) this.configs.delete(path);
@@ -434,6 +461,7 @@ export class GraphService implements GraphReader {
     for (const [path, bytes] of texts) {
       const known = this.store.files.has(path);
       const ready = parsed.get(path);
+      this.onFile(path);
       const change = ready ? this.takeText(path, ready.file.text, ready) : this.takeBytes(path, bytes);
       const now = this.store.files.has(path);
       if (known !== now) filesChanged = true;
@@ -441,6 +469,7 @@ export class GraphService implements GraphReader {
       if (now) first.add(path);
       if (change === 'outside') outside.push(path);
     }
+    this.onFile(null);
     if (this.stopped) return;
 
     // Who used these files before counts too: an import may have just been taken out.
@@ -601,6 +630,8 @@ export class GraphService implements GraphReader {
       if (this.stopped || this.fromStart || (status === 'ready' && this.toRead.size > 0)) return;
       this.toLink.delete(path);
       try {
+        // The compiler can take minutes for the first script of a big project, and does end.
+        if (!this.scripts.files.has(path) && !this.skip.has(path)) this.onFile(path);
         // Which file an import means can depend on what is in it: a class that's new, or gone.
         if (status === 'ready' && !this.scripts.files.has(path)) this.refreshImports(new Set([path]));
         const links = this.linksOf(path);
@@ -609,6 +640,7 @@ export class GraphService implements GraphReader {
         // The rest of the project is still worth showing.
         console.error(`[analysis] ${path}`, error);
       }
+      this.onFile(null);
       done++;
       if (status === 'ready') {
         // The change itself goes out at once. What it did to others follows.
@@ -688,9 +720,10 @@ export class GraphService implements GraphReader {
   }
 
   async parseText(path: ProjectPath, text: string): Promise<SymbolNode[]> {
-    if (tooMuch(text)) return [];
+    if (tooMuch(text) || this.skip.has(path)) return [];
     const language = languageOf(path, text);
     await this.prepare(language);
+    this.onFile(path);
     try {
       if (isScript(path)) return readOutline(path, parseSource(path, text)).symbols;
       const parse = this.parsers.get(language);
@@ -698,6 +731,8 @@ export class GraphService implements GraphReader {
     } catch {
       // Thousands of brackets in each other are more than anyone can follow.
       return [];
+    } finally {
+      this.onFile(null);
     }
   }
 

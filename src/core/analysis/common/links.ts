@@ -576,7 +576,7 @@ export class CommonProject {
   }
   /** `add(tea)` in a method of the same type. The type itself is looked up from outside of it. */
   /** Through the imports of this file. */
-  private brought(path: string[], place: Place): Value | undefined {
+  private brought(path: string[], place: Place, lent = 0): Value | undefined {
     const { module, scope } = place;
     const [first = '', ...rest] = path;
     const counts = (item: Import) =>
@@ -610,9 +610,9 @@ export class CommonProject {
           : this.inFiles(this.filesOf(item, module), path);
       if (found && found.k !== 'outside') return found;
     }
-    const other = module.spec.borrows?.(module.path, this);
+    const other = lent < DEEPEST ? module.spec.borrows?.(module.path, this) : undefined;
     const lender = other !== undefined && other !== module.path ? this.modules.get(other) : undefined;
-    return lender && this.brought(path, { module: lender, scope: { path: [], wall: 0 } });
+    return lender && this.brought(path, { module: lender, scope: { path: [], wall: 0 } }, lent + 1);
   }
   private inFiles(files: ProjectPath[], path: string[]): Value | undefined {
     for (const file of files) {

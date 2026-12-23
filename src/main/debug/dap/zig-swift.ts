@@ -47,12 +47,12 @@ function runOf(id: string): Run | null {
 }
 const inFront = (folder: string) => (folder ? `cd ${folder} && ` : '');
 
-const ZIG_MAIN = /^\s*pub\s+fn\s+main\s*\(/m;
-const ZIG_TEST = /^\s*test\b[^\n]*\{/m;
+const ZIG_MAIN = /^[ \t]*pub\s+fn\s+main\s*\(/m;
+const ZIG_TEST = /^[ \t]*test\b[^\n]*\{/m;
 /** `.name = "tea"` of each `addExecutable`. */
 export const zigPrograms = (text: string): string[] => [
   ...new Set(
-    [...text.matchAll(/addExecutable\s*\(\s*\.\{[\s\S]*?\.name\s*=\s*"([^"\n]+)"/g)].map(
+    [...text.matchAll(/addExecutable\s*\(\s*\.\{[\s\S]{0,400}?\.name\s*=\s*"([^"\n]+)"/g)].map(
       (found) => found[1] as string,
     ),
   ),

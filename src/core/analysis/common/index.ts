@@ -47,6 +47,6 @@ export function startCommon(spec: Spec, family?: string): Start {
 
 export type { CommonProject, Place } from './links';
 export type { Reader } from './read';
-export { lastName } from './read';
+export { lastName, START_OF } from './read';
 export * from './spec';
 export { CommonSteps, NOTHING } from './steps';

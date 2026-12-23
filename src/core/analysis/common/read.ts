@@ -50,6 +50,8 @@ export const readCommon =
     new Reader(spec, path, tree).read();
 
 const LONGEST = 240;
+/** Of a signature or a comment, nobody sees more than the start, and cleaning it takes a while. */
+export const START_OF = 4000;
 /** Deeper than this is a table someone's tool wrote, and nothing in it is worth following. */
 const DEEPEST = 700;
 
@@ -576,8 +578,9 @@ export class Reader {
 
   /** Everything up to the body, on one line. */
   private signature(node: CodeNode, body: CodeNode | undefined): string {
-    const text = this.tree.text.slice(this.outerOf(node).start, body?.start ?? node.end);
-    return text
+    const { start } = this.outerOf(node);
+    return this.tree.text
+      .slice(start, Math.min(body?.start ?? node.end, start + START_OF))
       .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
       .replace(/([([]) /g, '$1')
@@ -677,6 +680,7 @@ export function lastName(node: CodeNode): CodeNode {
 export function plainComment(text: string): string {
   return (
     text
+      .slice(0, START_OF)
       .replace(/^[ \t]*(\/\*+!?|\*+\/|\/\/[/!]?|\*(?!\*)|#+[:|]?|--+[|[]*|;+|%+|"""|''')[ \t]?/gm, '')
       .replace(/[ \t]*\*+\/[ \t]*$/gm, '')
       .replace(/^[ \t]*[-=*~_]{4,}[ \t]*$/gm, '')

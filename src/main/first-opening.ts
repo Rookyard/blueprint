@@ -149,10 +149,16 @@ export class FirstOpening {
     this.stage = null;
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
-    this.land();
-    // The app's window comes first, so there's no moment where another app gets the keyboard.
-    this.parts.show(front ? 'front' : 'behind');
-    if (!stage.isDestroyed()) stage.destroy();
+    try {
+      this.land();
+      // The app's window comes first, so there's no moment where another app gets the keyboard.
+      this.parts.show(front ? 'front' : 'behind');
+    } catch (error) {
+      console.error('[opening] the window behind the film is gone', error);
+    } finally {
+      // Nothing else would ever take it away again: its clocks have stopped.
+      if (!stage.isDestroyed()) stage.destroy();
+    }
   }
 
   private land() {

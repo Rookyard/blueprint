@@ -105,26 +105,32 @@ interface Question {
   art?: PictureName;
 }
 type Answer = 'yes' | 'no' | 'other';
-const useQuestion = create<{ question: Question | null; settle: (answer: Answer) => void }>(() => ({
-  question: null,
-  settle: () => {},
-}));
+interface Asked {
+  question: Question | null;
+  /** Goes up with every question. */
+  count: number;
+  settle: (answer: Answer) => void;
+}
+const useQuestion = create<Asked>(() => ({ question: null, count: 0, settle: () => {} }));
 /** `if ((await askPerson({ title, yes: 'Go back' })) === 'yes') ...` */
 export const askPerson = (question: Question): Promise<Answer> =>
   new Promise((resolve) => {
     useQuestion.getState().settle('no');
-    useQuestion.setState({
+    useQuestion.setState((before) => ({
       question,
+      count: before.count + 1,
       settle: (answer) => {
         useQuestion.setState({ question: null, settle: () => {} });
         resolve(answer);
       },
-    });
+    }));
   });
 export function QuestionHost() {
-  const { question, settle } = useQuestion();
+  const { question, count, settle } = useQuestion();
   return (
+    // A question that takes the place of another is read aloud, and the keyboard starts at its way out.
     <Dialog
+      key={count}
       open={question !== null}
       onClose={() => settle('no')}
       title={question?.title ?? ''}
