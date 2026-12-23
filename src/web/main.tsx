@@ -1,6 +1,7 @@
 /**
  * The browser preview. The address can jump straight to a state, for screenshots and tests:
  *   ?at=opening | setup | home | workspace   where to start
+ *   ?at=first                                the film of the very first start, on a made-up desk (desk.tsx)
  *   &theme=night  &name=Sam  &motion=calm    settings
  *   &agent=practice                          with the practice agent connected
  *   &projects=6                              with that many made-up projects in the recent list
@@ -22,6 +23,11 @@ const at = query.get('at');
 const settled = at === 'home' || at === 'workspace';
 const update = query.get('update') ?? '';
 const api = createMemoryApi({
+  // The window on the made-up desk waits behind the film.
+  firstOpening:
+    at === 'behind'
+      ? new Promise((resolve) => addEventListener('message', () => resolve(), { once: true }))
+      : undefined,
   git: (query.get('git') as GitStory | null) ?? undefined,
   update: pretendStates[update === 'news' ? 'newest' : update],
   news: update === 'news' ? pretendNews : null,
@@ -78,4 +84,5 @@ const api = createMemoryApi({
       : [],
 });
 if (at === 'workspace') await api.projects.openSample();
-mount(api);
+if (at === 'first') void import('./desk').then(({ showDesk }) => showDesk(query));
+else mount(api);

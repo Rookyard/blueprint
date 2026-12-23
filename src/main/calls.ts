@@ -12,6 +12,8 @@ const METHODS: { [D in Domain]: Record<keyof Api[D], true> } = {
     windowState: true,
     setTitleBar: true,
     toggleFullscreen: true,
+    playFirstOpening: true,
+    behindFirstOpening: true,
     zoom: true,
     openExternal: true,
     revealInFolder: true,

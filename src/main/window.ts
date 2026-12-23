@@ -10,7 +10,8 @@ export const TITLE_BAR_HEIGHT = 40;
 const TRAFFIC_LIGHT = 14;
 const INK = { background: '#0E1628', symbols: '#C9D5EC' };
 
-export function createWindow(): BrowserWindow {
+/** `quiet`: it gets ready, but someone else shows it. */
+export function createWindow({ quiet = false } = {}): BrowserWindow {
   const place = readPlace();
   const screens = [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea);
   const box = placeWindow(place, screens);
@@ -32,6 +33,7 @@ export function createWindow(): BrowserWindow {
     },
   });
   window.once('ready-to-show', () => {
+    if (quiet) return;
     // Maximizing also shows the window, so it waits until there's something to see.
     if (place.maximized) window.maximize();
     window.show();

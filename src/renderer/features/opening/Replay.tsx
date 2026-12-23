@@ -1,23 +1,33 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { PRODUCT } from '../../../shared';
+import { useMotion } from '../../app/motion';
 import { type Field, FieldView } from '../../field';
+import { useTheme } from '../../styles/ThemeProvider';
 import css from './Opening.module.css';
 import { Show } from './Show';
 import { townNow } from './town';
 
-const useReplay = create<{ playing: boolean }>(() => ({ playing: false }));
+/** Few people ever see it from here, so it isn't loaded with the rest. */
+const FirstOpening = lazy(() => import('./first/FirstOpening').then((m) => ({ default: m.FirstOpening })));
 
-/** Plays the opening again on top of whatever is open. Nothing underneath closes or changes. */
-export const replayOpening = (): void => useReplay.setState({ playing: true });
+type Which = 'usual' | 'first';
+const useReplay = create<{ playing: Which | null }>(() => ({ playing: null }));
+const stop = () => useReplay.setState({ playing: null });
+
+/**
+ * Plays the opening again on top of whatever is open. Nothing underneath closes or changes. The first one
+ * plays here only in the preview: the app has a window for it that covers the whole screen.
+ */
+export const replayOpening = (which: Which = 'usual'): void => useReplay.setState({ playing: which });
 
 /** Sits in the backdrop, so it works in every room. */
 export function Replay() {
   const playing = useReplay((s) => s.playing);
-  return playing ? <Curtain /> : null;
+  return playing ? <Curtain key={playing} which={playing} /> : null;
 }
 
-function Curtain() {
+function Curtain({ which }: { which: Which }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [field, setField] = useState<Field | null>(null);
   const [open, setOpen] = useState(false);
@@ -34,9 +44,29 @@ function Curtain() {
   const lift = () => {
     const el = dialog.current;
     const away = el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in' });
-    if (!away) useReplay.setState({ playing: false });
-    else away.onfinish = () => useReplay.setState({ playing: false });
+    if (!away) stop();
+    else away.onfinish = stop;
   };
+  const { theme } = useTheme();
+  const motion = useMotion();
+  if (which === 'first')
+    return (
+      <dialog ref={dialog} className={css.curtain} onCancel={(event) => event.preventDefault()}>
+        {open && (
+          <Suspense>
+            <FirstOpening
+              theme={theme}
+              calm={motion.calm || !motion.liveArt}
+              place={() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight, corner: 0 })}
+              ready={() => true}
+              onCovered={() => {}}
+              onLanding={() => {}}
+              onGone={stop}
+            />
+          </Suspense>
+        )}
+      </dialog>
+    );
   return (
     <dialog
       ref={dialog}

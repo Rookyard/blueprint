@@ -1,0 +1,55 @@
+.whole {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  /* It's a picture, so Windows contrast themes leave its inks alone. */
+  forced-color-adjust: none;
+  user-select: none;
+}
+.picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.picture canvas {
+  display: block;
+}
+/* It lies on someone's own desktop first, so it brings its own ground. */
+.skip {
+  position: absolute;
+  right: max(28px, 2.4vw);
+  bottom: max(26px, 3.4vh);
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--skip-ground);
+  color: var(--skip-ink);
+  font:
+    500 13px / 32px 'Recursive Variable',
+    system-ui,
+    sans-serif;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0;
+  cursor: pointer;
+  animation: skip-comes 420ms 1s backwards ease-out;
+  transition: opacity 160ms;
+}
+.skip:hover {
+  background: var(--skip-hover);
+}
+.skip:focus-visible {
+  outline: 2px solid var(--skip-ink);
+  outline-offset: 2px;
+}
+.skip[data-gone='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes skip-comes {
+  from {
+    opacity: 0;
+  }
+}
