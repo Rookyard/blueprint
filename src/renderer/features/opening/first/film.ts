@@ -320,7 +320,9 @@ export function playFilm(options: Options): Playing {
         : { x: 0, y: 0 };
     was = at;
     const { w, h } = block(height);
-    const tilt = clamp(speed.x * 0.9, 0, 1) - clamp(speed.y * 0.9, 0, 1) * 0.3;
+    // While it writes it stays in shape: nobody could read behind a blot.
+    const loose = time < BEATS.climb ? 1 : 0.25;
+    const tilt = loose * clamp(speed.x * 0.9, 0, 1) - loose * clamp(speed.y * 0.9, 0, 1) * 0.3;
     cursor = { ...at, w: w * (1 + tilt * 1.6), h: h * (1 - tilt * 0.35), round: 0 };
   };
 
