@@ -6,9 +6,11 @@ import { type CodeNode, field, fields } from '../tree';
 
 const phrase = (words: string): Say => ({ t: 'phrase', words });
 /** Calls that only say what type something is, or hand it on. */
-const THROUGH = list(`move forward ref cref as_const addressof static_cast dynamic_cast const_cast reinterpret_cast
+const THROUGH =
+  list(`move forward ref cref as_const addressof static_cast dynamic_cast const_cast reinterpret_cast
   static_pointer_cast dynamic_pointer_cast qobject_cast bit_cast MoveTemp Forward Cast CastChecked`);
-const MAKERS = /^(make_(unique|shared|optional|intrusive)|allocate_shared|Make(Unique|Shared)|NewObject|CreateDefaultSubobject)$/;
+const MAKERS =
+  /^(make_(unique|shared|optional|intrusive)|allocate_shared|Make(Unique|Shared)|NewObject|CreateDefaultSubobject)$/;
 const LOCKS = /^(lock_guard|scoped_lock|unique_lock|shared_lock|QMutexLocker|FScopeLock)$/;
 /** What a list of the library calls something that others say in a word. */
 const ALIKE: Record<string, string> = {
@@ -17,6 +19,7 @@ const ALIKE: Record<string, string> = {
   push_front: 'unshift',
   pop_back: 'pop',
   Add: 'add',
+  empty: 'isEmpty',
 };
 
 /** The last name, without what's in `<>`: `make_unique` in `std::make_unique<Cart>`. */
@@ -94,8 +97,10 @@ export const cppSteps: StepSpec = {
         if (!name || !first) return [];
         const target = steps.say(nameIn(name) ?? name);
         // `Base(owner)`, as far as a name with a capital tells.
-        if (/^\p{Lu}/u.test(steps.code(nameIn(name)))) return [{ ...base, s: 'do', what: made(nameIn(name), all, steps) }];
-        const value: Say = all.length === 1 ? steps.say(first) : { t: 'list', items: all.map((one) => steps.say(one)) };
+        if (/^\p{Lu}/u.test(steps.code(nameIn(name))))
+          return [{ ...base, s: 'do', what: made(nameIn(name), all, steps) }];
+        const value: Say =
+          all.length === 1 ? steps.say(first) : { t: 'list', items: all.map((one) => steps.say(one)) };
         return [{ ...base, s: 'set', target, op: '=', value }];
       }
       case 'co_return_statement':
@@ -109,7 +114,13 @@ export const cppSteps: StepSpec = {
         const to = streamOf(node, steps);
         if (!to) return undefined;
         const words = /err|log/.test(to) ? 'Print an error' : 'Print a message';
-        return [{ ...base, s: 'do', what: phrase(isStream(to) ? words : `Write to ${to.replace(/_/g, ' ').trim()}`) }];
+        return [
+          {
+            ...base,
+            s: 'do',
+            what: phrase(isStream(to) ? words : `Write to ${to.replace(/_/g, ' ').trim()}`),
+          },
+        ];
       }
       case 'using_declaration':
       case 'alias_declaration':
@@ -161,10 +172,13 @@ export const cppSteps: StepSpec = {
         const args = real(field(node, 'arguments'));
         if (MAKERS.test(name) && madeIn(fn)) return made(madeIn(fn), args, steps);
         if (THROUGH.has(name) && args[0] && fn?.type !== 'field_expression') return steps.say(args[0]);
+        if (name === 'empty' && fn?.type === 'identifier' && args.length === 0)
+          return { t: 'call', fn: { t: 'name', name: 'isEmpty' }, args: [] };
         // `cart.get()` and `iterator->second` are the thing itself.
         const inside = field(fn, 'field');
         const of = field(fn, 'argument');
-        if (of && args.length === 0 && /^(get|value|lock|c_str|str|data)$/.test(steps.code(inside))) return steps.say(of);
+        if (of && args.length === 0 && /^(get|value|lock|c_str|str|data)$/.test(steps.code(inside)))
+          return steps.say(of);
         return undefined;
       }
       default:
@@ -175,7 +189,11 @@ export const cppSteps: StepSpec = {
     const plain = name.replace(/^(std|::)+::/, '').replace(/<.*$/, '');
     if (/^(sort|stable_sort|reverse|shuffle)$/.test(plain) && args[0]) {
       const word = { sort: 'Sort', stable_sort: 'Sort', reverse: 'Turn around', shuffle: 'Shuffle' }[plain];
-      const of = steps.code(args[0]).replace(/(\.|->)\w+\(\)$|^&/g, '').replace(/_+/g, ' ').trim();
+      const of = steps
+        .code(args[0])
+        .replace(/(\.|->)\w+\(\)$|^&/g, '')
+        .replace(/_+/g, ' ')
+        .trim();
       return phrase(`${word} ${of}`);
     }
     return /::|<|\.|->/.test(plain) ? undefined : cSteps.known?.(plain, args, steps);

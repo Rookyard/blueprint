@@ -7,7 +7,7 @@ export const cpp: Language = {
   // A `.h` belongs to both. What's in it says which it is, unless it's Objective-C's.
   takes: {
     endings: ['h'],
-    when: /(?<![\s\S])(?![\s\S]*?^[ \t]*@(?:interface|protocol|class|import)\b)[\s\S]*?(?:^[ \t]*(?:class[ \t]+(?:\w+[ \t]+|\[\[\w+\]\][ \t]*)*\w+[ \t]*(?:final[ \t]*)?(?:[:{;]|\r?$)|(?:inline[ \t]+)?namespace\b[ \t\w:]*(?:\{|\r?$)|template[ \t]*<|(?:public|private|protected|signals)[ \t]*:|using[ \t]+(?:namespace[ \t]+)?[\w:]+[ \t]*[=;]|enum[ \t]+(?:class|struct)\b|struct[ \t]+\w+[ \t]*(?:final[ \t]*)?:[ \t]*\w|#[ \t]*include[ \t]*<\w+>)|\bstd::\w|\bconstexpr[ \t]|\bvirtual[ \t]+[\w~]|\)[ \t]*(?:const[ \t]*)?(?:override|noexcept)\b|\)[ \t]*const[ \t]*[;{]|\boperator[ \t]*[-+*\/%=<>![(])/m,
+    when: /(?<![\s\S])(?![\s\S]*?^[ \t]*@(?:interface|protocol|class|import)\b)[\s\S]*?(?:^[ \t]*(?:class[ \t]+(?:\w+[ \t]+|\[\[\w+\]\][ \t]*)*\w+[ \t]*(?:final[ \t]*)?(?:[:{;]|\r?$)|(?:inline[ \t]+)?namespace\b[ \t\w:]*(?:\{|\r?$)|template[ \t]*<|(?:public|private|protected|signals)[ \t]*:|using[ \t]+(?:namespace[ \t]+)?[\w:]+[ \t]*[=;]|enum[ \t]+(?:class|struct)\b|struct[ \t]+\w+[ \t]*(?:final[ \t]*)?:[ \t]*\w|#[ \t]*include[ \t]*<\w+>)|\bstd::\w|\bconstexpr[ \t]|\bvirtual[ \t]+[\w~]|\)[ \t]*(?:const[ \t]*)?(?:override|noexcept)\b|\)[ \t]*const[ \t]*[;{]|\boperator[ \t]*[-+*/%=<>![(])/m,
   },
   made: {
     folders: ['vcpkg_installed', 'Intermediate', 'DerivedDataCache'],

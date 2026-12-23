@@ -38,7 +38,11 @@ const KNOWN =
 
 /** Qt's and Unreal's own words, which say nothing about what the code does. */
 function withoutFrameworks(text: string): string {
-  if (!/\bQ_[A-Z]|\bQML_[A-Z]|\bGENERATED_|\bU(?:CLASS|STRUCT|ENUM|PROPERTY|FUNCTION)\b|\bFORCEINLINE|\bslots\b|\bemit\b/.test(text))
+  if (
+    !/\bQ_[A-Z]|\bQML_[A-Z]|\bGENERATED_|\bU(?:CLASS|STRUCT|ENUM|PROPERTY|FUNCTION)\b|\bFORCEINLINE|\bslots\b|\bemit\b/.test(
+      text,
+    )
+  )
     return text;
   const pieces: Array<[number, number]> = [];
   for (const match of text.matchAll(KNOWN)) {
@@ -108,11 +112,15 @@ export function withoutMarks(text: string): string {
 
 /** `DISABLE_COPY(Cart)` on a line of its own, without a semicolon, where something else begins. */
 export function withoutLoose(text: string): string {
-  const bare = withoutText(text).replace(/^[ \t]*#(\\\r?\n|[^\n])*/gm, (all) => blank(all).replace(/ $/, ';'));
+  const bare = withoutText(text).replace(/^[ \t]*#(\\\r?\n|[^\n])*/gm, (all) =>
+    blank(all).replace(/ $/, ';'),
+  );
   const pieces: Array<[number, number]> = [];
   /** The last thing before this one, where it ends. */
   let last = -1;
-  for (const match of bare.matchAll(new RegExp(`^([ \\t]*)(${SHOUTED})\\b(?=[ \\t]*(\\(|\\{|\\r?$))`, 'gm'))) {
+  for (const match of bare.matchAll(
+    new RegExp(`^([ \\t]*)(${SHOUTED})\\b(?=[ \\t]*(\\(|\\{|\\r?$))`, 'gm'),
+  )) {
     const from = match.index + (match[1]?.length ?? 0);
     let to = from + (match[2]?.length ?? 0);
     const hasList = match[3] === '(';
