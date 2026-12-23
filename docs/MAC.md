@@ -85,9 +85,10 @@ By us on Linux, with the app told that it's on a Mac:
 - the menu, and the room for the window's buttons
 - that both packages hold what they should, and nothing for other systems
 
-The workflow `.github/workflows/mac.yml` does the rest on a real Mac with Apple silicon and macOS 26: the unit
-tests, both builds and their signatures, installing from the disk image, the Dock, the menu, the terminal and
-the same stories as on Windows. It also starts the Intel version, through Rosetta.
+On a real Mac, one of GitHub's with Apple silicon and macOS 26, the app was built, installed from its disk image,
+opened and used by our tests. `.github/workflows/mac.yml` does that again whenever someone starts it: the unit tests,
+both builds and their signatures, the Dock, the menu, the terminal and the same stories as on Windows. It also starts
+the Intel version, through Rosetta.
 
 Nobody has tested these yet: a real Mac with an Intel chip, macOS 13 to 15 and 27, a real sign-in of an agent,
 two screens, a trackpad on the blueprint, VoiceOver, and signing with a certificate.

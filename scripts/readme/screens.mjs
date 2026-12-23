@@ -83,11 +83,17 @@ export default async ({ page, shot, open }) => {
     await wait(700);
   };
 
+  // A morning at work, whenever this runs. Time goes on from there.
+  await page.clock.install({ time: new Date('2026-06-05T10:12:00') });
+
   const pictures = {
     async home() {
+      await page.clock.setSystemTime(new Date('2026-06-05T19:40:00'));
+      await page.evaluate(() => localStorage.clear());
       await open({ at: 'home', theme: 'sunset', projects: '6' });
       await wait(2500);
       await take('home');
+      await page.clock.setSystemTime(new Date('2026-06-05T10:12:00'));
     },
     async blueprint() {
       await workspace('day');

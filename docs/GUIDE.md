@@ -49,7 +49,7 @@ At home you find your projects as houses in a town. Open a folder with the butto
   number of a tile opens it. Your open tabs are below them, and your files below that.
 - **The right side** holds the chat, "Watch your agent build", the notes on this file and the debugger. `Ctrl+J`
   shows or hides it.
-- **The bottom** holds the terminal. <!-- check: what a running program prints is here too, or in the debug panel -->
+- **The bottom** holds the terminal, and beside it what a program says that you run with the debugger.
 
 `Ctrl+\` puts a tab beside another one. `Shift+F11` leaves only the tab in front. `F6` goes from part to part by
 keyboard, and `Alt+Left` goes back to where you were.
@@ -139,8 +139,13 @@ back to an older version of those.
 ### Connect one
 
 "Connect an agent" is on the home screen, in the chat and in Settings, Agents. Blueprint looks for the ones that are
-installed and says which are signed in. For the others it shows the maker's own command to install them. "Sign in" opens
+installed and says which are signed in. For the others, "How to get it" shows the maker's own command, and one press
+runs it in a terminal you can see. "It's somewhere else" points at a program that Blueprint didn't find. "Sign in" opens
 the program's own sign-in in a terminal. Blueprint never sees your password.
+
+**You have the Claude or ChatGPT desktop app?** Blueprint uses Claude Code and Codex, the programs behind them. When the
+app brought one that starts, it's on the list as "Came with the Claude app". When it didn't, "Install it here" puts
+one next to it. For Claude you sign in once more, because the app keeps its own sign-in to itself.
 
 You can also use a key from Anthropic, OpenAI, Google or OpenRouter, connect a model that runs on your own computer, or
 add any program that speaks the Agent Client Protocol by its command. Some agents can be connected twice, to keep work and
@@ -192,11 +197,11 @@ finish sooner, and use up your plans faster.
 The Git view uses the Git on your computer, with your settings and your sign-in. If Git isn't there, it says how
 to get it. If the project doesn't use it yet, one button starts it.
 
-- **Changes** has what's different since the last commit. Tick files, pieces or single lines, write a message and commit. "What it
-  touches" shows the functions this commit is about, as a small blueprint. An agent can write the message for you, and
+- **Changes** has what's different since the last commit. Tick files, pieces or single lines, write a message and commit. "This
+  commit" shows the functions it's about, as a small blueprint. An agent can write the message for you, and
   you change what you like.
 - **History** draws the commits on a line, with branches. Pick one to see what it did, take it out again with a new
-  commit, or copy its id.
+  commit, or copy its number.
 - **Branches** switches, makes, renames and removes them, and brings one into another. If you have open changes, you
   choose: take them along, or put them on the shelf. The branch you're on is in the title bar.
 - **Pull, push and fetch** say in words what the server has that you don't, and the other way around. Pushing never
@@ -294,7 +299,7 @@ Blueprint follows your system's setting for that unless you say otherwise.
 
 Blueprint asks GitHub now and then whether there's a newer version, and sends nothing about you with it. On Windows it
 downloads the new one and puts it in place when you close the app, or right away if you ask. On a Mac it tells you, and
-you get it from the page. Settings, About has the choice: do it by itself, only tell me, or never ask.
+you get it from the page. Settings, About has the choice: install it, only tell me, or don't look.
 
 The zip for Windows, and an app you built yourself, don't update themselves.
 
