@@ -111,16 +111,16 @@ like it still, there's a calm version of everything that moves.
 <summary><b>What each language gets</b></summary>
 <br>
 
-| Language | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger |
-| --- | --- | --- | --- | --- |
-| TypeScript, JavaScript | Yes | Yes | Yes | Yes |
-| Python, Go, Rust, C, C++, Ruby | Yes | Yes | Only errors in how it's written | Yes |
-| C#, Swift, Zig | Yes | Yes | Only errors in how it's written | Yes, but not tried with the real one yet |
-| Java, Kotlin, Scala, Dart, PHP, Elixir, Lua, GDScript, Shell, PowerShell | Yes | Yes | Only errors in how it's written | No |
-| Objective-C | Yes | Yes | Only errors in how it's written | On a Mac |
-| Vue, Svelte | Yes, script, markup and styles | Yes | No | No |
-| HTML, CSS, SCSS, Less | Yes, and who uses which rule | Yes | No | No |
-| More than a hundred others | No | No | Colors | No |
+| Language                                                                 | Blueprint, notes on functions, take apart | Go to where it's made, find what uses it | Suggestions, types, errors while you type | Debugger                                 |
+| ------------------------------------------------------------------------ | ----------------------------------------- | ---------------------------------------- | ----------------------------------------- | ---------------------------------------- |
+| TypeScript, JavaScript                                                   | Yes                                       | Yes                                      | Yes                                       | Yes                                      |
+| Python, Go, Rust, C, C++, Ruby                                           | Yes                                       | Yes                                      | Only errors in how it's written           | Yes                                      |
+| C#, Swift, Zig                                                           | Yes                                       | Yes                                      | Only errors in how it's written           | Yes, but not tried with the real one yet |
+| Java, Kotlin, Scala, Dart, PHP, Elixir, Lua, GDScript, Shell, PowerShell | Yes                                       | Yes                                      | Only errors in how it's written           | No                                       |
+| Objective-C                                                              | Yes                                       | Yes                                      | Only errors in how it's written           | On a Mac                                 |
+| Vue, Svelte                                                              | Yes, script, markup and styles            | Yes                                      | No                                        | No                                       |
+| HTML, CSS, SCSS, Less                                                    | Yes, and who uses which rule              | Yes                                      | No                                        | No                                       |
+| More than a hundred others                                               | No                                        | No                                       | Colors                                    | No                                       |
 
 [What it follows in each language, and what it misses](docs/GUIDE.md#what-it-reads).
 
