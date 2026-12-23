@@ -20,8 +20,8 @@ Codex and other agents you already have, and there's no account to make.
 
 ![An agent gets a request in the chat. The function it writes appears line by line on the right, and new boxes and wires join the blueprint in the middle.](docs/pictures/watch.gif)
 
-<sub>The real app with its practice project, a small tea timer, a little sped up. This agent follows a script, so
-you can play the same thing yourself in two minutes, without an account.</sub>
+<sub>The app's own screens with its practice project, a small tea timer, at up to twice the speed. This agent follows
+a script, so you can play the same thing yourself in two minutes, without an account.</sub>
 
 ## Why
 
