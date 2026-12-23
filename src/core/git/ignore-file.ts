@@ -44,6 +44,14 @@ const KINDS: Array<{ has: RegExp; title: string; lines: string[] }> = [
     title: 'Swift',
     lines: ['.build/', 'DerivedData/', 'xcuserdata/'],
   },
+  {
+    has: /(^|\/)pubspec\.yaml$/,
+    title: 'Dart and Flutter',
+    lines: ['.dart_tool/', 'build/', '.flutter-plugins-dependencies'],
+  },
+  { has: /(^|\/)mix\.exs$/, title: 'Elixir', lines: ['_build/', 'deps/', '*.ez', 'erl_crash.dump'] },
+  { has: /(^|\/)build\.zig$/, title: 'Zig', lines: ['.zig-cache/', 'zig-out/'] },
+  { has: /(^|\/)project\.godot$/, title: 'Godot', lines: ['.godot/', '/android/'] },
   { has: /\.(csproj|sln|fsproj)$/, title: '.NET', lines: ['bin/', 'obj/', '.vs/'] },
 ];
 

@@ -47,11 +47,32 @@ const REACT_MOMENTS: Record<string, string | undefined> = {
   componentWillUnmount: 'Before it goes away',
   componentDidCatch: 'When something inside it fails',
 };
+/** The same for Flutter's widgets. */
+const FLUTTER_MOMENTS: Record<string, string | undefined> = {
+  initState: 'When it appears',
+  didChangeDependencies: 'When what it stands on has changed',
+  didUpdateWidget: 'When it has changed',
+  dispose: 'Before it goes away',
+};
+/** And for scripts in Godot. */
+const GODOT_MOMENTS: Record<string, string | undefined> = {
+  _init: 'Set it up',
+  _enter_tree: 'When it comes into the scene',
+  _ready: 'When it and everything in it is there',
+  _process: 'With every picture',
+  _physics_process: 'With every step of the physics',
+  _input: 'When a key, a button or the screen is touched',
+  _unhandled_input: 'When nothing else took a key or a click',
+  _draw: 'Draw it',
+  _exit_tree: 'Before it leaves the scene',
+};
+const momentsOf = (path: string) =>
+  path.endsWith('.dart') ? FLUTTER_MOMENTS : path.endsWith('.gd') ? GODOT_MOMENTS : REACT_MOMENTS;
 const labelFor = (box: SymbolNode): string => {
   const said = box.doc && box.doc.length <= 80 ? box.doc.replace(/\.$/, '') : undefined;
   if (said) return capital(said);
   if (box.name === 'constructor' || box.name === '__init__') return 'Set it up';
-  const moment = box.kind === 'method' ? REACT_MOMENTS[box.name] : undefined;
+  const moment = box.kind === 'method' ? momentsOf(box.path)[box.name] : undefined;
   if (moment) return moment;
   if (box.kind === 'component') return `Show the ${words(box.name)}`;
   if (box.kind === 'hook') return `Use ${words(box.name.replace(/^use/, ''))}`;

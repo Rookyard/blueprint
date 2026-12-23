@@ -446,7 +446,7 @@ export class Reader {
   box(node: CodeNode, nameNode: CodeNode, kind: SymbolKind, rule: BoxRule, body?: CodeNode) {
     const { spec, module, scope } = this;
     const written = this.say(nameNode).trim();
-    const name = typeof rule.called === 'function' ? rule.called(node, this) : (rule.called ?? written);
+    const name = (typeof rule.called === 'function' ? rule.called(node, this) : rule.called) ?? written;
     if (!written || !name || name === '_') return;
     const isType = kind === 'class' || kind === 'type';
     const isValue = kind === 'value';
@@ -469,7 +469,8 @@ export class Reader {
     const open = isType ? Object.keys(this.generics[this.generics.length - 1] ?? {}) : [];
     if (open.length > 0) decl.open = open;
     if (rule.isPart?.(node, this)) decl.isPart = true;
-    if (rule.isRead) decl.isRead = true;
+    if (typeof rule.isRead === 'function' ? rule.isRead(node, this) : rule.isRead) decl.isRead = true;
+    if (isType && rule.isShown?.(node, this)) decl.isShown = true;
     if (!isType && !isValue) {
       const most = params.some((param) => param.many) ? 99 : params.length;
       decl.takes = [params.filter((param) => !param.optional && !param.many).length, most];
@@ -489,14 +490,14 @@ export class Reader {
         // `operator bool` has no other way to be called.
         id: symbolId(this.path, this.names.take(own.replace(/\s+/g, '_'))),
         name,
-        kind: isMethod ? 'method' : kind,
+        kind: isMethod ? 'method' : decl.isShown ? 'component' : kind,
         path: this.path,
         range,
         nameRange: this.range(nameNode),
         params: params.map(({ name: param, type, optional }) => cleaned({ name: param, type, optional })),
         returns: !isValue && returns ? this.flat(returns) : undefined,
         signature: said.length > LONGEST ? `${said.slice(0, LONGEST - 3)}...` : said,
-        doc: this.docAbove(node),
+        doc: firstSentence(plainComment(rule.doc?.(node, this) ?? '')) ?? this.docAbove(node),
         exported: rule.isExported?.(node, this) ?? !decl.isHidden,
         async: rule.isAsync?.(node, this) ?? false,
         lines: range.end.line - range.start.line + 1,
@@ -505,8 +506,8 @@ export class Reader {
       };
       module.symbols.push(symbol);
       decl.id = symbol.id;
-      decl.kind = symbol.kind;
-      this.inside(symbol, () => {
+      if (!isType) decl.kind = symbol.kind;
+      this.inside(symbol, isType, () => {
         for (const { base, type } of bases)
           if (type) this.use({ k: 'name', path: type.path }, 'extends', lastName(base));
         if (rule.inside) rule.inside();
@@ -540,13 +541,21 @@ export class Reader {
       ...more,
     });
   }
-  private inside(symbol: SymbolNode, work: () => void) {
+  private inside(symbol: SymbolNode, isType: boolean, work: () => void) {
     const [from, holder] = [this.from, this.holder];
     this.from = symbol.id;
     // What's in a type finds its type by name. What's in a function belongs to the function.
-    this.holder = symbol.kind === 'class' || symbol.kind === 'type' ? undefined : symbol;
+    this.holder = isType ? undefined : symbol;
     work();
     this.from = from;
+    this.holder = holder;
+  }
+  /** Goes through a method that gets no box, because it says what its type is: `build` of a widget. */
+  own(node: CodeNode, name: string, rule: BoxRule = {} as BoxRule) {
+    const list = rule.params ? rule.params(node, this) : field(node, 'parameters');
+    const { holder } = this;
+    this.holder = this.module.symbols.find((symbol) => symbol.id === this.from);
+    this.code(list ? this.spec.params(list, this) : [], name, this.memberOf, field(node, 'body'));
     this.holder = holder;
   }
   private code(params: ReturnType<Spec['params']>, name: string, on: Ty | undefined, body?: CodeNode) {

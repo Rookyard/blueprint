@@ -37,6 +37,8 @@ export interface TreeOptions {
   indented?: boolean;
   /** Text is one piece, and what's in it doesn't matter. */
   texts?: boolean;
+  /** With `texts`: code inside of a text is read all the same, `'${tea.price}'`. */
+  codeInTexts?: boolean;
   /** Something the grammar misses here is fine. */
   mayMiss?: (text: string, at: number) => boolean;
   /**
@@ -44,6 +46,8 @@ export interface TreeOptions {
    * code is half written. Gets the text and where the grammar stopped.
    */
   isBroken?: (text: string, at: number) => boolean;
+  /** Puts a tree in the shape that other grammars have, right after it was made. */
+  shape?: (tree: CodeTree) => void;
 }
 
 /** The text is the one from the file, not the one that was made ready. */
@@ -57,7 +61,7 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
     if (!cursor.gotoFirstChild()) return;
     do {
       const { nodeType, startIndex: start, endIndex: end } = cursor;
-      const type = /^(line|block|multiline|documentation)_comment$/.test(nodeType) ? 'comment' : nodeType;
+      const type = /^(line|block|multiline|documentation|doc)_comment$/.test(nodeType) ? 'comment' : nodeType;
       const isMissing = cursor.nodeIsMissing && !options.mayMiss?.(text, start);
       if ((isMissing || type === 'ERROR') && options.isBroken?.(text, start) !== false) {
         problem ??= `Line ${lines.at(start).line}: this doesn't read as ${title}.`;
@@ -92,9 +96,14 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
       }
       if (options.texts && /^((interpreted_|raw_)?string|rune|character)_literal$/.test(type)) {
         tokens.push({ start, text: text.slice(start, end) });
+        if (options.codeInTexts) {
+          const count = tokens.length;
+          enter(node);
+          tokens.length = count;
+        }
         continue;
       }
-      const isIndented = options.indented && type === 'block';
+      const isIndented = options.indented && /^(block|(\w+_)?body)$/.test(type);
       if (isIndented) tokens.push({ start, text: '{' });
       const before = tokens.length;
       enter(node);
@@ -114,7 +123,9 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
   // Nothing in it fits together, so there's no better place to point at.
   if (isLost && !problem && options.isBroken?.(text, 0) !== false)
     problem = `Line ${lines.at(root.children[0]?.start ?? 0).line}: this doesn't read as ${title}.`;
-  return { root, text, lines, tokens, problem };
+  const tree = { root, text, lines, tokens, problem };
+  options.shape?.(tree);
+  return tree;
 }
 
 /** The first statement of a module, class or function, when it's only a string. */

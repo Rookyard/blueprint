@@ -77,6 +77,7 @@ export type LanguageId =
   | 'ruby'
   | 'lua'
   | 'elixir'
+  | 'gdscript'
   | 'shell'
   | 'powershell'
   | 'zig'
