@@ -307,6 +307,7 @@ function Body({
     <div
       ref={scroller}
       className={css.scroller}
+      tabIndex={mayPick || pieces.length === 0 ? undefined : 0}
       style={style}
       data-wrap={settings.wrap}
       onPointerDown={onPointerDown}

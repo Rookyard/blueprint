@@ -149,7 +149,7 @@ export function Composer({ git }: { git: GitReady }) {
       </div>
       <div className={css.go}>
         <Button look="primary" type="submit" className={css.commit} disabled={nothing || busy !== null}>
-          {nothing ? 'Nothing to commit' : what}
+          {nothing ? 'Nothing to commit' : what}{' '}
           {!nothing && git.branch && !again && <span className={css.to}>to {git.branch}</span>}
         </Button>
         {(!nothing || git.head) && (
