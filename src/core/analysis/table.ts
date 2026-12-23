@@ -2,6 +2,7 @@
 import { c } from './c';
 import { dart } from './dart';
 import { elixir } from './elixir';
+import { gdscript } from './gdscript';
 import { go } from './go';
 import { java } from './java';
 import type { Language } from './language';
@@ -16,6 +17,7 @@ export const LANGUAGES: Language[] = [
   c,
   dart,
   elixir,
+  gdscript,
   go,
   java,
   javascript,

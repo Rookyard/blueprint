@@ -103,7 +103,7 @@ export function plain(cursor: TreeCursor, text: string, title: string, options: 
         }
         continue;
       }
-      const isIndented = options.indented && type === 'block';
+      const isIndented = options.indented && /^(block|(\w+_)?body)$/.test(type);
       if (isIndented) tokens.push({ start, text: '{' });
       const before = tokens.length;
       enter(node);
