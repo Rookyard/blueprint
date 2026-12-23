@@ -1,0 +1,14 @@
+.picture {
+  display: block;
+  flex: none;
+}
+.ink {
+  fill: currentColor;
+}
+.middle {
+  fill: color-mix(in srgb, currentColor 34%, transparent);
+}
+/* Light in every theme, like the paper it is. */
+.paper {
+  fill: light-dark(var(--panel), var(--ink));
+}
