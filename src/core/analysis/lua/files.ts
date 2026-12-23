@@ -89,13 +89,13 @@ export function tablesIn(read: Reader): Tables {
       const [value] = set.children[1]?.children ?? [];
       if (name?.type !== 'identifier') continue;
       const said = read.say(name);
-      made.add(said);
       if (value?.type === 'table_constructor') {
         const index = value.children.find((one) => read.say(field(one, 'name')) === '__index');
         const of = field(index, 'value');
         if (of?.type === 'identifier') stand.set(said, read.say(of));
       }
       const base = value && baseOf(value, read);
+      if (value?.type !== 'function_call' || base || read.say(field(value, 'name')) === 'setmetatable') made.add(said);
       if (base) {
         classes.add(said);
         if (base !== value) bases.set(said, base);
