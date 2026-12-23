@@ -58,7 +58,8 @@ const cppType = (type: string) =>
     .replace(/\b(?:class|struct|enum) (?=\w)/g, '')
     .replace(/\bstd::basic_string<char>/g, 'std::string')
     .replace(/\bstd::__detail::__unique_ptr_t</g, 'std::unique_ptr<')
-    .replace(/\s+>/g, '>');
+    .replace(/\s+>/g, '>')
+    .replace(/ \[(\d+)\]$/, '[$1]');
 export const typeName = (type: string, language: DebugLanguage): string =>
   language === 'rust' ? rustType(type) : language === 'cpp' ? cppType(type) : type;
 
@@ -83,8 +84,12 @@ export function plainValue(value: string, language: DebugLanguage): string {
   if (/^0x[0-9a-f]+$/i.test(value)) return value.replace(/^0x0+(?=.)/, '0x');
   const letter = /^U\+0x[0-9a-f]+ .*U('.*')$/i.exec(value)?.[1];
   if (letter) return letter;
-  // `97 'a'` from GDB, and `u8"…"` for texts that say how they're written.
-  return value.replace(/^(?:u8|u|U|L)(?=")/, '');
+  // `u8"…"` for texts that say how they're written, and `\\303\\251` from GDB for one letter of them.
+  return value
+    .replace(/^(?:u8|u|U|L)(?=")/, '')
+    .replace(/(?:\\[2-3][0-7]{2})+/g, (bytes) =>
+      Buffer.from((bytes.match(/[0-7]{3}/g) ?? []).map((one) => Number.parseInt(one, 8))).toString('utf8'),
+    );
 }
 
 const CRASHES: Array<[RegExp, string]> = [

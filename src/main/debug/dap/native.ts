@@ -3,6 +3,7 @@
  * `lldb-dap`, or GDB 14 and newer. Each language only says how its program is built (a `Recipe`).
  */
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { DebugProtocol } from '@vscode/debugprotocol';
 import { AppError, type DebugLanguage, type DebugValue, type StopOnErrors } from '../../../shared';
@@ -95,12 +96,12 @@ export class NativeSession extends DapSession {
     // Away from the project: what lies in there could tell the debugger to run something.
     const cwd = path.dirname(file);
     const setUp = built.setUp?.[kind] ?? [];
-    if (!this.isLldb) await this.checkGdb(file, first, env, cwd);
+    const version = this.isLldb ? 0 : await this.checkGdb(file, first, env, cwd);
     const { running, wire } = await launchDebugger({
       file,
       args: this.isLldb
         ? first
-        : [...first, '--interpreter=dap', '-nx', '-q', ...setUp.flatMap((one) => ['-iex', one])],
+        : [...first, '--interpreter=dap', '-nx', '-q', ...setUp.flatMap((one) => ['-iex', one]), built.file],
       cwd,
       env,
     });
@@ -133,8 +134,10 @@ export class NativeSession extends DapSession {
             ...(windows && { env: Object.entries(env).map(([name, value]) => `${name}=${value}`) }),
             enableAutoVariableSummaries: true,
             initCommands: [...this.stepAround(), ...setUp],
+            preRunCommands: this.sayAtOnce(),
           }
-        : { program: built.file, args, cwd: built.cwd, env },
+        : { args, cwd: built.cwd, env },
+      last: !this.isLldb && version < 16,
     });
     this.begun = true;
     if (windows && this.isLldb)
@@ -161,7 +164,7 @@ export class NativeSession extends DapSession {
     first: string[],
     env: Record<string, string>,
     cwd: string,
-  ): Promise<void> {
+  ): Promise<number> {
     const { output } = await runOnce({ file, args: [...first, '-nx', '--version'], cwd, env });
     const version = Number(/GNU gdb.*?\s(\d+)\.\d/.exec(output)?.[1] ?? 0);
     if (version < 14) {
@@ -171,6 +174,7 @@ export class NativeSession extends DapSession {
         `This is GDB ${version || 'of an old version'}, and it takes 14 or newer. ${what} works too: ${fix}`,
       );
     }
+    return version;
   }
   /** Steps into the standard library lead nowhere anybody wants to be. */
   private stepAround(): string[] {
@@ -179,6 +183,43 @@ export class NativeSession extends DapSession {
       return ['settings clear target.process.thread.step-avoid-regexp'];
     const names = this.language === 'rust' ? 'std|core|alloc|hashbrown' : 'std|__gnu_cxx|__cxxabiv1|boost';
     return [`settings set target.process.thread.step-avoid-regexp ^<?(${names})::`];
+  }
+
+  /**
+   * What C prints waits until there's enough of it, unless it goes to a terminal. Somebody who steps over
+   * a `printf` wants to see it now.
+   */
+  private sayAtOnce(): string[] {
+    if (this.language !== 'cpp' || windows) return [];
+    const output = process.platform === 'darwin' ? '__stdoutp' : 'stdout';
+    const call = `(int)setvbuf((void*)${output}, (char*)0, 2, (unsigned long)0)`;
+    return [
+      `breakpoint set --name main --one-shot true --auto-continue true --command 'expression -- ${call}'`,
+    ];
+  }
+  /** GDB takes nothing new while the program runs, so it stands still for a moment nobody sees. */
+  private standing: (() => void) | null = null;
+  private async standingStill(work: () => Promise<void>): Promise<void> {
+    const [peer] = this.followed;
+    if (this.isLldb || !peer?.ready || !this.begun || peer.paused) return work();
+    const still = new Promise<void>((resolve) => {
+      this.standing = resolve;
+    });
+    await peer.client.request('pause', { threadId: 1 }, 5000).catch(() => {});
+    await within(still, 3000);
+    const byUs = this.standing === null && peer.paused;
+    this.standing = null;
+    try {
+      await work();
+    } finally {
+      if (byUs) await this.quietly(peer, 'continue');
+    }
+  }
+  override setBreakpoints(...of: Parameters<DapSession['setBreakpoints']>): Promise<void> {
+    return this.standingStill(() => super.setBreakpoints(...of));
+  }
+  override setStopOnErrors(when: StopOnErrors): Promise<void> {
+    return this.standingStill(() => super.setStopOnErrors(when));
   }
 
   // Why it stops.
@@ -199,8 +240,14 @@ export class NativeSession extends DapSession {
   }
   protected override async passBy(peer: Peer, stopped: Stopped): Promise<boolean> {
     this.because = null;
+    if (this.standing && !this.pausing && /^(pause|signal)$/.test(stopped.reason)) {
+      this.standing();
+      this.standing = null;
+      return true;
+    }
     const { pausing } = this;
     this.pausing = false;
+    if (stopped.reason === 'signal') stopped.description ??= await this.signalOf(peer);
     const text = `${stopped.reason} ${stopped.description ?? ''} ${stopped.text ?? ''}`;
     const place = /breakpoint (\d+)\.(\d+)/.exec(text);
     if (place && !stopped.hitBreakpointIds?.length) stopped.hitBreakpointIds = [Number(place[1])];
@@ -253,6 +300,23 @@ export class NativeSession extends DapSession {
     this.leader = null;
     return this.aroundOthers(peer, stopped);
   }
+  private signal = 0;
+  private get lastSignal(): string {
+    return Object.entries(os.constants.signals).find(([, number]) => number === this.signal)?.[0] ?? '';
+  }
+  /** GDB says that there was a signal, and not which. */
+  private async signalOf(peer: Peer): Promise<string | undefined> {
+    const [top] = await this.rawStack(peer, peer.thread, 1).catch(() => []);
+    const body = await peer.client
+      .request<DebugProtocol.EvaluateResponse['body']>('evaluate', {
+        expression: '$_siginfo.si_signo',
+        frameId: top?.id,
+        context: 'watch',
+      })
+      .catch(() => null);
+    this.signal = Number(body?.result) || 0;
+    return this.lastSignal;
+  }
   protected override async errorText(stopped: Stopped, peer: Peer): Promise<string | undefined> {
     const info = await peer.client
       .request<DebugProtocol.ExceptionInfoResponse['body']>('exceptionInfo', { threadId: peer.thread }, 3000)
@@ -303,14 +367,18 @@ export class NativeSession extends DapSession {
       canSet:
         !variablesReference &&
         !isMap(parent.type ?? '') &&
-        !/^["']|[{[]/.test(value) &&
+        !/^["'<]|[{[]/.test(value) &&
         !/^&|\bstr$|String/.test(type ?? '') &&
         // Its value is shown there, but it's the place that would change.
         !(this.language === 'rust' && /\*$/.test(type ?? '')),
     };
   }
   protected override async variables(held: Held, page?: object): Promise<Variable[]> {
-    const got = await super.variables(held, page);
+    const { start = 0, count = 0 } = (page ?? {}) as { start?: number; count?: number };
+    // GDB takes a number that's too high for a mistake.
+    const some = page && { ...page, count: Math.max(1, Math.min(count, (held.indexed ?? count) - start)) };
+    const got = await super.variables(held, some);
+    if (!this.isLldb && isMap(held.type ?? '')) return this.pairs(got, held.peer, 0);
     if (held.type === 'Registers') return got;
     const named = got.map((one) => ({ ...one, evaluateName: this.textFor(one, held) }));
     const words = (one: Variable) =>
@@ -331,7 +399,8 @@ export class NativeSession extends DapSession {
     return /^[\w$]+$/.test(name) ? `${held.text}.${name}` : evaluateName;
   }
   /** What's in a value, each with what to type to get it. */
-  private async inOf(from: Variable, peer: Peer, count = 0): Promise<Variable[]> {
+  private async inOf(from: Variable, peer: Peer, most = 0): Promise<Variable[]> {
+    const count = Math.min(most, from.indexedVariables || from.namedVariables || (this.isLldb ? most : 0));
     const { variables = [] } = await peer.client.request<Values>('variables', {
       variablesReference: from.variablesReference,
       ...(count && { start: 0, count }),
@@ -354,6 +423,18 @@ export class NativeSession extends DapSession {
     const [name, value] = await Promise.all([key, thing].map((half) => this.readable(half, peer, depth)));
     return { ...(value as Variable), name: (name as Variable).value };
   }
+  /** GDB tells a map as a key, its thing, the next key, and so on. */
+  private pairs(all: Variable[], peer: Peer, depth: number): Promise<Variable[]> {
+    const keys = all.filter((_, index) => index % 2 === 0 && index + 1 < all.length);
+    return Promise.all(
+      keys.map(async (key, index) => {
+        const [name, thing] = await Promise.all(
+          [key, all[index * 2 + 1] as Variable].map((half) => this.readable(half, peer, depth)),
+        );
+        return { ...(thing as Variable), name: (name as Variable).value };
+      }),
+    );
+  }
   /** What a pointer points to. */
   private async behind(pointer: Variable, peer: Peer): Promise<Variable | null> {
     const [target] = await this.inOf(pointer, peer, 1).catch(() => []);
@@ -374,6 +455,9 @@ export class NativeSession extends DapSession {
   private async readable(variable: Variable, peer: Peer, depth = 0): Promise<Variable> {
     const { value, type = '', variablesReference: inside } = variable;
     const rust = this.language === 'rust';
+    // A letter's address comes with the text that begins there.
+    const said = /^0x[0-9a-f]+ ((?:u8|u|U|L)?".*)$/is.exec(value)?.[1];
+    if (said) return { ...variable, value: plainValue(said, this.language), variablesReference: 0 };
     if (!inside) return { ...variable, value: scalar(value, type, this.language) };
     // A text is a text, not a list of letters.
     if (/^(?:u8|u|U|L)?"/.test(value))
@@ -383,9 +467,6 @@ export class NativeSession extends DapSession {
         variablesReference: 0,
         indexedVariables: 0,
       };
-    // A letter's address comes with the text that begins there.
-    const said = /^0x[0-9a-f]+ ((?:u8|u|U|L)?".*)$/is.exec(value)?.[1];
-    if (said) return { ...variable, value: plainValue(said, this.language), variablesReference: 0 };
     const address = /^0x[0-9a-f]+(?= \{|$)/i.exec(value)?.[0];
     if (address) {
       const plain = { ...variable, value: plainValue(address, this.language) };
@@ -401,27 +482,42 @@ export class NativeSession extends DapSession {
       // `std::unique_ptr` and `std::shared_ptr` are what they keep.
       if (inner[0]?.name === 'pointer')
         return { ...variable, value: (await this.readable(inner[0], peer)).value };
+      if (inner[0]?.name === 'value' && inner.length === 1) {
+        const target = await this.readable(inner[0], peer, 1);
+        const isThing = target.value.startsWith('{');
+        return {
+          ...plain,
+          ...(isThing && { value: `${plain.value} ${target.value}` }),
+          ...(target.variablesReference && { variablesReference: target.variablesReference }),
+        };
+      }
       if (!inner.length || /^(\*|\[)/.test(inner[0]?.name ?? '')) return plain;
       const items = await Promise.all(inner.map((one) => this.readable(one, peer, 2).catch(() => one)));
       return { ...plain, value: `${plain.value} ${fieldsOf(items, '', inner.length === 8)}` };
     }
     if (/^error: summary string/.test(value))
       return { ...variable, value: '(built without what says how to read it)' };
-    const size = /^size=(\d+)/.exec(value)?.[1];
+    const size = /^size=(\d+)|^std::.* (?:of length|with) (\d+)/.exec(value)?.slice(1).find(Boolean);
     const isTuple = rust && type.startsWith('(');
     if (!isTuple && size === undefined && !/^(\{|\S.* @ 0x|std::|$)/.test(value)) return variable;
     if (size === '0') return { ...variable, value: isMap(type) ? '{}' : '[]', variablesReference: 0 };
     const all = await this.inOf(variable, peer, 8);
     if (all[0]?.name === '$variants$') return this.variant(variable, all[0], peer, depth);
-    const isList = all.length > 0 && all.every(({ name }) => /^\[\d+\]$/.test(name));
+    const isList = all.length > 0 && all.every(({ name }) => /^(\[.*\]|\d+)$/s.test(name)) && !isTuple;
     const shut = isTuple ? '(…)' : isList && !isMap(type) ? '[…]' : '{…}';
     const name = rust && !isTuple && !isList ? `${lastName(type)} ` : '';
     if (!all.length) return { ...variable, value: isTuple ? '()' : `${name}{}`, variablesReference: 0 };
     if (depth > 2) return { ...variable, value: name + shut };
+    const [only] = all;
+    if (only?.name === 'get()')
+      return { ...(await this.readable(only, peer, depth)), name: variable.name, type };
     const isEntries = isList && isMap(type);
     const words = (one: Variable) =>
       isEntries ? this.entryOf(one, peer, depth + 1) : this.readable(one, peer, depth + 1);
-    const items = await Promise.all(all.map((one) => words(one).catch(() => one)));
+    const items =
+      isEntries && !this.isLldb
+        ? await this.pairs(all, peer, depth + 1)
+        : await Promise.all(all.map((one) => words(one).catch(() => one)));
     const values = items.map((one) => (isEntries ? `${one.name}: ${one.value}` : one.value));
     const total = Number(size ?? variable.indexedVariables ?? items.length);
     if (isTuple) return { ...variable, value: `(${asMany(values, items.length)})` };
@@ -539,7 +635,7 @@ export class NativeSession extends DapSession {
     return String(this.isLldb ? times : times - 1);
   }
   protected override logText(text: string): string {
-    return this.isLldb ? text : super.logText(text);
+    return text;
   }
   protected override logged(text: string): string {
     return text.replace(/<error: error: [\s\S]*?\n\s*\d+ \| (.*)\n[\s\S]*?\n>/g, '{$1?}');
@@ -562,7 +658,7 @@ export class NativeSession extends DapSession {
     if (this.program || !this.begun || (category !== 'stdout' && category !== 'stderr')) return;
     const kind = category === 'stderr' ? 'error' : 'output';
     for (const text of output.replace(/\r?\n$/, '').split(/\r?\n/)) {
-      if (kind === 'error') this.heard(text);
+      this.heard(text);
       this.events.line({ kind, text });
     }
   }
@@ -589,7 +685,8 @@ export class NativeSession extends DapSession {
       if (exitCode && ended && ended.code === null) return 128 + exitCode;
       return exitCode || (ended?.code ?? 1);
     }
-    return exitCode ?? 1;
+    // GDB calls every end a good one.
+    return exitCode === 0 && isCrash(this.lastSignal) ? 128 + this.signal : (exitCode ?? 1);
   }
   protected override async endPrograms(): Promise<void> {
     await this.builder?.end(0);

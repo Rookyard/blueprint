@@ -1,7 +1,7 @@
 /** With real compilers and a real LLDB and GDB. Skipped on computers that have none. */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { findProgram } from '../../../../src/main/agents/find';
 import { cppDriver, cppDriverWith } from '../../../../src/main/debug/dap/cpp';
 import { findNative, findTool } from '../../../../src/main/debug/dap/native-home';
@@ -208,10 +208,19 @@ int main() {
     expect(target?.needs).toBeUndefined();
     expect(target).toMatchObject({ command: 'cmake --build build --target tea-shop' });
     const seen = await watch(cppDriver, project, target, {
-      breakpoints: { 'src/main.c': [{ id: 'cups', line: 4 }] },
+      breakpoints: {
+        'src/main.c': [
+          { id: 'cups', line: 4 },
+          { id: 'back', line: 5 },
+        ],
+      },
     });
     await seen.pause();
     expect((await local(seen.session)).by('cups')).toMatchObject({ value: '3', type: 'int' });
+    await seen.session.goOn();
+    await seen.pause();
+    // C keeps what it prints to itself until there's a lot of it. Not while somebody watches.
+    await seen.said('3 cups');
     await seen.session.goOn();
     expect(await seen.end()).toBe(3);
     expect(seen.lines).toContainEqual({ kind: 'output', text: '3 cups' });
@@ -251,33 +260,55 @@ describe.skipIf(!gdb || !unix || !compiler)('With GDB', { timeout: PATIENCE }, (
       },
     });
     const { session } = seen;
-    console.log(await seen.pause(), (await session.stack())[0]);
+    expect(await seen.pause()).toMatchObject({ why: 'start' });
     await session.goOn();
-    console.log(await seen.pause(), (await session.stack())[0]);
+    expect(await seen.pause()).toMatchObject({ why: 'breakpoint', breakpointId: 'second' });
     await session.goOn();
-    console.log(await seen.pause(), seen.breakpoints);
-    const { values, by, frameId } = await local(session);
-    console.log(
-      values
-        .map(
-          ({ name, value, type, size, ref, canSet }) =>
-            `${name}: ${type} = ${value} ${size ?? ''} ${ref ? '+' : ''}${canSet ? ' set' : ''}`,
-        )
-        .join('\n'),
-    );
-    for (const n of ['teas', 'prices', 'first', 'one', 'many'])
-      console.log(n, await session.inside(by(n)?.ref ?? '', 0, 4));
-    for (const text of ['sum + 1.0', 'teas.size()', 'nope', 'sum = 9.5', 'sum', 'total(teas)'])
-      console.log(
-        text,
-        await session.evaluate(text, { frameId }).catch((e) => `${e.code} ${e.message} ${e.hint}`),
-      );
-    await session.step('over');
-    console.log(await seen.pause(), (await session.stack())[0]);
+    expect(await seen.pause()).toMatchObject({ why: 'breakpoint', breakpointId: 'total' });
+    const { values, by, frameId } = await local(session, 0, 1);
+    const address = (text = '') => text.replace(/0x[0-9a-f]{4,}/, '0x…');
+    expect(
+      Object.fromEntries(values.map(({ name, type, value }) => [name, `${type} = ${address(value)}`])),
+    ).toMatchObject({
+      teas: 'std::vector<Tea> = [{ name: "Assam", grams: 3.5 }, { name: "Sencha", grams: 2 }]',
+      prices: 'std::map<std::string, int> = {"a": 1, "b": 2}',
+      one: 'std::unique_ptr<Tea> = 0x… { name: "Oolong", grams: 5 }',
+      none: 'Tea * = nullptr',
+      first: 'Tea * = 0x… { name: "Assam", grams: 3.5 }',
+      word: 'const char * = "hé"',
+      many: 'int[1000] = [1, 2, 3, 0, 0, 0, 0, 0, …]',
+      sum: 'double = 5.5',
+    });
+    expect((await session.inside(by('many')?.ref ?? '', 950, 100)).values).toHaveLength(50);
+    expect((await session.inside(by('first')?.ref ?? '', 0, 9)).values[1]).toMatchObject({
+      name: 'grams',
+      value: '3.5',
+    });
+    await session.evaluate('sum = 9.5', { frameId });
+    expect(await session.evaluate('sum + 1', { frameId })).toMatchObject({ value: '10.5' });
     await session.goOn();
-    console.log(await seen.pause(), (await session.stack())[0]);
+    expect(await seen.pause()).toMatchObject({ why: 'exception', text: 'std::runtime_error: no tea left' });
     await session.goOn();
-    console.log(await seen.end());
-    console.log(seen.lines);
+    expect(await seen.end()).toBe(134);
+    expect(seen.text('log')).toBe('adding 3.5 to 0, 100%\nadding 2 to 3.5, 100%');
+    expect(seen.text('output')).toContain('total 9.5 a b');
+  });
+
+  it('takes new breakpoints while the program runs', async () => {
+    const text =
+      '#include <unistd.h>\nint main(void) {\n  int turn = 0;\n  while (1) {\n    usleep(2000);\n    turn++;\n  }\n}\n';
+    const driver = cppDriverWith(async () => ({ ...home, debugger: { kind: 'gdb', file: gdb as string } }));
+    const project = await makeProject({ 'loop.c': text });
+    const seen = await watch(driver, project, await driver.forFile(project, 'loop.c'));
+    await vi.waitFor(() => expect(seen.runs).toBeGreaterThan(0), 10_000);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await seen.session.setBreakpoints(path.join(project.root, 'loop.c'), [{ id: 'turn', line: 6, after: 3 }]);
+    expect(await seen.pause()).toMatchObject({ why: 'breakpoint', breakpointId: 'turn' });
+    await seen.session.setBreakpoints(path.join(project.root, 'loop.c'), []);
+    await seen.session.goOn();
+    await seen.session.pause();
+    expect(await seen.pause()).toMatchObject({ why: 'pause' });
+    await seen.session.stop();
+    expect(await seen.end()).toBeNull();
   });
 });
