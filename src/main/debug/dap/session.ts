@@ -97,6 +97,7 @@ export const INITIALIZE = {
   supportsRunInTerminalRequest: true,
 };
 const QUICK = 15_000;
+const PAUSES_WITHIN = 2500;
 /** Going into and out of packages on one line ends somewhere, even in very long lines. */
 const MOST_DETOURS = 40;
 
@@ -489,6 +490,7 @@ export abstract class DapSession implements DriverSession {
     for (const id of why === 'breakpoint' ? hits : []) this.hit(id);
     peer.pause = { threadId: this.threadName(peer, peer.thread), why, breakpointId: hits[0], text };
     this.last = peer;
+    clearTimeout(this.slow);
     this.tellThreads();
     this.events.paused(peer.pause);
   }
@@ -541,7 +543,16 @@ export abstract class DapSession implements DriverSession {
         .filter((peer) => !peer.paused && !peer.client.closed)
         .map((peer) => peer.client.request('pause', { threadId: [...peer.threads.keys()][0] ?? 1 }, QUICK)),
     );
+    clearTimeout(this.slow);
+    this.slow = setTimeout(() => {
+      if (this.isOver || this.stopping || this.peers.some((peer) => peer.paused)) return;
+      const text = "It's waiting for something, and pauses as soon as it gets to its next line.";
+      this.events.line({ kind: 'app', text });
+    }, PAUSES_WITHIN);
+    this.slow.unref();
   }
+  /** Many programs can only stop between two lines, and one line can take for ever. */
+  private slow: NodeJS.Timeout | undefined;
   async goOn(threadId?: string): Promise<void> {
     this.stepping = null;
     const peers = threadId ? [this.find(threadId).peer] : this.peers;
@@ -845,6 +856,7 @@ export abstract class DapSession implements DriverSession {
   protected async finish(code: number | null): Promise<void> {
     if (this.isOver) return;
     this.isOver = true;
+    clearTimeout(this.slow);
     if (!this.stopping) await this.endPrograms().catch(() => {});
     for (const peer of this.peers) peer.client.close();
     this.peers = [];

@@ -84,7 +84,9 @@ function speak(input, output, prints) {
       return stop('function breakpoint', { hitBreakpointIds: [1] });
     }
     const [first] = points;
-    if (!first) return end();
+    if (args.includes('waits')) at = { file: 'main.x', line: 1 };
+    else if (!first) return end();
+    if (!first) return;
     at = { file: first.file, line: first.line };
     stop('breakpoint', { hitBreakpointIds: [first.id] });
   };
@@ -145,6 +147,8 @@ function speak(input, output, prints) {
       at = { file: first.file, line: 2 };
       setTimeout(() => stop('function breakpoint', { hitBreakpointIds: [1] }), 5);
     },
+    // Its next line comes late.
+    pause: () => void setTimeout(() => stop('pause'), 3500),
     disconnect: () => void setTimeout(() => process.exit(0), 20),
   };
   const take = (message) => {

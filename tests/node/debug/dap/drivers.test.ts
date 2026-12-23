@@ -178,6 +178,19 @@ describe.each(Object.entries(CASES))(
   },
 );
 
+it('says why it is still running when a pause can only come later', async () => {
+  const { driver: make, files, file } = CASES.Ruby as Case;
+  const driver = await make();
+  const project = await makeProject(files);
+  const seen = await watch(driver, project, await driver.forFile(project, file), {
+    input: { args: ['waits'] },
+  });
+  await seen.said('hello');
+  await seen.session.pause();
+  expect(await seen.said('next line')).toMatchObject({ kind: 'app' });
+  expect(await seen.pause()).toMatchObject({ why: 'pause' });
+});
+
 describe('Programs built for the computer itself', () => {
   it.each(['Rust', 'C++', 'Swift'])(
     '%s stops at the start of its own code, not in what starts it',

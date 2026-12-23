@@ -315,6 +315,21 @@ class Steeping(unittest.TestCase):
       path.join(project.root, '.venv'),
     ]);
   });
+
+  it('waits for somebody to type before it can pause, and says so', async () => {
+    const project = await makeProject({ 'ask.py': "name = input('Name? ')\nprint('hello', name)\n" });
+    const target = await pythonDriver.forFile(project, 'ask.py');
+    const seen = await watch(pythonDriver, project, target);
+    await seen.said('Name?');
+    await seen.session.pause();
+    await seen.said('gets to its next line');
+    await seen.session.type('Sam é');
+    expect(await seen.pause()).toMatchObject({ why: 'pause' });
+    expect((await seen.session.stack())[0]).toMatchObject({ line: 2 });
+    await seen.session.goOn();
+    expect(await seen.end()).toBe(0);
+    expect(seen.text('output')).toContain('hello Sam é');
+  });
 });
 
 async function version(file: string): Promise<string> {
