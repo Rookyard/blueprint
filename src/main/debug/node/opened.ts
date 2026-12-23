@@ -143,7 +143,8 @@ export class OpenedValues {
       generatePreview: true,
     });
     const canSet = ['local', 'closure', 'block', 'catch', 'script', 'module'].includes(scope.type);
-    const values = result
+    const now = await this.asNow(one, result);
+    const values = now
       .filter((p) => scope.type === 'global' || !WRAPPER.has(p.name))
       .filter((p) => !(scope.type === 'local' && p.name === 'arguments'))
       .map((p) =>
@@ -156,6 +157,33 @@ export class OpenedValues {
       );
     if (scope.type === 'global') values.sort((a, b) => a.name.localeCompare(b.name));
     return [...one.extra, ...values];
+  }
+  /**
+   * V8 takes a picture of a function's variables when it stops, and never another. After something was
+   * changed, by hand or by a question, each one is asked for by its name.
+   */
+  private async asNow(one: Opened & { kind: 'scope' }, picture: Property[]): Promise<Property[]> {
+    const { thread, frame, index, group } = one;
+    if (!thread.paused?.touched || frame.scopeChain[index]?.type === 'global') return picture;
+    // By its name only the innermost one can be reached.
+    const closer = await Promise.all(
+      frame.scopeChain.slice(0, index).map(({ object }) =>
+        thread.talk.tell('Runtime.getProperties', {
+          objectId: object.objectId as string,
+          ownProperties: true,
+        }),
+      ),
+    );
+    const hidden = new Set(closer.flatMap((scope) => scope?.result.map(({ name }) => name) ?? []));
+    return Promise.all(
+      picture.map(async (property) => {
+        const { name } = property;
+        if (hidden.has(name) || !/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name)) return property;
+        const options = { frame: frame.callFrameId, look: true, group };
+        const value = await thread.evaluate(name, options).catch(() => null);
+        return value ? { ...property, value } : property;
+      }),
+    );
   }
   private lazy(one: Opened, owner: Remote, name: string): DebugValue {
     const ref = this.keep({ kind: 'lazy', thread: one.thread, owner, name, group: one.group });

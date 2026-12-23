@@ -168,10 +168,15 @@ export async function readMore(ref: string): Promise<void> {
 }
 /** Gives something another value while the program waits. Everything shown is read again: it may be in two places. */
 export async function changeValue(ref: string, name: string, text: string): Promise<void> {
-  const { sessionId, frameId, turn } = get();
+  const { sessionId, turn } = get();
   if (!sessionId) return;
   await api.debug.setValue(sessionId, ref, name, text);
-  if (frameId && get().turn === turn) await readFrame(sessionId, frameId, turn);
+  if (get().turn === turn) await readAgain();
+}
+/** A question may have changed something. */
+export async function readAgain(): Promise<void> {
+  const { sessionId, frameId, turn } = get();
+  if (sessionId && frameId) await readFrame(sessionId, frameId, turn);
 }
 /** A value the program works out when asked, such as a getter. */
 export async function workOut(ref: string, name: string, way: string): Promise<void> {

@@ -83,7 +83,13 @@ const ANSWERS = 400;
 const REACH = 60;
 
 export class Thread {
-  paused: { frames: Protocol.CallFrame[]; came?: Protocol.StackTrace; group: string } | null = null;
+  paused: {
+    frames: Protocol.CallFrame[];
+    came?: Protocol.StackTrace;
+    group: string;
+    /** Something was changed since it stopped, so what V8 noted down about the variables may be old. */
+    touched?: boolean;
+  } | null = null;
   over = false;
   private scripts = new Map<string, Script>();
   private placed = new Map<string, Placed>();
@@ -707,6 +713,7 @@ export class Thread {
   }
   async evaluate(text: string, options: { frame?: string; look?: boolean; group: string }): Promise<Remote> {
     const code = /^\s*\{/.test(text) && !(await this.unreadable(text)) ? `(${text}\n)` : text;
+    if (!options.look && this.paused) this.paused.touched = true;
     const rest = {
       objectGroup: options.group,
       generatePreview: true,
@@ -729,6 +736,7 @@ export class Thread {
     return answer.result;
   }
   async setVariable(frame: string, scope: number, name: string, value: Remote) {
+    if (this.paused) this.paused.touched = true;
     await this.talk.ask('Debugger.setVariableValue', {
       callFrameId: frame,
       scopeNumber: scope,

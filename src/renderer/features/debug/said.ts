@@ -4,7 +4,7 @@ import { api } from '../../api';
 import { useDebug } from '../../state/debug';
 import { toastError } from '../../ui';
 import { currentSession } from './actions';
-import { useLook } from './look';
+import { readAgain, useLook } from './look';
 
 interface Asked {
   /** Lines up to this one were cleared off the screen. */
@@ -29,6 +29,7 @@ export async function send(text: string): Promise<void> {
   const { frameId } = useLook.getState();
   // The answer comes as a line of its own, and so does what's wrong with the question.
   await api.debug.evaluate(session.id, text, frameId ? { frameId } : {}).catch(() => {});
+  await readAgain();
 }
 export function clearSaid(sessionId: string): void {
   const last = useDebug.getState().lines[sessionId]?.at(-1)?.n ?? 0;

@@ -324,6 +324,10 @@ look.call({ shop: { teas: ['Mint', 'Assam'] } });
     const local = (await w.debug.scopes(id, (await w.debug.stack(id))[0]?.id as string))[0];
     expect((await w.debug.setValue(id, local?.ref as string, 'count', 'count + 41')).value).toBe('42');
     expect((await w.debug.evaluate(id, 'count', { look: true })).value).toBe('42');
+    // The list says so too, and also after a question changed something.
+    expect((await w.values(id)).count?.value).toBe('42');
+    await w.debug.evaluate(id, 'count = 7');
+    expect((await w.values(id)).count?.value).toBe('7');
     expect((await w.debug.setValue(id, all.tea?.ref as string, 'name', '"Mint"')).value).toBe('"Mint"');
     await expect(w.debug.setValue(id, local?.ref as string, 'tea', 'nowhere')).rejects.toThrow(
       "tea couldn't be changed",
@@ -338,7 +342,7 @@ look.call({ shop: { teas: ['Mint', 'Assam'] } });
     await expect(w.debug.evaluate(id, 'nowhere')).rejects.toThrow('nowhere is not defined');
     await w.until(
       'the answers',
-      () => w.lines.filter((l) => l.kind === 'answer' || l.kind === 'problem').length === 2,
+      () => w.lines.filter((l) => l.kind === 'answer' || l.kind === 'problem').length === 3,
     );
 
     const old = all.tea?.ref as string;
