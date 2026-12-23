@@ -196,27 +196,13 @@ ooooo..ooo..ooooo
 ...#+++++++++#...
 #..#+++++++++#..#
 .#+++++++++++++#.`,
-  /** For messages. A box on a wire: something was said. */
-  said: `
-..######..
-..#....#..
-###....###
-..#....#..
-..######..`,
-  /** A wire that came apart. */
+  /** For messages: a wire that came apart. */
   broken: `
 ####....####
 #..#....#..#
 #..##..##..#
 #..#....#..#
 ####....####`,
-  coming: `
-...##...
-...##...
-.######.
-..####..
-#..##..#
-########`,
 } as const;
 
 export type PictureName = keyof typeof drawings;
