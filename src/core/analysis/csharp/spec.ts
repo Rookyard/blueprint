@@ -7,6 +7,7 @@ import {
   lastName,
   type OwnRule,
   type Reader,
+  START_OF,
   type Spec,
   type Ty,
   UNKNOWN,
@@ -101,6 +102,7 @@ const signature =
     const start = notes[notes.length - 1]?.end ?? node.start;
     return read.tree.text
       .slice(start, body(node, read)?.start ?? node.end)
+      .slice(0, START_OF)
       .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
       .replace(/([([]) /g, '$1')

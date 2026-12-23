@@ -1,6 +1,6 @@
 /** What PHP looks like to the common reader. */
 import type { BoxRule, Ex, Import, OwnRule, Reader, Spec, Ty } from '../common';
-import { UNKNOWN } from '../common';
+import { START_OF, UNKNOWN } from '../common';
 import { type CodeNode, field } from '../tree';
 import { commentOf, tagged, typeIn } from './doc';
 import { absolute, nameParts, TOP } from './names';
@@ -75,6 +75,7 @@ const signature =
     const attributes = field(node, 'attributes');
     return read.tree.text
       .slice(attributes?.end ?? node.start, bodyOf(node)?.start ?? node.end)
+      .slice(0, START_OF)
       .replace(/\/\*.*?\*\/|\/\/[^\n]*/gs, ' ')
       .replace(/\s+/g, ' ')
       .replace(/([([]) /g, '$1')
