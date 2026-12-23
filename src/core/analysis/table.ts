@@ -1,6 +1,7 @@
 /** Every language that is read, one line each. The README next to this says how to add one. */
 import { c } from './c';
 import { dart } from './dart';
+import { elixir } from './elixir';
 import { go } from './go';
 import { java } from './java';
 import type { Language } from './language';
@@ -13,6 +14,7 @@ export const LANGUAGES: Language[] = [
   // In alphabetical order, one per line.
   c,
   dart,
+  elixir,
   go,
   java,
   javascript,
