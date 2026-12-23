@@ -251,7 +251,11 @@ export class GraphService implements GraphReader {
       await slice.rest();
     }
     this.onFile(null);
-    this.refreshImports();
+    const read = [...this.store.files.keys()];
+    for (let i = 0; i < read.length; i += 100) {
+      this.refreshImports(new Set(read.slice(i, i + 100)));
+      await slice.rest();
+    }
     this.sayAllRead();
     this.say('reading', { done: total >> 1, total });
     if (this.stopped) return;
