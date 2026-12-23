@@ -104,16 +104,6 @@ jobs:
           if pgrep -f "$APP/Contents/MacOS/Blueprint"; then echo "It's still there after quitting."; pkill -9 -f "$APP"; exit 1; fi
           rm -rf "$HOME/Library/Application Support/Blueprint"
 
-      # A hosted Mac's own keychain is locked, and the question for its password would wait forever.
-      - name: A keychain like someone's who is signed in
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          security create-keychain -p mac tests.keychain
-          security set-keychain-settings tests.keychain
-          security unlock-keychain -p mac tests.keychain
-          security list-keychains -d user -s tests.keychain
-          security default-keychain -s tests.keychain
-
       - name: Use the installed app
         id: use
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

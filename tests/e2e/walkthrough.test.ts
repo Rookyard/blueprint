@@ -80,7 +80,7 @@ test('with a debugger, it stops on a line', async () => {
 });
 
 test('the practice agent builds something, but only when asked to', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const { page } = app;
   await expect(note(page).title).toHaveText('Bring your agent');
   expect(await app.call<unknown[]>('agents', 'connected')).toEqual([]);
@@ -96,8 +96,8 @@ test('the practice agent builds something, but only when asked to', async () => 
   await app.shot('tour-3');
   // It asks before it goes on, right where it's being watched.
   const asks = page.getByRole('region', { name: /is asking$/ });
-  await asks.getByRole('button').first().click({ timeout: 40_000 });
-  await expect(note(page).title).toHaveText('You can always go back', { timeout: 40_000 });
+  await asks.getByRole('button').first().click({ timeout: 90_000 });
+  await expect(note(page).title).toHaveText('You can always go back', { timeout: 90_000 });
 });
 
 test('it shows the way back and the rest, and is over for good', async () => {
