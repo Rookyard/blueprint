@@ -71,7 +71,7 @@ test.beforeAll(async () => {
   Object.assign(process.env, { GIT_CONFIG_GLOBAL: settings, GIT_CONFIG_NOSYSTEM: '1' });
   await writeFile(
     settingsFile(home),
-    JSON.stringify({ name: 'Sam', setupDone: true, theme: 'day', walkthrough: { state: 'done' } }),
+    JSON.stringify({ name: 'Sam', setupDone: true, walkthrough: { state: 'done' } }),
   );
   root = path.join(home.documents, 'bakery');
   server = path.join(home.folder, 'server.git');
@@ -151,7 +151,7 @@ test('one function and one line of another go in a commit, and the rest stays', 
   await app.shot('git-4-chosen');
   await git.title.fill('Hotter oven, lemon icing');
   await page.keyboard.press(`${screens.mod}+Enter`);
-  await expect(git.message('Committed to main.')).toBeVisible();
+  await expect.poll(() => sh('log', '-1', '--format=%s').trim()).toBe('Hotter oven, lemon icing');
   const commit = sh('show', '--format=%s', 'HEAD');
   expect(commit).toContain('+  oven.target = 200;');
   expect(commit).toContain("+  cake.icing = 'lemon';");
@@ -231,7 +231,8 @@ test('a pull with a clash is settled side by side, and goes to the server', asyn
   await expect(settle).toContainText('oven.target = 220;');
   await app.shot('git-9-clash');
   await settle.getByRole('button', { name: 'Keep theirs' }).click();
-  await settle.getByRole('button', { name: 'Write the file' }).click();
+  await expect(settle.getByRole('button', { name: 'Write the file' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Finish the merge' }).click();
   await page.getByRole('button', { name: 'Send 2' }).first().click();
   await expect(page.getByText('Same as the server')).toBeVisible();
@@ -295,6 +296,14 @@ test('a project with git settings of its own waits for a yes', async () => {
   run(folder, '-c', 'user.name=x', '-c', 'user.email=x@x.x', 'commit', '-qm', 'Found');
   run(folder, 'config', 'core.fsmonitor', `touch '${flag}'; false`);
   await app.call('projects', 'open', folder);
+  await expect(
+    page
+      .locator('header')
+      .getByRole('button', { name: /^found/ })
+      .first(),
+  ).toBeVisible();
+  // For a moment the old and the new workspace are both there.
+  await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(1);
   await screens.workspace(page).view('Git').click();
   await expect(page.getByText('This project brought git settings of its own')).toBeVisible();
   await expect(page.getByText('every time git looks for changes')).toBeVisible();

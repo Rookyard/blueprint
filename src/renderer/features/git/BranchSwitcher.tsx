@@ -59,6 +59,8 @@ function Inside({ onPick }: { onPick: (row: Row) => void }) {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  /** Someone typed a name and pressed Enter before the branches were read. */
+  const [waiting, setWaiting] = useState(false);
   const rows = useMemo((): Row[] => {
     const words = text.trim().toLowerCase().replaceAll(' ', '-');
     const found = (branches ?? [])
@@ -75,6 +77,10 @@ function Inside({ onPick }: { onPick: (row: Row) => void }) {
   useEffect(() => {
     list.current?.children[at]?.scrollIntoView?.({ block: 'nearest' });
   }, [at]);
+  useEffect(() => {
+    const row = rows[Math.min(at, rows.length - 1)];
+    if (waiting && branches && row) onPick(row);
+  }, [waiting, branches, rows, at, onPick]);
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step !== undefined && rows.length > 0) {
@@ -84,6 +90,7 @@ function Inside({ onPick }: { onPick: (row: Row) => void }) {
       e.preventDefault();
       const row = rows[at];
       if (row) onPick(row);
+      else if (!branches) setWaiting(true);
     }
   };
   return (
@@ -101,7 +108,10 @@ function Inside({ onPick }: { onPick: (row: Row) => void }) {
           placeholder="Switch to, or name a new one"
           spellCheck={false}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setWaiting(false);
+          }}
           onKeyDown={onKeyDown}
         />
       </div>
