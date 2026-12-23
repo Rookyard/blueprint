@@ -22,6 +22,7 @@ import type {
   DriverPause,
   DriverStart,
 } from '../driver';
+import { projectPathOf } from '../places';
 import { DapClient, socketWire } from './client';
 import { launchProgram, type Program, within } from './program';
 import {
@@ -75,6 +76,24 @@ const GET_RDBG = 'gem install debug';
 const NO_ERRORS = /^#<(SystemExit|StopIteration|ClosedQueueError|SignalException|Interrupt)\b/;
 /** What only `rdbg` says, about itself. */
 const CHATTER = /^DEBUGGER\b/;
+/**
+ * Runs before the program does. Lines come when they're printed, not when there are enough of them.
+ *
+ * To pause, `rdbg` sends the program a signal. Where the system doesn't have the one it wants, on Windows,
+ * it takes the one of Ctrl+C. A server that ends itself at Ctrl+C would end when somebody presses Pause.
+ * So it gets the one of Ctrl+Break there, which Ruby has no name for.
+ */
+const BESIDE = `$stdout.sync = true
+watch = TracePoint.new(:end) do |at|
+  one = at.self
+  next unless Module.instance_method(:name).bind_call(one) == 'DEBUGGER__::UI_ServerBase'
+  watch.disable
+  next unless one.const_defined?(:TRAP_SIGNAL, false) && one.const_get(:TRAP_SIGNAL) == :SIGINT
+  one.send(:remove_const, :TRAP_SIGNAL)
+  one.const_set(:TRAP_SIGNAL, 21)
+end
+watch.enable
+`;
 const NAMES = /^[A-Za-z_@$][\w]*[?!]?(::[A-Z]\w*)*$/;
 
 class RubySession extends DapSession {
@@ -101,8 +120,7 @@ class RubySession extends DapSession {
   async open(): Promise<void> {
     const { root, input } = this.start;
     this.folder = await fs.mkdtemp(path.join(os.tmpdir(), `${PRODUCT.slug}-ruby-`));
-    // Lines come when they're printed, not when there are enough of them.
-    await fs.writeFile(path.join(this.folder, 'say_at_once.rb'), '$stdout.sync = true\n');
+    await fs.writeFile(path.join(this.folder, 'beside_debug.rb'), BESIDE);
     const env = await programEnv({ set: input.env }, undefined, this.home.folders);
     const door = path.join(this.folder, 'door');
     // A file only this person can open. Windows has none that Ruby knows, so there it's a port of this computer.
@@ -126,7 +144,7 @@ class RubySession extends DapSession {
           env: {
             ...env,
             RUBYLIB: [this.folder, env.RUBYLIB].filter(Boolean).join(path.delimiter),
-            RUBYOPT: [...utf8(env), '-rsay_at_once', env.RUBYOPT].filter(Boolean).join(' '),
+            RUBYOPT: [...utf8(env), '-rbeside_debug', env.RUBYOPT].filter(Boolean).join(' '),
             RUBY_DEBUG_LOG_LEVEL: 'WARN',
           },
         },
@@ -258,7 +276,7 @@ class RubySession extends DapSession {
   private async isCaught(peer: Peer, stopped: Stopped): Promise<boolean> {
     if (NO_ERRORS.test(stopped.description ?? '')) return true;
     const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
-    const isOurs = (file: string) => !this.start.skip(file) && file.startsWith(this.start.root);
+    const isOurs = (file: string) => !this.start.skip(file) && projectPathOf(this.start.root, file) !== null;
     const first = frames.findIndex(({ source }) => isOurs(source?.path ?? ''));
     if (first < 0) return true;
     for (const [index, { source, line }] of frames.entries()) {

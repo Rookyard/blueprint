@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { findRuby, rubyDriver } from '../../../../src/main/debug/dap/ruby';
 import { lineOf, local, makeProject, watch } from './world';
@@ -157,5 +158,45 @@ loop { sleep 0.01 }
     await session.stop();
     expect(await seen.end()).toBeNull();
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 3000);
+  });
+
+  it('is paused without its own Ctrl+C, also where the usual signal is missing, as on Windows', async () => {
+    const project = await makeProject({
+      // What Windows says about it. There it's true without this.
+      'no_urg.rb': `module NoUrg
+  def trap(signal, ...) = signal.to_s.include?('URG') ? raise(ArgumentError, 'unsupported signal') : super
+end
+Object.prepend(NoUrg)
+`,
+      'server.rb': `require 'socket'
+trap('INT') { puts 'closing'; exit 3 }
+puts 'open'
+loop do
+  sleep 0.02
+end
+`,
+      'waits.rb': `puts 'open'
+name = $stdin.gets
+puts "hello #{name}"
+`,
+    });
+    const pretend = { RUBYLIB: project.root, RUBYOPT: '-rno_urg' };
+    for (const file of ['server.rb', 'waits.rb']) {
+      const target = await rubyDriver.forFile(project, file);
+      const seen = await watch(rubyDriver, project, target, { input: { env: pretend } });
+      await seen.said('open');
+      await seen.session.pause();
+      expect(await seen.pause()).toMatchObject({ why: 'pause' });
+      const stack = await seen.session.stack();
+      expect(stack.find(({ system }) => !system)).toMatchObject({ file: path.join(project.root, file) });
+      expect(await seen.session.evaluate('1 + 1', {})).toMatchObject({ value: '2' });
+      await seen.session.goOn();
+      if (file === 'waits.rb') {
+        await seen.session.type('Sam é');
+        await seen.said('hello Sam é');
+        expect(await seen.end()).toBe(0);
+      } else await seen.session.stop();
+      expect(seen.text()).not.toContain('closing');
+    }
   });
 });

@@ -23,6 +23,7 @@ import type {
   DriverStart,
 } from '../driver';
 import type { DapClient } from './client';
+import { ownPath } from './paths';
 
 export type Variable = DebugProtocol.Variable;
 export type Frame = DebugProtocol.StackFrame;
@@ -185,7 +186,7 @@ export abstract class DapSession implements DriverSession {
       return false;
     }
     const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
-    const skipped = (frame: Frame | undefined) => !!frame?.source?.path && this.start.skip(frame.source.path);
+    const skipped = (frame: Frame | undefined) => !!frame && this.isOthers(frame);
     if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
       stepping.detours++;
       // Nothing of the project is left below: the function that was stepped through has ended.
@@ -201,6 +202,11 @@ export abstract class DapSession implements DriverSession {
     }
     this.stepping = null;
     return false;
+  }
+
+  /** Whether nobody wants to stop there on the way through. */
+  protected isOthers({ source }: Frame): boolean {
+    return !!source?.path && this.start.skip(source.path);
   }
 
   /** False for debuggers that can't count and can't write anything down. Then it happens here. */
@@ -620,7 +626,9 @@ export abstract class DapSession implements DriverSession {
       { threadId: thread, startFrame: 0, levels },
       QUICK,
     );
-    return body.stackFrames ?? [];
+    const frames = body.stackFrames ?? [];
+    for (const { source } of frames) if (source?.path) source.path = ownPath(source.path);
+    return frames;
   }
   async stack(threadId?: string): Promise<DriverFrame[]> {
     const { peer, thread } = this.pausedAt(threadId);
