@@ -13,6 +13,7 @@
  * --desktop       the real desktop app (run `npm run build` first) instead of the browser preview
  * --agents <dir>  with --desktop: the only folder where coding agents are looked for. Without it none are
  *                 found, so a picture never starts a real one or asks about anyone's sign-in
+ * --sharp 2       that many dots for each pixel, as on a screen with small ones
  * --gpu           draw WebGL in software, to see what computers with a graphics card see
  *
  * It starts its own preview server on a free port, so many people can use it at once.
@@ -41,6 +42,7 @@ const { values } = parseArgs({
     script: { type: 'string' },
     desktop: { type: 'boolean', default: false },
     agents: { type: 'string' },
+    sharp: { type: 'string', default: '1' },
     gpu: { type: 'boolean', default: false },
     tour: { type: 'boolean', default: false },
     system: { type: 'string', default: 'windows' },
@@ -103,6 +105,7 @@ async function main() {
       args: [
         '--no-sandbox',
         '--force-color-profile=srgb',
+        `--force-device-scale-factor=${Number(values.sharp) || 1}`,
         // Scrollbars that lie over the page, as a Mac has them.
         ...(mac ? ['--enable-features=OverlayScrollbar'] : []),
         ...(values.gpu
