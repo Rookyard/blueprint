@@ -113,6 +113,52 @@ export function rememberMoved(project: string, scene: Scene, box: string) {
   moved[scene.key] = { ...moved[scene.key], [box]: [Math.round(place.x), Math.round(place.y)] };
   writeMoved(project, moved);
 }
+
+interface Step {
+  box: string;
+  scene: Scene;
+  layout: Layout;
+  untidy: boolean;
+  /** Where this box had been put by hand before, if it was. */
+  mine: [number, number] | undefined;
+}
+const MOST_STEPS = 50;
+const steps = new Map<string, Step[]>();
+/** Somebody takes hold of a box. Keeps how it was, for `undoMove`. */
+export function startMove(project: string, scene: Scene, box: string) {
+  const id = `${project} ${scene.key}`;
+  const entry = kept.get(id);
+  if (!entry) return;
+  const { layout, untidy } = entry;
+  const mine = readMoved(project)[scene.key]?.[box];
+  steps.set(id, [...(steps.get(id) ?? []), { box, scene, layout, untidy, mine }].slice(-MOST_STEPS));
+}
+/** Puts the box that was dragged last back where it was. */
+export function undoMove(project: string, scene: Scene): { box: string; layout: Layout } | null {
+  const id = `${project} ${scene.key}`;
+  const entry = kept.get(id);
+  const step = steps.get(id)?.pop();
+  if (!entry || !step) return null;
+  const { box } = step;
+  const place = step.layout.places.get(box);
+  // It's gone from the code by now. The one before it may still be here.
+  if (!place || !entry.layout.places.has(box)) return undoMove(project, scene);
+  // The drawing went on in the meantime, so only the box itself goes back.
+  if (step.scene !== scene) dragged(project, scene, box, place);
+  else {
+    entry.layout = step.layout;
+    entry.result = { ...entry.result, layout: step.layout };
+    entry.untidy = step.untidy;
+  }
+  const moved = readMoved(project);
+  const here = { ...moved[scene.key] };
+  if (step.mine) here[box] = step.mine;
+  else delete here[box];
+  if (Object.keys(here).length > 0) moved[scene.key] = here;
+  else delete moved[scene.key];
+  writeMoved(project, moved);
+  return { box, layout: entry.layout };
+}
 export const isUntidy = (project: string, scene: Scene): boolean =>
   kept.get(`${project} ${scene.key}`)?.untidy ?? false;
 /** Back to the drawing the app would make itself. Gives a way to undo it when boxes were placed by hand. */
@@ -122,6 +168,7 @@ export function tidy(project: string, scene: Scene): (() => void) | null {
   delete moved[scene.key];
   writeMoved(project, moved);
   kept.delete(`${project} ${scene.key}`);
+  steps.delete(`${project} ${scene.key}`);
   if (!mine) return null;
   return () => {
     writeMoved(project, { ...readMoved(project), [scene.key]: mine });
@@ -129,6 +176,7 @@ export function tidy(project: string, scene: Scene): (() => void) | null {
   };
 }
 export function forgetArrangements() {
+  steps.clear();
   kept.clear();
 }
 export const layoutNow = (project: string, scene: Scene): Layout | null =>
