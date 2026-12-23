@@ -210,6 +210,7 @@ int main() {
   it.skipIf(!cmake)('builds with CMake where somebody set it up, and finds the program', async () => {
     const project = await makeProject({
       'CMakeLists.txt':
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: that's how CMake writes it
         'cmake_minimum_required(VERSION 3.16)\nproject(tea C)\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)\nadd_executable(${PROJECT_NAME}-shop\n  src/main.c) # the shop\n',
       'src/main.c':
         '#include <stdio.h>\nint main(void) {\n  int cups = 3;\n  printf("%d cups\\n", cups);\n  return cups;\n}\n',

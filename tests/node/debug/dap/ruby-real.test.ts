@@ -1,5 +1,3 @@
-/** With a real Ruby and its own debugger. Skipped on computers that have none. */
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { findRuby, rubyDriver } from '../../../../src/main/debug/dap/ruby';
 import { lineOf, local, makeProject, watch } from './world';
