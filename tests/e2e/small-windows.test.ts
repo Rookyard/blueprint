@@ -5,6 +5,8 @@ import * as screens from './screens';
 
 test.describe.configure({ mode: 'serial' });
 
+const mac = process.platform === 'darwin';
+
 let home: Home;
 let app: App;
 test.beforeAll(async () => {
@@ -52,9 +54,11 @@ for (const [width, height, uiScale] of [
     await app.call('settings', 'update', { appearance: { uiScale } });
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(Math.round(width / uiScale));
-    // As wide as they are on Windows, wherever this runs.
-    const room = 138 / uiScale;
-    await page.evaluate((px) => document.documentElement.style.setProperty('--buttons-right', px), '138px');
+    // Three buttons at the right, as wide as on Windows. A Mac has its own at the left.
+    const buttons = mac ? 0 : 138;
+    const root = page.locator('html');
+    await root.evaluate((html, px) => html.style.setProperty('--buttons-right', px), `${buttons}px`);
+    const room = buttons / uiScale;
     await expect.poll(() => trouble(page, room)).toEqual([]);
     const tiles = page.getByRole('navigation', { name: 'Views' }).getByRole('button');
     const tops = await tiles.evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().top));
