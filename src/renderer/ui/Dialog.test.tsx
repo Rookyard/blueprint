@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { askPerson, Dialog, Menu, RightClickMenu } from '.';
+import { askPerson, Button, Dialog, Menu, RightClickMenu } from '.';
 import { UiProvider } from './UiProvider';
 
 afterEach(cleanup);
@@ -108,4 +108,28 @@ describe('closing a dialog gives the keyboard back', () => {
     expect(await answer).toBe('no');
     await keyboardIsOn(named('Straight'));
   });
+});
+
+it('a button that waits stays in reach, and says that it waits', async () => {
+  let pressed = 0;
+  const page = (waits: string | false) => (
+    <UiProvider>
+      <Button waits={waits} onClick={() => pressed++}>
+        Save note
+      </Button>
+    </UiProvider>
+  );
+  const { rerender } = render(page('Write a few words first'));
+  const button = named('Save note');
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  await userEvent.tab();
+  expect(document.activeElement).toBe(button);
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Write a few words first');
+  // The one who made it decides what a press does: it goes to the empty field.
+  await userEvent.keyboard('{Enter}');
+  expect(pressed).toBe(1);
+  rerender(page(false));
+  expect(named('Save note')).toBe(button);
+  expect(button.hasAttribute('aria-disabled')).toBe(false);
+  expect(document.activeElement).toBe(button);
 });

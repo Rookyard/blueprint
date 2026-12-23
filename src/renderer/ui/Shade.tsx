@@ -46,21 +46,24 @@ export function Shade(props: ComponentProps<'canvas'>) {
   useLayoutEffect(() => {
     const canvas = place.current;
     if (!canvas?.getContext('2d')) return;
-    const color = frameColor(canvas);
     const calm = document.documentElement.dataset.motion === 'calm';
     let step = calm ? STEPS.length - 1 : 0;
     let frame = 0;
     const next = () => {
-      print(canvas, color, STEPS[step] ?? 1);
+      print(canvas, frameColor(canvas), STEPS[step] ?? 1);
       step += 1;
       if (step < STEPS.length) frame = requestAnimationFrame(() => (frame = requestAnimationFrame(next)));
     };
     next();
-    const again = () => print(canvas, color, 1);
+    const again = () => print(canvas, frameColor(canvas), 1);
     window.addEventListener('resize', again);
+    // Themes can be tried on from a dialog.
+    const theme = new MutationObserver(again);
+    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', again);
+      theme.disconnect();
       if (!calm) fadeOut(canvas);
     };
   }, []);
