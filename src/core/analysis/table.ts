@@ -8,6 +8,7 @@ import { php } from './php';
 import { python } from './python';
 import { ruby } from './ruby';
 import { rust } from './rust';
+import { shell } from './shell';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
 
@@ -22,6 +23,7 @@ export const LANGUAGES: Language[] = [
   python,
   ruby,
   rust,
+  shell,
   swift,
   typescript,
 ];
