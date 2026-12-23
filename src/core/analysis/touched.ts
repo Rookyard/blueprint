@@ -35,7 +35,8 @@ export async function touchedIn(
     const lines = new Lines(text);
     const boxes = (module?.symbols ?? []).map((symbol) => ({
       own: symbol.id.slice(path.length + 1),
-      name: symbol.kind === 'method' ? sayMethod(symbol, module?.symbols ?? []) : symbol.name,
+      name:
+        symbol.kind === 'method' ? sayMethod(symbol, module?.symbols ?? [], language.joiner) : symbol.name,
       kind: 'function' as const,
       start: lines.offset(symbol.range.start),
       end: lines.offset(symbol.range.end),
@@ -43,9 +44,9 @@ export async function touchedIn(
     return Object.assign(boxes, { broken: module?.problem !== undefined });
   });
 }
-const sayMethod = ({ name, parentId }: SymbolNode, all: SymbolNode[]) => {
+const sayMethod = ({ name, parentId }: SymbolNode, all: SymbolNode[], joiner = '.') => {
   const parent = all.find((symbol) => symbol.id === parentId);
-  return parent ? `${parent.name}.${name}` : name;
+  return parent ? `${parent.name}${joiner}${name}` : name;
 };
 
 /**
