@@ -7,6 +7,9 @@ import { languageCalled } from './languages';
 import { readerFor } from './readers';
 import { plain, type ReadTree } from './tree';
 
+/** Everyday files take a hundredth of a second. Some that nobody would write take a grammar for ever. */
+const PATIENCE = 8000;
+
 const loading = new Map<LanguageId, Promise<ReadTree>>();
 let starting: Promise<void> | undefined;
 
@@ -37,13 +40,20 @@ async function load({ id, title }: Language, assets: AnalysisAssets): Promise<Re
   await starting;
   const parser: Parser = new Parser();
   parser.setLanguage(await Grammar.load(grammar));
+  const parse = (text: string, until: number) => {
+    const tree = parser.parse(text, null, { progressCallback: () => performance.now() > until });
+    // It would go on where it was with the next file.
+    if (!tree) parser.reset();
+    return tree;
+  };
   return (text) => {
-    let tree = parser.parse(options?.ready?.(text) ?? text);
+    const until = performance.now() + PATIENCE;
+    let tree = parse(options?.ready?.(text) ?? text, until);
     if (tree?.rootNode.hasError && options?.repairs) {
       let wrong = wrongIn(tree);
       for (const repair of options.repairs) {
         const other = repair(text);
-        const next = other === undefined ? null : parser.parse(other);
+        const next = other === undefined ? null : parse(other, until);
         if (!next) continue;
         const left = next.rootNode.hasError ? wrongIn(next) : 0;
         const isBetter = left < wrong;
