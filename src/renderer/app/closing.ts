@@ -79,6 +79,7 @@ async function settle(work: Work[]): Promise<boolean> {
     title: alone ? `Save your changes to ${only.name}?` : `${count(items.length)} changes you haven't saved`,
     text: alone ? 'Your last changes are only here until you save them.' : listOf(items),
     yes: alone ? 'Save' : 'Save all',
+    enter: true,
     other: "Don't save",
     no: 'Cancel',
   });

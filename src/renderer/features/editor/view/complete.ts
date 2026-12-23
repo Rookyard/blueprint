@@ -5,10 +5,14 @@ import {
   type CompletionContext,
   type CompletionResult,
   type CompletionSource,
+  closeCompletion,
   completeAnyWord,
+  completionStatus,
+  selectedCompletion,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
-import type { Extension } from '@codemirror/state';
+import { type EditorState, type Extension, Prec } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import type { Completion as Suggestion } from '../../../../shared';
 import { api } from '../../../api';
@@ -92,7 +96,28 @@ function words(context: CompletionContext): CompletionResult | null | Promise<Co
   return completeAnyWord(context);
 }
 
-export const completions: Extension = autocompletion({
+/** With the word written out there's nothing to complete, so Enter is a new line and not a wasted key. */
+export function wroteItOut(state: EditorState): boolean {
+  const chosen = selectedCompletion(state);
+  if (!chosen || chosen.apply !== undefined) return false;
+  const { head } = state.selection.main;
+  const from = head - chosen.label.length;
+  if (from < 0 || state.sliceDoc(from, head) !== chosen.label) return false;
+  return !/[\w$]/.test(state.sliceDoc(Math.max(0, from - 1), from));
+}
+const enterMovesOn = Prec.highest(
+  keymap.of([
+    {
+      key: 'Enter',
+      run: (view) => {
+        if (completionStatus(view.state) === 'active' && wroteItOut(view.state)) closeCompletion(view);
+        return false;
+      },
+    },
+  ]),
+);
+
+const suggesting = autocompletion({
   override: [source],
   icons: false,
   maxRenderedOptions: 80,
@@ -110,3 +135,4 @@ export const completions: Extension = autocompletion({
     },
   ],
 });
+export const completions: Extension = [enterMovesOn, suggesting];

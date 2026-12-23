@@ -10,12 +10,11 @@ import {
   insertBlankLine,
   moveLineDown,
   moveLineUp,
-  selectLine,
   toggleBlockComment,
   toggleComment,
 } from '@codemirror/commands';
 import { foldAll, foldCode, unfoldAll, unfoldCode } from '@codemirror/language';
-import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
+import { selectNextOccurrence } from '@codemirror/search';
 import type { EditorView, KeyBinding } from '@codemirror/view';
 import type { Settings } from '../../../../shared';
 import { changeSettings, settingsNow } from '../../../state/settings';
@@ -24,13 +23,14 @@ import { keysOf } from '../../../workspace/keys';
 import { goTo, useWorkspace } from '../../../workspace/store';
 import { takeApart } from '../../parts/public';
 import { saveAll, saveFile } from '../buffers';
-import { findNext, findPrevious } from './find';
+import { findNext, findPrevious, hasFind, selectAllLike } from './find';
 import { showCard } from './hover';
 import { goToDefinition, showUsesAt } from './jump';
 import { factsAbout } from './margins';
 import { nextProblem } from './problems';
 import type { Session } from './session';
 import { around, isShown } from './symbols';
+import { lineAbove, selectLines } from './typing';
 
 export interface EditorCommand {
   id: string;
@@ -41,6 +41,10 @@ export interface EditorCommand {
   anywhere?: boolean;
   run: (view: EditorView, session: Session) => unknown;
 }
+
+/** The next match of what was looked for. Before anything was, the bar asks. */
+const again = (find: (view: EditorView) => boolean, view: EditorView, session: Session) =>
+  hasFind(view.state) ? find(view) : session.openBar('find');
 
 export const editorCommands: EditorCommand[] = [
   {
@@ -73,13 +77,19 @@ export const editorCommands: EditorCommand[] = [
     keys: 'Ctrl+H',
     run: (_v, s) => s.openBar('replace'),
   },
-  { id: 'editor.findNext', title: 'Next match', group: 'Edit', keys: 'F3', run: findNext },
+  {
+    id: 'editor.findNext',
+    title: 'Next match',
+    group: 'Edit',
+    keys: 'F3',
+    run: (view, s) => again(findNext, view, s),
+  },
   {
     id: 'editor.findPrevious',
     title: 'Match before this one',
     group: 'Edit',
     keys: 'Shift+F3',
-    run: findPrevious,
+    run: (view, s) => again(findPrevious, view, s),
   },
   {
     id: 'editor.goToLine',
@@ -182,7 +192,14 @@ export const editorCommands: EditorCommand[] = [
     keys: 'Ctrl+Enter',
     run: insertBlankLine,
   },
-  { id: 'editor.selectLine', title: 'Select the line', group: 'Selection', keys: 'Ctrl+L', run: selectLine },
+  {
+    id: 'editor.lineAbove',
+    title: 'New line above',
+    group: 'Edit',
+    keys: 'Ctrl+Shift+Enter',
+    run: lineAbove,
+  },
+  { id: 'editor.selectLine', title: 'Select the line', group: 'Selection', keys: 'Ctrl+L', run: selectLines },
   {
     id: 'editor.selectNext',
     title: 'Also select the next one like this',
@@ -195,7 +212,9 @@ export const editorCommands: EditorCommand[] = [
     title: 'Select every one like this',
     group: 'Selection',
     keys: 'Ctrl+Shift+L',
-    run: selectSelectionMatches,
+    run: (view) => {
+      if (selectAllLike(view)) toast('The first 5,000 are selected. Replace all reaches the rest.');
+    },
   },
   {
     id: 'editor.cursorAbove',

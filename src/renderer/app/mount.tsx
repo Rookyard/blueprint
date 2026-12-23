@@ -16,6 +16,7 @@ import { ThemeProvider } from '../styles/ThemeProvider';
 import '../styles/base.css';
 import { App } from './App';
 import './features';
+import { startSelectAll } from './select-all';
 
 export async function mount(api: ApiClient) {
   connectApi(api);
@@ -27,6 +28,7 @@ export async function mount(api: ApiClient) {
   startDebug();
   startUpdates();
   startNotes();
+  startSelectAll();
   await Promise.all([startSettings(), startProject(), startAgents()]);
   const root = document.getElementById('root');
   if (!root) return;
