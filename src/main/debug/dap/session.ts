@@ -211,7 +211,13 @@ export abstract class DapSession implements DriverSession {
   protected async join(
     client: DapClient,
     name: string | null,
-    how: { command: 'launch' | 'attach'; args: object; adapter: string },
+    how: {
+      command: 'launch' | 'attach';
+      args: object;
+      adapter: string;
+      /** GDB until 15 runs the program as soon as it hears of it, so everything else is said before that. */
+      last?: boolean;
+    },
   ): Promise<Peer> {
     const peer: Peer = {
       key: this.made++,
@@ -228,15 +234,22 @@ export abstract class DapSession implements DriverSession {
     };
     this.peers.push(peer);
     this.listen(peer);
-    await client.request('initialize', { ...INITIALIZE, adapterID: how.adapter }, QUICK * 2);
+    // It can come together with the answer to hello.
     const ready = new Promise<void>((resolve) => client.on('initialized', () => resolve()));
-    const started = client.request(how.command, how.args);
-    started.catch(() => {});
-    await Promise.race([ready, started.then(() => ready)]);
+    await client.request('initialize', { ...INITIALIZE, adapterID: how.adapter }, QUICK * 2);
+    const launch = () => {
+      const started = client.request(how.command, how.args);
+      started.catch(() => {});
+      return started;
+    };
+    let started = how.last ? null : launch();
+    await (started ? Promise.race([ready, started.then(() => ready)]) : ready);
     peer.ready = true;
     await this.configure(peer);
     if (peer.key === 0) this.events.running();
-    await client.request('configurationDone', {}, QUICK);
+    if (started) await client.request('configurationDone', {}, QUICK);
+    // It hangs when something comes while it begins, and this would say nothing new to it.
+    started ??= launch();
     await started;
     return peer;
   }
