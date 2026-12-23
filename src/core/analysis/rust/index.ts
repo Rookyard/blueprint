@@ -7,7 +7,11 @@ export const rust: Language = {
   title: 'Rust',
   endings: ['rs'],
   grammar: () => import('./grammar'),
-  tree: { texts: true },
+  tree: {
+    texts: true,
+    // The grammar takes `&raw` for the start of `&raw const x`, although it's a name most of the time.
+    ready: (text) => text.replace(/&raw(?!\s+(?:const|mut)\b)\b/g, '&row'),
+  },
   start: startCommon(spec),
   settings: /(^|\/)Cargo\.toml$/,
   made: { path: /(^|\/)target\/(debug|release|doc|package|tmp|[\w-]+-[\w-]+-[\w-]+)\// },

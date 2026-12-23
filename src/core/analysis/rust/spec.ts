@@ -414,7 +414,9 @@ export const spec: Spec = {
     or_else filter fold sum count any all position extend append clear retain sort sort_by reverse split trim parse lines
     chars bytes to_string as_str as_bytes starts_with ends_with replace format min max abs sqrt pow floor ceil round poll
     spawn sleep await_ready build call apply exists path name id deref deref_mut index add sub mul div neg not Some None Ok
-    Err drop swap take replace mem unwrap_err is_some is_none is_ok is_err start end run update`),
+    Err drop swap take replace mem unwrap_err is_some is_none is_ok is_err start end run update
+    to_string_lossy status connect shutdown is_write_vectored uri request headers body method output args arg env stdout
+    stderr stdin wait kill timeout abort bind listen accept seek metadata display extension parent file_name`),
   steps: {
     givesLast: true,
     isQuiet: (node, steps) => /^Ok\(\s*\(\)\s*\)$|^\(\)$/.test(steps.code(node)),

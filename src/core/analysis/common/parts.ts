@@ -31,6 +31,7 @@ export const commonParts =
     const at = box && boxAt(tree.root, tree.lines.offset(box.nameRange.start), read);
     if (!box || !at) return [];
     const { node, rule } = at;
+    steps.selfName = around.symbols.find((s) => s.id === box.parentId)?.name ?? '';
     const body = rule.body ? rule.body(node, read) : field(node, 'body');
     if (box.kind === 'class' || box.kind === 'type') {
       const fields = rule.fields?.(node, read) ?? [];

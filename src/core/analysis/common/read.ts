@@ -425,7 +425,11 @@ export class Reader {
     const typeNode = rule.type ? rule.type(node, this) : isValue ? field(node, 'type') : undefined;
     const bases = (rule.bases?.(node, this) ?? []).map((base) => ({ base, type: this.type(base) }));
     const decl: Decl = { name, kind, scope: { path: scope.path, wall: scope.wall }, on };
-    const gives = typeNode ? this.type(typeNode) : returns && this.type(returns);
+    const gives = rule.ty
+      ? rule.ty(node, this)
+      : typeNode
+        ? this.type(typeNode)
+        : returns && this.type(returns);
     if (gives) decl.gives = gives;
     if (isType && typeNode) decl.isAlias = true;
     if (rule.isHidden?.(node, this)) decl.isHidden = true;
@@ -473,13 +477,28 @@ export class Reader {
       this.inside(symbol, () => {
         for (const { base, type } of bases)
           if (type) this.use({ k: 'name', path: type.path }, 'extends', lastName(base));
-        if (isType) this.members({ path: [...(on?.path ?? []), name] }, body);
+        if (rule.inside) rule.inside();
+        else if (isType) this.members({ path: [...(on?.path ?? []), name] }, body);
         else if (isValue)
           this.walkAll(node.children.filter((child) => child !== nameNode && child !== typeNode));
         else this.code(params, name, on, body);
       });
     }
     this.generics.pop();
+  }
+  get isInFunction(): boolean {
+    return this.locals.length > 0;
+  }
+  /** Says that something is there without making a box for it: a prototype, another name for a type. */
+  announce(name: CodeNode, kind: SymbolKind, more: Partial<Decl> = {}) {
+    const { path, wall } = this.scope;
+    this.module.decls.push({
+      name: this.say(name),
+      kind,
+      scope: { path, wall },
+      ...(this.memberOf ? { on: this.memberOf } : {}),
+      ...more,
+    });
   }
   private inside(symbol: SymbolNode, work: () => void) {
     const [from, holder] = [this.from, this.holder];

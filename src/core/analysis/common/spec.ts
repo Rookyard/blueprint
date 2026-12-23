@@ -98,6 +98,10 @@ export interface BoxRule {
   fields?: From<Array<{ name: CodeNode; type?: CodeNode; ty?: Ty }>>;
   /** What another name for a type stands for, or what type a constant has. */
   type?: From<CodeNode | undefined>;
+  /** The same, already read. */
+  ty?: From<Ty | undefined>;
+  /** Goes through what's in it, in place of the usual way. */
+  inside?: () => void;
   isHidden?: From<boolean>;
   isExported?: From<boolean>;
   isAsync?: From<boolean>;
@@ -149,6 +153,8 @@ export interface Spec {
   packageOf?: (item: Import) => string | undefined;
   /** Functions are shared by the whole program and only visible where they're announced, as in C. */
   isGlobal?: boolean;
+  /** Both files are in one program, as far as the settings say. */
+  isTogether?: (a: ProjectPath, b: ProjectPath, project: CommonProject) => boolean;
   /** What a method calls the thing it belongs to: `self`, `this`. */
   self?: string[];
   /** What it calls the type: `Self`. */

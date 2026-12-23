@@ -65,6 +65,8 @@ const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
   else map.set(key, [value]);
 };
 const isType = (decl: Decl) => decl.kind === 'class' || decl.kind === 'type';
+/** Not only announced. Another name for a type has no box, and there's nothing more to it. */
+const isWritten = (decl: Decl) => decl.id !== undefined || decl.isAlias === true;
 const joined = (...parts: string[][]) => parts.flat().join('.');
 
 export class CommonProject {
@@ -250,7 +252,7 @@ export class CommonProject {
     if (!all) return undefined;
     const { module } = place;
     const isAt = (found: Found) => found.module === module;
-    const own = all.filter((found) => isAt(found) && found.decl.id);
+    const own = all.filter((found) => isAt(found) && isWritten(found.decl));
     if (own.length > 0) return { k: 'found', found: own, sure: true };
     if (!module.spec.isGlobal) {
       const open = all.filter((found) => !found.decl.isHidden || isAt(found));
@@ -258,15 +260,18 @@ export class CommonProject {
     }
     const seen = this.seenBy(module);
     const near = all.filter((found) => seen.has(found.module.path));
-    const made = near.filter((found) => found.decl.id);
+    const made = near.filter((found) => isWritten(found.decl));
     if (made.length > 0) return { k: 'found', found: made, sure: true };
-    const others = all.filter((found) => found.decl.id && !found.decl.isHidden);
+    const others = all.filter((found) => isWritten(found.decl) && !found.decl.isHidden);
     if (near.length > 0) {
       // Announced in a header. Where it's written is somewhere in the same program.
       const [only] = others;
       if (others.length === 1 && only) return { k: 'found', found: [only], sure: true };
       const folders = new Set(near.map((found) => folderOf(found.module.path)));
       const beside = others.filter((found) => folders.has(folderOf(found.module.path)));
+      const { isTogether } = module.spec;
+      const inside = others.filter((found) => isTogether?.(module.path, found.module.path, this));
+      if (inside.length === 1) return { k: 'found', found: inside, sure: true };
       if (beside.length === 1) return { k: 'found', found: beside, sure: true };
       if (others.length > 0 && others.length <= MOST_ALIKE) return { k: 'found', found: others, sure: false };
       // Written nowhere in this project, or in too many places. Types that are only named say nothing.
@@ -439,8 +444,10 @@ export class CommonProject {
   private typeOf({ type, place }: Typed, depth = 0): Found | undefined {
     const value = depth < DEEPEST ? this.look(type.path, place, false) : undefined;
     if (value?.k !== 'found') return undefined;
-    const found = value.found.find((one) => isType(one.decl));
-    if (!found) return undefined;
+    const types = value.found.filter((one) => isType(one.decl));
+    const found = types.find((one) => !one.decl.isAlias) ?? types[0];
+    // One name for something else on each system says nothing about this one.
+    if (!found || (found.decl.isAlias && types.length > 1)) return undefined;
     const { decl, module } = found;
     if (decl.isAlias && decl.gives && !decl.fields) {
       return this.typeOf({ type: decl.gives, place: { module, scope: decl.scope } }, depth + 1) ?? found;
@@ -531,6 +538,12 @@ export class CommonProject {
     }
     return undefined;
   }
+  /** `#1` is the second thing a struct keeps. */
+  private nthOf(of: Value, member: string): string {
+    if (!member.startsWith('#') || of.k !== 'typed') return member;
+    const found = this.typeOf(of.is);
+    return Object.keys(found?.decl.fields ?? {})[Number(member.slice(1))] ?? member;
+  }
   private oneOf(typed: Typed): Typed | undefined {
     const is = this.unwrapped(this.aliasOf(this.unwrapped(typed)));
     const one = is.type.args?.[is.type.args.length - 1];
@@ -619,14 +632,19 @@ export class CommonProject {
       }
       if (value?.k !== 'found') continue;
       if (kind === 'uses' && !value.sure) continue;
-      const fit = this.fitting(value.found, count).filter((found) => found.decl.id);
+      let { found: all } = value;
+      // In C, a struct and a function can have the same name.
+      if (kind === 'calls' && all.some((one) => !isType(one.decl)))
+        all = all.filter((one) => !isType(one.decl));
+      const fit = this.fitting(all, count).filter((found) => found.decl.id);
       if (fit.length === 0 || fit.length > MOST_ALIKE) continue;
       for (const { decl } of fit) {
         const type = isType(decl);
         if (!decl.id || (kind === 'extends' && !type) || (kind === 'uses' && type)) continue;
         if (type && decl.id === from) continue;
         const isShown = decl.kind === 'component' && kind !== 'extends';
-        const said = isShown ? 'renders' : type && kind === 'calls' ? 'creates' : kind;
+        const isHeld = kind === 'calls' && decl.kind === 'value';
+        const said = isShown ? 'renders' : type && kind === 'calls' ? 'creates' : isHeld ? 'uses' : kind;
         links.wires.push({ from, to: decl.id, kind: said, site, sure: value.sure && fit.length === 1 });
       }
     }
@@ -634,8 +652,8 @@ export class CommonProject {
     for (const { of, member, by, scope } of module.fills) {
       const place = { module, scope };
       const to = this.value(by, place, true, 0);
-      const on = this.value(of, place, false, 0);
-      const filled = on && this.memberOf(on, member, place);
+      const on = to && this.value(of, place, false, 0);
+      const filled = on && this.memberOf(on, this.nthOf(on, member), place);
       if (to?.k !== 'found' || filled?.k !== 'promised') continue;
       for (const { decl } of to.found) if (decl.id) links.gives.push({ member: filled.member, box: decl.id });
     }
