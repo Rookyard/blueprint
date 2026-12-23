@@ -272,4 +272,14 @@ class A
       '  choice: Otherwise: give back 10',
     ]);
   });
+
+  it('says what a lock and a test inside of a call are for', async () => {
+    const { service } = readProject({
+      'Shelf.cs':
+        'public class Shelf {\n  SemaphoreSlim _lock = new(1);\n  List<Tea> _teas = [];\n  public async Task Drop(int id) {\n    await _lock.WaitAsync();\n    _teas.RemoveAll(tea => tea.Id == id);\n    _lock.Release();\n  }\n}\n',
+    });
+    const labels = (await service.parts('Shelf.cs#Shelf.Drop')).map((part) => part.label);
+    expect(labels).toContain('Wait for the lock');
+    expect(labels).toContain('Remove teas where tea ID is ID');
+  });
 });

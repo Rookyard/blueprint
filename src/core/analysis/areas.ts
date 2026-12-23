@@ -421,7 +421,8 @@ function splitByName(group: Group, room: number): Group[] {
 const stem = (path: ProjectPath) => baseName(path).replace(/(\.module)?\.[^.]+$/, '');
 
 function nameFor(group: Group): string {
-  if (group.files.length > 1 && group.files.every((path) => /\.(h|hh|hpp|hxx)$/i.test(path))) return 'Headers';
+  if (group.files.length > 1 && group.files.every((path) => /\.(h|hh|hpp|hxx)$/i.test(path)))
+    return 'Headers';
   if (group.files.length > 0 && group.files.every((path) => /\.html?$/.test(path)) && group.folder === '')
     return 'Pages';
   if (group.folder === '') return group.rest || group.files.length > 0 ? 'Main files' : 'Project';
