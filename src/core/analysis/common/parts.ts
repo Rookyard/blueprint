@@ -3,6 +3,7 @@ import type { Part, PartKind, Range, SymbolId } from '../../../shared';
 import { buildParts } from '../parts/build';
 import { type Around, connections, drafted, members } from '../parts/members';
 import { capital, listed, question, verbPhrase, words } from '../parts/words';
+import { isBefore } from '../text';
 import { type CodeNode, type CodeTree, field } from '../tree';
 import { Reader } from './read';
 import type { BoxRule, Spec } from './spec';
@@ -33,7 +34,8 @@ export const commonParts =
     const { node, rule } = at;
     steps.selfName = around.symbols.find((s) => s.id === box.parentId)?.name ?? '';
     const body = rule.body ? rule.body(node, read) : field(node, 'body');
-    if (box.kind === 'class' || box.kind === 'type') {
+    const isShown = box.kind === 'component' && rule.isShown !== undefined;
+    if (box.kind === 'class' || box.kind === 'type' || isShown) {
       const fields = rule.fields?.(node, read) ?? [];
       const taken = new Set(own.map((s) => `${s.range.start.line}:${s.range.start.column}`));
       const held = fields.flatMap(({ name }): Held[] => {
@@ -42,12 +44,25 @@ export const commonParts =
         if (taken.has(`${range.start.line}:${range.start.column}`)) return [];
         return [{ kind: 'state', label: `Remember ${words(read.say(name))}`, range }];
       });
-      return members(
+      const parts = members(
         id,
         own,
         [...together(held, tree), ...promised(body, spec, read, steps), ...choices(body, tree, steps)],
         usesIn,
       );
+      const shown = isShown ? rule.shows?.(node, read) : undefined;
+      if (!shown) return parts;
+      const said = {
+        kind: 'component' as const,
+        name: box.name,
+        params: null,
+        body: steps.body(shown, true),
+      };
+      const all = [
+        ...parts.map((part) => ({ ...part, id: part.id.replace('/part', '/member') })),
+        ...buildParts(id, said, usesIn),
+      ];
+      return all.sort((a, b) => (isBefore(a.range.start, b.range.start) ? -1 : 1));
     }
     if (box.kind === 'value') return members(id, own, [], usesIn);
     const list = rule.params ? rule.params(node, read) : field(node, 'parameters');

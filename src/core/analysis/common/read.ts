@@ -433,6 +433,8 @@ export class Reader {
     if (gives) decl.gives = gives;
     if (isType && typeNode) decl.isAlias = true;
     if (rule.isHidden?.(node, this)) decl.isHidden = true;
+    if (rule.isRead?.(node, this)) decl.isRead = true;
+    if (isType && rule.isShown?.(node, this)) decl.isShown = true;
     if (!isType && !isValue) {
       const most = params.some((param) => param.many) ? 99 : params.length;
       decl.takes = [params.filter((param) => !param.optional && !param.many).length, most];
@@ -457,7 +459,7 @@ export class Reader {
       const symbol: SymbolNode = {
         id: symbolId(this.path, this.names.take(own)),
         name,
-        kind: isMethod ? 'method' : kind,
+        kind: isMethod ? 'method' : decl.isShown ? 'component' : kind,
         path: this.path,
         range,
         nameRange: this.range(nameNode),
@@ -473,8 +475,8 @@ export class Reader {
       };
       module.symbols.push(symbol);
       decl.id = symbol.id;
-      decl.kind = symbol.kind;
-      this.inside(symbol, () => {
+      if (!isType) decl.kind = symbol.kind;
+      this.inside(symbol, isType, () => {
         for (const { base, type } of bases)
           if (type) this.use({ k: 'name', path: type.path }, 'extends', lastName(base));
         if (rule.inside) rule.inside();
@@ -500,13 +502,21 @@ export class Reader {
       ...more,
     });
   }
-  private inside(symbol: SymbolNode, work: () => void) {
+  private inside(symbol: SymbolNode, isType: boolean, work: () => void) {
     const [from, holder] = [this.from, this.holder];
     this.from = symbol.id;
     // What's in a type finds its type by name. What's in a function belongs to the function.
-    this.holder = symbol.kind === 'class' || symbol.kind === 'type' ? undefined : symbol;
+    this.holder = isType ? undefined : symbol;
     work();
     this.from = from;
+    this.holder = holder;
+  }
+  /** Goes through a method that gets no box, because it says what its type is: `build` of a widget. */
+  own(node: CodeNode, name: string, rule: BoxRule = {} as BoxRule) {
+    const list = rule.params ? rule.params(node, this) : field(node, 'parameters');
+    const { holder } = this;
+    this.holder = this.module.symbols.find((symbol) => symbol.id === this.from);
+    this.code(list ? this.spec.params(list, this) : [], name, this.memberOf, field(node, 'body'));
     this.holder = holder;
   }
   private code(params: ReturnType<Spec['params']>, name: string, on: Ty | undefined, body?: CodeNode) {
