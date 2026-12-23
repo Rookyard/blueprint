@@ -7,8 +7,8 @@ import {
   lastName,
   type OwnRule,
   type Reader,
-  START_OF,
   type Spec,
+  START_OF,
   type Ty,
   UNKNOWN,
 } from '../common';

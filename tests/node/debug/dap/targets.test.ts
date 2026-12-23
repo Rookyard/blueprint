@@ -159,9 +159,9 @@ describe('settings that somebody made to stop the app', () => {
     const doubled = (say: (name: string, of: string) => string) =>
       Array.from({ length: 60 }, (_, i) => say(`a${i + 1}`, `a${i}`)).join('\n');
     const cmake = doubled((name, of) => `set(${name} \${${of}} \${${of}})`);
-    expect(readCMake(`set(a0 xx)\n${cmake}\nadd_executable(shop main.c \${a60})`, '').programs).toMatchObject([
-      { name: 'shop', sources: ['main.c'] },
-    ]);
+    expect(readCMake(`set(a0 xx)\n${cmake}\nadd_executable(shop main.c \${a60})`, '').programs).toMatchObject(
+      [{ name: 'shop', sources: ['main.c'] }],
+    );
     const make = doubled((name, of) => `${name} = ${`$(${of}) `.repeat(200)}`);
     expect(readMake(`${make}\nCC = cc\nshop: main.c $(a60)\n\t$(CC) -o shop main.c\n`)).toContain('shop');
   });

@@ -243,7 +243,8 @@ export class GraphService implements GraphReader {
     for await (const [path, bytes] of this.readAhead(paths)) {
       if (this.stopped) return;
       this.onFile(this.skip.has(path) ? null : path);
-      if (bytes && isTakenByText(path) && !this.skip.has(path)) await this.prepare(languageOf(path, toText(bytes)));
+      if (bytes && isTakenByText(path) && !this.skip.has(path))
+        await this.prepare(languageOf(path, toText(bytes)));
       this.takeBytes(path, bytes);
       this.toLink.add(path);
       done++;

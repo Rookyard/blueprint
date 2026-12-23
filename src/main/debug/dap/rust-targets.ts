@@ -46,7 +46,9 @@ const HAS_TESTS = /^[ \t]*#\[(?:\w+::)*test\b[^\]\n]*\]/m;
 const STARTS = /^[ \t]*(?:pub\s+)?(?:async\s+)?fn\s+main\s*\(/m;
 export const testsIn = (text: string) =>
   [
-    ...text.matchAll(/#\[(?:\w+::)*test\b[^\]\n]*\](?:\s*#\[[^\]\n]*\]){0,20}\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/g),
+    ...text.matchAll(
+      /#\[(?:\w+::)*test\b[^\]\n]*\](?:\s*#\[[^\]\n]*\]){0,20}\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/g,
+    ),
   ].map((found) => found[1] as string);
 
 interface Package {
