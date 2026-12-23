@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { packed } from '../../packaging/packed';
 
 const ROUNDS = Number(process.env.CRASH_ROUNDS ?? 4);
 let place = '';
@@ -14,6 +15,7 @@ beforeAll(async () => {
   place = await fs.mkdtemp(path.join(os.tmpdir(), 'crash-'));
   await build({
     configFile: false,
+    plugins: [packed()],
     logLevel: 'error',
     build: {
       ssr: path.join(import.meta.dirname, 'crash-worker.ts'),

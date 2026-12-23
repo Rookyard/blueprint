@@ -647,7 +647,8 @@ export class NativeSession extends DapSession {
     const [first = ''] = (error as Error).message
       .split('\n')
       .map((line) => line.replace(/^\s*error:\s*/, '').replace(/^<[^>]*>:\d+:\d+:\s*(error:\s*)?/, ''))
-      .filter((line) => line.trim());
+      // A Mac's LLDB begins with how it went about it.
+      .filter((line) => line.trim() && !/^(note: )?Ran expression as /.test(line));
     if (/look up symbols/.test(first))
       throw new AppError('threw', "This function isn't in the program, because nothing in it calls it.");
     const isNobody = /^invalid value object$/.test(first) && /^[\w$]+$/.test(text);
