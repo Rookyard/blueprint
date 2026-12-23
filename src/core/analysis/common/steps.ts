@@ -331,7 +331,7 @@ export class CommonSteps extends TreeSteps {
         return { t: 'pair', op, a: this.say(left), b: this.say(right) };
       }
     }
-    if (/^(not|unary|prefix)(_expression|_operator|_op_expression)?$/.test(type) && first) {
+    if (/^(not|(prefix_)?unary|prefix)(_expression|_operator|_op_expression)?$/.test(type) && first) {
       const inner = at('operand', 'argument') ?? children[children.length - 1] ?? first;
       if (/^(!|not\b)/.test(text)) return { t: 'not', of: this.say(inner) };
       if (/^-[\d.]+$/.test(text)) return { t: 'number', value: text };

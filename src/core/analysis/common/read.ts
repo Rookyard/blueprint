@@ -358,7 +358,7 @@ export class Reader {
     if (path.length === 1) {
       for (let i = this.generics.length - 1; i >= 0; i--) {
         const list = this.generics[i];
-        if (list && Object.hasOwn(list, first)) return list[first];
+        if (list && Object.hasOwn(list, first)) return { path, ...list[first], own: first };
       }
     }
     return { path };
@@ -446,6 +446,8 @@ export class Reader {
     if (gives) decl.gives = gives;
     if (isType && typeNode) decl.isAlias = true;
     if (rule.isHidden?.(node, this)) decl.isHidden = true;
+    const open = isType ? Object.keys(this.generics[this.generics.length - 1] ?? {}) : [];
+    if (open.length > 0) decl.open = open;
     if (rule.isPart?.(node, this)) decl.isPart = true;
     if (rule.isRead) decl.isRead = true;
     if (!isType && !isValue) {
@@ -587,7 +589,7 @@ export class Reader {
       const lineStart = this.tree.text.lastIndexOf('\n', before.start - 1) + 1;
       // One behind some code belongs to that code.
       if (this.tree.text.slice(lineStart, before.start).trim() !== '') break;
-      comments.unshift(this.say(before));
+      comments.unshift(this.say(before).trimEnd());
       next = before.start;
     }
     return firstSentence(plainComment(comments.join('\n')));
@@ -636,7 +638,7 @@ export function plainComment(text: string): string {
     .replace(/^[ \t]*(\/\*+!?|\*+\/|\/\/[/!]?|\*(?!\*)|#+[:|]?|--+[|[]*|;+|%+|"""|''')[ \t]?/gm, '')
     .replace(/[ \t]*\*+\/[ \t]*$/gm, '')
     .replace(/^[ \t]*[-=*~_]{4,}[ \t]*$/gm, '')
-    .replace(/<(param|returns|exception|typeparam|value|example)\b[^>]*>[^]*?<\/\1>/g, '')
+    .replace(/<(param|returns|exception|typeparam|value|example)\b[^>]*>.*?<\/\1>/gs, '')
     .replace(/<\w+ (?:cref|name|langword|href)="(?:\w:)?(?:[^"]*\.)?([^".]*)"\s*\/>/g, '$1')
     .replace(/<\/?(summary|remarks|inheritdoc|para|p|c|code|b|i)\s*\/?>/g, '')
     .replace(/^\s*[@\\](brief|description|desc)\s+/i, '')
