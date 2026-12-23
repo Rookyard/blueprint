@@ -9,6 +9,9 @@ import type { Atlas } from './atlas';
 export const TOUCHED_ROW = 26;
 const GAP_Y = 8;
 const LETTER = 6.95;
+/** What's in a box beside its name: a tile, or a sign on both sides. */
+const AROUND = 30;
+const AROUND_TOUCHED = 55;
 const NARROWEST = 78;
 const WIDEST = 186;
 
@@ -109,7 +112,9 @@ export function touchedPicture(
       Math.max(
         NARROWEST,
         ...(rows.get(column) ?? []).map(
-          (id) => (atlas.box(id)?.name ?? nameOfSymbol(id)).length * LETTER + 34,
+          (id) =>
+            (atlas.box(id)?.name ?? nameOfSymbol(id)).length * LETTER +
+            (inside.has(id) ? AROUND_TOUCHED : AROUND),
         ),
       ),
     ),

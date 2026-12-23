@@ -1,6 +1,6 @@
 /** A file both sides changed. Piece by piece: yours, theirs, both, or something new. Nothing is written until all are settled. */
 import { ArrowSquareOut, CaretLeft, Check } from '@phosphor-icons/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { baseName, type FileContent, type GitFile, type GitReady } from '../../../shared';
 import { api } from '../../api';
 import { useGit } from '../../state/git';
@@ -75,6 +75,8 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   const [content, setContent] = useState<FileContent | null>(null);
   const [settled, setSettled] = useState<Record<number, Settled>>({});
   const [busy, setBusy] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const tally = useRef<HTMLDivElement>(null);
   const version = useGit((s) => (s.git.kind === 'ready' ? s.git.version : 0));
   // biome-ignore lint/correctness/useExhaustiveDependencies: the file may have been changed in the editor
   useEffect(() => {
@@ -121,10 +123,23 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
     );
   }
   const left = pieces.filter((p) => settled[p.index] === undefined).length;
-  const answer = (index: number, how: Settled | undefined) =>
+  /** The button that was pressed is gone. On to the next place, or to the button that writes the file. */
+  const goOn = () =>
+    requestAnimationFrame(() => {
+      const next = scroller.current?.querySelector<HTMLElement>('[data-left]');
+      next?.scrollIntoView?.({ block: 'nearest' });
+      const button =
+        next?.querySelector('button') ?? tally.current?.querySelector<HTMLElement>('[data-write]');
+      button?.focus({ preventScroll: true });
+    });
+  const answer = (index: number, how: Settled | undefined) => {
     setSettled(({ [index]: _, ...rest }) => (how === undefined ? rest : { ...rest, [index]: how }));
-  const every = (how: Settled) =>
+    if (how !== undefined) goOn();
+  };
+  const every = (how: Settled) => {
     setSettled(Object.fromEntries(pieces.map((p) => [p.index, settled[p.index] ?? how])));
+    goOn();
+  };
   const save = async () => {
     const whole = putTogether(parts, settled);
     if (whole === null) return;
@@ -151,11 +166,29 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
   return (
     <>
       <p className={css.says}>
-        {pieces.length === 1 ? 'One place has' : `${pieces.length} places have`} two versions: the one on{' '}
-        {mine}, and the one from {theirs}. Choose what stays. The file is written when{' '}
+        {pieces.length === 1 ? 'One place has' : `${pieces.length} places have`} two versions: the one {mine},
+        and the one from {theirs}. Choose what stays. The file is written when{' '}
         {pieces.length === 1 ? 'it is' : 'all are'} settled.
       </p>
-      <div className={css.scroller}>
+      <div ref={tally} className={css.tally}>
+        <span role="status">
+          {left === 0 ? 'Everything here is settled.' : `${many(left, 'place')} left`}
+        </span>
+        {left > 0 && pieces.length > 1 && (
+          <>
+            <Button look="quiet" onClick={() => every('ours')}>
+              Mine for the rest
+            </Button>
+            <Button look="quiet" onClick={() => every('theirs')}>
+              Theirs for the rest
+            </Button>
+          </>
+        )}
+        <Button look="primary" data-write="" disabled={left > 0 || busy} onClick={() => void save()}>
+          Write the file
+        </Button>
+      </div>
+      <div ref={scroller} className={css.scroller}>
         {parts.map((part, i) =>
           part.kind === 'same' ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move
@@ -173,24 +206,6 @@ function Pieces({ git, path }: { git: GitReady; path: string }) {
           ),
         )}
       </div>
-      <footer className={css.foot}>
-        <span role="status">
-          {left === 0 ? 'Everything here is settled.' : `${many(left, 'place')} left`}
-        </span>
-        {left > 0 && pieces.length > 1 && (
-          <>
-            <Button look="quiet" onClick={() => every('ours')}>
-              Mine for the rest
-            </Button>
-            <Button look="quiet" onClick={() => every('theirs')}>
-              Theirs for the rest
-            </Button>
-          </>
-        )}
-        <Button look="primary" disabled={left > 0 || busy} onClick={() => void save()}>
-          Write the file
-        </Button>
-      </footer>
     </>
   );
 }
@@ -295,7 +310,7 @@ function Choose({
     );
   }
   return (
-    <section className={css.piece} aria-label={label}>
+    <section className={css.piece} aria-label={label} data-left="">
       <div className={css.sides}>
         <div className={css.sideBox}>
           <header className={css.sideHead}>

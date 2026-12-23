@@ -15,7 +15,7 @@ import { askPerson, toast, toastError } from '../../ui';
 import { openView } from '../../workspace/store';
 import { saveFile, unsavedFiles } from '../editor/public';
 import { askFor, checkName } from './Prompt';
-import { readyGit, type Side, showPage, useGitView } from './store';
+import { readyGit, type Side, showFile, showPage, useGitView } from './store';
 import { many } from './words';
 
 const files = (n: number) => many(n, 'file');
@@ -387,11 +387,10 @@ export async function removeBranch(branch: GitBranch): Promise<void> {
     if (sure === 'yes') await tried(() => api.git.removeBranch(branch.name, true));
   }
 }
-const tellClashes = (clashes: ProjectPath[]) => {
+/** The screen itself says what to do with them, so no message lies over it. */
+const tellClashes = ([first]: ProjectPath[]) => {
   showPage('changes');
-  toast(`${listed(clashes)} ${clashes.length === 1 ? 'needs' : 'need'} you.`, {
-    hint: 'Both sides changed the same lines. Choose what stays, and then finish.',
-  });
+  if (first !== undefined) showFile(first, 'open');
 };
 export async function mergeIn(branch: Pick<GitBranch, 'name'>): Promise<void> {
   const git = readyGit();
