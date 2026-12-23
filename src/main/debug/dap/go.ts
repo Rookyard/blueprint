@@ -4,14 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { DebugProtocol } from '@vscode/debugprotocol';
-import {
-  AppError,
-  type DebugTarget,
-  type DebugValue,
-  PRODUCT,
-  type StepKind,
-  type StopOnErrors,
-} from '../../../shared';
+import { AppError, type DebugTarget, type DebugValue, PRODUCT, type StopOnErrors } from '../../../shared';
 import { programEnv } from '../../agents/launch';
 import type { DebugDriver, DriverEvents, DriverFrame, DriverPause, DriverStart } from '../driver';
 import { DapClient, socketWire } from './client';
@@ -38,8 +31,6 @@ import {
 } from './session';
 
 const PANIC = 'runtime.gopanic';
-/** Going into and out of packages on one line ends somewhere, even in very long lines. */
-const MOST_DETOURS = 40;
 
 class GoSession extends DapSession {
   private program: Program | null = null;
@@ -51,7 +42,6 @@ class GoSession extends DapSession {
   private functions = new Map<number, string>();
   /** The function of ours it stopped at just now. */
   private at: string | undefined;
-  private stepping: { kind: StepKind; detours: number; back: boolean } | null = null;
 
   constructor(
     start: DriverStart,
@@ -159,10 +149,6 @@ class GoSession extends DapSession {
     return super.why(stopped, hit);
   }
 
-  override async step(kind: StepKind, threadId?: string): Promise<void> {
-    this.stepping = { kind, detours: 0, back: false };
-    await super.step(kind, threadId);
-  }
   protected override async passBy(peer: Peer, stopped: Stopped): Promise<boolean> {
     if (stopped.reason === 'exception' && this.errors === 'never') {
       await this.quietly(peer, 'continue');
@@ -173,28 +159,7 @@ class GoSession extends DapSession {
       this.entry = [];
       void this.setStopOnErrors(this.errors).catch(() => {});
     }
-    const { stepping } = this;
-    if (stopped.reason !== 'step' || !stepping) {
-      this.stepping = null;
-      return false;
-    }
-    // Delve knows no "my code only". A step that ends in a package goes back out, and further in from there.
-    const frames = await this.rawStack(peer, peer.thread, 200).catch(() => []);
-    const skipped = (frame: Frame | undefined) => !!frame?.source?.path && this.start.skip(frame.source.path);
-    if (stepping.detours < MOST_DETOURS && skipped(frames[0])) {
-      stepping.detours++;
-      stepping.back = true;
-      // Nothing of the project is left below: the function that was stepped through has ended.
-      await this.quietly(peer, frames.every(skipped) ? 'continue' : 'stepOut');
-      return true;
-    }
-    if (stepping.back && stepping.kind === 'into') {
-      stepping.back = false;
-      await this.quietly(peer, 'stepIn');
-      return true;
-    }
-    this.stepping = null;
-    return false;
+    return this.aroundOthers(peer, stopped);
   }
 
   protected override async errorText(stopped: Stopped, peer: Peer): Promise<string | undefined> {
@@ -375,17 +340,18 @@ function toTarget({ run, title, kind, path: file }: GoFound, home: GoHome): Debu
   };
 }
 
-export const goDriver: DebugDriver = {
+/** Tests bring their own way to find it. */
+export const goDriverWith = (look: () => Promise<GoHome>): DebugDriver => ({
   language: 'go',
   find: async (project) => {
     const found = await findGoTargets(project);
     if (!found.length) return [];
-    const home = await findGo();
+    const home = await look();
     return found.map((one) => toTarget(one, home));
   },
   forFile: async (project, file) => {
     const found = await goFile(project, file);
-    return found && toTarget(found, await findGo());
+    return found && toTarget(found, await look());
   },
   start: async (start, events) => {
     const run = start.target && runOf(start.target.id);
@@ -395,7 +361,7 @@ export const goDriver: DebugDriver = {
         "There's nothing here to start.",
         'Choose a package or its tests.',
       );
-    const home = await findGo();
+    const home = await look();
     if (!home.go)
       throw new AppError('needs', "Go isn't installed.", 'Get it from go.dev, then try once more.');
     if (!home.dlv) throw new AppError('needs', "Delve isn't installed, and Go needs it for this.", GET_DELVE);
@@ -406,4 +372,5 @@ export const goDriver: DebugDriver = {
     await session.open();
     return session;
   },
-};
+});
+export const goDriver = goDriverWith(() => findGo());

@@ -106,8 +106,10 @@ on the timeline.
 **Debugger.** `main/debug/service.ts` keeps the programs, the breakpoints, what they print and the way they took
 (`core/debug/path.ts`), and a driver for each language does the rest. The one for Node loads a small script into every
 Node that a command starts (`NODE_OPTIONS`), which opens Node's own debugger on 127.0.0.1 and waits for the
-breakpoints. Python and Go go through debugpy and Delve, in the Debug Adapter Protocol (`dap`). Finding what can be
-started only reads files.
+breakpoints. The others speak the Debug Adapter Protocol (`dap`): Python through debugpy, Go through Delve, Ruby
+through `rdbg`, C# through `netcoredbg`, and Rust, C, C++, Zig and Swift through LLDB or GDB. Those five share one
+session (`native.ts`) and only say how a program is built. Finding what can be started only reads files, and building
+waits for `F5`.
 
 **New versions.** `main/updates` asks GitHub which version is the newest: 15 seconds after the start, then every
 four hours, and half an hour after it didn't work. `service.ts` decides when and keeps what the window shows,

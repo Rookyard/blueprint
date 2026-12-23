@@ -21,13 +21,11 @@ export function Start() {
 }
 
 const JOIN = 'join';
+/** The languages whose running programs can be joined, and the usual port each waits on. */
 const LANGUAGES: Array<{ value: DebugLanguage; label: string }> = [
   { value: 'javascript', label: 'JavaScript' },
-  { value: 'python', label: 'Python' },
-  { value: 'go', label: 'Go' },
 ];
-/** The usual port each language waits on. */
-const PORTS: Record<DebugLanguage, string> = { javascript: '9229', python: '5678', go: '2345' };
+const PORTS: Partial<Record<DebugLanguage, string>> = { javascript: '9229' };
 
 /** A file somebody pointed at comes first. The one that's only open comes after the project's own. */
 async function findTargets(path: ProjectPath | null, pointed: boolean): Promise<DebugTarget[]> {
@@ -145,19 +143,21 @@ function Choose({ path }: { path?: ProjectPath }) {
           <input type="radio" name={name} checked={joining} onChange={() => setPicked(JOIN)} />
           <span>
             <b>A program that's running already</b>
-            <span>On this computer, started so that a debugger can join it</span>
+            <span>A Node program on this computer, started with --inspect</span>
           </span>
         </label>
       </fieldset>
       {target?.needs && <Needs needs={target.needs} />}
       {joining ? (
         <div className={css.join}>
-          <Choice label="Language" value={language} options={LANGUAGES} onChange={setLanguage} />
+          {LANGUAGES.length > 1 && (
+            <Choice label="Language" value={language} options={LANGUAGES} onChange={setLanguage} />
+          )}
           <TextField
             label="Port"
             code
             inputMode="numeric"
-            placeholder={PORTS[language]}
+            placeholder={PORTS[language] ?? ''}
             value={port}
             problem={goodPort ? undefined : 'A number up to 65535.'}
             onChange={(e) => setPort(e.target.value.trim())}

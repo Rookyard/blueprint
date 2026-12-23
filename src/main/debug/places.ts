@@ -17,7 +17,7 @@ export function projectPathOf(root: string, file: string): ProjectPath | null {
 export const fullPath = (root: string, file: ProjectPath) => path.join(root, ...file.split('/'));
 
 /** Folders in a project that hold what other people wrote. */
-const PACKAGES = /(^|\/)(node_modules|site-packages|dist-packages|\.venv|venv|\.yarn|vendor)\//;
+const PACKAGES = /(^|\/)(node_modules|site-packages|dist-packages|\.venv|venv|\.yarn|vendor|_deps)\//;
 
 export function originOf(
   root: string,
@@ -31,6 +31,9 @@ export function originOf(
   if (inside !== null && !PACKAGES.test(inside)) return { from: 'project', path: inside };
   const source = file.split(path.sep).join('/');
   // `vite/dist/node/chunks/dep.js` says more than forty folders in front of it.
-  const short = /^.*\/(?:node_modules|site-packages|dist-packages|pkg\/mod)\/(.+)$/.exec(source)?.[1];
+  const short =
+    /^.*\/(?:node_modules|site-packages|dist-packages|pkg\/mod|registry\/src\/[^/]+|gems\/[\d.]+\/gems)\/(.+)$/.exec(
+      source,
+    )?.[1];
   return { from: 'package', source: short ?? source };
 }
