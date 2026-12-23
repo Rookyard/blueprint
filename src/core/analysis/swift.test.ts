@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { builtInAssets } from './assets';
+import { loadTree } from './load';
 import { readSwift } from './swift/read';
 import { readySwift } from './swift/ready';
 import { scanSwift } from './swift/scan';
 import { boxesOf, readProject, wiresOf } from './testing';
 import { Lines } from './text';
 import { touchedSymbols } from './touched';
-import { loadTree } from './load';
 
 /** An app with a package of its own. */
 const files = {

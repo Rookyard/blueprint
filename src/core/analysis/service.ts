@@ -24,7 +24,15 @@ import type { Folder } from '../platform';
 import { looksBinary, toText } from '../platform';
 import { makeAreas, readingOrder } from './areas';
 import { type AnalysisAssets, builtInAssets } from './assets';
-import { isLanguageSettings, isMadeByTools, isScript, isTakenByText, languageCalled, languageOf, tooMuch } from './languages';
+import {
+  isLanguageSettings,
+  isMadeByTools,
+  isScript,
+  isTakenByText,
+  languageCalled,
+  languageOf,
+  tooMuch,
+} from './languages';
 import { loadTree } from './load';
 import { scriptParts } from './parts';
 import { Slice } from './slices';

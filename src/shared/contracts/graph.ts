@@ -57,7 +57,32 @@ export interface GraphFile {
   packages: string[];
   problem?: string;
 }
-export type LanguageId = 'typescript' | 'javascript' | 'python' | 'go' | 'java' | 'swift' | 'other';
+/** What each one is, and which files are in it, is in `core/analysis/table.ts`. */
+export type LanguageId =
+  | 'typescript'
+  | 'javascript'
+  | 'python'
+  | 'go'
+  | 'java'
+  | 'swift'
+  | 'rust'
+  | 'c'
+  | 'cpp'
+  | 'objc'
+  | 'csharp'
+  | 'kotlin'
+  | 'scala'
+  | 'dart'
+  | 'php'
+  | 'ruby'
+  | 'lua'
+  | 'elixir'
+  | 'shell'
+  | 'powershell'
+  | 'zig'
+  | 'html'
+  | 'css'
+  | 'other';
 
 /** A group of folders that belong together, for the top level of the blueprint. */
 export interface Area {
