@@ -105,14 +105,14 @@ describe('Vue and Svelte files', () => {
       'state: Remember chosen',
       'step: Use timer',
       'handler: Choose',
-      'markup: Show the tea tin',
+      'markup: Show a tea tin for each tea and a button with the chosen',
     ]);
     expect((await service.parts('src/TeaTin.vue#TeaTin')).map((p) => `${p.kind}: ${p.label}`)).toEqual([
       'input: Take name',
       'state: Remember cups and is hot',
       'member: Pour',
       'member: Tell',
-      'markup: Show the page',
+      'markup: Show the name',
     ]);
   });
   it('reads components without setup, watchers and pieces with several statements', async () => {

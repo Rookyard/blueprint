@@ -23,7 +23,7 @@ const code = z.object({
   seen: z.object({
     ...print,
     name: z.string(),
-    kind: z.enum(['function', 'component', 'hook', 'method', 'class', 'type', 'value', 'file']),
+    kind: z.enum(['function', 'component', 'hook', 'method', 'class', 'type', 'value', 'style', 'file']),
     line: z.number(),
     lines: z.number(),
   }),

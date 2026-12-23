@@ -199,6 +199,42 @@ describe('a file', () => {
   });
 });
 
+describe('stylesheets', () => {
+  const rules = Array.from({ length: 9 }, (_, i) => `.r${i}`);
+  const made = () => {
+    const graph = makeGraph(
+      {
+        'src/a/Cart.tsx': 'Cart:component',
+        'src/a/Cart.module.css': rules.map((rule) => `${rule}:style`).join(' '),
+        'src/a/colors.css': ':root:value',
+        'src/a/other.ts': 'other',
+      },
+      [
+        ...rules.map((_, i) => `src/a/Cart.tsx#Cart>src/a/Cart.module.css#.r${i} uses ${i + 2}`),
+        ...rules.map((_, i) => `src/a/Cart.module.css#.r${i}>src/a/colors.css# uses ${i + 2}`),
+        'src/a/Cart.tsx#Cart>other',
+      ],
+    );
+    for (const file of Object.values(graph.files)) if (file.path.endsWith('.css')) file.language = 'css';
+    return graph;
+  };
+  it('are one box from outside, with their rules inside', () => {
+    const cart = 'src/a/Cart.tsx#Cart';
+    const around = sceneOf(made(), { at: 'box', id: cart });
+    expect(ids(around)).toEqual([cart, 'src/a/Cart.module.css', 'src/a/other.ts#other'].sort());
+    expect(around.wires.find((wire) => wire.to.endsWith('.css'))?.links[0]?.sites).toHaveLength(9);
+    const inside = sceneOf(made(), { at: 'file', path: 'src/a/Cart.module.css' });
+    expect(ids(inside)).toContain('src/a/Cart.module.css#.r3');
+    expect(ids(inside)).not.toContain('src/a/Cart.module.css');
+    expect(inside.wires.filter((wire) => wire.from === cart)).toHaveLength(9);
+  });
+  it('stand in the box of the component they are for', () => {
+    const scene = sceneOf(made(), { at: 'project' });
+    expect(ids(scene)).toEqual(['src/a/Cart.tsx', 'src/a/colors.css', 'src/a/other.ts']);
+    expect(box(scene, 'src/a/Cart.tsx').rows.map((row) => row.name)).toEqual(['Cart', 'Cart.module.css']);
+  });
+});
+
 describe('around one box', () => {
   it('has only what touches it', () => {
     const scene = sceneOf(kettle(), { at: 'box', id: 'src/lib/brews.ts#addBrew' });

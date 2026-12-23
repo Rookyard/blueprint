@@ -37,6 +37,9 @@ const FRIENDLY: Record<string, string> = {
   img: 'Images',
   infra: 'Infrastructure',
   interfaces: 'Types',
+  js: 'Scripts',
+  layouts: 'Layouts',
+  less: 'Styles',
   lib: 'Library',
   libs: 'Libraries',
   locales: 'Translations',
@@ -49,12 +52,17 @@ const FRIENDLY: Record<string, string> = {
   prisma: 'Database',
   public: 'Public files',
   routes: 'Routes',
+  sass: 'Styles',
   schemas: 'Data shapes',
   screens: 'Screens',
   scripts: 'Scripts',
+  scss: 'Styles',
   src: 'App',
+  static: 'Public files',
   stores: 'State',
   store: 'State',
+  styles: 'Styles',
+  stylesheets: 'Styles',
   types: 'Types',
   typings: 'Types',
   ui: 'Interface',
@@ -409,7 +417,7 @@ function splitByName(group: Group, room: number): Group[] {
     result.push({ folder, files: rest.sort(), id: `area:${folder}`, name: 'Everything else' });
   return result;
 }
-const stem = (path: ProjectPath) => baseName(path).replace(/\.[^.]+$/, '');
+const stem = (path: ProjectPath) => baseName(path).replace(/(\.module)?\.[^.]+$/, '');
 
 function nameFor(group: Group): string {
   if (group.folder === '') return group.rest || group.files.length > 0 ? 'Main files' : 'Project';

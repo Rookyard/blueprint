@@ -192,6 +192,6 @@ describe('following changes', () => {
     expect(await p.service.symbolAt('a.ts', 1, 3)).toBe('a.ts#A');
     expect((await p.service.parseText('a.ts', 'const go = () => 1')).map((s) => s.id)).toEqual(['a.ts#go']);
     expect((await p.service.parseText('a.py', 'def go(): pass')).map((s) => s.id)).toEqual(['a.py#go']);
-    expect(await p.service.parseText('a.css', 'a {}')).toEqual([]);
+    expect(await p.service.parseText('a.txt', 'a {}')).toEqual([]);
   });
 });

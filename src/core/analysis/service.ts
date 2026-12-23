@@ -33,6 +33,7 @@ import {
   languageOf,
   tooMuch,
 } from './languages';
+import type { FileLinks } from './links';
 import { loadTree } from './load';
 import { scriptParts } from './parts';
 import { startReaders } from './readers';
@@ -48,6 +49,8 @@ import { parseSource, readOutline } from './typescript/outline';
 import { type ParsedScript, ScriptProject } from './typescript/project';
 import { isConfigFile, type OutsideFiles } from './typescript/resolve';
 import { isSingleFile, singleOf } from './typescript/single';
+import type { WebProject } from './web/project';
+import { readUses } from './web/uses';
 
 export { makeAreas } from './areas';
 export { languageOf } from './languages';
@@ -97,6 +100,9 @@ export class GraphService implements GraphReader {
   private assets: AnalysisAssets;
   private mostText: number;
   private draftBoxes = new Map<ProjectPath, SymbolNode[]>();
+  private draftTexts = new Map<ProjectPath, string>();
+  /** Pages and styles, which scripts reach into. */
+  private web: WebProject | undefined;
 
   /** Letters read so far, by file, and which files there was no room for. */
   private sizes = new Map<ProjectPath, number>();
@@ -126,6 +132,7 @@ export class GraphService implements GraphReader {
     this.mostText = options.mostText ?? MOST_TEXT;
     this.scripts = new ScriptProject(options.root ?? '/project', options.outside);
     this.helpers = new ScriptHelpers(this.scripts);
+    this.web = this.readers().find((files) => files.web)?.web;
     this.allRead = new Promise((resolve) => {
       this.sayAllRead = resolve;
     });
@@ -284,6 +291,7 @@ export class GraphService implements GraphReader {
     const skip = tooMuch(text) ?? this.noRoomFor(path, text);
     if (skip) {
       this.scripts.remove(path);
+      this.web?.remove(path);
       for (const files of this.readers()) files.remove(path);
       this.store.setLinks(path, { wires: [], through: [], gives: [] });
       const lines = text.split('\n').length;
@@ -305,6 +313,9 @@ export class GraphService implements GraphReader {
           return 'nothing';
         }
         keep();
+        // The scripts in a page are read by the compiler, like any other.
+        if (module.hasScript) this.scripts.take(ready ?? this.scripts.parse(path, text));
+        else if (files.web) this.scripts.remove(path);
         this.store.setFile(
           {
             path,
@@ -316,6 +327,7 @@ export class GraphService implements GraphReader {
             problem: module.problem,
           },
           module.symbols,
+          module.whole && { doc: module.whole.doc, spare: module.spare },
         );
         return before?.shape === module.shape ? 'inside' : 'outside';
       }
@@ -328,6 +340,7 @@ export class GraphService implements GraphReader {
         return 'nothing';
       }
       if (file === before && known) return 'nothing';
+      this.web?.setScript(path, text, readUses(path, file.source, file.outline));
       this.store.setFile(
         {
           path,
@@ -366,6 +379,7 @@ export class GraphService implements GraphReader {
   }
   private forget(path: ProjectPath): boolean {
     this.scripts.remove(path);
+    this.web?.remove(path);
     for (const files of this.readers()) files.remove(path);
     const known = this.store.files.has(path);
     this.store.removeFile(path);
@@ -520,8 +534,7 @@ export class GraphService implements GraphReader {
     for (const path of only ?? this.store.files.keys()) {
       const file = this.store.files.get(path);
       if (!file) continue;
-      const script = this.scripts.files.get(path);
-      const found = script ? this.scripts.importsOf(script) : this.readerOf(path)?.importsOf(path);
+      const found = this.importsOf(path);
       if (!found) continue;
       const imports = found.imports.filter((target) => this.store.files.has(target));
       const isSame =
@@ -533,6 +546,15 @@ export class GraphService implements GraphReader {
       moved.push(path);
     }
     return moved;
+  }
+
+  private importsOf(path: ProjectPath) {
+    const script = this.scripts.files.get(path);
+    const own = this.readerOf(path)?.importsOf(path);
+    if (!script) return own;
+    const { imports, packages } = this.scripts.importsOf(script);
+    const others = own?.imports ?? this.web?.importsOf(path) ?? [];
+    return { imports: [...new Set([...imports, ...others])], packages };
   }
 
   /** Files that import these, the closest first. */
@@ -557,7 +579,16 @@ export class GraphService implements GraphReader {
     for (const files of new Set(paths.flatMap((path) => this.readersNear(path)))) {
       for (const path of files.modules.keys()) found.add(path);
     }
+    for (const path of this.web?.usersOf(paths) ?? []) found.add(path);
     return [...found];
+  }
+  private linksOf(path: ProjectPath): FileLinks | undefined {
+    const own = this.readerOf(path)?.links(path);
+    if (!this.scripts.files.has(path)) return own;
+    const read = readLinks(this.scripts, path);
+    if (!this.web) return read;
+    const { wires, through, gives } = this.web.refine(path, read);
+    return { wires: [...wires, ...(own?.wires ?? this.web.links(path))], through, gives };
   }
 
   /** Follows the calls of every waiting file. Stops early when something newer happened. */
@@ -570,13 +601,10 @@ export class GraphService implements GraphReader {
       if (this.stopped || this.fromStart || (status === 'ready' && this.toRead.size > 0)) return;
       this.toLink.delete(path);
       try {
-        if (this.scripts.files.has(path)) this.store.setLinks(path, readLinks(this.scripts, path));
-        else {
-          // Which file an import means can depend on what is in it: a class that's new, or gone.
-          if (status === 'ready') this.refreshImports(new Set([path]));
-          const links = this.readerOf(path)?.links(path);
-          if (links) this.store.setLinks(path, links);
-        }
+        // Which file an import means can depend on what is in it: a class that's new, or gone.
+        if (status === 'ready' && !this.scripts.files.has(path)) this.refreshImports(new Set([path]));
+        const links = this.linksOf(path);
+        if (links) this.store.setLinks(path, links);
       } catch (error) {
         // The rest of the project is still worth showing.
         console.error(`[analysis] ${path}`, error);
@@ -634,7 +662,8 @@ export class GraphService implements GraphReader {
     };
     try {
       const script = this.scripts.files.get(path);
-      if (script) return scriptParts(id, script.source, script.outline, around);
+      const isPagePart = file.language === 'html' && !script?.outline.symbols.some((box) => box.id === id);
+      if (script && !isPagePart) return scriptParts(id, script.source, script.outline, around);
       const parse = this.parsers.get(file.language);
       const reader = this.readerOf(path);
       const bytes = parse && reader && (await this.folder.read(path));
@@ -679,15 +708,20 @@ export class GraphService implements GraphReader {
   async setDraft(path: ProjectPath, text: string | null) {
     if (text === null) {
       this.draftBoxes.delete(path);
+      this.draftTexts.delete(path);
       this.helpers.setDraft(path, null);
       return;
     }
     if (hasHelpers(path)) this.helpers.setDraft(path, text);
+    this.draftTexts.set(path, text);
     this.draftBoxes.set(path, await this.parseText(path, text));
   }
 
   async hover(path: ProjectPath, line: number, column: number): Promise<HoverInfo | null> {
     await this.ready(path);
+    const styled = this.inWeb(path, line, column);
+    const rule = styled && this.web?.hover(path, styled.offset, styled.draft);
+    if (rule) return { ...rule, symbolId: this.store.symbols.has(rule.symbolId) ? rule.symbolId : undefined };
     const found = hasHelpers(path) ? this.helpers.hover(path, line, column) : undefined;
     const [made] = await this.definition(path, line, column);
     const symbolId = made && this.boxNamedAt(made);
@@ -700,6 +734,9 @@ export class GraphService implements GraphReader {
 
   async definition(path: ProjectPath, line: number, column: number): Promise<Location[]> {
     await this.ready(path);
+    const styled = this.inWeb(path, line, column);
+    const rules = styled && this.web?.definition(path, styled.offset, styled.draft);
+    if (rules && rules.length > 0) return rules;
     if (hasHelpers(path)) return this.helpers.definition(path, line, column);
     const at = { line, column };
     const size = (site: Location['range']) =>
@@ -719,6 +756,9 @@ export class GraphService implements GraphReader {
   async references(path: ProjectPath, line: number, column: number): Promise<Location[]> {
     await this.ready(path);
     await this.settle();
+    const styled = this.inWeb(path, line, column);
+    const uses = styled && !styled.draft && this.web?.references(path, styled.offset);
+    if (uses) return uses;
     const places = hasHelpers(path) ? this.helpers.references(path, line, column) : [];
     const [made] = await this.definition(path, line, column);
     const id = made && this.boxNamedAt(made);
@@ -759,11 +799,22 @@ export class GraphService implements GraphReader {
         range,
         severity: 'error',
         message: problem.replace(/^Line \d+: /, ''),
-        source:
-          { python: 'Python', go: 'Go', java: 'Java', swift: 'Swift' }[languageOf(path) as string] ??
-          PRODUCT.name,
+        source: languageCalled(languageOf(path))?.title ?? PRODUCT.name,
       },
     ];
+  }
+
+  /** Where a place is for pages and styles, with the text that isn't saved yet if there is one. */
+  private inWeb(path: ProjectPath, line: number, column: number) {
+    const draft = this.draftTexts.get(path);
+    const at = this.web?.place(path, { line, column }, draft, (text) => {
+      const files = this.trees.get(languageOf(path, text));
+      const parse = files?.web && this.parsers.get(languageOf(path, text));
+      if (parse) return files.read(path, parse(text)).module;
+      const source = parseSource(this.scripts.absolute(path), text);
+      return { script: readUses(path, source, readOutline(path, source)) };
+    });
+    return at;
   }
 
   /** The language helpers need every file, because types come from anywhere. */

@@ -9,6 +9,7 @@ export const kindColor: Record<SymbolKind, string> = {
   class: 'var(--box-class)',
   type: 'var(--box-value)',
   value: 'var(--box-value)',
+  style: 'var(--box-value)',
   file: 'var(--box-file)',
 };
 export const kindName: Record<SymbolKind, string> = {
@@ -19,5 +20,6 @@ export const kindName: Record<SymbolKind, string> = {
   class: 'class',
   type: 'type',
   value: 'value',
+  style: 'style',
   file: 'file',
 };

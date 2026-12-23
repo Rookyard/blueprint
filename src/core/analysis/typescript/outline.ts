@@ -83,7 +83,7 @@ export function readOutline(path: string, source: ts.SourceFile): Outline {
 
 export function parseSource(name: string, text: string): ts.SourceFile {
   // The compiler knows `Shelf.vue` as `Shelf.vue.ts`.
-  const real = name.replace(/(\.(?:vue|svelte))\.ts$/i, '$1');
+  const real = name.replace(/(\.(?:vue|svelte|html?))\.ts$/i, '$1');
   if (!isSingleFile(real)) return ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
   const single = splitSingle(real, text);
   const source = ts.createSourceFile(`${real}.ts`, single.code, ts.ScriptTarget.Latest, true);
@@ -115,7 +115,7 @@ class Reader {
   }
 
   read(): Outline {
-    if (this.single) this.component(this.single);
+    if (this.single && !this.single.isPage) this.component(this.single);
     else this.list(this.source.statements, { direct: true, top: true });
     for (const symbol of this.symbols) {
       if (!symbol.parentId && this.handedOut.has(symbol.name)) symbol.exported = true;

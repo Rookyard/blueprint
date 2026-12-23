@@ -11,11 +11,14 @@ const KINDS: Record<BoxKind, string> = {
   class: 'class',
   type: 'type',
   value: 'value',
+  style: 'style',
   file: 'file',
   area: 'area',
   folder: 'folder',
 };
-export const kindWord = (kind: BoxKind) => KINDS[kind];
+/** An element of a page looks like a component and is called what it is. */
+export const kindWord = (kind: BoxKind, name = '') =>
+  kind === 'component' && /^[#.]/.test(name) ? 'element' : KINDS[kind];
 const VERBS: Record<LinkKind, string> = {
   calls: 'calls',
   renders: 'renders',
@@ -66,7 +69,7 @@ export function sayBox(box: SceneBox, atlas: Atlas): string {
     return `${box.name}, file, ${inside.length ? `has ${list(inside, inside.length + more)}` : 'has no boxes'}`;
   }
   if (box.kind === 'area') return `${box.name}, area, ${box.where}`;
-  return `${box.name}, ${KINDS[box.kind]}, ${sayConnections(box.id, atlas)}`;
+  return `${box.name}, ${kindWord(box.kind, box.name)}, ${sayConnections(box.id, atlas)}`;
 }
 export function sayConnections(id: SymbolId, atlas: Atlas): string {
   const users = atlas.usersOf(id);

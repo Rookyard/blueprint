@@ -110,7 +110,7 @@ describe('Go', () => {
     const graph = await readProject({
       'a.go': 'package a\n',
       'B.java': 'class B {}\n',
-      'c.css': '',
+      'c.txt': '',
     }).service.get();
     const said = Object.values(graph.files).map((f) => [f.path, f.language]);
     expect(said).toEqual([
