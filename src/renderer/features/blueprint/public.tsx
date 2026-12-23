@@ -77,7 +77,9 @@ export function MiniBlueprint({ center, reach = 1, marks, onPick }: MiniBlueprin
             const Glyph = kindIcon(kind);
             const name = box?.name ?? nameOfSymbol(at.id);
             const mark = marks?.[at.id];
-            const says = box ? `${name}, ${kindWord(kind)}, ${sayConnections(at.id, atlas)}` : `${name}, new`;
+            const says = box
+              ? `${name}, ${kindWord(kind, name)}, ${sayConnections(at.id, atlas)}`
+              : `${name}, new`;
             return (
               <About key={at.id} target={{ symbolId: at.id }}>
                 <button

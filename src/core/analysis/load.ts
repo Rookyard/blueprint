@@ -25,7 +25,9 @@ export function loadTree(id: LanguageId, assets: AnalysisAssets): Promise<ReadTr
 }
 
 async function load({ id, title }: Language, assets: AnalysisAssets): Promise<ReadTree> {
-  const options = readerFor(id)?.tree;
+  const reader = readerFor(id);
+  if (reader?.parse) return reader.parse;
+  const options = reader?.tree;
   const [{ Parser, Language: Grammar }, engine, grammar] = await Promise.all([
     import('web-tree-sitter'),
     assets.engine(),

@@ -34,6 +34,7 @@ export const kindWord: Record<SymbolKind, string> = {
   class: 'Class',
   type: 'Type',
   value: 'Value',
+  style: 'Style',
   file: 'File',
 };
 export const kindColor: Record<SymbolKind, string> = {
@@ -44,6 +45,7 @@ export const kindColor: Record<SymbolKind, string> = {
   class: 'var(--box-class)',
   type: 'var(--box-value)',
   value: 'var(--box-value)',
+  style: 'var(--box-value)',
   file: 'var(--box-file)',
 };
 

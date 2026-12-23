@@ -2,9 +2,17 @@
  * What's on the sheet for a place in the blueprint: which boxes, which pins on them and which wires.
  * It decides what to leave out, so a picture never turns into spaghetti, and counts what it left out.
  */
-import type { Area, Param, ProjectPath, SymbolId, SymbolKind, SymbolNode } from '../../../../shared';
+import type {
+  Area,
+  LanguageId,
+  Param,
+  ProjectPath,
+  SymbolId,
+  SymbolKind,
+  SymbolNode,
+} from '../../../../shared';
 import { nameOfSymbol, pathOfSymbol } from '../../../../shared';
-import type { Atlas, Link, LinkKind } from './atlas';
+import { type Atlas, isSheet, type Link, type LinkKind } from './atlas';
 import { type Scope, scopeKey } from './scope';
 
 export const MOST_BOXES = 40;
@@ -193,7 +201,9 @@ function groupBox(
   files: ProjectPath[],
 ): SceneBox {
   const boxCount = files.reduce((sum, f) => sum + atlas.inFile(f).length, 0);
-  const best = keepBest(files, MOST_ROWS, (f) => atlas.inFile(f).length);
+  const best = keepBest(files, MOST_ROWS, (f) =>
+    atlas.inFile(f).reduce((sum, s) => sum + (s.kind === 'style' ? 0.01 : 1), 0),
+  );
   const rows: Row[] = best.map((path) => {
     const inside = atlas.inFile(path).filter((s) => !s.parentId || s.kind !== 'value');
     const tiles = [...inside].sort((a, b) => quiet(a) - quiet(b)).slice(0, 9);
@@ -230,7 +240,11 @@ function groupBox(
 // The files of an area
 
 function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: string): Sheet {
-  const groups = groupFiles(files, folder);
+  const styles = stylesBeside(atlas, files);
+  const groups = groupFiles(
+    files.filter((f) => !styles.has(f)),
+    folder,
+  );
   const weigh = (g: FileGroup) =>
     g.files.reduce((sum, f) => sum + 1 + atlas.inFile(f).reduce((n, s) => n + atlas.degree(s.id), 0), 0);
   const shown = keepBest(groups, MOST_FILES, weigh);
@@ -242,7 +256,13 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
     const only = group.files[0];
     const box =
       group.files.length === 1 && only
-        ? fileBox(atlas, only, folder, shown.length > 14 ? 5 : MOST_ROWS)
+        ? fileBox(
+            atlas,
+            only,
+            folder,
+            shown.length > 14 ? 5 : MOST_ROWS,
+            files.filter((f) => styles.get(f) === only),
+          )
         : groupBox(
             atlas,
             `folder:${group.folder}`,
@@ -253,6 +273,10 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
           );
     boxes.push(box);
     for (const path of group.files) boxOfPath.set(path, box);
+  }
+  for (const [path, home] of styles) {
+    const box = boxOfPath.get(home);
+    if (box) boxOfPath.set(path, box);
   }
 
   const outside = new Map<string, { area: Area; weight: number }>();
@@ -283,8 +307,9 @@ function filesScene(atlas: Atlas, area: Area, files: ProjectPath[], folder: stri
       const row =
         box.rows.find((r) => r.id === id) ??
         box.rows.find((r) => r.id === top) ??
+        (path === box.id ? undefined : box.rows.find((r) => r.id === path)) ??
         box.rows.find((r) => r.more);
-      return { box: box.id, pin: id === path ? null : (row?.id ?? null) };
+      return { box: box.id, pin: id === box.id ? null : (row?.id ?? null) };
     }
     const other = atlas.areaOf(path);
     return other && nearIds.has(other.id) ? { box: other.id, pin: null } : null;
@@ -330,7 +355,29 @@ export function groupFiles(files: ProjectPath[], folder: string): FileGroup[] {
   }));
 }
 
-function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number): SceneBox {
+/** `Cart.module.css` next to `Cart.tsx` belongs to it, and stands in its box. */
+function stylesBeside(atlas: Atlas, files: ProjectPath[]): Map<ProjectPath, ProjectPath> {
+  const stem = (path: string) => path.replace(/(\.module)?\.\w+$/, '').toLowerCase();
+  const isStyle = (path: string) => isSheet(atlas.graph.files[path]?.language);
+  const homes = new Map<string, ProjectPath>();
+  for (const path of files)
+    if (!isStyle(path) && !/\.(test|spec|stories)\./.test(path)) homes.set(stem(path), path);
+  return new Map(
+    files.flatMap((path) => {
+      const home = isStyle(path) ? homes.get(stem(path)) : undefined;
+      const isUsed = home && atlas.usersOf(path).some((link) => pathOfSymbol(link.from) === home);
+      return home && isUsed ? [[path, home] as const] : [];
+    }),
+  );
+}
+
+function fileBox(
+  atlas: Atlas,
+  path: ProjectPath,
+  folder: string,
+  most: number,
+  styles: ProjectPath[],
+): SceneBox {
   const tops = atlas.inFile(path).filter((s) => !s.parentId);
   const reach = (s: SymbolNode) => {
     const links = [...atlas.usedIn(s.id).map((l) => l.to), ...atlas.usersOf(s.id).map((l) => l.from)];
@@ -355,6 +402,7 @@ function fileBox(atlas: Atlas, path: ProjectPath, folder: string, most: number):
   const isDeep = rows.some((row) => row.inner);
   const left = tops.length + (isDeep ? methods.size : 0) - rows.length;
   if (left > 0) rows.push({ id: `${path}…`, name: '', kind: 'file', more: left });
+  for (const style of styles) rows.push({ id: style, name: nameOfSymbol(style), kind: 'file' });
   const file = atlas.graph.files[path];
   const at = path.lastIndexOf('/');
   const home = at === -1 ? '' : path.slice(0, at);
@@ -386,7 +434,9 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
   const all = [...atlas.inFile(path)];
   const self = atlas.box(path);
   const drafts = (options.drafts ?? []).filter((d) => d.path === path && !atlas.graph.symbols[d.id]);
-  if (self && atlas.degree(path) > 0) all.push(self);
+  // A stylesheet is its rules. As a whole it only stands there when it loads others.
+  const isRules = isSheet(atlas.graph.files[path]?.language);
+  if (self && (isRules ? atlas.usedIn(path).length > 0 : atlas.degree(path) > 0)) all.push(self);
   const isLoose = (s: SymbolNode) => quiet(s) === 1 && atlas.degree(s.id) === 0;
   const main = all.filter((s) => !isLoose(s));
   const loose = all.filter(isLoose);
@@ -401,7 +451,7 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
   };
   for (const s of own) {
     for (const l of atlas.usedIn(s.id)) touch(l.to);
-    for (const l of atlas.usersOf(s.id)) touch(l.from);
+    if (s.id !== path || !isRules) for (const l of atlas.usersOf(s.id)) touch(l.from);
   }
   const roomOutside = Math.max(10, MOST_BOXES - own.length - Math.min(loose.length, 8));
   const want = (id: SymbolId) => (near.get(id) ?? 0) + (options.extra?.has(id) ? 1000 : 0);
@@ -423,13 +473,22 @@ function fileScene(atlas: Atlas, path: ProjectPath, options: SceneOptions): Shee
   const wires = new WireSet();
   for (const s of own) {
     for (const l of atlas.usedIn(s.id)) if (shown.has(l.to)) wires.add(l.from, l.to, l.to, null, l);
-    for (const l of atlas.usersOf(s.id)) {
+    for (const l of s.id === path && isRules ? [] : atlas.usersOf(s.id)) {
       if (shown.has(l.from) && !ownIds.has(l.from)) wires.add(l.from, null, l.to, null, l);
     }
   }
   const hidden =
     main.length + drafts.length - own.length + near.size - outside.length + loose.length - chips.length;
-  return finish(boxes, wires, hidden);
+  const sheet = finish(boxes, wires, hidden);
+  // Every rule uses the same colors. That's worth knowing about one of them, not about all at once.
+  if (isRules) {
+    const users = new Map<string, number>();
+    for (const wire of sheet.wires)
+      if (ownIds.has(wire.from)) users.set(wire.to, (users.get(wire.to) ?? 0) + 1);
+    for (const wire of sheet.wires)
+      if (ownIds.has(wire.from) && (users.get(wire.to) ?? 0) > 5) wire.minor = true;
+  }
+  return sheet;
 }
 
 // Around one box
@@ -584,7 +643,12 @@ function symbolBox(
     kind: node.kind,
     tint: node.kind,
     name: node.name,
-    where: node.kind === 'file' ? 'code outside functions' : parent ? `in ${parent.name}, ${place}` : place,
+    where:
+      node.kind === 'file'
+        ? wholeWords(atlas.graph.files[node.path]?.language)
+        : parent
+          ? `in ${parent.name}, ${place}`
+          : place,
     node,
     outside: extra.outside ?? false,
     returns: node.returns,
@@ -617,6 +681,12 @@ function symbolBox(
   }
   return box;
 }
+
+/** What a file is as one box. */
+const wholeWords = (language: LanguageId | undefined) => {
+  if (language === 'html') return 'page';
+  return isSheet(language) ? 'stylesheet' : 'code outside functions';
+};
 
 /** `{ teas, chosen }: Props` becomes one pin for each name, like the props of a component read best. */
 export function splitParam(param: Param): Pin[] {
@@ -754,7 +824,7 @@ export function keepBest<T>(items: readonly T[], most: number, weigh: (item: T) 
   );
   return items.filter((i) => best.has(i));
 }
-const LEAD: SymbolKind[] = ['component', 'hook', 'class', 'function', 'value', 'type'];
+const LEAD: SymbolKind[] = ['component', 'hook', 'class', 'function', 'style', 'value', 'type'];
 /** A folder of screens looks like screens, a folder of hooks like hooks. */
 function mostly(symbols: SymbolNode[], fallback: BoxKind): BoxKind {
   const counts = new Map<SymbolKind, number>();
@@ -764,8 +834,8 @@ function mostly(symbols: SymbolNode[], fallback: BoxKind): BoxKind {
   const best = [...counts].sort((a, b) => b[1] - a[1] || LEAD.indexOf(a[0]) - LEAD.indexOf(b[0]))[0];
   return best?.[0] ?? fallback;
 }
-/** Types and plain values step back behind things that do something. */
-const quiet = (s: SymbolNode) => (s.kind === 'type' || s.kind === 'value' ? 1 : 0);
+/** Types, plain values and styles step back behind things that do something. */
+const quiet = (s: SymbolNode) => (s.kind === 'type' || s.kind === 'value' || s.kind === 'style' ? 1 : 0);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const tail = (path: string, folder: string) =>
   folder && path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : path;

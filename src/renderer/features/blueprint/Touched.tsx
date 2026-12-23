@@ -75,7 +75,7 @@ export function TouchedBlueprint({ touched, picked, onPick, rows = 5 }: TouchedB
                   data-touched={at.touched}
                   data-what={what}
                   aria-current={picked === at.id || undefined}
-                  aria-label={`${name}, ${kindWord(kind)}, ${what ? WORD[what] : 'next to it'}`}
+                  aria-label={`${name}, ${kindWord(kind, name)}, ${what ? WORD[what] : 'next to it'}`}
                   style={
                     { left: at.x, top: at.y, width: at.width, '--kind': kindColor(kind) } as CSSProperties
                   }

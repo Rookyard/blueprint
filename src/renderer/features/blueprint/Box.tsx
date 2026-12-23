@@ -81,7 +81,9 @@ export const Box = memo(function Box(props: BoxProps) {
             <Glyph size={15} aria-hidden="true" />
             <span className={cx('code', css.name)}>{box.name}</span>
             {box.look === 'full' && (
-              <span className={css.kind}>{box.change === 'added' ? 'new' : kindWord(box.kind)}</span>
+              <span className={css.kind}>
+                {box.change === 'added' ? 'new' : kindWord(box.kind, box.name)}
+              </span>
             )}
           </header>
           <div className={css.where}>

@@ -142,7 +142,7 @@ export function Find({ atlas, inputRef, onGo }: Props) {
                 >
                   <Glyph size={14} aria-hidden="true" />
                   <span className={cx('code', css.name)}>{r.name}</span>
-                  <span className="visually-hidden">{kindWord(r.kind)}</span>
+                  <span className="visually-hidden">{kindWord(r.kind, r.name)}</span>
                   <small>{r.where}</small>
                 </div>
               );

@@ -165,6 +165,7 @@ describe('Zig', () => {
         "main.zig#main calls Cart.zig#Cart.init",
         "main.zig#main calls Cart.zig#Cart.total",
         "main.zig#main calls root.zig#List.init",
+        "main.zig#main calls root.zig#List.push",
         "main.zig#main calls tea.zig#Tea.named",
         "main.zig#main calls tea.zig#Tea.price",
         "main.zig#main creates root.zig#List",

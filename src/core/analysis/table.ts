@@ -2,13 +2,16 @@
 import { c } from './c';
 import { cpp } from './cpp';
 import { csharp } from './csharp';
+import { css } from './css';
 import { dart } from './dart';
 import { elixir } from './elixir';
 import { gdscript } from './gdscript';
 import { go } from './go';
+import { html } from './html';
 import { java } from './java';
 import { kotlin } from './kotlin';
 import type { Language } from './language';
+import { less } from './less';
 import { lua } from './lua';
 import { objc } from './objc';
 import { php } from './php';
@@ -16,6 +19,7 @@ import { python } from './python';
 import { ruby } from './ruby';
 import { rust } from './rust';
 import { scala } from './scala';
+import { scss } from './scss';
 import { shell } from './shell';
 import { swift } from './swift';
 import { javascript, typescript } from './typescript';
@@ -26,13 +30,16 @@ export const LANGUAGES: Language[] = [
   c,
   cpp,
   csharp,
+  css,
   dart,
   elixir,
   gdscript,
   go,
+  html,
   java,
   javascript,
   kotlin,
+  less,
   lua,
   objc,
   php,
@@ -40,6 +47,7 @@ export const LANGUAGES: Language[] = [
   ruby,
   rust,
   scala,
+  scss,
   shell,
   swift,
   typescript,

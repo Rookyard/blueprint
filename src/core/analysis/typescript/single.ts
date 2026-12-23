@@ -19,11 +19,14 @@ export interface SingleFile {
   markup?: [number, number];
   /** Own tags in the markup, with the place of their name. */
   tags: Array<{ tag: string; at: number }>;
+  /** A page in HTML, whose functions are its own and not those of a component. */
+  isPage?: boolean;
 }
 /** Stands around a tag's name, so the wire says "shows" and not "uses". */
 export const SHOWS = '__shows__';
 
-export const isSingleFile = (path: string) => /\.(vue|svelte)$/i.test(path);
+export const isSingleFile = (path: string) => /\.(vue|svelte|html?)$/i.test(path);
+const isPage = (path: string) => /\.html?$/i.test(path);
 
 const infos = new WeakMap<ts.SourceFile, SingleFile>();
 export const singleOf = (source: ts.SourceFile): SingleFile | undefined => infos.get(source);
@@ -35,6 +38,7 @@ const COMMENT = /<!--[\s\S]*?-->/g;
 const blank = (text: string) => text.replace(/[^\r\n]/g, ' ');
 
 export function splitSingle(path: string, text: string): SingleFile {
+  if (isPage(path)) return splitPage(text);
   const isVue = /\.vue$/i.test(path);
   let code = '';
   let at = 0;
@@ -82,6 +86,56 @@ export function splitSingle(path: string, text: string): SingleFile {
     markup: start === -1 ? undefined : [start, end],
   };
 }
+
+/**
+ * The scripts in a page, and what its elements do: `onclick="save()"`. Data in a script, and scripts for
+ * templates, aren't code.
+ */
+function splitPage(text: string): SingleFile {
+  let code = '';
+  let at = 0;
+  let markup = text;
+  for (const match of text.matchAll(SCRIPT)) {
+    const attributes = match[1] ?? '';
+    const body = match[2] ?? '';
+    markup = markup.slice(0, match.index) + blank(match[0]) + markup.slice(match.index + match[0].length);
+    const type = /\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attributes)?.[1] ?? '';
+    if (
+      /\bsrc\s*=/i.test(attributes) ||
+      (type && !/^(module|(text|application)\/(javascript|ecmascript|babel))$/i.test(type))
+    )
+      continue;
+    // What a template language puts in isn't JavaScript yet.
+    const start = match.index + match[0].indexOf('>', attributes.length + 7) + 1;
+    code +=
+      blank(text.slice(at, start)) +
+      body
+        .replace(/\{\{[^{}\n]*\}\}/g, (m) => `0${' '.repeat(m.length - 1)}`)
+        .replace(/\{%[\s\S]*?%\}/g, blank);
+    at = start + body.length;
+  }
+  code += blank(text.slice(at));
+  markup = markup.replace(STYLE, blank).replace(COMMENT, blank);
+  const pieces: SingleFile['pieces'] = [];
+  code += '\n;';
+  for (const match of markup.matchAll(/\son[a-z]+\s*=\s*("([^"]*)"|'([^']*)')/gi)) {
+    const value = match[2] ?? match[3] ?? '';
+    // `return check()` is allowed here, and only here.
+    const head = /^\s*(return\b\s*)?/.exec(value)?.[0].length ?? 0;
+    const expression = value.slice(head);
+    const frame = around(expression);
+    if (!frame) continue;
+    code += frame[0];
+    const place = match.index + match[0].length - 1 - value.length + head;
+    pieces.push({ from: code.length, to: code.length + expression.length, at: place });
+    code += expression + frame[1];
+  }
+  return { code, length: text.length, pieces, language: 'javascript', text, tags: [], isPage: true };
+}
+export const hasScript = (path: string, text: string) => {
+  const { code, pieces, length } = splitSingle(path, text);
+  return pieces.length > 0 || code.slice(0, length).trim() !== '';
+};
 
 /** `<TeaTin`, and `<tea-tin` as Vue allows it. */
 function tagsIn(markup: string) {
