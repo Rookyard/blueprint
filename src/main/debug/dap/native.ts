@@ -91,14 +91,16 @@ export class NativeSession extends DapSession {
   }
 
   private async connect(built: Built, env: Record<string, string>): Promise<void> {
-    const { file, kind } = this.home.debugger;
+    const { file, kind, args: first = [] } = this.home.debugger;
     // Away from the project: what lies in there could tell the debugger to run something.
     const cwd = path.dirname(file);
     const setUp = built.setUp?.[kind] ?? [];
-    if (!this.isLldb) await this.checkGdb(file, env, cwd);
+    if (!this.isLldb) await this.checkGdb(file, first, env, cwd);
     const { running, wire } = await launchDebugger({
       file,
-      args: this.isLldb ? [] : ['--interpreter=dap', '-nx', '-q', ...setUp.flatMap((one) => ['-iex', one])],
+      args: this.isLldb
+        ? first
+        : [...first, '--interpreter=dap', '-nx', '-q', ...setUp.flatMap((one) => ['-iex', one])],
       cwd,
       env,
     });
@@ -111,7 +113,7 @@ export class NativeSession extends DapSession {
     });
     client.onRequest<DebugProtocol.RunInTerminalRequestArguments>('runInTerminal', async ({ args }) => {
       this.program = await launchProgram(
-        { file, args: args.slice(1), cwd: built.cwd, env },
+        { file, args: [...first, ...args.slice(1)], cwd: built.cwd, env },
         this.listening(),
       );
       if (this.stopping) await this.program.end(0);
@@ -154,8 +156,13 @@ export class NativeSession extends DapSession {
     this.lastWords.push(text);
     if (this.lastWords.length > 60) this.lastWords.shift();
   }
-  private async checkGdb(file: string, env: Record<string, string>, cwd: string): Promise<void> {
-    const { output } = await runOnce({ file, args: ['-nx', '--version'], cwd, env });
+  private async checkGdb(
+    file: string,
+    first: string[],
+    env: Record<string, string>,
+    cwd: string,
+  ): Promise<void> {
+    const { output } = await runOnce({ file, args: [...first, '-nx', '--version'], cwd, env });
     const version = Number(/GNU gdb.*?\s(\d+)\.\d/.exec(output)?.[1] ?? 0);
     if (version < 14) {
       const { what, fix } = getDebugger();
@@ -287,7 +294,7 @@ export class NativeSession extends DapSession {
     if (/^(Locals|Arguments)$/.test(name)) return { name: name === 'Locals' ? 'Local' : name, open: true };
     return { name: name === 'Globals' ? 'Global' : name, open: false };
   }
-  protected show(variable: Variable, _parent: Held): Shown | null {
+  protected show(variable: Variable, parent: Held): Shown | null {
     const { name, value, type, variablesReference } = variable;
     return {
       name: name.replace(/^\[(\d+)\]$/, '$1').replace(/^__(\d+)$/, '$1'),
@@ -295,6 +302,7 @@ export class NativeSession extends DapSession {
       ...(type && { type: typeName(type, this.language) }),
       canSet:
         !variablesReference &&
+        !isMap(parent.type ?? '') &&
         !/^["']|[{[]/.test(value) &&
         !/^&|\bstr$|String/.test(type ?? '') &&
         // Its value is shown there, but it's the place that would change.
@@ -305,8 +313,12 @@ export class NativeSession extends DapSession {
     const got = await super.variables(held, page);
     if (held.type === 'Registers') return got;
     const named = got.map((one) => ({ ...one, evaluateName: this.textFor(one, held) }));
+    const words = (one: Variable) =>
+      isMap(held.type ?? '') && /^\[\d+\]$/.test(one.name)
+        ? this.entryOf(one, held.peer, 0)
+        : this.readable(one, held.peer);
     const looked = await Promise.all(
-      named.slice(0, MOST_LOOKED_INTO).map((one) => this.readable(one, held.peer).catch(() => one)),
+      named.slice(0, MOST_LOOKED_INTO).map((one) => words(one).catch(() => one)),
     );
     return [...looked, ...named.slice(MOST_LOOKED_INTO)];
   }
@@ -334,6 +346,13 @@ export class NativeSession extends DapSession {
             ? `${way}${one.name}`
             : `${way}.${one.name}`,
     }));
+  }
+  /** One of a map: the thing, with its key for a name. */
+  private async entryOf(one: Variable, peer: Peer, depth: number): Promise<Variable> {
+    const [key, thing] = await this.inOf(one, peer, 2);
+    if (!key || !thing) return this.readable(one, peer, depth);
+    const [name, value] = await Promise.all([key, thing].map((half) => this.readable(half, peer, depth)));
+    return { ...(value as Variable), name: (name as Variable).value };
   }
   /** What a pointer points to. */
   private async behind(pointer: Variable, peer: Peer): Promise<Variable | null> {
@@ -364,14 +383,30 @@ export class NativeSession extends DapSession {
         variablesReference: 0,
         indexedVariables: 0,
       };
-    if (/^0x[0-9a-f]+$/i.test(value)) {
+    // A letter's address comes with the text that begins there.
+    const said = /^0x[0-9a-f]+ ((?:u8|u|U|L)?".*)$/is.exec(value)?.[1];
+    if (said) return { ...variable, value: plainValue(said, this.language), variablesReference: 0 };
+    const address = /^0x[0-9a-f]+(?= \{|$)/i.exec(value)?.[0];
+    if (address) {
+      const plain = { ...variable, value: plainValue(address, this.language) };
+      if (/^0x0*$/.test(address)) return { ...plain, variablesReference: 0 };
       // Rust people think of the thing, not of where it is.
-      const target = rust && !/^0x0+$/.test(value) ? await this.behind(variable, peer) : null;
-      if (!target || /^0x/.test(target.value))
-        return { ...variable, value: plainValue(value, this.language) };
-      const seen = await this.readable(target, peer, depth);
-      return { ...seen, name: variable.name, type, evaluateName: variable.evaluateName };
+      const target = rust ? await this.behind(variable, peer) : null;
+      if (target && !/^0x/.test(target.value)) {
+        const seen = await this.readable(target, peer, depth);
+        return { ...seen, name: variable.name, type, evaluateName: variable.evaluateName };
+      }
+      if (rust || depth > 0) return plain;
+      const inner = await this.inOf(variable, peer, 8);
+      // `std::unique_ptr` and `std::shared_ptr` are what they keep.
+      if (inner[0]?.name === 'pointer')
+        return { ...variable, value: (await this.readable(inner[0], peer)).value };
+      if (!inner.length || /^(\*|\[)/.test(inner[0]?.name ?? '')) return plain;
+      const items = await Promise.all(inner.map((one) => this.readable(one, peer, 2).catch(() => one)));
+      return { ...plain, value: `${plain.value} ${fieldsOf(items, '', inner.length === 8)}` };
     }
+    if (/^error: summary string/.test(value))
+      return { ...variable, value: '(built without what says how to read it)' };
     const size = /^size=(\d+)/.exec(value)?.[1];
     const isTuple = rust && type.startsWith('(');
     if (!isTuple && size === undefined && !/^(\{|\S.* @ 0x|std::|$)/.test(value)) return variable;
@@ -383,11 +418,14 @@ export class NativeSession extends DapSession {
     const name = rust && !isTuple && !isList ? `${lastName(type)} ` : '';
     if (!all.length) return { ...variable, value: isTuple ? '()' : `${name}{}`, variablesReference: 0 };
     if (depth > 2) return { ...variable, value: name + shut };
-    const items = await Promise.all(all.map((one) => this.readable(one, peer, depth + 1).catch(() => one)));
-    const values = items.map((one) => one.value);
+    const isEntries = isList && isMap(type);
+    const words = (one: Variable) =>
+      isEntries ? this.entryOf(one, peer, depth + 1) : this.readable(one, peer, depth + 1);
+    const items = await Promise.all(all.map((one) => words(one).catch(() => one)));
+    const values = items.map((one) => (isEntries ? `${one.name}: ${one.value}` : one.value));
     const total = Number(size ?? variable.indexedVariables ?? items.length);
     if (isTuple) return { ...variable, value: `(${asMany(values, items.length)})` };
-    if (isList && isMap(type)) return { ...variable, value: `{${asMany(items.map(pair), total)}}` };
+    if (isEntries) return { ...variable, value: `{${asMany(values, total)}}` };
     if (isList) return { ...variable, value: `[${asMany(values, total)}]` };
     return { ...variable, value: fieldsOf(items, name, all.length === 8) };
   }
@@ -480,6 +518,8 @@ export class NativeSession extends DapSession {
       .split('\n')
       .map((line) => line.replace(/^\s*error:\s*/, '').replace(/^<[^>]*>:\d+:\d+:\s*(error:\s*)?/, ''))
       .filter((line) => line.trim());
+    if (/look up symbols/.test(first))
+      throw new AppError('threw', "This function isn't in the program, because nothing in it calls it.");
     const isNobody = /^invalid value object$/.test(first) && /^[\w$]+$/.test(text);
     const nobody =
       (isNobody ? text : null) ??
@@ -511,6 +551,7 @@ export class NativeSession extends DapSession {
       const ours = this.followed[0]?.numbers.get(Number(id)) ?? id;
       if (this.problems.has(ours + what)) return;
       this.problems.add(ours + what);
+      this.events.breakpoint(ours, { state: 'set', why: "Its condition can't be worked out." });
       this.events.line({
         kind: 'problem',
         text: `The condition \`${what}\` can't be worked out, so it stopped there every time.`,
@@ -544,6 +585,8 @@ export class NativeSession extends DapSession {
     if (this.program) {
       this.program.endInput();
       const ended = await within(this.program.silent, 1500);
+      // Ended by a signal, which a terminal tells like this.
+      if (exitCode && ended && ended.code === null) return 128 + exitCode;
       return exitCode || (ended?.code ?? 1);
     }
     return exitCode ?? 1;
@@ -593,9 +636,6 @@ function numberIn(value: string): bigint {
   ];
   return BigInt(known ?? inside.codePointAt(0) ?? 0);
 }
-/** `("a", 1)` and `{ first: "a", second: 1 }` are both `"a": 1`. */
-const pair = ({ value }: Variable) =>
-  value.replace(/^\((.*?), (.*)\)$/s, '$1: $2').replace(/^\{ first: (.*?), second: (.*) \}$/s, '$1: $2');
 function asMany(items: string[], total: number, longest = LONGEST): string {
   const shown: string[] = [];
   let length = 0;

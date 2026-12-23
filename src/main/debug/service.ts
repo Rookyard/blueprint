@@ -29,7 +29,7 @@ import {
   type SymbolId,
 } from '../../shared';
 import { JsonFile } from '../json-file';
-import { goDriver, pythonDriver, rustDriver } from './dap';
+import { cppDriver, goDriver, pythonDriver, rustDriver } from './dap';
 import type {
   DebugDriver,
   DebugProject,
@@ -42,7 +42,7 @@ import { nodeDriver } from './node';
 import { fullPath, originOf } from './places';
 
 /** Every language that can be debugged. Another one only has to be added here. */
-export const DRIVERS: DebugDriver[] = [nodeDriver, pythonDriver, goDriver, rustDriver];
+export const DRIVERS: DebugDriver[] = [nodeDriver, pythonDriver, goDriver, rustDriver, cppDriver];
 
 export interface DebugParts {
   emitter: Emitter;
@@ -102,7 +102,14 @@ const LONGEST_LINE = 10_000;
 /** What takes longer is a program that runs, and not a step on its way. */
 const LONGEST_STEP = 1500;
 const LARGEST_FILE = 2 * 1024 * 1024;
-const LANGUAGE_OF: Record<string, DebugTarget['language']> = { py: 'python', go: 'go' };
+const LANGUAGE_OF: Record<string, DebugTarget['language']> = {
+  py: 'python',
+  go: 'go',
+  rs: 'rust',
+  ...Object.fromEntries(
+    ['c', 'cc', 'cpp', 'cxx', 'h', 'hpp', 'hh'].map((ending) => [ending, 'cpp' as const]),
+  ),
+};
 const STATES = ['set', 'never', 'waiting'] as const;
 
 const parseKept = (raw: unknown): Kept => {

@@ -1,7 +1,7 @@
 /** Where the debuggers and compilers for programs without a runtime are. Only looks for files. */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { DebugTarget } from '../../../shared';
+import { AppError, type DebugTarget } from '../../../shared';
 import {
   type Computer,
   findProgram,
@@ -16,6 +16,8 @@ export interface NativeDebugger {
   /** LLDB answers through `lldb-dap`. GDB does it itself, from 14 on. */
   kind: 'lldb' | 'gdb';
   file: string;
+  /** What comes before everything else. */
+  args?: string[];
 }
 export interface NativeHome {
   debugger: NativeDebugger | null;
@@ -96,7 +98,12 @@ export function getDebugger(platform: NodeJS.Platform = process.platform): Needs
   return { what: 'LLDB', fix: 'sudo apt install lldb' };
 }
 
-/** The programs that are only a few bytes away from saying what they are. */
+export const missing = () => {
+  const { what, fix } = getDebugger();
+  return new AppError('needs', `This needs ${what}.`, fix);
+};
+
+/** The first bytes of a file say whether it's a program. */
 export async function isProgram(file: string): Promise<boolean> {
   const handle = await fs.open(file, 'r').catch(() => null);
   if (!handle) return false;
