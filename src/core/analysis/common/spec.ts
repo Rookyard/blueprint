@@ -161,6 +161,13 @@ export interface Spec {
   selfType?: string;
   /** Members can be called without saying whose they are. */
   hasBareMembers?: boolean;
+  /** Code at the top of a file runs, and names it makes there are known in what follows. */
+  isScript?: boolean;
+  /**
+   * A type also stands for all there are of it, like the models of Rails and Laravel: `Cart.find(1)`, which
+   * nobody here wrote, uses `Cart` and gives one. The names in here make a new one: `create`.
+   */
+  makers?: Set<string>;
 
   /** Types that only hold another one: `Box<Cart>` can do what a `Cart` can. */
   wrappers?: Set<string>;

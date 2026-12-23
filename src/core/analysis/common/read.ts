@@ -95,6 +95,7 @@ export class Reader {
 
   read(): CommonModule {
     const { module } = this;
+    if (this.spec.isScript) this.locals.push(new Map());
     this.walkAll(this.tree.root.children);
     this.joinMembers();
     module.shape = hashText(JSON.stringify([module.decls, module.imports]));
@@ -237,7 +238,8 @@ export class Reader {
   name(name: string, is: Ex) {
     if (name) this.locals[this.locals.length - 1]?.set(name, is);
   }
-  private localNamed(name: string): Ex | undefined {
+  /** What a name that was made in this function stands for. */
+  localNamed(name: string): Ex | undefined {
     for (let i = this.locals.length - 1; i >= 0; i--) {
       const found = this.locals[i]?.get(name);
       if (found) return found;
@@ -487,7 +489,7 @@ export class Reader {
     this.generics.pop();
   }
   get isInFunction(): boolean {
-    return this.locals.length > 0;
+    return this.locals.length > (this.spec.isScript ? 1 : 0);
   }
   /** Says that something is there without making a box for it: a prototype, another name for a type. */
   announce(name: CodeNode, kind: SymbolKind, more: Partial<Decl> = {}) {

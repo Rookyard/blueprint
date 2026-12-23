@@ -3,7 +3,7 @@
  * its file, what the file brings in, the same namespace or folder, and the whole project when there's
  * only one by that name, which is `likely`. Among several there's no guess and no wire.
  */
-import type { ProjectPath } from '../../../shared';
+import type { ProjectPath, SymbolKind } from '../../../shared';
 import { folderOf } from '../../../shared';
 import type { FileLinks } from '../links';
 import { FileFinder } from './files';
@@ -194,6 +194,10 @@ export class CommonProject {
   isSpace(path: string[]): boolean {
     return this.index.spaces.has(path.join('.'));
   }
+  /** What there is with this full name. */
+  kindsOf(path: string[]): SymbolKind[] {
+    return (this.index.full.get(path.join('.')) ?? []).map(({ decl }) => decl.kind);
+  }
 
   // Files
 
@@ -256,6 +260,10 @@ export class CommonProject {
     if (own.length > 0) return { k: 'found', found: own, sure: true };
     if (!module.spec.isGlobal) {
       const open = all.filter((found) => !found.decl.isHidden || isAt(found));
+      // Of several, the ones in files that this one runs or includes.
+      const seen = open.length > 1 ? this.seenBy(module) : undefined;
+      const brought = open.filter((found) => seen?.has(found.module.path));
+      if (brought.length > 0) return { k: 'found', found: brought, sure: true };
       return open.length > 0 ? { k: 'found', found: open, sure: true } : undefined;
     }
     const seen = this.seenBy(module);
@@ -295,7 +303,12 @@ export class CommonProject {
     }
     try {
       const value = this.lookAbsolute(path, place);
-      if (isShared) index.said.set(key, value);
+      // With several of one name it depends on who asks.
+      const isOne = path.every(
+        (_, at) => (index.full.get(path.slice(0, at + 1).join('.'))?.length ?? 0) < 2,
+      );
+      if (isShared && isOne) index.said.set(key, value);
+      else if (isShared) index.said.delete(key);
       return value;
     } finally {
       this.depth--;
@@ -506,7 +519,7 @@ export class CommonProject {
     }
     if (spec.same?.has(name)) return { k: 'typed', is: typed, sure };
     if (spec.one?.has(name)) {
-      const one = this.oneOf(is);
+      const one = this.oneOf(is) ?? (this.isModel(is) ? is : undefined);
       return one ? { k: 'typed', is: one, sure } : OUTSIDE;
     }
     return found && !found.decl.isAlias ? undefined : OUTSIDE;
@@ -544,6 +557,10 @@ export class CommonProject {
     const found = this.typeOf(of.is);
     return Object.keys(found?.decl.fields ?? {})[Number(member.slice(1))] ?? member;
   }
+  /** `Cart.where(...)` is still a `Cart` as far as its methods go. */
+  private isModel(is: Typed): boolean {
+    return is.place.module.spec.makers !== undefined && !is.type.args && this.typeOf(is) !== undefined;
+  }
   private oneOf(typed: Typed): Typed | undefined {
     const is = this.unwrapped(this.aliasOf(this.unwrapped(typed)));
     const one = is.type.args?.[is.type.args.length - 1];
@@ -568,7 +585,7 @@ export class CommonProject {
       case 'each': {
         const of = this.value(ex.of, place, false, depth + 1);
         const is = of && this.typedOf(of);
-        const one = is && this.oneOf(is);
+        const one = is && (this.oneOf(is) ?? (this.isModel(is) ? is : undefined));
         return one ? { k: 'typed', is: one, sure: true } : undefined;
       }
       case 'call': {
@@ -628,6 +645,16 @@ export class CommonProject {
         // `Shade::Dark(2)` and `Cart::default()`, which nobody wrote, make one.
         const { id } = this.typeOf(value.is)?.decl ?? {};
         if (id && id !== from) links.wires.push({ from, to: id, kind: 'creates', site, sure: value.sure });
+        continue;
+      }
+      const { makers } = module.spec;
+      if (value?.k === 'typed' && kind === 'calls' && makers && target.k === 'member') {
+        const of = target.of.k === 'name' ? this.value(target.of, place, false, 0) : undefined;
+        const [type, ...more] = of?.k === 'found' ? of.found : [];
+        const id = type && isType(type.decl) && more.length === 0 ? type.decl.id : undefined;
+        const said = makers.has(target.name) ? 'creates' : 'uses';
+        const sure = of?.k === 'found' && of.sure;
+        if (id && id !== from) links.wires.push({ from, to: id, kind: said, site, sure });
         continue;
       }
       if (value?.k !== 'found') continue;
