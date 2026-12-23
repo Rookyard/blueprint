@@ -9,6 +9,7 @@ import type { DebugProtocol } from '@vscode/debugprotocol';
 import { AppError, type DebugLanguage, type DebugValue, type StopOnErrors } from '../../../shared';
 import { programEnv, type Running, runOnce } from '../../agents/launch';
 import type { DriverEvents, DriverFrame, DriverPause, DriverStart } from '../driver';
+import { projectPathOf } from '../places';
 import type { BuildKit } from './build';
 import { DapClient } from './client';
 import { getDebugger, type NativeDebugger, type NativeHome } from './native-home';
@@ -37,6 +38,8 @@ export interface Built {
   temporary?: string;
 }
 export type Recipe = (kit: BuildKit) => Promise<Built>;
+/** Code without a source, which LLDB calls `tea-shop\`main` and puts beside the program. */
+const isBare = ({ source }: Frame) => !!source?.path?.includes('`');
 type Values = DebugProtocol.VariablesResponse['body'];
 
 const PANIC = 'rust_panic';
@@ -294,9 +297,12 @@ export class NativeSession extends DapSession {
         return false;
       }
       if (!this.entry.length) return false;
-      // Others have functions with this name too. The first thing it does can be a piece of the library.
+      // Others have functions with this name too, and so does what starts the program. The first thing it
+      // does can be a piece of the library.
       const near = await this.rawStack(peer, peer.thread, 6).catch(() => []);
-      if (!near.some(({ source }) => source?.path?.startsWith(this.start.root))) return onward();
+      const isOurs = (frame: Frame) =>
+        !isBare(frame) && projectPathOf(this.start.root, frame.source?.path ?? '') !== null;
+      if (!near.some(isOurs)) return onward();
       this.because = 'start';
       this.entry = [];
       void this.setStopOnErrors(this.errors).catch(() => {});
@@ -345,12 +351,12 @@ export class NativeSession extends DapSession {
 
   // What it shows.
 
-  protected showFrame({
-    name,
-    source,
-    presentationHint,
-  }: Frame): Pick<DriverFrame, 'name' | 'file' | 'system'> {
-    const file = source?.path ?? null;
+  protected override isOthers(frame: Frame): boolean {
+    return isBare(frame) ? this.start.skip('/usr/lib/system') : super.isOthers(frame);
+  }
+  protected showFrame(frame: Frame): Pick<DriverFrame, 'name' | 'file' | 'system'> {
+    const { name, source, presentationHint } = frame;
+    const file = isBare(frame) ? null : (source?.path ?? null);
     const system =
       !file ||
       presentationHint === 'subtle' ||

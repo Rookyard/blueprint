@@ -36,7 +36,16 @@ export function runOf(id: string): CppRun | null {
   }
 }
 const isSource = (file: string) => /\.(c|cc|cpp|cxx|c\+\+|m|mm)$/i.test(file);
-export const isPlainC = (file: string) => /\.c$/i.test(file);
+/** Objective-C is C with more in it. Only `.mm` is C++ with the same. */
+export const isPlainC = (file: string) => /\.(c|m)$/i.test(file);
+/** `#import <Foundation/Foundation.h>` and `@import AppKit;` */
+export const partsIn = (text: string): string[] => [
+  ...new Set(
+    [...text.matchAll(/^[ \t]*(?:#[ \t]*(?:import|include)[ \t]*<(\w+)\/|@import[ \t]+(\w+))/gm)].flatMap(
+      ([, first, second]) => first ?? second ?? [],
+    ),
+  ),
+];
 /** Comments and texts could have anything in them. */
 const STARTS = /^[ \t]*(?:[\w:]+\s+)*(?:int|void|auto)\s+(?:\w+\s+)*w?main\s*\(/m;
 const isTestName = (name: string) => /(^|[-_.])tests?([-_.]|$)|tests?$/i.test(name);

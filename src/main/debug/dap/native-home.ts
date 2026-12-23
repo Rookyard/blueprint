@@ -23,23 +23,42 @@ export interface NativeHome {
   debugger: NativeDebugger | null;
   /** For the PATH of what's started. */
   folders: string[];
+  /** On a Mac: where the headers of the system are. */
+  headers?: string;
 }
 const list = (computer: Computer, folder: string) => computer.list?.(folder) ?? Promise.resolve([]);
 
 /** Apple keeps its tools in Xcode or beside it, and says in a link which of them counts. */
-async function appleFolders(computer: Computer): Promise<string[]> {
+async function appleHomes(computer: Computer): Promise<string[]> {
   if (computer.platform !== 'darwin') return [];
+  const asked = readEnv(computer.env, 'DEVELOPER_DIR');
   const chosen = await computer.follow?.('/var/db/xcode_select_link');
-  const homes = [
+  return [
+    ...(asked ? [asked] : []),
     ...(chosen ? [chosen] : []),
     '/Applications/Xcode.app/Contents/Developer',
     '/Library/Developer/CommandLineTools',
   ];
-  return homes.flatMap((home) => [
+}
+const appleFolders = async (computer: Computer) =>
+  (await appleHomes(computer)).flatMap((home) => [
     path.posix.join(home, 'Toolchains/XcodeDefault.xctoolchain/usr/bin'),
     path.posix.join(home, 'usr/bin'),
   ]);
+async function appleHeaders(computer: Computer): Promise<string | undefined> {
+  for (const home of await appleHomes(computer))
+    for (const inside of ['Platforms/MacOSX.platform/Developer/SDKs', 'SDKs']) {
+      const folder = path.posix.join(home, inside, 'MacOSX.sdk');
+      if ((await list(computer, path.posix.join(folder, 'usr/include'))).includes('stdio.h')) return folder;
+    }
+  return undefined;
 }
+/**
+ * What a compiler that's started directly has to be told. `/usr/bin/cc` on a Mac finds the system's headers
+ * and says where they are. The compiler behind it, and one from Homebrew, don't look.
+ */
+export const compilerEnv = (home: NativeHome, env: Record<string, string>): Record<string, string> =>
+  home.headers && !env.SDKROOT ? { ...env, SDKROOT: home.headers } : env;
 /** Installers of LLVM often leave the PATH alone. */
 async function toolFolders(computer: Computer): Promise<string[]> {
   const { platform, home, env } = computer;
@@ -72,14 +91,16 @@ async function toolFolders(computer: Computer): Promise<string[]> {
 }
 
 export async function findNative(computer: Computer = thisComputer): Promise<NativeHome> {
+  const headers = await appleHeaders(computer);
   const folders = [...(await searchFolders(computer)), ...(await toolFolders(computer))];
+  const found = { folders, ...(headers && { headers }) };
   // Before version 18 it was called `lldb-vscode`.
   const lldb =
     (await findProgram(['lldb-dap'], computer, folders)) ??
     (await findProgram(['lldb-vscode'], computer, folders));
-  if (lldb) return { debugger: { kind: 'lldb', file: lldb }, folders };
+  if (lldb) return { debugger: { kind: 'lldb', file: lldb }, ...found };
   const gdb = await findProgram(['gdb'], computer, folders);
-  return { debugger: gdb ? { kind: 'gdb', file: gdb } : null, folders };
+  return { debugger: gdb ? { kind: 'gdb', file: gdb } : null, ...found };
 }
 /** On a Mac `/usr/bin/cc` is always there, and without Apple's tools it only opens a window that offers them. */
 export async function findTool(

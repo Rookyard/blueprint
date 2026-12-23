@@ -13,10 +13,19 @@ import {
   findCppTargets,
   idOf,
   isPlainC,
+  partsIn,
   runOf,
 } from './cpp-targets';
 import { type Built, NativeSession } from './native';
-import { findNative, findTool, getDebugger, isProgram, missing, type NativeHome } from './native-home';
+import {
+  compilerEnv,
+  findNative,
+  findTool,
+  getDebugger,
+  isProgram,
+  missing,
+  type NativeHome,
+} from './native-home';
 import { inFolder } from './skim';
 
 const windows = process.platform === 'win32';
@@ -94,6 +103,15 @@ async function withCMake(run: CppRun, folder: string, home: NativeHome, kit: Bui
   return program;
 }
 
+/** Objective-C says at its top which parts of macOS it uses, and the program has to be put together with them. */
+async function appleParts(source: string, { headers }: NativeHome): Promise<string[]> {
+  if (!headers || !/\.mm?$/i.test(source)) return [];
+  const names = partsIn(await fs.readFile(source, 'utf8').catch(() => ''));
+  const at = (name: string) => path.join(headers, 'System/Library/Frameworks', `${name}.framework`);
+  const there = await Promise.all(names.map((name) => exists(at(name))));
+  return names.filter((_, index) => there[index]);
+}
+
 async function build(
   found: CppRun,
   buildFolder: string | null,
@@ -125,8 +143,14 @@ async function build(
   const source = path.join(root, found.what);
   // Clang leaves out what it thinks another library knows, like what's in a `std::string`.
   const whole = /clang/.test(path.basename(compiler)) ? ['-fstandalone-debug'] : [];
-  const args = ['-g', '-O0', '-Wall', ...whole, source, '-o', file, ...(windows ? [] : ['-lm', '-pthread'])];
-  if (!(await runStep({ file: compiler, args, cwd: path.dirname(source), env: kit.env }, kit))) {
+  const parts = await appleParts(source, home);
+  const args = [
+    ...['-g', '-O0', '-Wall', ...whole, source, '-o', file],
+    ...(windows ? [] : ['-lm', '-pthread']),
+    ...parts.flatMap((name) => ['-framework', name]),
+  ];
+  const env = compilerEnv(home, kit.env);
+  if (!(await runStep({ file: compiler, args, cwd: path.dirname(source), env }, kit))) {
     await fs.rm(temporary, { recursive: true, force: true });
     throw DOES_NOT_BUILD();
   }
