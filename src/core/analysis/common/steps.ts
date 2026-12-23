@@ -28,6 +28,8 @@ export class CommonSteps extends TreeSteps {
   ) {
     super(tree);
   }
+  /** What `Self` stands for. */
+  selfName = '';
   code(node: CodeNode | undefined): string {
     return this.text(node);
   }
@@ -357,6 +359,8 @@ export class CommonSteps extends TreeSteps {
       )
     ) {
       const made = at('type', 'name', 'constructor') ?? first;
+      if (made && this.selfName && /^(Self|self|static)$/.test(this.text(made)))
+        return { t: 'call', fn: { t: 'name', name: this.selfName }, args: [], made: true };
       if (made)
         return {
           t: 'call',
