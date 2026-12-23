@@ -129,4 +129,25 @@ describe('reading code in another process', () => {
       vi.useRealTimers();
     }
   });
+  it('leaves out a file that a change made endless', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { client, hangAt, starts } = together();
+      await client.get();
+      hangAt('b.ts');
+      await writeFile(path.join(root, 'b.ts'), 'export function b(): number { return 3; }\nlet endless;\n');
+      await client.filesChanged(['b.ts']);
+      while (starts() < 2) {
+        await vi.advanceTimersByTimeAsync(5000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const graph = await client.get();
+      expect(graph.files['b.ts']?.problem).toContain('stopped the code reader');
+      expect(Object.keys(graph.symbols)).toEqual(['a.ts#a']);
+      expect(starts()).toBe(2);
+      await client.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
