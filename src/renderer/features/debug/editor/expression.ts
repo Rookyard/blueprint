@@ -11,10 +11,12 @@ export function expressionAt(
   while (from > 0 && NAME.test(line.charAt(from - 1))) from--;
   while (to < line.length && NAME.test(line.charAt(to))) to++;
   if (from === to || /\d/.test(line.charAt(from))) return null;
+  // `@name` in Ruby.
+  while (line.charAt(from - 1) === '@') from--;
   const word = from;
   for (;;) {
     const before = line.slice(0, from);
-    const dot = /(\?\.|\.)$/.exec(before);
+    const dot = /(\?\.|\.|(?<=[\w\])])->)$/.exec(before);
     if (!dot) break;
     let at = from - dot[0].length;
     // `...rest` is not a dot after something.

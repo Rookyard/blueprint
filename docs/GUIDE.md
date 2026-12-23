@@ -243,8 +243,37 @@ send your work somewhere else, nothing runs until you've seen them and said yes.
 - **Errors.** It stops at errors nobody caught. "Ask your agent about this" puts the error, the way there and the
   values in a message, which you read and send yourself.
 
-What you need: for JavaScript and TypeScript, your own Node.js. For Python, `debugpy` in the project's environment. For Go,
-Delve. If something is missing, Blueprint says which command gets it. It doesn't install anything by itself.
+### What it needs for each language
+
+The debugger uses the tools of the language itself, the ones you have or would install anyway. If something is
+missing, Blueprint says which command gets it. It doesn't install anything by itself, and it builds only after `F5`.
+
+| Language                  | What it needs                               | What you can start                                                        |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
+| JavaScript and TypeScript | Node.js                                     | Scripts from `package.json`, files, tests                                 |
+| Python                    | `debugpy` in the project's environment      | Files, modules, tests                                                     |
+| Go                        | Delve                                       | Packages, tests, single files                                             |
+| Rust                      | Cargo and LLDB                              | Programs, examples, tests of a package or of one file, a file by itself   |
+| C and C++                 | A compiler, and LLDB or GDB 14 and newer    | CMake and Make targets, a file by itself, a program that's there already  |
+| Zig                       | Zig and LLDB                                | Programs from `build.zig`, a file by itself, the tests in a file          |
+| Swift                     | Swift with its own LLDB (Xcode has it)      | Programs of a package, `main.swift` by itself                             |
+| C# and F#                 | .NET 8 or newer, and `netcoredbg`           | Projects that make a program                                              |
+| Ruby                      | `rdbg`, which comes with Ruby 3.1 and newer | Scripts, tests, RSpec, the Rails server                                   |
+
+LLDB means `lldb-dap`. On a Mac it comes with Apple's command line tools (Xcode 16 and newer), on Windows with LLVM.
+
+Good to know:
+
+- **Rust, C and C++ on Windows.** Programs built with Microsoft's tools, which is how Rust does it there by default,
+  keep what a debugger needs in a separate `.pdb` file. LLDB reads it: lines, steps and simple values work. Lists,
+  texts and maps can look raw. Programs built with Clang or MinGW show all of it.
+- **On Windows these programs can open a window of their own**, and print and read there.
+- **CMake.** Set up a build folder once, with `-DCMAKE_BUILD_TYPE=Debug`. Blueprint finds it and builds the target you
+  pick. A release build runs too, but lines and values are missing, and Blueprint says so.
+- **Rust.** It stops at every panic, with what the panic says. You can ask for names, fields and sums, not for functions.
+- **C and C++.** "Every error" also stops where something is thrown, before anybody catches it.
+- **Ruby.** Pointing at a name shows it. Behind a dot everything in Ruby runs something, so ask for that yourself.
+- **C#.** What you type doesn't reach the program while it's debugged. Test projects can't be started here yet.
 
 Only programs you start are followed, and only on this computer. Pages in a browser aren't, for now.
 

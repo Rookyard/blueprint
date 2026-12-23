@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { findProgram } from '../../../../src/main/agents/find';
 import { cppDriver, cppDriverWith } from '../../../../src/main/debug/dap/cpp';
 import { findNative, findTool } from '../../../../src/main/debug/dap/native-home';
+import { closeWorlds, debugWorld } from '../world';
 import { lineOf, local, makeProject, watch } from './world';
 
 const home = await findNative();
@@ -185,6 +186,25 @@ int main() {
       expect.objectContaining({ kind: 'error', file: path.join(project.root, 'a.c'), line: 2 }),
     );
     expect(seen.text('problem')).toContain("doesn't build");
+  });
+
+  it('is the same to the screen as any other language', async () => {
+    const text =
+      '#include <vector>\n#include <algorithm>\nint main() {\n  std::vector<int> all{3, 1, 2};\n  std::sort(all.begin(), all.end(), [](int a, int b) {\n    return a < b;\n  });\n  return all[0];\n}\n';
+    const w = await debugWorld({ 'sort.cpp': text });
+    const [target] = await w.debug.targets();
+    expect(target).toMatchObject({ language: 'cpp', path: 'sort.cpp' });
+    await w.debug.setBreakpoint({ path: 'sort.cpp', line: 6 });
+    const { id } = await w.start({ targetId: target?.id });
+    expect(await w.paused(id)).toMatchObject({ why: 'breakpoint', at: { path: 'sort.cpp', line: 6 } });
+    const frames = await w.debug.stack(id);
+    expect(frames[0]).toMatchObject({ from: 'project', path: 'sort.cpp' });
+    expect(frames.find(({ name }) => name === 'main')).toMatchObject({ from: 'project', line: 5 });
+    expect(new Set(frames.slice(1, -4).map(({ from }) => from))).toContain('system');
+    const again = await w.debug.again(id);
+    expect(await w.paused(again.id)).toMatchObject({ at: { line: 6 } });
+    await w.debug.stop(again.id);
+    await closeWorlds();
   });
 
   it.skipIf(!cmake)('builds with CMake where somebody set it up, and finds the program', async () => {

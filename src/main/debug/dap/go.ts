@@ -340,17 +340,18 @@ function toTarget({ run, title, kind, path: file }: GoFound, home: GoHome): Debu
   };
 }
 
-export const goDriver: DebugDriver = {
+/** Tests bring their own way to find it. */
+export const goDriverWith = (look: () => Promise<GoHome>): DebugDriver => ({
   language: 'go',
   find: async (project) => {
     const found = await findGoTargets(project);
     if (!found.length) return [];
-    const home = await findGo();
+    const home = await look();
     return found.map((one) => toTarget(one, home));
   },
   forFile: async (project, file) => {
     const found = await goFile(project, file);
-    return found && toTarget(found, await findGo());
+    return found && toTarget(found, await look());
   },
   start: async (start, events) => {
     const run = start.target && runOf(start.target.id);
@@ -360,7 +361,7 @@ export const goDriver: DebugDriver = {
         "There's nothing here to start.",
         'Choose a package or its tests.',
       );
-    const home = await findGo();
+    const home = await look();
     if (!home.go)
       throw new AppError('needs', "Go isn't installed.", 'Get it from go.dev, then try once more.');
     if (!home.dlv) throw new AppError('needs', "Delve isn't installed, and Go needs it for this.", GET_DELVE);
@@ -371,4 +372,5 @@ export const goDriver: DebugDriver = {
     await session.open();
     return session;
   },
-};
+});
+export const goDriver = goDriverWith(() => findGo());
