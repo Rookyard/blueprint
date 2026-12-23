@@ -178,6 +178,45 @@ describe.each(Object.entries(CASES))(
   },
 );
 
+describe('Programs built for the computer itself', () => {
+  it.each(['Rust', 'C++', 'Swift'])(
+    '%s stops at the start of its own code, not in what starts it',
+    async (name) => {
+      const { driver: make, files, file } = CASES[name] as Case;
+      const driver = await make();
+      const project = await makeProject(files);
+      const seen = await watch(driver, project, await driver.forFile(project, file), {
+        input: { stopAtStart: true },
+        breakpoints: { [file]: [{ id: 'third', line: 3 }] },
+      });
+      expect(await seen.pause()).toMatchObject({ why: 'start' });
+      expect((await seen.session.stack())[0]).toMatchObject({
+        file: path.join(project.root, file),
+        line: 2,
+        system: false,
+      });
+    },
+  );
+  it.each([
+    ['C++', 'clang++'],
+    ['Swift', 'swiftc'],
+  ])('%s on a Mac is told where the headers are', async (name, compiler) => {
+    const home = { ...(await native([compiler, 'swift'])), headers: '/Developer/SDKs/MacOSX.sdk' };
+    const driver = (name === 'Swift' ? swiftDriverWith : cppDriverWith)(async () => home);
+    const { files, file } = CASES[name] as Case;
+    const project = await makeProject(files);
+    const start = async (env: Record<string, string>) => {
+      const target = await driver.forFile(project, file);
+      const seen = await watch(driver, project, target, { input: { env } });
+      await seen.end();
+      return seen.text();
+    };
+    expect(await start({})).toContain('headers from /Developer/SDKs/MacOSX.sdk');
+    // The person's own word counts more.
+    expect(await start({ SDKROOT: '/mine' })).toContain('headers from /mine');
+  });
+});
+
 describe('Without a debugger', () => {
   it('names it, and how to get it', async () => {
     const { folder } = await tools({ cargo: 'cargo', dotnet: 'dotnet' });

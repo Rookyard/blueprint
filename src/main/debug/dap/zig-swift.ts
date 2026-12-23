@@ -7,7 +7,15 @@ import { runOnce } from '../../agents/launch';
 import type { DebugDriver, DebugProject, DriverStart } from '../driver';
 import { type BuildKit, DOES_NOT_BUILD, runStep } from './build';
 import { type Built, NativeSession } from './native';
-import { findNative, findTool, getDebugger, isProgram, missing, type NativeHome } from './native-home';
+import {
+  compilerEnv,
+  findNative,
+  findTool,
+  getDebugger,
+  isProgram,
+  missing,
+  type NativeHome,
+} from './native-home';
 import { folderOf, nameOf, nearTop, skim } from './skim';
 
 type Language = 'zig' | 'swift';
@@ -166,7 +174,8 @@ async function build(
       : [...(isTests ? ['test', '--test-no-exec'] : ['build-exe']), source, `-femit-bin=${file}`];
   const tool = await need(language === 'swift' ? 'swiftc' : 'zig');
   // Zig leaves what it needs in between where it's started.
-  if (!(await runStep({ file: tool, args, cwd: temporary, env: kit.env }, kit))) {
+  const env = language === 'swift' ? compilerEnv(home, kit.env) : kit.env;
+  if (!(await runStep({ file: tool, args, cwd: temporary, env }, kit))) {
     await fs.rm(temporary, { recursive: true, force: true });
     throw DOES_NOT_BUILD();
   }

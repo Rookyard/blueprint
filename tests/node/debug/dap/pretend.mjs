@@ -22,6 +22,7 @@ if (who === 'cargo') {
   }
 } else if (who === 'compiler') {
   const file = args.find((arg) => arg.startsWith('-femit-bin='))?.slice('-femit-bin='.length) ?? after('-o');
+  if (process.env.SDKROOT) console.error(`headers from ${process.env.SDKROOT}`);
   if (file) make(file);
 } else if (who === 'dotnet') {
   if (args[0] === 'msbuild') console.log(path.resolve('bin/Debug/tea.dll'));
@@ -52,6 +53,8 @@ function speak(input, output, prints) {
   let seq = 0;
   let rest = Buffer.alloc(0);
   let points = [];
+  let functions = [];
+  let program = '';
   let inTerminal = false;
   /** The file and line it stands at. */
   let at = null;
@@ -73,6 +76,13 @@ function speak(input, output, prints) {
     if (prints === 'own') process.stdout.write(SAYS);
     if (prints === 'events' || (prints === 'terminal' && !inTerminal))
       event('output', { category: 'stdout', output: SAYS });
+    // Asked to stop in a function of this name, LLDB finds the one that starts the program first.
+    if (functions.some((name) => /main/.test(name)) && prints === 'terminal') {
+      const name = `${path.basename(program)}\`main`;
+      const source = { name, path: path.join(path.dirname(program), name), sourceReference: 7 };
+      at = { file: source.path, source, line: 1 };
+      return stop('function breakpoint', { hitBreakpointIds: [1] });
+    }
     const [first] = points;
     if (!first) return end();
     at = { file: first.file, line: first.line };
@@ -80,7 +90,9 @@ function speak(input, output, prints) {
   };
   const answers = {
     initialize: () => ({ supportsConfigurationDoneRequest: true }),
-    launch: () => undefined,
+    launch: (given) => {
+      program = given.program ?? '';
+    },
     attach: () => undefined,
     setBreakpoints: ({ source, breakpoints }) => {
       points = points.filter(({ file }) => file !== source.path);
@@ -88,14 +100,15 @@ function speak(input, output, prints) {
       points.push(...mine);
       return { breakpoints: mine.map(({ id, line }) => ({ id, line, verified: true })) };
     },
-    setFunctionBreakpoints: ({ breakpoints }) => ({
-      breakpoints: breakpoints.map(() => ({ verified: true })),
-    }),
+    setFunctionBreakpoints: ({ breakpoints }) => {
+      functions = breakpoints.map(({ name }) => name);
+      return { breakpoints: breakpoints.map(() => ({ verified: true })) };
+    },
     setExceptionBreakpoints: () => ({}),
     configurationDone: () => void setTimeout(run, 10),
     threads: () => ({ threads: [{ id: 1, name: 'main' }] }),
     stackTrace: () => {
-      const own = { id: 2, name: 'main', line: at.line, column: 1, source: { path: at.file } };
+      const own = { id: 2, name: 'main', line: at.line, column: 1, source: at.source ?? { path: at.file } };
       const library = {
         id: 1,
         name: 'print',
@@ -126,7 +139,12 @@ function speak(input, output, prints) {
       at.line++;
       setTimeout(() => stop('step'), 5);
     },
-    continue: () => void setTimeout(end, 5),
+    continue: () => {
+      const [first] = points;
+      if (!at.source || !first) return void setTimeout(end, 5);
+      at = { file: first.file, line: 2 };
+      setTimeout(() => stop('function breakpoint', { hitBreakpointIds: [1] }), 5);
+    },
     disconnect: () => void setTimeout(() => process.exit(0), 20),
   };
   const take = (message) => {
