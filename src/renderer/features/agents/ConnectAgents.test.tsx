@@ -255,6 +255,17 @@ describe('with only a desktop app, or nothing', () => {
     await press("It's somewhere else");
     expect(await screen.findByText('The one you picked, signed in with your plan')).toBeTruthy();
   });
+  it('makes the one obvious step the strong button: signing in to the one that is here', async () => {
+    const from = { from: 'desktop-app', desktopApp: { name: 'Claude' } } as const;
+    await start('setup', { here: [{ ...claude, ...from, signedIn: 'no' }, codex] });
+    const look = (name: string) => screen.getByRole('button', { name }).className;
+    expect(look('Sign in to Claude Code')).toMatch(/primary/);
+    expect(look('Sign in to Codex')).not.toMatch(/primary/);
+    cleanup();
+    await start('setup', { here: [codex, claude] });
+    expect(look('Connect Claude Code')).toMatch(/primary/);
+    expect(look('Sign in to Codex')).not.toMatch(/primary/);
+  });
   it('says where a found one came from', async () => {
     const from = { from: 'desktop-app', desktopApp: { name: 'Claude' } } as const;
     await start('setup', { here: [{ ...claude, ...from }] });
