@@ -180,11 +180,24 @@ export class Thread {
       talk.tell('NodeWorker.enable', { waitForDebuggerOnStart: true }),
       ...[...this.options.points.values()].map(({ file, list }) => this.setPoints(file, list)),
     ]);
-    await talk.tell('Runtime.runIfWaitingForDebugger');
+    await this.letGo();
   }
+  /**
+   * A program says where it can be reached, and only then begins to wait. On a slow disk our word to go on
+   * comes in between, and it would wait forever for the next one. To a program that runs it means nothing.
+   */
+  private async letGo(again = [50, 150, 400, 1000, 2500, 5000]) {
+    await this.talk.tell('Runtime.runIfWaitingForDebugger');
+    const [wait, ...rest] = again;
+    if (wait === undefined || this.over) return;
+    this.reminder = setTimeout(() => void this.letGo(rest), wait);
+    this.reminder.unref();
+  }
+  private reminder?: NodeJS.Timeout;
   closed() {
     if (this.over) return;
     this.over = true;
+    clearTimeout(this.reminder);
     this.paused = null;
     clearTimeout(this.gateTimer);
     this.talk.closed();
