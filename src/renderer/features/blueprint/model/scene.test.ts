@@ -201,8 +201,10 @@ describe('a small project', () => {
     const files = { 'index.html': '', 'about.html': '', 'base.html': '' };
     const only = sceneOf(languages(makeGraph(files, ['index.html>about.html uses'])), { at: 'project' });
     expect(drawn(only)).toEqual(['index.html > about.html']);
-    const built = sceneOf(languages(makeGraph(files, ['about.html>base.html extends'])), { at: 'project' });
-    expect(drawn(built)).toEqual(['about.html > base.html']);
+    const styled = { ...files, 'look.css': 'heading:style' };
+    const calls = ['about.html>base.html extends', 'about.html>heading uses', 'base.html>look.css uses'];
+    const built = sceneOf(languages(makeGraph(styled, calls)), { at: 'project' });
+    expect(drawn(built)).toEqual(['about.html > base.html', 'about.html > look.css', 'base.html > look.css']);
   });
   it('puts a header into the box of the code it announces', () => {
     const graph = makeGraph(

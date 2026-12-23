@@ -853,7 +853,9 @@ function hideSecondHand(atlas: Atlas, wires: SceneWire[]) {
   const into = new Map<string, Set<string>>();
   for (const w of wires) if (!w.minor) into.set(w.to, (into.get(w.to) ?? new Set()).add(w.from));
   for (const w of wires) {
-    if (w.minor || !w.links.every(({ to }) => isSheet(languageOf(to)))) continue;
+    // A page that others build on loads its stylesheet itself.
+    if (w.minor || languageOf(w.from) === 'html') continue;
+    if (!w.links.every(({ to }) => isSheet(languageOf(to)))) continue;
     const isRule = w.links.every(({ from }) => isSheet(languageOf(from)));
     const both = [...(into.get(w.to) ?? [])].filter((id) => into.get(w.from)?.has(id));
     if (both.some((id) => isRule || languageOf(id) === 'html')) w.minor = true;
