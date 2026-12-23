@@ -74,7 +74,9 @@ export interface Decl {
   isPart?: boolean;
   /** Written somewhere else for a type that isn't its own: `static decimal Sum(this Cart cart)`. */
   isAdded?: boolean;
-  /** Has code, and is used like something that's kept: `Total => Items.Sum()`. */
+  /** A type that's a component: making one shows it. */
+  isShown?: boolean;
+  /** Used like a value, although there's code behind it: a getter. */
   isRead?: boolean;
 }
 
@@ -105,7 +107,7 @@ export interface BoxRule {
   /** Without these, the parts of the node called `name`, `body`, `parameters` and `return_type`. */
   name?: From<CodeNode | undefined>;
   /** When that isn't what is written: `constructor`, or `addItem:count:` in several pieces. `name` is where it is. */
-  called?: string | From<string>;
+  called?: string | From<string | undefined>;
   body?: From<CodeNode | undefined>;
   params?: From<CodeNode | undefined>;
   returns?: From<CodeNode | undefined>;
@@ -121,13 +123,19 @@ export interface BoxRule {
   ty?: From<Ty | undefined>;
   /** Goes through what's in it, in place of the usual way. */
   inside?: () => void;
+  /** A type that people see on the screen. Its box is a component, and `shows` is the code that says what it shows. */
+  isShown?: From<boolean>;
+  shows?: From<CodeNode | undefined>;
+  /** Used like a value: a getter. */
+  isRead?: boolean | From<boolean>;
   isHidden?: From<boolean>;
   isExported?: From<boolean>;
   isAsync?: From<boolean>;
+  /** What it says about itself, when that isn't a comment above it: `@doc "Adds one."` */
+  doc?: From<string | undefined>;
   /** Written in place of `add(item: Item): Cart`. */
   signature?: From<string>;
   isPart?: From<boolean>;
-  isRead?: boolean;
 }
 
 /** Does everything itself. With `rule`, the steps know where the parts of such a box are. */
@@ -172,8 +180,14 @@ export interface Spec {
   absolute?: (path: string[], place: Place, project: CommonProject) => string[] | undefined;
   /** Files that an import means, the likeliest first. Without it, `files.ts` looks. */
   locate?: (item: Import, from: ProjectPath, project: CommonProject) => ProjectPath[];
+  /** Another file whose imports count here as well: the one that this is a `part of`. */
+  borrows?: (path: ProjectPath, project: CommonProject) => ProjectPath | undefined;
   /** What a package from outside is called. Undefined for what comes with the language. */
   packageOf?: (item: Import) => string | undefined;
+  /** A name from another file is always brought in, so one that nobody brought isn't looked for by name alone. */
+  isExact?: boolean;
+  /** What a type doesn't have isn't there. Otherwise `State::Open` is taken for a `State`. */
+  hasOnlyMembers?: boolean;
   /** Functions are shared by the whole program and only visible where they're announced, as in C. */
   isGlobal?: boolean;
   /** Both files are in one program, as far as the settings say. */

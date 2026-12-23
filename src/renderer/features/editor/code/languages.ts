@@ -1,5 +1,5 @@
 /** Finds the language of a file by its name and loads it the first time it's needed. */
-import type { LanguageDescription, LanguageSupport } from '@codemirror/language';
+import { LanguageDescription, type LanguageSupport } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { baseName, extensionOf, type ProjectPath } from '../../../../shared';
 
@@ -48,7 +48,29 @@ const BY_EXTENSION: Record<string, string> = {
   rake: 'Ruby',
   ru: 'Ruby',
   gemspec: 'Ruby',
+  godot: 'Properties files',
+  tscn: 'Properties files',
+  tres: 'Properties files',
 };
+
+/** Languages that `language-data` doesn't have. */
+const OWN = [
+  LanguageDescription.of({
+    name: 'Elixir',
+    extensions: ['ex', 'exs'],
+    load: () => import('./modes').then((modes) => modes.elixir()),
+  }),
+  LanguageDescription.of({
+    name: 'Zig',
+    extensions: ['zig', 'zon'],
+    load: () => import('./modes').then((modes) => modes.zig()),
+  }),
+  LanguageDescription.of({
+    name: 'GDScript',
+    extensions: ['gd'],
+    load: () => import('./modes').then((modes) => modes.gdscript()),
+  }),
+];
 
 export function languageOf(path: ProjectPath): LanguageDescription | null {
   const name = baseName(path);
@@ -56,6 +78,8 @@ export function languageOf(path: ProjectPath): LanguageDescription | null {
   const wanted =
     BY_NAME[name.toLowerCase()] ?? (name.startsWith('.env.') ? 'Properties files' : BY_EXTENSION[extension]);
   if (wanted) return languages.find((l) => l.name === wanted) ?? null;
+  const own = extension ? OWN.find((l) => l.extensions.includes(extension)) : undefined;
+  if (own) return own;
   return (
     languages.find((l) => l.filename?.test(name)) ??
     (extension ? languages.find((l) => l.extensions.includes(extension)) : undefined) ??

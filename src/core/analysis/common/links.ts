@@ -32,7 +32,7 @@ type Value =
   | { k: 'typed'; is: Typed; sure: boolean }
   | { k: 'space'; path: string }
   /** What an interface or a struct with functions in it promises. */
-  | { k: 'promised'; member: string; gives?: Typed }
+  | { k: 'promised'; member: string; gives?: Typed; isRead?: boolean }
   /** From outside the project, so certainly not a box. */
   | { k: 'outside' };
 const OUTSIDE: Value = { k: 'outside' };
@@ -208,7 +208,8 @@ export class CommonProject {
       }
       for (const path of homes) push(index.homes, path, module);
       for (const item of module.imports) {
-        if (!item.path || item.isQuiet || module.spec.keepsImports) continue;
+        // Where names are always brought in, what one file brings in is only for that file.
+        if (!item.path || item.isQuiet || module.spec.keepsImports || module.spec.isExact) continue;
         if (module.spec.isGlobal) {
           // Every file of a namespace says the same, and what stands outside of one is only for its own file.
           const said = [item.scope.path, item.path, item.as ?? '', item.all ? '*' : ''].join('|');
@@ -324,18 +325,23 @@ export class CommonProject {
     this.index.owns.set(scope, wholes);
     for (let count = scope.on?.path.length ?? 0; count > 0; count--) {
       const key = this.typeKey({ type: { path: scope.on!.path.slice(0, count) }, place });
-      const whole = key === undefined ? undefined : this.index.wholes.get(key);
+      // Of a type from outside there's only what this project adds to it.
+      const whole = this.index.wholes.get(key ?? `?${scope.on!.path[count - 1]}`);
       if (whole) wholes.push(whole);
     }
     return wholes;
   }
   /** Something it's made on top of isn't in this project, so any name could be from there. */
   private isOpen(whole: Whole | undefined, depth = 0): boolean {
-    if (!whole || depth > DEEPEST) return true;
+    if (!whole || depth > DEEPEST || whole.key.startsWith('?')) return true;
     return whole.bases.some((base) => {
       const key = this.typeKey(base);
       return key === undefined || this.isOpen(this.index.wholes.get(key), depth + 1);
     });
+  }
+  /** There's a type or a function with this full name. */
+  isThere(path: string[]): boolean {
+    return this.index.full.has(path.join('.'));
   }
   isSpace(path: string[]): boolean {
     return this.index.spaces.has(path.join('.'));
@@ -551,10 +557,12 @@ export class CommonProject {
         ? rest.reduce<Value | undefined>((of, name) => of && this.memberOf(of, name, place), owner)
         : OUTSIDE;
     }
+    if (spec.isExact) return /^_*\p{Lu}/u.test(first) ? OUTSIDE : undefined;
     if (!isCalled || spec.common?.has(first)) return undefined;
     if (spec.hasBareMembers && scope.on && this.isOpen(owners[0])) return undefined;
     return this.uniqueNamed(first, module);
   }
+  /** `add(tea)` in a method of the same type. The type itself is looked up from outside of it. */
   /** Through the imports of this file. */
   private brought(path: string[], place: Place): Value | undefined {
     const { module, scope } = place;
@@ -581,7 +589,9 @@ export class CommonProject {
           : this.inFiles(this.filesOf(item, module), path);
       if (found && found.k !== 'outside') return found;
     }
-    return undefined;
+    const other = module.spec.borrows?.(module.path, this);
+    const lender = other !== undefined && other !== module.path ? this.modules.get(other) : undefined;
+    return lender && this.brought(path, { module: lender, scope: { path: [], wall: 0 } });
   }
   private inFiles(files: ProjectPath[], path: string[]): Value | undefined {
     for (const file of files) {
@@ -609,7 +619,7 @@ export class CommonProject {
   }
   /** The only one in the whole project. */
   private uniqueNamed(name: string, module: CommonModule): Value | undefined {
-    if (name.length < 3) return undefined;
+    if (name.length < 3 || module.spec.isExact) return undefined;
     const all = (this.index.name.get(name) ?? []).filter(
       (found) => found.decl.id && !found.decl.isHidden && found.module.spec.id === module.spec.id,
     );
@@ -667,6 +677,7 @@ export class CommonProject {
       const whole = this.index.wholes.get(key);
       const type = { path: pathTo(first.decl) };
       const own = whole && this.memberOfWhole(whole, name, of.sure, 0);
+      if (!own && first.module.spec.hasOnlyMembers) return undefined;
       // `State::Open` is a `State`.
       return own ?? { k: 'typed', is: { type, place: this.placeOf(first) }, sure: of.sure };
     }
@@ -746,7 +757,7 @@ export class CommonProject {
     if (asked) {
       const place = this.placeOf(asked);
       const gives = asked.decl.gives && { type: filled(asked.decl.gives, given), place };
-      return { k: 'promised', member: `${whole.key}.${name}`, gives };
+      return { k: 'promised', member: `${whole.key}.${name}`, gives, isRead: asked.decl.isRead };
     }
     // `toString` and the like are in every object there is.
     const keeps = (one: Found | undefined) =>
@@ -874,7 +885,8 @@ export class CommonProject {
       const [target, count] = ex.k === 'call' ? [ex.of, ex.count] : [ex, undefined];
       const value = this.value(target, place, kind === 'calls', 0);
       if (value?.k === 'promised') {
-        if (kind === 'calls') links.through.push({ from, member: value.member, kind, site });
+        if (kind === 'calls' || (kind === 'uses' && value.isRead))
+          links.through.push({ from, member: value.member, kind, site });
         continue;
       }
       if (value?.k === 'typed' && kind === 'calls' && target.k === 'name' && !module.spec.makers) {
@@ -907,7 +919,7 @@ export class CommonProject {
         if (type && decl.id === from) continue;
         // `Color color;` makes nothing where it's one of a few names.
         if (kind === 'creates' && decl.kind === 'type' && module.spec.isGlobal) continue;
-        const isShown = decl.kind === 'component' && kind !== 'extends';
+        const isShown = (decl.kind === 'component' || decl.isShown) && kind !== 'extends';
         const isHeld = kind === 'calls' && decl.kind === 'value';
         const said = isShown ? 'renders' : type && kind === 'calls' ? 'creates' : isHeld ? 'uses' : kind;
         links.wires.push({ from, to: decl.id, kind: said, site, sure: value.sure && fit.length === 1 });
