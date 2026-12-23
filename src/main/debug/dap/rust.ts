@@ -7,7 +7,7 @@ import { runOnce } from '../../agents/launch';
 import type { DebugDriver, DriverStart } from '../driver';
 import { type BuildKit, DOES_NOT_BUILD, placeIn, runStep } from './build';
 import { type Built, NativeSession } from './native';
-import { findNative, findTool, getDebugger, type NativeHome } from './native-home';
+import { findNative, findTool, getDebugger, missing, type NativeHome } from './native-home';
 import {
   commandOf,
   findRustTargets,
@@ -166,17 +166,18 @@ async function toTarget(found: RustFound, home: NativeHome): Promise<DebugTarget
   };
 }
 
-export const rustDriver: DebugDriver = {
+/** Tests bring their own way to find a debugger. */
+export const rustDriverWith = (look: () => Promise<NativeHome>): DebugDriver => ({
   language: 'rust',
   find: async (project) => {
     const found = await findRustTargets(project);
     if (!found.length) return [];
-    const home = await findNative();
+    const home = await look();
     return Promise.all(found.map((one) => toTarget(one, home)));
   },
   forFile: async (project, file) => {
     const found = await rustFile(project, file);
-    return found && toTarget(found, await findNative());
+    return found && toTarget(found, await look());
   },
   start: async (start, events) => {
     const run = start.target && runOf(start.target.id);
@@ -186,7 +187,7 @@ export const rustDriver: DebugDriver = {
         "There's nothing here to start.",
         'Choose a program or its tests.',
       );
-    const home = await findNative();
+    const home = await look();
     if (!home.debugger) throw missing();
     const session = new NativeSession(start, events, start.target?.title ?? run.name, 'rust', {
       ...home,
@@ -195,8 +196,5 @@ export const rustDriver: DebugDriver = {
     await session.open((kit) => build(run, start, home, kit));
     return session;
   },
-};
-export const missing = () => {
-  const { what, fix } = getDebugger();
-  return new AppError('needs', `This needs ${what}.`, fix);
-};
+});
+export const rustDriver = rustDriverWith(() => findNative());

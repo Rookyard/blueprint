@@ -57,6 +57,7 @@ const cppType = (type: string) =>
   )
     .replace(/\b(?:class|struct|enum) (?=\w)/g, '')
     .replace(/\bstd::basic_string<char>/g, 'std::string')
+    .replace(/\bstd::__detail::__unique_ptr_t</g, 'std::unique_ptr<')
     .replace(/\s+>/g, '>');
 export const typeName = (type: string, language: DebugLanguage): string =>
   language === 'rust' ? rustType(type) : language === 'cpp' ? cppType(type) : type;
