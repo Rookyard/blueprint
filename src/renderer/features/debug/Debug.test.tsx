@@ -225,3 +225,17 @@ test('values of the last stop never stand beside a new one for long', async () =
   slow.mockRestore();
   await waitFor(() => expect(values()).toBeTruthy());
 });
+
+test('a key right behind a step still means the same', async () => {
+  await pauseInSteep();
+  vi.spyOn(client.debug, 'step').mockImplementation(async (id) => {
+    const session = useDebug.getState().sessions.find((s) => s.id === id);
+    if (session) useDebug.setState({ sessions: [{ ...session, state: 'running', paused: undefined }] });
+  });
+  await press('debug.over');
+  expect(useDebug.getState().sessions[0]?.state).toBe('running');
+  // F5 would ask what to run otherwise, and F11 would fill the screen.
+  expect(commandById('debug.goOn')?.when?.()).toBe(true);
+  expect(commandById('debug.into')?.when?.()).toBe(true);
+  expect(commandById('debug.start')?.when?.()).toBe(false);
+});
