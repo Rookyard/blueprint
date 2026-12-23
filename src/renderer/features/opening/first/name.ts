@@ -44,7 +44,7 @@ export function layLine(
     points: walk([last, { x: down.x, y: last.y, round: true }, down], 0.5, unit * 1.6),
   });
 
-  const bold = Math.max(1.4, unit * 0.31);
+  const bold = Math.max(1.4, unit * 0.4);
   const seen = new Map<number, [first: number, last: number]>();
   const track: Array<Point & { along: number }> = [];
   const ends: number[] = [];
@@ -125,7 +125,9 @@ export function hangName(field: Field, name: string, sunHeight: number): Line | 
   const poles = field.poles();
   if (poles.length < 2) return null;
   const units = write(name, 0.5).width;
-  const roofs = Math.max(...field.houses().map((house) => house.height), 0);
+  // Only what's under the name has to stay clear of it.
+  const under = field.houses().filter((house) => Math.abs((house.x + house.width / 2) / width - 0.5) < 0.31);
+  const roofs = Math.max(...under.map((house) => house.height), 0);
   const place = placeName(units, TALL, { width, height, ground, roofs }, field.sunSpot(sunHeight));
   const right = place.x + units * place.unit;
   const room = place.unit * 1.4;

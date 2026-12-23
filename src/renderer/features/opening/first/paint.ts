@@ -203,6 +203,8 @@ export function drawTogether(
   dots: Dots,
   to: Rect,
   look: { corner: number; edge: Ink; edged: number; gone: number },
+  /** The picture without anything that moves, and the row where its open sky ends. */
+  sky: { still: Uint32Array; to: number },
 ) {
   const { width, height, data } = dots;
   const { corner, edge, edged, gone } = look;
@@ -214,11 +216,15 @@ export function drawTogether(
   for (let x = Math.max(0, x0); x < Math.min(width, x1); x++)
     across[x] = Math.min(width - 1, Math.floor(((x + 0.5 - to.x) / to.width) * width));
   const line = Math.round(edged);
+  const open = sky.still.length === from.length ? sky.to * width : 0;
   data.fill(NOTHING);
   for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) {
     const row = y * width;
     const source =
       Math.min(height - 1, Math.max(0, Math.floor(((y + 0.5 - to.y) / to.height) * height))) * width;
+    // The nearest row with the same part of the pattern in it.
+    const middle = Math.floor(source / width);
+    const fresh = Math.max(y & 7, middle + (((y - middle + 4) & 7) - 4)) * width;
     const near = Math.min(y - y0, y1 - 1 - y);
     // Round corners, like the window it's going to be.
     const cut =
@@ -230,8 +236,11 @@ export function drawTogether(
     for (let x = a; x < b; x++) {
       if (gone > 0 && threshold(x, y) < gone) continue;
       const rim = near < line || x - x0 - cut < line || x1 - cut - 1 - x < line;
-      const dot = rim ? edge : (from[source + Math.max(0, across[x] ?? 0)] ?? 0);
-      data[row + x] = dot;
+      const at = source + Math.max(0, across[x] ?? 0);
+      let dot = from[at] ?? 0;
+      // A pattern that's drawn smaller gets stripes. The sky's repeats every eight dots, so it's laid anew.
+      if (at < open && dot === sky.still[at]) dot = sky.still[fresh + (x & 7)] ?? dot;
+      data[row + x] = rim ? edge : dot;
     }
   }
 }
