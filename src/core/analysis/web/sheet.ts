@@ -146,8 +146,8 @@ function blocks(text: string, kind: SheetKind, lines: Lines) {
       else if ((c === '#' || c === '@') && text[at + 1] === '{') {
         // `#{$name}` and `@{name}` are a piece of what's written, not a block.
         const end = text.indexOf('}', at);
-        if (end === -1) break;
-        at = end;
+        if (end === -1) wrong(at, 'this has no "}" at its end.');
+        at = end === -1 ? text.length : end;
       } else if (c === 'u' && /^url\(/i.test(text.slice(at, at + 4))) {
         const end = text.indexOf(')', at);
         at = end === -1 ? at : end;

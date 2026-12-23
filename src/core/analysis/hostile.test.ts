@@ -46,6 +46,16 @@ describe('text that a pattern could take for ever on', () => {
     });
     expect(graph.files['a.css']?.imports).toEqual(['b.css', 'c.css']);
   });
+  it('a piece of Sass or Less that somebody is still writing', async () => {
+    const graph = await read({
+      'a.scss': '.go { color: red; }\n.on { width: #{$wide',
+      'b.less': '.go { color: red; }\n.@{on',
+      'c.css': '.go { color: red; }\n#{\n#{\n',
+    });
+    expect(graph.files['a.scss']?.problem).toContain('no "}"');
+    for (const path of ['a.scss', 'b.less', 'c.css'])
+      expect(Object.values(graph.symbols).some((box) => box.path === path && box.name.includes('go'))).toBe(true);
+  });
   it('settings', async () => {
     const graph = await read({
       'CMakeLists.txt': `${'set('.repeat(40_000)}${'a'.repeat(14_000)}`,
