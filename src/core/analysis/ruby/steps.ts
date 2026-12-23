@@ -100,6 +100,10 @@ export const steps: StepSpec = {
         if (!left || !right || !/^(identifier|constant|left_assignment_list)$/.test(left.type)) return undefined;
         return [{ ...base, s: 'make', names: steps.namesIn(left).map(plain), from: steps.say(right), taken: false }];
       }
+      case 'identifier':
+        return isMade(node, steps)
+          ? undefined
+          : steps.does(node, { t: 'call', fn: { t: 'name', name: steps.code(node).replace(/[?!]$/, '') }, args: [] });
       case 'operator_assignment': {
         const [left, right] = [field(node, 'left'), field(node, 'right')];
         if (!left || !right) return [];
@@ -204,6 +208,14 @@ export const steps: StepSpec = {
   },
 };
 
+/** Is this a value from this method? Otherwise a name alone on a line is a call. */
+function isMade(node: CodeNode, steps: CommonSteps): boolean {
+  let at = node.parent;
+  while (at && !/^(singleton_)?method$/.test(at.type)) at = at.parent;
+  const name = steps.code(node);
+  if (!at || /\W$/.test(name)) return false;
+  return new RegExp(`(^|[^\\w.@])${name}\\s*([-+*/|&]*=(?![=~])|,[^\\n=]*[^=!<>]=(?![=~]))|[(|,*&\\s]${name}\\s*[,|):=]`).test(steps.code(at));
+}
 /** `item.valid?` is a question, and `cart.save!` only insists. */
 function asked(of: Say, name: string): Say {
   if (name.endsWith('!')) return of.t === 'name' && of.name === 'this' ? { t: 'call', fn: { t: 'name', name: name.slice(0, -1) }, args: [] } : { t: 'member', of, name: name.slice(0, -1) };
