@@ -4,7 +4,7 @@
  * replace that copy when they update, so a path from here is good for one start and never kept.
  *
  * Only program files are looked for. What the apps stored, such as a sign-in, is never opened.
- * Where each folder was read, and what's still a guess: docs/AGENTS.md.
+ * Not tried with the real apps yet: the folders come from the vendors' pages and from bug reports.
  */
 import path from 'node:path';
 import { type Computer, newestFirst, windowsFolders } from './find';

@@ -1,5 +1,5 @@
 /**
- * How each program is run, as its own documentation says. Sources and dates: docs/AGENTS.md.
+ * How each program is run, as its own documentation says.
  * Nothing here reads a program's stored sign-in: the only question ever asked is the program's own
  * "am I signed in" command, where it has one.
  */

@@ -1,7 +1,7 @@
 /**
  * The agents people can connect. Everything here is a fact someone relies on: a command they'll paste
- * into a terminal, or what a provider allows. The sources and dates are in docs/AGENTS.md. Check them
- * there before changing a line. The commands are for PowerShell on Windows and for Terminal on a Mac.
+ * into a terminal, or what a provider allows. Check the vendor's own
+ * pages before changing a line. The commands are for PowerShell on Windows and for Terminal on a Mac.
  */
 import { type AgentKindInfo, isMac } from '../../../shared';
 

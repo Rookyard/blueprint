@@ -221,8 +221,8 @@ what has been tested so far:
 The copies that come with the Claude and ChatGPT desktop apps were also tested with mocks, not the real apps.
 
 If you try one of these, [let us know how it went](https://github.com/Rookyard/blueprint/issues/new?template=agent.yml),
-even if it just worked. That's the most useful thing you can send us right now. Versions, sources and each vendor's
-terms are in [docs/AGENTS.md](docs/AGENTS.md).
+even if it just worked. That's the most useful thing you can send us right now. The versions we tested
+are in [docs/AGENTS.md](docs/AGENTS.md).
 
 Blueprint runs your own unmodified copy of each program. It never sees your password or copies your sign-in. None of
 the companies named here made or endorse it.
@@ -287,7 +287,6 @@ The results go in `release`.
   settings, timeline and notes stay unless you tick the box, and your projects are never touched.
 - Apps you build yourself don't check for updates.
 - Linux isn't supported, but the app runs there well enough to develop on.
-- [docs/RELEASING.md](docs/RELEASING.md) explains how releases are made.
 
 </details>
 

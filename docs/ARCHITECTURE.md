@@ -125,7 +125,6 @@ the Windows installer, and a signed one on a Mac. The others only say that there
 else. A download has to have the size and SHA-512 from the release, and a signature by the same maker once we have
 one. It goes in when the app closes, or right away with a restart, which asks about unsaved work like closing does.
 When updates are switched off, no request is sent, which `tests/e2e/updates.test.ts` checks.
-[RELEASING.md](RELEASING.md) covers publishing.
 
 **Terminal.** `main/terminal` runs real shells through `node-pty`, one per tab, in the project's folder.
 The program is held back while the window hasn't drawn its output yet, so a runaway command can't fill the

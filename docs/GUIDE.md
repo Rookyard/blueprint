@@ -186,7 +186,7 @@ Claude you need to sign in once more, because the app doesn't share its sign-in.
 
 You can also use an API key from Anthropic, OpenAI, Google or OpenRouter, connect a model running on your own computer, or add
 any program that speaks the Agent Client Protocol by its command. Some agents can be connected twice, for example to keep work
-and personal accounts separate. [AGENTS.md](AGENTS.md) lists what each one can do here and what its vendor allows.
+and personal accounts separate. [AGENTS.md](AGENTS.md) lists what each one can do here.
 
 ### Ask for something
 

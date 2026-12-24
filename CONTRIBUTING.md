@@ -197,7 +197,7 @@ another agent by its command". To put one on the built-in list:
 1. Read the vendor's terms. We only run the program the user installed, unmodified, with its own sign-in.
 2. Add an entry to `src/core/agents/catalog/index.ts` with its name, how to install it and what its terms say.
 3. Add how it's found and started to `src/main/agents/programs.ts`.
-4. Add it to [docs/AGENTS.md](docs/AGENTS.md), with your sources, the date, and what you actually tested.
+4. Add it to [docs/AGENTS.md](docs/AGENTS.md), and say what you actually tested.
 
 An agent with its own protocol needs a driver, like `src/main/agents/codex.ts`. The interface is `AgentDriver` in
 `src/core/ports.ts`.

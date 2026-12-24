@@ -16,7 +16,7 @@ const signed = Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
 const inProjects = `${PRODUCT.name} opens, saves and watches the projects you keep here.`;
 const fromTerminal = (what: string) =>
   `A program you started in ${PRODUCT.name}, such as one in the terminal, wants to ${what}.`;
-/** What the app says about this version after an update. See docs/RELEASING.md. */
+/** What the app says about this version after an update. */
 const notes = `docs/releases/${own.version}.md`;
 /** The update test packages the same code as a newer version. */
 const pretendVersion = process.env.BLUEPRINT_VERSION;

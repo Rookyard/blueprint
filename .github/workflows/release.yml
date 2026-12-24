@@ -1,6 +1,6 @@
 # Builds the installers and puts them in a DRAFT release, which only people who can write to this
 # repository see. It never publishes: a person reads the draft and presses the button. Running it again
-# replaces the files of the same draft. docs/RELEASING.md has the whole story.
+# replaces the files of the same draft.
 #
 # Only a tag or "Run workflow" starts it, and both need the right to write here. No pull request can.
 name: Release

@@ -16,7 +16,7 @@ built yourself.
 4. macOS asks once more and wants your password. After that, Blueprint opens like any other app.
 
 These steps come from Apple's [guide](https://support.apple.com/guide/mac-help/mh40616/mac) and
-[support page](https://support.apple.com/102445), read on 22 December 2026, when macOS 27 was the newest version. On a Mac from
+[support page](https://support.apple.com/102445). On a Mac from
 work or school, an administrator may have turned this off.
 
 ### If there's no Open Anyway button

@@ -1,8 +1,6 @@
 # Agents
 
-How Blueprint finds, runs and signs in to coding agents, what each vendor allows, and where we got that information. We read
-all of it on 22 December 2026. Vendors change their terms and commands often, so check the source before you change
-`src/core/agents/catalog` or `src/main/agents/programs.ts`, and update the date here.
+How Blueprint finds, runs and signs in to coding agents.
 
 ## Our rules
 
@@ -17,20 +15,6 @@ all of it on 22 December 2026. Vendors change their terms and commands often, so
    when one reaches a limit. A new swarm starts with one account of each program, and the person picks
    another one by hand.
 6. **We only use names in plain text.** No logos, and nothing that suggests a vendor built or endorses Blueprint.
-
-## Open questions
-
-**Claude Code.** Anthropic's page says that "preinstalling or running Claude Code in your products or
-services (e.g. in hosted sandboxes or other agent infrastructure) requires agreeing to our Commercial
-Terms of Service", and sets two conditions: the program stays unmodified with every way of signing in
-intact, and nobody pays for or passes on usage for someone else. Blueprint meets both conditions: it
-runs the person's own copy, and they pay for their own use. Whether starting a program that someone
-installed themselves counts as "running Claude Code in your product" isn't spelled out. Before a public
-release, Rookyard should read those terms, and accept them or ask Anthropic.
-
-**Codex.** The app that runs Codex gives its name (`clientInfo.name`, here `blueprint`), which OpenAI
-uses in its compliance logs for companies. OpenAI asks makers of apps meant for enterprise use to get in
-touch, to be put on a list of known clients.
 
 ## How each one runs
 
@@ -77,18 +61,8 @@ started: at where the link leads, and for the `app.asar` that such apps have bes
 | ChatGPT | Windows | `%LOCALAPPDATA%\OpenAI\Codex\bin`, itself or a folder in it, newest file first. Then `~\.codex\plugins\.plugin-appserver`                                                                    |
 | ChatGPT | Mac     | `Contents/Resources/codex` in `ChatGPT.app` or `Codex.app`                                                                                                                                   |
 
-**Is that allowed?** We found nothing in either vendor's pages that forbids it. Anthropic asks that Claude Code runs
-"as published by Anthropic", unchanged and with every way of signing in intact, and each person signs in with
-their own account: this is that same program, started from where Anthropic put it. Codex is open source, and
-OpenAI offers its app server for other apps without saying which copy to run. We never touch the
-apps' own data, including their sign-ins, conversations and settings. The first of the "Open questions" above applies to
-these copies too.
-
-**What we guessed.** Nobody has tried this with the real desktop apps yet. The folders come from Anthropic's
-page about its app for companies and from bug reports by users, and either maker can move them in any
-update. Also guessed: that the copy from the Claude app says it isn't signed in, that the copy in
-`OpenAI\Codex\bin` starts from outside, that `ChatGPT Classic` and `OpenAI.ChatGPT-Desktop` have no Codex,
-and everything about Claude on Linux (`~/.config/Claude`). If a guess is wrong, people have to press "Install it here".
+Blueprint never touches the apps' own data, including their sign-ins, conversations and settings. This hasn't been tried
+with the real desktop apps yet. If a copy isn't found or won't start, "Install it here" installs one.
 
 ### Installing from here
 
@@ -171,71 +145,9 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 - Don't use a real sign-in command for testing. To see the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with mock ones. Without it, none are found.
 - The folders of the desktop apps: built with stand-in programs, in `tests/e2e/desktop-apps.test.ts` and on a
-  real Windows by `tests/windows/desktop-apps.ps1`. It passed on December 23, 2026.
+  real Windows by `tests/windows/desktop-apps.ps1`.
 - Finding programs, `.cmd` files, `cmd.exe` and ending a whole process tree on Windows: checked on GitHub's
   Windows computers with the same mock programs, installed the way npm installs them.
-
-## Sources
-
-The commands for a Mac are from the same install pages, read on 22 December 2026.
-
-**Claude Code** (Anthropic)
-
-- What's allowed: https://code.claude.com/docs/en/legal-and-compliance
-- Install and plans: https://code.claude.com/docs/en/setup. The installer it recommends keeps itself up to
-  date, the one from WinGet doesn't
-- Sign-in, accounts: https://code.claude.com/docs/en/authentication and
-  https://code.claude.com/docs/en/env-vars
-- Non-interactive mode: https://code.claude.com/docs/en/headless and
-  https://code.claude.com/docs/en/cli-reference
-- Permissions and tool servers: https://code.claude.com/docs/en/permissions and
-  https://code.claude.com/docs/en/mcp
-
-- What the desktop app keeps where: https://claude.com/docs/third-party/claude-desktop/data-storage.md and
-  https://github.com/anthropics/claude-code/issues/58421. The link called `Claude.exe`:
-  https://github.com/anthropics/claude-code/issues/25075
-
-**Codex** (OpenAI)
-
-- The copy the Windows app makes for itself:
-  https://community.openai.com/t/windows-regression-chatgpt-desktop-26-820-9563-0-26-825-3734-0-hangs-before-renderer-startup-when-bundled-runtime-relocation-fails/1393157
-  and the one for plugins: https://community.openai.com/t/codex-desktop-for-windows-sandbox-setup-refresh-fails-when-the-windowsapps-helper-cannot-launch-os-error-5/1389334
-- It shares `~/.codex` with the app: https://learn.chatgpt.com/codex/windows/windows-app
-- App server, "a deep integration inside your own product": https://learn.chatgpt.com/docs/app-server
-- Protocol and project trust: https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md
-- Sign-in: https://learn.chatgpt.com/docs/auth
-- Install: https://github.com/openai/codex#quickstart
-
-**GitHub Copilot CLI**
-
-- Running it in other apps, a public preview:
-  https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server
-- Install and sign-in: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli
-
-**Gemini CLI and Antigravity CLI** (Google)
-
-- Gemini in other apps, and how it marks the tools of a server we gave it:
-  https://geminicli.com/docs/cli/acp-mode/
-- Gemini terms. Using its Google sign-in in other software breaks them, running the program itself is
-  its documented mode: https://geminicli.com/docs/resources/tos-privacy/
-- Who can still use Gemini CLI since 18 June 2026: the announcement of 19 May 2026 on
-  https://developers.googleblog.com
-- Antigravity in other apps: https://antigravity.google/docs/ide/extensions/acp
-- Antigravity terms, section 6: https://antigravity.google/terms
-
-**Grok Build** (SpaceXSI, earlier the Cursor CLI)
-
-- Overview, install, sign-in: https://docs.grok.com/build/overview
-- The change from Cursor, 30 November 2026: https://forum.cursor.com/t/cursor-is-now-grok-build/179623
-- Terms, last changed 27 October 2026: https://spacexsi.com/legal/terms-of-service
-
-**OpenCode**: https://opencode.ai/docs/acp and https://github.com/anomalyco/opencode#installation
-
-**goose**: https://goose-docs.ai/docs/guides/acp-clients and
-https://goose-docs.ai/docs/getting-started/installation
-
-**Agent Client Protocol**: https://agentclientprotocol.com and its registry,
-https://agentclientprotocol.com/get-started/registry
 
 ## Code layout
 
@@ -254,5 +166,4 @@ tests/node/agents            mock programs, and the tests that use them. `togeth
                              message to screen with each of them, and with the real notes bridge
 ```
 
-To add an agent that speaks the Agent Client Protocol: one entry in the catalog, one in `programs.ts`,
-and its sources here.
+To add an agent that speaks the Agent Client Protocol: one entry in the catalog and one in `programs.ts`.

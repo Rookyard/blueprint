@@ -9,7 +9,7 @@ import { Line } from './Parts';
 import { SmallTerminal } from './SignIn';
 import { type Install, install, lookAround, pick, stopInstall, useConnect } from './store';
 
-/** Why the desktop app isn't enough by itself. What's known and what's a guess: docs/AGENTS.md. */
+/** Why the desktop app isn't enough by itself. */
 function whyNot(kind: string, name: string, app: NonNullable<Detected['desktopApp']>): string {
   if (kind === 'claude-code') {
     return app.why === 'locked'
