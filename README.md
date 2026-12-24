@@ -211,8 +211,9 @@ what has been tested so far:
 
 | Agent                                                  | With the real program                                            | With a real account |
 | ------------------------------------------------------ | ---------------------------------------------------------------- | ------------------- |
-| Claude Code, Codex                                     | Yes: chat, edits, questions, commands, notes, stopping, resuming | Not yet             |
-| Gemini CLI, OpenCode                                   | Yes: chat, edits, questions, commands                            | Not yet             |
+| Claude Code, Codex                                     | Yes: chat, edits, questions, commands, notes, stopping, resuming | Yes                 |
+| Gemini CLI                                             | Yes: chat, edits, questions, commands                            | Yes                 |
+| OpenCode                                               | Yes: chat, edits, questions, commands                            | Not yet             |
 | GitHub Copilot CLI                                     | Only that it starts                                              | Not yet             |
 | Antigravity CLI, Grok Build, goose                     | No, only a mock based on the protocol                            | Not yet             |
 | An API key for Anthropic, OpenAI, Google or OpenRouter | Mock service only                                                | Not yet             |
@@ -314,7 +315,7 @@ Here's how the code is laid out:
 
 ## Known limitations
 
-- No agent has been tested with a real account yet (see [agent support](#agent-support)).
+- Only Claude Code, Codex and Gemini CLI have been tested with a real account (see [agent support](#agent-support)).
 - The installers aren't signed.
 - Autocomplete and most error marks only work for TypeScript and JavaScript.
 - The debugger can't debug a page in a browser.

@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        We haven't tested any agent with a real account, so it helps to hear about the ones that work too.
+        We've only tested Claude Code, Codex and Gemini CLI with a real account, so it helps to hear about the ones that work too.
         Please leave out keys, sign-in codes and private code. We'll never ask for them.
   - type: dropdown
     id: agent

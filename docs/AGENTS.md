@@ -141,7 +141,7 @@ win over that sign-in (such as `ANTHROPIC_API_KEY` set for the whole computer) a
 - GitHub Copilot CLI 1.0.129: only that it starts, and says that nobody is signed in.
 - Antigravity CLI, Grok Build and goose: tested against mock programs written from the published types.
   None of these three has been run for real yet.
-- None of them has been tested with a signed-in account yet.
+- With a signed-in account: Claude Code, Codex and Gemini CLI work. The others haven't been tried with one yet.
 - Don't use a real sign-in command for testing. To see the desktop app with agents, give
   `scripts/look.mjs --desktop --agents <folder>` a folder with mock ones. Without it, none are found.
 - The folders of the desktop apps: built with stand-in programs, in `tests/e2e/desktop-apps.test.ts` and on a
